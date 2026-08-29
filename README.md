@@ -38,7 +38,7 @@ PreciousTracker a été conçu pour ne jamais drainer votre montre :
 - SDK Android 37 (Wear OS 5).
 
 ### Build
-1. Clonez le dépôt : `git clone https://github.com/Diabb/TrackerANO.git`
+1. Clonez le dépôt : `git clone https://github.com/Diabb/PreciousTracker.git`
 2. Ouvrez le projet dans Android Studio.
 3. Synchronisez Gradle.
 4. Déployez sur un émulateur Wear OS ou une montre connectée.
