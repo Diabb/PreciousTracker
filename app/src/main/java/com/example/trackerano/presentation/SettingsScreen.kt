@@ -127,6 +127,27 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
                 )
             }
 
+            // --- SECTION THÈME ---
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "APPARENCE", 
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+            item {
+                val uiState by viewModel.uiState.collectAsState()
+                val isDark = uiState.theme == com.example.trackerano.data.GoalPreferences.THEME_DARK
+                
+                SwitchButton(
+                    checked = isDark,
+                    onCheckedChange = { viewModel.toggleTheme() },
+                    label = { Text(if (isDark) "Mode Sombre" else "Mode Clair") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
             // --- SECTION DONNÉES ---
             item {
                 Spacer(modifier = Modifier.height(8.dp))
