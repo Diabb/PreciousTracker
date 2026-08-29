@@ -24,16 +24,12 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.VerticalPageIndicator
-import com.example.trackerano.data.AppDatabase
-import com.example.trackerano.data.GoalPreferences
-import com.example.trackerano.data.TrackingRepository
-import com.example.trackerano.domain.GetTodayProgressUseCase
-import com.example.trackerano.domain.TrackingEngine
-import com.example.trackerano.domain.UpdateManager
 import com.example.trackerano.notifications.GoalHelper
-import com.example.trackerano.notifications.GoalScheduler
 import com.example.trackerano.presentation.theme.TrackerANOTheme
+import dagger.hilt.android.AndroidEntryPoint
+import androidx.hilt.navigation.compose.hiltViewModel
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -45,33 +41,16 @@ class MainActivity : ComponentActivity() {
             registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         
-        val viewModelFactoryResult = runCatching {
-            val database = AppDatabase.getDatabase(this)
-            val repository = TrackingRepository(database.trackingDao())
-            val scheduler = GoalScheduler(this)
-            val updateManager = UpdateManager(this)
-            val engine = TrackingEngine(repository, scheduler, updateManager)
-            val goalPreferences = GoalPreferences(this)
-            val getTodayProgressUseCase = GetTodayProgressUseCase(repository, goalPreferences)
-            TrackingViewModelFactory(repository, engine, getTodayProgressUseCase, goalPreferences)
-        }
-
         setContent {
             TrackerANOTheme {
-                viewModelFactoryResult.onSuccess { factory ->
-                    MainContent(factory)
-                }.onFailure { error ->
-                    InitializationErrorScreen(error)
-                }
+                MainContent()
             }
         }
     }
 
     @Composable
-    private fun MainContent(factory: TrackingViewModelFactory) {
-        val viewModel: TrackingViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
-            factory = factory
-        )
+    private fun MainContent() {
+        val viewModel: TrackingViewModel = hiltViewModel()
         
         val pagerState = rememberPagerState(pageCount = { 3 }) // 0: Tracker, 1: History, 2: Settings
         val swipeState = rememberSwipeToDismissBoxState()

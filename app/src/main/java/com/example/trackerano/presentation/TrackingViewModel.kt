@@ -13,25 +13,36 @@ import com.example.trackerano.domain.GoalCalculator
 import com.example.trackerano.domain.TrackingCalculator
 import com.example.trackerano.domain.TrackingEngine
 import com.example.trackerano.export.CsvExporter
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.Instant
+import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
-class TrackingViewModel(
+/**
+ * ViewModel central gérant l'état de l'interface utilisateur.
+ * Utilise Dagger Hilt pour l'injection de dépendances et expose un [uiState] réactif.
+ */
+@HiltViewModel
+class TrackingViewModel @Inject constructor(
     private val repository: TrackingRepository,
     private val engine: TrackingEngine,
     getTodayProgressUseCase: GetTodayProgressUseCase,
     private val goalPreferences: GoalPreferences,
-    private val csvExporter: CsvExporter = CsvExporter(),
-    private val calculator: TrackingCalculator = TrackingCalculator()
+    private val csvExporter: CsvExporter,
+    private val calculator: TrackingCalculator
 ) : ViewModel() {
 
     private val trackingStatus = repository.getActiveSessionFlow()
         .map { it?.status == SessionStatus.TRACKING }
         .distinctUntilChanged()
 
+    /**
+     * Source d'impulsions temporelles.
+     * Émet l'instant actuel toutes les secondes si le suivi est actif, sinon toutes les 30 secondes.
+     */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val tick = trackingStatus.flatMapLatest { isTracking ->
         flow {
@@ -42,7 +53,10 @@ class TrackingViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Instant.now())
 
-    // Flux unique et partagé pour la progression (Phase 2)
+    /**
+     * État unique et complet de l'interface, exposé sous forme de StateFlow.
+     * Les composants Compose observent ce flux pour se mettre à jour.
+     */
     val uiState: StateFlow<TrackingUiState> = getTodayProgressUseCase.observe(tick)
         .map { progress ->
             val isSessionTooLong = progress.activeSession?.let {
@@ -61,7 +75,7 @@ class TrackingViewModel(
         }
         .catch { e -> 
             android.util.Log.e("TrackingViewModel", "Error in uiState flow", e)
-            emit(TrackingUiState()) // Fallback state on error
+            emit(TrackingUiState()) // État de repli en cas d'erreur
         }
         .stateIn(
             viewModelScope,
@@ -70,23 +84,13 @@ class TrackingViewModel(
         )
 
     init {
-        // Logique de notification (sécurité)
-        viewModelScope.launch {
-            uiState
-                .map { it.isTracking }
-                .distinctUntilChanged()
-                .collect { tracking ->
-                    try {
-                        if (tracking) {
-                            engine.scheduler?.scheduleGoalCheck()
-                        }
-                    } catch (e: Exception) {
-                        android.util.Log.e("TrackingViewModel", "Error scheduling goal check", e)
-                    }
-                }
-        }
+        // La planification des notifications est gérée par le TrackingEngine
+        // lors des changements d'état (Start/Pause/Resume/Stop).
     }
 
+    /**
+     * Alterne entre Démarrer, Pause et Reprendre en fonction de l'état actuel.
+     */
     fun toggleTracking() {
         viewModelScope.launch {
             val currentState = uiState.value
@@ -102,6 +106,9 @@ class TrackingViewModel(
         }
     }
 
+    /**
+     * Arrête définitivement la session de suivi active.
+     */
     fun stopTracking() {
         viewModelScope.launch {
             uiState.value.activeSession?.let { engine.stop(it.id) }
@@ -109,8 +116,8 @@ class TrackingViewModel(
     }
 
     /**
-     * Fournit les résumés quotidiens pour l'historique.
-     * Utilise le moteur de calcul centralisé (Phase 1).
+     * Fournit la liste des résumés quotidiens pour l'affichage de l'historique.
+     * Les sessions sont regroupées par date locale.
      */
     fun getDailyHistory(): Flow<List<DailyTrackingSummary>> {
         return repository.getAllSessionsWithSegments().map { sessions ->
@@ -119,29 +126,44 @@ class TrackingViewModel(
         }
     }
 
+    /**
+     * Récupère le détail d'une journée spécifique.
+     */
     fun getSummaryForDate(date: java.time.LocalDate): Flow<DailyTrackingSummary?> {
         return getDailyHistory().map { history ->
             history.find { it.date == date }
         }
     }
 
+    /**
+     * Supprime une session spécifique via son ID.
+     */
     fun deleteSession(sessionId: Long) {
         viewModelScope.launch {
             repository.deleteSession(sessionId)
         }
     }
 
+    /**
+     * Réinitialise toutes les données de l'application (Sessions, Segments et Cache).
+     */
     fun clearAllData() {
         viewModelScope.launch {
             engine.clearAll()
         }
     }
 
+    /**
+     * Exporte les données du repository vers un fichier CSV stocké dans le cache.
+     * @return Le fichier généré ou null si aucune donnée n'est disponible.
+     */
     suspend fun exportDataToFile(context: android.content.Context): java.io.File? {
         val sessions = repository.getAllSessionsWithSegments().first()
         if (sessions.isEmpty()) return null
         return csvExporter.writeToCache(context, sessions)
     }
+
+    // --- Gestion des Préférences d'Objectif ---
 
     fun getGoalHours() = goalPreferences.getGoalHours()
     
@@ -156,6 +178,9 @@ class TrackingViewModel(
     fun setReminderNotifEnabled(enabled: Boolean) = goalPreferences.setReminderNotificationEnabled(enabled)
 }
 
+/**
+ * Modèle de données immuable représentant l'état global de l'UI de suivi.
+ */
 @Immutable
 data class TrackingUiState(
     val totalDurationMillis: Long = 0,

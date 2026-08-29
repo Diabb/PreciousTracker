@@ -6,6 +6,10 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
+/**
+ * Base de données Room principale de l'application.
+ * Gère le stockage persistant des sessions et segments de suivi.
+ */
 @Database(entities = [TrackingSession::class, TrackingSegment::class], version = 4, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {

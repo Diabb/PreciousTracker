@@ -15,6 +15,14 @@ import androidx.wear.compose.material3.*
 import com.example.trackerano.export.CsvShareIntentFactory
 import kotlinx.coroutines.launch
 
+/**
+ * Écran de configuration de l'application.
+ * Permet de :
+ * - Définir l'objectif de port quotidien (en heures).
+ * - Activer/Désactiver les notifications (Objectif et Rappels).
+ * - Exporter les données au format CSV.
+ * - Réinitialiser l'intégralité des données.
+ */
 @Composable
 fun SettingsScreen(viewModel: TrackingViewModel) {
     val scrollState = rememberScalingLazyListState()

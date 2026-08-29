@@ -12,12 +12,22 @@ import java.time.ZoneId
 /**
  * Encapsule la logique de calcul de la progression quotidienne.
  * Utilisé par le ViewModel, les Tiles, les Complications et le GoalWorker.
+ * Assure la cohérence des calculs à travers toute l'application.
  */
 class GetTodayProgressUseCase(
     private val repository: TrackingRepository,
     private val goalPreferences: GoalPreferences,
     private val calculator: TrackingCalculator = TrackingCalculator()
 ) {
+    /**
+     * Résultat consolidé de la progression pour une date donnée.
+     * @property totalMillis Durée totale cumulée sur la journée.
+     * @property progress Ratio entre 0.0 et 1.0 par rapport à l'objectif.
+     * @property isGoalReached Vrai si l'objectif quotidien est atteint ou dépassé.
+     * @property now Instant de référence pour le calcul (temps réel).
+     * @property activeSession Référence à la session en cours, si elle existe.
+     * @property activeSessionDurationMillis Durée de la session active uniquement.
+     */
     data class TodayProgress(
         val totalMillis: Long,
         val progress: Float,
@@ -27,11 +37,16 @@ class GetTodayProgressUseCase(
         val activeSessionDurationMillis: Long = 0L
     )
 
-    private fun getGoalCalculator() = GoalCalculator(goalPreferences.getGoalHours())
+    /**
+     * Récupère l'outil de calcul d'objectif basé sur les préférences utilisateur.
+     */
+    fun getGoalCalculator() = GoalCalculator(goalPreferences.getGoalHours())
 
     /**
-     * Récupère la progression actuelle pour aujourd'hui.
-     * Utilise un cache pour limiter les accès DB lors d'appels rapprochés (Complications/Tiles).
+     * Récupère la progression actuelle pour aujourd'hui de manière unique (One-shot).
+     * Utilise un cache pour limiter les accès DB lors d'appels rapprochés (ex: rafraîchissement Complications).
+     * 
+     * @param now L'instant actuel (utile pour les tests ou les calculs précis).
      */
     suspend fun invokeOnce(now: Instant = Instant.now()): TodayProgress {
         val today = now.atZone(ZoneId.systemDefault()).toLocalDate()
@@ -68,11 +83,17 @@ class GetTodayProgressUseCase(
         )
     }
 
+    /**
+     * Observe la progression en temps réel sous forme de flux (Flow).
+     * Combine les changements de la base de données avec un "tick" temporel pour mettre à jour
+     * les secondes qui défilent à l'écran.
+     * 
+     * @param tick Un flux d'instants émis périodiquement (ex: chaque seconde).
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observe(tick: Flow<Instant>): Flow<TodayProgress> {
-        // Source réactive optimisée : on ne re-calcule le "fond" (sessions passées) 
-        // que lorsque la DB change. Le tick ne sert qu'à mettre à jour la partie "live".
-        val sessionsFlow = tick
+        // 1. Branche qui écoute la DB et met à jour le cache (Source de Vérité)
+        val dbObserver = tick
             .map { it.atZone(ZoneId.systemDefault()).toLocalDate() }
             .distinctUntilChanged()
             .flatMapLatest { today ->
@@ -80,8 +101,14 @@ class GetTodayProgressUseCase(
                 val endOfDay = today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant()
                 repository.getSessionsOverlapping(startOfDay, endOfDay)
             }
+            .onEach { sessions ->
+                ProgressCache.setSessions(sessions)
+            }
 
-        return combine(tick, sessionsFlow) { now, sessions ->
+        // 2. Branche qui produit la progression en lisant UNIQUEMENT le cache
+        // On utilise 'dbObserver' uniquement pour déclencher les mises à jour du cache.
+        // combine s'assure que si le cache (sessionsState) ou le tick change, on recalcule.
+        return combine(tick, ProgressCache.sessionsState, dbObserver) { now, sessions, _ ->
             val today = now.atZone(ZoneId.systemDefault()).toLocalDate()
             val startOfDay = today.atStartOfDay(ZoneId.systemDefault()).toInstant()
             val endOfDay = today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant()

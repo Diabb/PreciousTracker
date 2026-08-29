@@ -10,13 +10,22 @@ import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
 import com.example.trackerano.R
-import com.example.trackerano.data.GoalPreferences
-import com.example.trackerano.data.trackingRepository
 import com.example.trackerano.domain.GetTodayProgressUseCase
+import dagger.hilt.android.AndroidEntryPoint
 import java.time.Instant
 import java.util.Locale
+import javax.inject.Inject
 
+/**
+ * Service gérant la complication sur le cadran de la montre.
+ * Affiche le temps de port cumulé du jour et la progression vers l'objectif.
+ * Supporte les types SHORT_TEXT et RANGED_VALUE.
+ */
+@AndroidEntryPoint
 class MainComplicationService : SuspendingComplicationDataSourceService() {
+
+    @Inject
+    lateinit var getTodayProgressUseCase: GetTodayProgressUseCase
 
     override fun getPreviewData(type: ComplicationType): ComplicationData? {
         return when (type) {
@@ -27,10 +36,6 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
     }
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
-        val repository = trackingRepository()
-        val goalPreferences = GoalPreferences(this)
-        val getTodayProgressUseCase = GetTodayProgressUseCase(repository, goalPreferences)
-        
         val now = Instant.now()
         val todayProgress = getTodayProgressUseCase.invokeOnce(now)
         

@@ -6,8 +6,9 @@ import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import javax.inject.Inject
 
-class CsvExporter {
+class CsvExporter @Inject constructor() {
     fun exportSessions(sessions: List<SessionWithSegments>): String {
         val csv = StringBuilder("SessionId,SessionStart,SessionEnd,SegmentStart,SegmentEnd\n")
         sessions.forEach { s ->

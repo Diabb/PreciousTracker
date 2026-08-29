@@ -3,8 +3,9 @@ package com.example.trackerano.domain
 import com.example.trackerano.data.SessionWithSegments
 import java.time.Instant
 import java.time.ZoneId
+import javax.inject.Inject
 
-class TrackingCalculator {
+class TrackingCalculator @Inject constructor() {
     /**
      * Calcule la durée totale de port comprise strictement entre [windowStart] et [windowEnd].
      * Si un segment dépasse ces bornes, il est tronqué pour le calcul.
