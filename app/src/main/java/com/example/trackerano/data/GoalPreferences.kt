@@ -9,11 +9,18 @@ class GoalPreferences(context: Context) {
         private const val KEY_GOAL_HOURS = "daily_goal_hours"
         private const val KEY_NOTIF_GOAL = "notif_goal_reached"
         private const val KEY_NOTIF_REMINDER = "notif_pause_reminder"
+        private const val KEY_THEME = "ui_theme"
         
         const val DEFAULT_GOAL_HOURS = 15
         const val MIN_GOAL_HOURS = 1
         const val MAX_GOAL_HOURS = 24
+
+        const val THEME_DARK = 0
+        const val THEME_LIGHT = 1
     }
+
+    fun getTheme(): Int = prefs.getInt(KEY_THEME, THEME_DARK)
+    fun setTheme(theme: Int) = prefs.edit().putInt(KEY_THEME, theme).apply()
 
     fun getGoalHours(): Int = prefs.getInt(KEY_GOAL_HOURS, DEFAULT_GOAL_HOURS)
 
