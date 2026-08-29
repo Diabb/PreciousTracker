@@ -103,20 +103,32 @@ fun TrackerScreen(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxSize().padding(top = 8.dp)
+            modifier = Modifier.fillMaxSize()
         ) {
-            // Boutons de navigation discrets en haut
+            // Boutons de navigation 48dp (Standard Accessibilité)
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onNavigateToHistory, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.History, contentDescription = "Historique", modifier = Modifier.size(18.dp))
+                Button(
+                    onClick = onNavigateToHistory,
+                    modifier = Modifier.size(48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                ) {
+                    Icon(Icons.Default.History, contentDescription = "Historique", modifier = Modifier.size(26.dp))
                 }
-                IconButton(onClick = onNavigateToSettings, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Settings, contentDescription = "Réglages", modifier = Modifier.size(18.dp))
+                
+                Button(
+                    onClick = onNavigateToSettings,
+                    modifier = Modifier.size(48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                ) {
+                    Icon(Icons.Default.Settings, contentDescription = "Réglages", modifier = Modifier.size(26.dp))
                 }
             }
+
+            Spacer(modifier = Modifier.height(4.dp))
 
             Text(
                 text = "$percentage %",
@@ -165,11 +177,12 @@ fun TrackerScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            // Bouton central 80dp pour un confort maximal
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .size(64.dp)
+                    .size(80.dp)
                     .pointerInput(Unit) {
                         detectTapGestures(
                             onTap = {
@@ -197,14 +210,14 @@ fun TrackerScreen(
                     Icon(
                         imageVector = Icons.Default.Check,
                         contentDescription = "Objectif atteint",
-                        modifier = Modifier.size(32.dp),
+                        modifier = Modifier.size(36.dp),
                         tint = AppColors.Success
                     )
                 } else {
                     Icon(
                         painter = painterResource(id = if (isTracking) R.drawable.ic_pause else R.drawable.ic_play),
                         contentDescription = if (isTracking) "Pause" else "Démarrer",
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(32.dp),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }

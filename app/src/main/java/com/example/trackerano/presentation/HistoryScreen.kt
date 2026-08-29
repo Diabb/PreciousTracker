@@ -14,8 +14,6 @@ import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.*
 import androidx.wear.compose.foundation.rememberSwipeToDismissBoxState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import com.example.trackerano.presentation.theme.AppColors
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -31,220 +29,245 @@ fun HistoryScreen(viewModel: TrackingViewModel) {
     val dateFormatter = remember { DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH) }
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
 
-    val swipeState = rememberSwipeToDismissBoxState()
+    val screenDate = selectedDate
 
-    SwipeToDismissBox(
-        state = swipeState,
-        onDismissed = {
-            if (selectedDate != null) {
-                selectedDate = null
+    if (screenDate == null) {
+        // VUE LISTE : Pas de SwipeToDismissBox interne pour laisser le NavHost gérer le retour
+        HistoryListContent(
+            history = history,
+            dateFormatter = dateFormatter,
+            onDateSelected = { selectedDate = it }
+        )
+    } else {
+        // VUE DÉTAIL : SwipeToDismissBox interne pour revenir à la liste sans quitter l'écran
+        val swipeState = rememberSwipeToDismissBoxState()
+        SwipeToDismissBox(
+            state = swipeState,
+            onDismissed = { selectedDate = null }
+        ) { isBackground ->
+            if (!isBackground) {
+                val dailySummary = history.find { it.date == screenDate }
+                HistoryDetailContent(
+                    dateText = screenDate.format(dateFormatter),
+                    summary = dailySummary,
+                    timeFormatter = timeFormatter,
+                    onDeleteSession = { viewModel.deleteSession(it) }
+                )
             }
         }
-    ) { isBackground ->
-        val screenDate = if (isBackground) null else selectedDate
+    }
+}
 
-        if (screenDate == null) {
-            val scrollState = rememberScalingLazyListState()
-            val focusRequester = remember { FocusRequester() }
-            
-            val today = remember { java.time.LocalDate.now() }
-            val yesterday = remember { today.minusDays(1) }
+@Composable
+private fun HistoryListContent(
+    history: List<com.example.trackerano.domain.DailyTrackingSummary>,
+    dateFormatter: DateTimeFormatter,
+    onDateSelected: (java.time.LocalDate) -> Unit
+) {
+    val scrollState = rememberScalingLazyListState()
+    val focusRequester = remember { FocusRequester() }
+    val today = remember { java.time.LocalDate.now() }
+    val yesterday = remember { today.minusDays(1) }
 
-            LaunchedEffect(Unit) {
-                focusRequester.requestFocus()
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        ScalingLazyColumn(
+            state = scrollState,
+            modifier = Modifier
+                .fillMaxSize()
+                .focusRequester(focusRequester),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item {
+                ListHeader {
+                    Text(
+                        "HISTORIQUE", 
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-            ) {
-                ScalingLazyColumn(
-                    state = scrollState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .focusRequester(focusRequester),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            if (history.isEmpty()) {
+                item {
+                    Text(
+                        "Aucune donnée", 
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = 20.dp)
+                    )
+                }
+            }
+
+            items(history, key = { it.date }) { summary ->
+                val hours = summary.totalMillis / (1000 * 60 * 60)
+                val minutes = (summary.totalMillis / (1000 * 60)) % 60
+                
+                val dateText = when (summary.date) {
+                    today -> "AUJOURD'HUI"
+                    yesterday -> "HIER"
+                    else -> summary.date.format(dateFormatter).uppercase()
+                }
+                
+                Card(
+                    onClick = { onDateSelected(summary.date) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
                 ) {
-                    item {
-                        ListHeader {
-                            Text(
-                                "HISTORIQUE", 
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(bottom = 8.dp)
-                            )
-                        }
-                    }
-
-                    if (history.isEmpty()) {
-                        item {
-                            Text(
-                                "Aucune donnée", 
-                                style = MaterialTheme.typography.bodyMedium,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().padding(top = 20.dp)
-                            )
-                        }
-                    }
-
-                    items(history, key = { it.date }) { summary ->
-                        val hours = summary.totalMillis / (1000 * 60 * 60)
-                        val minutes = (summary.totalMillis / (1000 * 60)) % 60
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = dateText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = String.format(Locale.getDefault(), "%02dh%02d", hours, minutes),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = if (summary.isGoalReached) AppColors.Success else MaterialTheme.colorScheme.primary
+                        )
                         
-                        val dateText = when (summary.date) {
-                            today -> "AUJOURD'HUI"
-                            yesterday -> "HIER"
-                            else -> summary.date.format(dateFormatter).uppercase()
-                        }
-                        
-                        Card(
-                            onClick = { selectedDate = summary.date },
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer
-                            )
+                        Box(
+                            modifier = Modifier.size(24.dp).padding(top = 4.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = dateText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                            CircularProgressIndicator(
+                                progress = { summary.progress },
+                                modifier = Modifier.fillMaxSize(),
+                                strokeWidth = 3.dp,
+                                colors = ProgressIndicatorDefaults.colors(
+                                    indicatorColor = if (summary.isGoalReached) AppColors.Success else MaterialTheme.colorScheme.primary,
+                                    trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
                                 )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = String.format(Locale.getDefault(), "%02dh%02d", hours, minutes),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = if (summary.isGoalReached) AppColors.Success else MaterialTheme.colorScheme.primary
-                                )
-                                
-                                Box(
-                                    modifier = Modifier.size(24.dp).padding(top = 4.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(
-                                        progress = { summary.progress },
-                                        modifier = Modifier.fillMaxSize(),
-                                        strokeWidth = 3.dp,
-                                        colors = ProgressIndicatorDefaults.colors(
-                                            indicatorColor = if (summary.isGoalReached) AppColors.Success else MaterialTheme.colorScheme.primary,
-                                            trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
-                                        )
-                                    )
-                                }
-                            }
+                            )
                         }
-                    }
-
-                    item {
-                        Spacer(modifier = Modifier.height(24.dp))
                     }
                 }
             }
-        } else {
-            // VUE DÉTAIL
-            val dailySummary = history.find { it.date == screenDate }
-            val scrollState = rememberScalingLazyListState()
-            val focusRequester = remember { FocusRequester() }
 
-            LaunchedEffect(Unit) {
-                focusRequester.requestFocus()
+            item {
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryDetailContent(
+    dateText: String,
+    summary: com.example.trackerano.domain.DailyTrackingSummary?,
+    timeFormatter: DateTimeFormatter,
+    onDeleteSession: (Long) -> Unit
+) {
+    val scrollState = rememberScalingLazyListState()
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        ScalingLazyColumn(
+            state = scrollState,
+            modifier = Modifier
+                .fillMaxSize()
+                .focusRequester(focusRequester),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            item {
+                ListHeader {
+                    Text(
+                        dateText, 
+                        color = MaterialTheme.colorScheme.secondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-            ) {
-                ScalingLazyColumn(
-                    state = scrollState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .focusRequester(focusRequester),
-                    horizontalAlignment = Alignment.CenterHorizontally
+            val sessions = summary?.sessions ?: emptyList()
+
+            items(sessions, key = { it.sessionId }) { sessionSummary ->
+                val totalSessionMillis = sessionSummary.totalMillis
+                val sHours = totalSessionMillis / (1000 * 60 * 60)
+                val sMinutes = (totalSessionMillis / (1000 * 60)) % 60
+                
+                var showConfirmDelete by remember { mutableStateOf(false) }
+
+                Card(
+                    onClick = { },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
                 ) {
-                    item {
-                        ListHeader {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "Session de ${sHours}h ${sMinutes}m",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.Center
+                        )
+                        
+                        sessionSummary.segments.forEach { segment ->
+                            val start = timeFormatter.format(segment.startedAt.atZone(java.time.ZoneId.systemDefault()))
+                            val end = timeFormatter.format(segment.endedAt.atZone(java.time.ZoneId.systemDefault()))
                             Text(
-                                screenDate.format(dateFormatter), 
-                                color = MaterialTheme.colorScheme.secondary,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
+                                text = "• $start - $end",
+                                style = MaterialTheme.typography.labelSmall,
+                                textAlign = TextAlign.Center
                             )
                         }
-                    }
 
-                    val sessions = dailySummary?.sessions ?: emptyList()
-
-                    items(sessions, key = { it.sessionId }) { sessionSummary ->
-                        val totalSessionMillis = sessionSummary.totalMillis
-                        val sHours = totalSessionMillis / (1000 * 60 * 60)
-                        val sMinutes = (totalSessionMillis / (1000 * 60)) % 60
-                        
-                        var showConfirmDelete by remember { mutableStateOf(false) }
-
-                        Card(
-                            onClick = { },
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(2.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                        if (!showConfirmDelete) {
+                            Button(
+                                onClick = { showConfirmDelete = true },
+                                modifier = Modifier.padding(top = 4.dp).height(32.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer)
                             ) {
-                                Text(
-                                    text = "Session de ${sHours}h ${sMinutes}m",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    textAlign = TextAlign.Center
-                                )
-                                
-                                sessionSummary.segments.forEach { segment ->
-                                    val start = timeFormatter.format(segment.startedAt.atZone(java.time.ZoneId.systemDefault()))
-                                    val end = timeFormatter.format(segment.endedAt.atZone(java.time.ZoneId.systemDefault()))
-                                    Text(
-                                        text = "• $start - $end",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-
-                                if (!showConfirmDelete) {
-                                    Button(
-                                        onClick = { showConfirmDelete = true },
-                                        modifier = Modifier.padding(top = 4.dp).height(32.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-                                    ) {
-                                        Text("Supprimer", style = MaterialTheme.typography.labelSmall)
-                                    }
-                                } else {
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        modifier = Modifier.padding(top = 2.dp)
-                                    ) {
-                                        Button(
-                                            onClick = { viewModel.deleteSession(sessionSummary.sessionId); showConfirmDelete = false },
-                                            modifier = Modifier.size(32.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                                        ) { Text("OUI") }
-                                        Button(
-                                            onClick = { showConfirmDelete = false },
-                                            modifier = Modifier.size(32.dp)
-                                        ) { Text("NON") }
-                                    }
-                                }
+                                Text("Supprimer", style = MaterialTheme.typography.labelSmall)
+                            }
+                        } else {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(top = 2.dp)
+                            ) {
+                                Button(
+                                    onClick = { onDeleteSession(sessionSummary.sessionId); showConfirmDelete = false },
+                                    modifier = Modifier.size(32.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                                ) { Text("OUI") }
+                                Button(
+                                    onClick = { showConfirmDelete = false },
+                                    modifier = Modifier.size(32.dp)
+                                ) { Text("NON") }
                             }
                         }
                     }
-
-                    item {
-                        Spacer(modifier = Modifier.height(24.dp))
-                    }
                 }
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(24.dp))
             }
         }
     }
