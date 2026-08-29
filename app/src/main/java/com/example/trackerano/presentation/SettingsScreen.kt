@@ -29,6 +29,8 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var isExporting by remember { mutableStateOf(false) }
+    
+    val settings by viewModel.settingsState.collectAsState()
 
     ScreenScaffold(scrollState = scrollState) { padding ->
         ScalingLazyColumn(
@@ -37,14 +39,14 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            item {
+            item(key = "header") {
                 ListHeader {
                     Text("RÉGLAGES", color = MaterialTheme.colorScheme.primary)
                 }
             }
 
             // --- SECTION OBJECTIF ---
-            item {
+            item(key = "goal_label") {
                 Text(
                     "OBJECTIF", 
                     style = MaterialTheme.typography.labelSmall,
@@ -52,8 +54,7 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
                     modifier = Modifier.padding(top = 8.dp)
                 )
             }
-            item {
-                var goalHours by remember { mutableStateOf(viewModel.getGoalHours()) }
+            item(key = "goal_picker") {
                 Row(
                     modifier = Modifier.fillMaxWidth(0.9f),
                     horizontalArrangement = Arrangement.Center,
@@ -61,9 +62,8 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
                 ) {
                     Button(
                         onClick = {
-                            if (goalHours > 1) {
-                                goalHours--
-                                viewModel.setGoalHours(goalHours)
+                            if (settings.goalHours > 1) {
+                                viewModel.setGoalHours(settings.goalHours - 1)
                             }
                         },
                         enabled = !isExporting,
@@ -72,16 +72,15 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
                     ) { Text("−", style = MaterialTheme.typography.titleMedium) }
 
                     Text(
-                        text = "${goalHours}h",
+                        text = "${settings.goalHours}h",
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.padding(horizontal = 12.dp)
                     )
 
                     Button(
                         onClick = {
-                            if (goalHours < 24) {
-                                goalHours++
-                                viewModel.setGoalHours(goalHours)
+                            if (settings.goalHours < 24) {
+                                viewModel.setGoalHours(settings.goalHours + 1)
                             }
                         },
                         enabled = !isExporting,
@@ -92,7 +91,7 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
             }
 
             // --- SECTION NOTIFICATIONS ---
-            item {
+            item(key = "notif_label") {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     "NOTIFICATIONS", 
@@ -100,12 +99,10 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
                     color = MaterialTheme.colorScheme.secondary
                 )
             }
-            item {
-                var goalNotif by remember { mutableStateOf(viewModel.isGoalNotifEnabled()) }
+            item(key = "notif_goal") {
                 CheckboxButton(
-                    checked = goalNotif,
+                    checked = settings.isGoalNotifEnabled,
                     onCheckedChange = { checked ->
-                        goalNotif = checked
                         viewModel.setGoalNotifEnabled(checked)
                     },
                     enabled = !isExporting,
@@ -113,12 +110,10 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            item {
-                var reminderNotif by remember { mutableStateOf(viewModel.isReminderNotifEnabled()) }
+            item(key = "notif_reminder") {
                 CheckboxButton(
-                    checked = reminderNotif,
+                    checked = settings.isReminderNotifEnabled,
                     onCheckedChange = { checked ->
-                        reminderNotif = checked
                         viewModel.setReminderNotifEnabled(checked)
                     },
                     enabled = !isExporting,
@@ -128,7 +123,7 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
             }
 
             // --- SECTION THÈME ---
-            item {
+            item(key = "theme_label") {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     "APPARENCE", 
@@ -136,7 +131,7 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
                     color = MaterialTheme.colorScheme.secondary
                 )
             }
-            item {
+            item(key = "theme_switch") {
                 val themeMode by viewModel.themeState.collectAsState()
                 val isDark = themeMode == com.example.trackerano.data.GoalPreferences.THEME_DARK
                 
@@ -149,7 +144,7 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
             }
 
             // --- SECTION DONNÉES ---
-            item {
+            item(key = "data_label") {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     "DONNÉES", 
@@ -157,7 +152,7 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
                     color = MaterialTheme.colorScheme.secondary
                 )
             }
-            item {
+            item(key = "export_csv") {
                 Button(
                     onClick = {
                         scope.launch {
@@ -191,7 +186,7 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
                 }
             }
 
-            item {
+            item(key = "delete_all") {
                 var showConfirm by remember { mutableStateOf(false) }
                 if (!showConfirm) {
                     Button(
@@ -222,7 +217,7 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
                 }
             }
 
-            item {
+            item(key = "spacer_bottom") {
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }

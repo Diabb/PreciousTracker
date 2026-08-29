@@ -61,7 +61,7 @@ class TrackingViewModel @Inject constructor(
     val themeState: StateFlow<Int> = _themeState.asStateFlow()
 
     val uiState: StateFlow<TrackingUiState> = getTodayProgressUseCase.observe(tick)
-        .map { progress ->
+        .combine(_themeState) { progress, theme ->
             val isSessionTooLong = progress.activeSession?.let {
                 (progress.activeSessionDurationMillis >= 24 * 60 * 60 * 1000L)
             } ?: false
@@ -74,12 +74,12 @@ class TrackingViewModel @Inject constructor(
                 progress = progress.progress,
                 isSessionTooLong = isSessionTooLong,
                 isGoalReached = progress.isGoalReached,
-                theme = _themeState.value
+                theme = theme
             )
         }
         .catch { e -> 
             android.util.Log.e("TrackingViewModel", "Error in uiState flow", e)
-            emit(TrackingUiState()) // État de repli en cas d'erreur
+            emit(TrackingUiState())
         }
         .stateIn(
             viewModelScope,
@@ -87,9 +87,35 @@ class TrackingViewModel @Inject constructor(
             TrackingUiState()
         )
 
+    /**
+     * État de l'historique pré-calculé pour éviter les lags lors de la navigation.
+     */
+    val historyState: StateFlow<List<DailyTrackingSummary>> = repository.getAllSessionsWithSegments()
+        .map { sessions ->
+            val gc = GoalCalculator(goalPreferences.getGoalHours())
+            calculator.calculateDailySummaries(sessions, gc)
+        }
+        .flowOn(kotlinx.coroutines.Dispatchers.Default) // Calcul lourd en arrière-plan
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            emptyList()
+        )
+
+    /**
+     * État des réglages pour un accès instantané sans lecture SharedPreferences bloquante.
+     */
+    private val _settingsState = MutableStateFlow(
+        SettingsUiState(
+            goalHours = goalPreferences.getGoalHours(),
+            isGoalNotifEnabled = goalPreferences.isGoalNotificationEnabled(),
+            isReminderNotifEnabled = goalPreferences.isReminderNotificationEnabled()
+        )
+    )
+    val settingsState: StateFlow<SettingsUiState> = _settingsState.asStateFlow()
+
     init {
-        // La planification des notifications est gérée par le TrackingEngine
-        // lors des changements d'état (Start/Pause/Resume/Stop).
+        // ...
     }
 
     /**
@@ -173,13 +199,18 @@ class TrackingViewModel @Inject constructor(
     
     fun setGoalHours(hours: Int) {
         goalPreferences.setGoalHours(hours)
+        _settingsState.update { it.copy(goalHours = hours) }
     }
 
-    fun isGoalNotifEnabled() = goalPreferences.isGoalNotificationEnabled()
-    fun setGoalNotifEnabled(enabled: Boolean) = goalPreferences.setGoalNotificationEnabled(enabled)
+    fun setGoalNotifEnabled(enabled: Boolean) {
+        goalPreferences.setGoalNotificationEnabled(enabled)
+        _settingsState.update { it.copy(isGoalNotifEnabled = enabled) }
+    }
     
-    fun isReminderNotifEnabled() = goalPreferences.isReminderNotificationEnabled()
-    fun setReminderNotifEnabled(enabled: Boolean) = goalPreferences.setReminderNotificationEnabled(enabled)
+    fun setReminderNotifEnabled(enabled: Boolean) {
+        goalPreferences.setReminderNotificationEnabled(enabled)
+        _settingsState.update { it.copy(isReminderNotifEnabled = enabled) }
+    }
 
     fun toggleTheme() {
         val nextTheme = if (goalPreferences.getTheme() == GoalPreferences.THEME_DARK) {
@@ -205,4 +236,11 @@ data class TrackingUiState(
     val isSessionTooLong: Boolean = false,
     val isGoalReached: Boolean = false,
     val theme: Int = GoalPreferences.THEME_DARK
+)
+
+@Immutable
+data class SettingsUiState(
+    val goalHours: Int = 15,
+    val isGoalNotifEnabled: Boolean = true,
+    val isReminderNotifEnabled: Boolean = true
 )
