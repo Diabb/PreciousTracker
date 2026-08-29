@@ -55,6 +55,7 @@ dependencies {
     implementation(libs.tiles.tooling.preview)
     implementation(libs.watchface.complications.data.source.ktx)
     implementation(libs.wear.tooling.preview)
+    implementation("androidx.wear.compose:compose-navigation:1.4.2")
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.ui.test.junit4)
     debugImplementation(libs.tiles.renderer)
