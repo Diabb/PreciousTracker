@@ -22,12 +22,14 @@ import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
 import com.example.trackerano.R
+import com.example.trackerano.data.GoalPreferences
 import com.example.trackerano.data.SessionStatus
-import com.example.trackerano.data.trackingRepository
 import com.example.trackerano.domain.GetTodayProgressUseCase
 import com.example.trackerano.domain.TrackingEngine
+import com.example.trackerano.domain.UpdateManager
 import com.example.trackerano.notifications.GoalScheduler
 import com.example.trackerano.presentation.theme.AppColors
+import dagger.hilt.android.AndroidEntryPoint
 import androidx.compose.ui.graphics.toArgb
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
@@ -36,22 +38,33 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.util.Locale
+import javax.inject.Inject
 
+/**
+ * Service gérant la Tuile (Tile) interactive de Wear OS.
+ * Affiche la progression actuelle et permet de lancer/mettre en pause le suivi
+ * directement depuis le carrousel de tuiles de la montre.
+ */
+@AndroidEntryPoint
 class TrackingTileService : TileService() {
     private val serviceJob = Job()
     private val serviceScope = CoroutineScope(Dispatchers.IO + serviceJob)
+
+    @Inject
+    lateinit var engine: TrackingEngine
+    @Inject
+    lateinit var getTodayProgressUseCase: GetTodayProgressUseCase
+    @Inject
+    lateinit var goalPreferences: GoalPreferences
+    @Inject
+    lateinit var scheduler: GoalScheduler
+    @Inject
+    lateinit var updateManager: UpdateManager
 
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
         return CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
                 try {
-                    val repository = trackingRepository()
-                    val scheduler = GoalScheduler(this@TrackingTileService)
-                    val updateManager = com.example.trackerano.domain.UpdateManager(this@TrackingTileService)
-                    val engine = TrackingEngine(repository, scheduler, updateManager)
-                    val goalPreferences = com.example.trackerano.data.GoalPreferences(this@TrackingTileService)
-                    val getTodayProgressUseCase = GetTodayProgressUseCase(repository, goalPreferences)
-                    
                     val now = Instant.now()
                     val todayProgress = getTodayProgressUseCase.invokeOnce(now)
                     val activeSession = todayProgress.activeSession

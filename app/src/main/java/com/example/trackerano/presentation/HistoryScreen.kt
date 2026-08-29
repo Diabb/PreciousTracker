@@ -22,6 +22,14 @@ import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/**
+ * Écran d'historique affichant les résumés quotidiens du suivi.
+ * Propose deux vues :
+ * 1. Une liste chronologique des jours (ScalingLazyColumn).
+ * 2. Un détail par jour affichant chaque session et permettant leur suppression.
+ * 
+ * Supporte le défilement rotatif (couronne de la montre).
+ */
 @Composable
 fun HistoryScreen(viewModel: TrackingViewModel) {
     val history by viewModel.getDailyHistory().collectAsState(initial = emptyList())
@@ -90,7 +98,7 @@ fun HistoryScreen(viewModel: TrackingViewModel) {
                         }
                     }
 
-                    items(history) { summary ->
+                    items(history, key = { it.date }) { summary ->
                         val hours = summary.totalMillis / (1000 * 60 * 60)
                         val minutes = (summary.totalMillis / (1000 * 60)) % 60
                         val dateText = when (summary.date) {
@@ -200,7 +208,7 @@ fun HistoryScreen(viewModel: TrackingViewModel) {
 
                     val sessions = dailySummary?.sessions ?: emptyList()
 
-                    items(sessions) { sessionSummary ->
+                    items(sessions, key = { it.sessionId }) { sessionSummary ->
                         val totalSessionMillis = sessionSummary.totalMillis
                         val sHours = totalSessionMillis / (1000 * 60 * 60)
                         val sMinutes = (totalSessionMillis / (1000 * 60)) % 60

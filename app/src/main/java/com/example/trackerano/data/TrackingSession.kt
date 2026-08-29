@@ -6,13 +6,21 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.time.Instant
 
+/**
+ * États possibles d'une session de suivi.
+ */
 enum class SessionStatus {
-    IDLE,
-    TRACKING,
-    PAUSED,
-    COMPLETED
+    IDLE,      // Inactif
+    TRACKING,  // En cours de port (suivi actif)
+    PAUSED,    // Dispositif retiré (en pause)
+    COMPLETED  // Session terminée
 }
 
+/**
+ * Entité représentant une session globale de suivi.
+ * Une session commence quand l'utilisateur met son dispositif pour la première fois de la journée
+ * et peut être mise en pause/reprise plusieurs fois.
+ */
 @Entity(
     tableName = "tracking_sessions",
     indices = [
@@ -29,6 +37,10 @@ data class TrackingSession(
     val updatedAt: Instant = Instant.now()
 )
 
+/**
+ * Entité représentant un segment de temps de port effectif.
+ * Chaque période entre un "Start/Resume" et un "Pause/Stop" crée un segment.
+ */
 @Entity(
     tableName = "tracking_segments",
     foreignKeys = [
