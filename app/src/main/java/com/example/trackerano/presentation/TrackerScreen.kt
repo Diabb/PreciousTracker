@@ -42,10 +42,17 @@ fun TrackerScreen(viewModel: TrackingViewModel) {
     val uiState by viewModel.uiState.collectAsState()
     val haptic = LocalHapticFeedback.current
     
-    val hours = uiState.totalDurationMillis / (1000 * 60 * 60)
-    val minutes = (uiState.totalDurationMillis / (1000 * 60)) % 60
-    val durationText = String.format(Locale.getDefault(), "%02d:%02d", hours, minutes)
-    val percentage = (uiState.progress * 100).toInt()
+    val durationText by remember {
+        derivedStateOf {
+            val hours = uiState.totalDurationMillis / (1000 * 60 * 60)
+            val minutes = (uiState.totalDurationMillis / (1000 * 60)) % 60
+            String.format(Locale.getDefault(), "%02d:%02d", hours, minutes)
+        }
+    }
+    
+    val percentage by remember {
+        derivedStateOf { (uiState.progress * 100).toInt() }
+    }
     
     val isGoalReached = uiState.isGoalReached
     val isTracking = uiState.isTracking
