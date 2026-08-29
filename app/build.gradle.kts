@@ -7,14 +7,17 @@ plugins {
 
 android {
     namespace = "com.example.trackerano"
-    compileSdk = 37
+    // Compile SDK 36 (Android 16 / Wear OS 7 Ready)
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.trackerano"
-        minSdk = 36
-        targetSdk = 37
-        versionCode = 2
-        versionName = "0.2.0"
+        // Min SDK 34 (Wear OS 5) pour supporter les montres actuelles
+        minSdk = 34
+        // Target SDK 35 (Android 15 / Wear OS 6)
+        targetSdk = 35
+        versionCode = 3
+        versionName = "0.3.0"
 
     }
 
