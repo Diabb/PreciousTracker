@@ -25,7 +25,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.VerticalPageIndicator
 import com.example.trackerano.notifications.GoalHelper
-import com.example.trackerano.presentation.theme.TrackerANOTheme
+import com.example.trackerano.presentation.theme.PreciousTrackerTheme
 import dagger.hilt.android.AndroidEntryPoint
 import androidx.hilt.navigation.compose.hiltViewModel
 
@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
         }
         
         setContent {
-            TrackerANOTheme {
+            PreciousTrackerTheme {
                 MainContent()
             }
         }
@@ -88,7 +88,7 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun InitializationErrorScreen(error: Throwable) {
-        Log.e("TrackerANO", "Critical error during initialization", error)
+        Log.e("PreciousTracker", "Critical error during initialization", error)
         Box(
             modifier = Modifier
                 .fillMaxSize()

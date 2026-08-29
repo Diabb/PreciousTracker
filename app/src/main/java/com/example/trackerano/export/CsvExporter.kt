@@ -32,7 +32,7 @@ class CsvExporter @Inject constructor() {
         val timestamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
             .withZone(ZoneId.systemDefault())
             .format(Instant.now())
-        val file = File(exportsDir, "trackerano_export_$timestamp.csv")
+        val file = File(exportsDir, "precious_export_$timestamp.csv")
         file.writeText(csv)
         return file
     }

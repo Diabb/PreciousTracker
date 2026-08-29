@@ -47,7 +47,7 @@ class GoalHelper(private val context: Context) {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_ano_rose)
             .setContentTitle("Objectif atteint ! ✓")
-            .setContentText("Félicitations, vous avez porté votre Ano pendant $goalHours heures aujourd'hui.")
+            .setContentText("Félicitations, vous avez porté votre Précieux pendant $goalHours heures aujourd'hui.")
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
 
@@ -65,7 +65,7 @@ class GoalHelper(private val context: Context) {
         val builder = NotificationCompat.Builder(context, REMINDER_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_ano_rose)
             .setContentTitle("Rappel de port")
-            .setContentText("Votre Ano est en pause depuis plus de 2 heures. Pensez à le remettre !")
+            .setContentText("Votre Précieux est en pause depuis plus de 2 heures. Pensez à le remettre !")
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setAutoCancel(true)
 
