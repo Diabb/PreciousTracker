@@ -57,8 +57,10 @@ class TrackingViewModel @Inject constructor(
      * État unique et complet de l'interface, exposé sous forme de StateFlow.
      * Les composants Compose observent ce flux pour se mettre à jour.
      */
+    private val _themeState = MutableStateFlow(goalPreferences.getTheme())
+
     val uiState: StateFlow<TrackingUiState> = getTodayProgressUseCase.observe(tick)
-        .map { progress ->
+        .combine(_themeState) { progress, theme ->
             val isSessionTooLong = progress.activeSession?.let {
                 (progress.activeSessionDurationMillis >= 24 * 60 * 60 * 1000L)
             } ?: false
@@ -70,7 +72,8 @@ class TrackingViewModel @Inject constructor(
                 isPaused = progress.activeSession?.status == SessionStatus.PAUSED,
                 progress = progress.progress,
                 isSessionTooLong = isSessionTooLong,
-                isGoalReached = progress.isGoalReached
+                isGoalReached = progress.isGoalReached,
+                theme = theme
             )
         }
         .catch { e -> 
@@ -176,6 +179,16 @@ class TrackingViewModel @Inject constructor(
     
     fun isReminderNotifEnabled() = goalPreferences.isReminderNotificationEnabled()
     fun setReminderNotifEnabled(enabled: Boolean) = goalPreferences.setReminderNotificationEnabled(enabled)
+
+    fun toggleTheme() {
+        val nextTheme = if (goalPreferences.getTheme() == GoalPreferences.THEME_DARK) {
+            GoalPreferences.THEME_LIGHT
+        } else {
+            GoalPreferences.THEME_DARK
+        }
+        goalPreferences.setTheme(nextTheme)
+        _themeState.value = nextTheme
+    }
 }
 
 /**
@@ -189,5 +202,6 @@ data class TrackingUiState(
     val isPaused: Boolean = false,
     val progress: Float = 0f,
     val isSessionTooLong: Boolean = false,
-    val isGoalReached: Boolean = false
+    val isGoalReached: Boolean = false,
+    val theme: Int = GoalPreferences.THEME_DARK
 )

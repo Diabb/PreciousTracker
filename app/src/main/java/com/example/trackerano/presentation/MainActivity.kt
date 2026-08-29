@@ -42,45 +42,46 @@ class MainActivity : ComponentActivity() {
         }
         
         setContent {
-            PreciousTrackerTheme {
-                MainContent()
-            }
+            MainContent()
         }
     }
 
     @Composable
     private fun MainContent() {
         val viewModel: TrackingViewModel = hiltViewModel()
+        val uiState by viewModel.uiState.collectAsState()
         
         val pagerState = rememberPagerState(pageCount = { 3 }) // 0: Tracker, 1: History, 2: Settings
         val swipeState = rememberSwipeToDismissBoxState()
 
-        AppScaffold(containerColor = MaterialTheme.colorScheme.background) {
-            SwipeToDismissBox(
-                state = swipeState,
-                onDismissed = {
-                    finish()
-                }
-            ) { isBackground ->
-                if (!isBackground) {
-                    VerticalPager(
-                        state = pagerState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background),
-                        userScrollEnabled = true
-                    ) { page ->
-                        when (page) {
-                            0 -> TrackerScreen(viewModel = viewModel)
-                            1 -> HistoryScreen(viewModel = viewModel)
-                            2 -> SettingsScreen(viewModel = viewModel)
-                        }
+        PreciousTrackerTheme(theme = uiState.theme) {
+            AppScaffold(containerColor = MaterialTheme.colorScheme.background) {
+                SwipeToDismissBox(
+                    state = swipeState,
+                    onDismissed = {
+                        finish()
                     }
+                ) { isBackground ->
+                    if (!isBackground) {
+                        VerticalPager(
+                            state = pagerState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.background),
+                            userScrollEnabled = true
+                        ) { page ->
+                            when (page) {
+                                0 -> TrackerScreen(viewModel = viewModel)
+                                1 -> HistoryScreen(viewModel = viewModel)
+                                2 -> SettingsScreen(viewModel = viewModel)
+                            }
+                        }
 
-                    VerticalPageIndicator(
-                        pagerState = pagerState,
-                        modifier = Modifier
-                    )
+                        VerticalPageIndicator(
+                            pagerState = pagerState,
+                            modifier = Modifier
+                        )
+                    }
                 }
             }
         }
