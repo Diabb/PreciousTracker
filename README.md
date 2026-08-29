@@ -1,9 +1,11 @@
 # PreciousTracker 💍
 
-**PreciousTracker** est une application Wear OS de haute précision conçue pour le suivi quotidien du port de dispositifs de santé ou de bien-être (votre "Précieux"). Optimisée pour **Wear OS 6 (Android 15)** et prête pour **Wear OS 7**, elle allie une interface "OLED Black" élégante à une architecture robuste et économe en énergie.
+**PreciousTracker** est une application Wear OS de haute précision conçue pour le suivi quotidien du port de dispositifs de santé ou de bien-être (votre "Précieux"). Optimisée pour **Wear OS 6 (Android 15)** et prête pour **Wear OS 7**, elle adopte les standards **Material You** et **Material 3 Expressive** pour une expérience utilisateur unique et personnalisée.
 
 ## ✨ Fonctionnalités Premium
 
+- **Style Material You** : Les couleurs de l'application s'adaptent automatiquement à celles de votre cadran (Wear OS 4+).
+- **Design Expressif** : Typographies audacieuses et contrastes optimisés pour une lecture instantanée.
 - **Dashboard "Hero Time"** : Une interface centrale avec animations fluides pour visualiser votre progression en un coup d'œil.
 - **Historique Détaillé** : Consultez vos sessions passées jour par jour avec un défilement optimisé pour la couronne rotative.
 - **Système de Buts** : Définissez votre objectif quotidien en heures et recevez des notifications dès qu'il est atteint.

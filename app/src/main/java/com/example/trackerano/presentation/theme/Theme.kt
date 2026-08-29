@@ -1,8 +1,10 @@
 package com.example.trackerano.presentation.theme
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.dynamicColorScheme
 import com.example.trackerano.data.GoalPreferences
 
 private val DarkColorScheme = ColorScheme(
@@ -39,7 +41,7 @@ private val LightColorScheme = ColorScheme(
     tertiary = AppColors.LightTertiary,
     onTertiary = AppColors.LightOnTertiary,
     tertiaryContainer = AppColors.LightTertiaryContainer,
-    onTertiaryContainer = AppColors.LightOnTertiaryContainer,
+    onTertiaryContainer = AppColors.OnTertiaryContainer,
     background = AppColors.LightBackground,
     onBackground = AppColors.LightOnBackground,
     surfaceContainer = AppColors.LightSurfaceContainer,
@@ -54,7 +56,20 @@ fun PreciousTrackerTheme(
     theme: Int = GoalPreferences.THEME_DARK,
     content: @Composable () -> Unit
 ) {
-    val colors = if (theme == GoalPreferences.THEME_DARK) DarkColorScheme else LightColorScheme
+    val context = LocalContext.current
+    
+    val colors = when (theme) {
+        GoalPreferences.THEME_DARK -> {
+            // dynamicColorScheme renvoie null si non supporté ou non disponible
+            val dynamic = dynamicColorScheme(context)
+            if (dynamic != null) {
+                dynamic.copy(background = AppColors.Background)
+            } else {
+                DarkColorScheme
+            }
+        }
+        else -> LightColorScheme
+    }
     
     MaterialTheme(
         colorScheme = colors,
