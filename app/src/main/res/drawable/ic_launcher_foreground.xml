@@ -1,0 +1,27 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Anneau (dans la zone de sécurité adaptive icon) -->
+    <path
+        android:fillColor="#F0997B"
+        android:fillType="evenOdd"
+        android:pathData="M54,54m-32,0a32,32 0,1 1,64 0a32,32 0,1 1,-64 0M54,54m-24,0a24,24 0,1 0 48,0a24,24 0,1 0 -48,0" />
+
+    <!-- Aiguille des heures -->
+    <path
+        android:strokeColor="#F0997B"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M54,54L54,38" />
+
+    <!-- Aiguille des minutes -->
+    <path
+        android:strokeColor="#F0997B"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M54,54L66,46" />
+
+</vector>
