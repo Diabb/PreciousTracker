@@ -137,8 +137,8 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
                 )
             }
             item {
-                val uiState by viewModel.uiState.collectAsState()
-                val isDark = uiState.theme == com.example.trackerano.data.GoalPreferences.THEME_DARK
+                val themeMode by viewModel.themeState.collectAsState()
+                val isDark = themeMode == com.example.trackerano.data.GoalPreferences.THEME_DARK
                 
                 SwitchButton(
                     checked = isDark,

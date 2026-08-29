@@ -102,10 +102,10 @@ fun TrackerScreen(viewModel: TrackingViewModel) {
                 Text(
                     text = "$percentage %",
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 28.sp
+                        fontWeight = FontWeight.ExtraBold, // Plus affirmé (Expressive)
+                        fontSize = 30.sp
                     ),
-                    color = if (isGoalReached) AppColors.Success else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (isGoalReached) AppColors.Success else MaterialTheme.colorScheme.primary // Plus de couleur
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -120,10 +120,10 @@ fun TrackerScreen(viewModel: TrackingViewModel) {
                 ) { targetTime ->
                     Text(
                         text = targetTime,
-                        style = MaterialTheme.typography.displayMedium.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 54.sp,
-                            letterSpacing = 1.sp
+                        style = MaterialTheme.typography.displayLarge.copy( // Utilisation de displayLarge (Expressive)
+                            fontWeight = FontWeight.Black,
+                            fontSize = 58.sp,
+                            letterSpacing = (-1).sp // Plus serré pour le look moderne
                         ),
                         color = if (isGoalReached) AppColors.Success else MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center
@@ -132,9 +132,9 @@ fun TrackerScreen(viewModel: TrackingViewModel) {
 
                 // 3. STATUT
                 val statusText = when {
-                    isGoalReached -> "OBJECTIF ATTEINT"
+                    isGoalReached -> "MISSION ACCOMPLIE" // Texte plus épique
                     isPaused -> "EN PAUSE"
-                    isTracking -> "EN COURS"
+                    isTracking -> "SUIVI ACTIF"
                     else -> "PRÊT"
                 }
                 Text(
