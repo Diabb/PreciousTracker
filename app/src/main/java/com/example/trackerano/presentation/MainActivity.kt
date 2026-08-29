@@ -49,12 +49,12 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun MainContent() {
         val viewModel: TrackingViewModel = hiltViewModel()
-        val uiState by viewModel.uiState.collectAsState()
+        val themeMode by viewModel.themeState.collectAsState()
         
         val pagerState = rememberPagerState(pageCount = { 3 }) // 0: Tracker, 1: History, 2: Settings
         val swipeState = rememberSwipeToDismissBoxState()
 
-        PreciousTrackerTheme(theme = uiState.theme) {
+        PreciousTrackerTheme(theme = themeMode) {
             AppScaffold(containerColor = MaterialTheme.colorScheme.background) {
                 SwipeToDismissBox(
                     state = swipeState,

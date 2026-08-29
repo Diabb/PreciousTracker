@@ -58,9 +58,10 @@ class TrackingViewModel @Inject constructor(
      * Les composants Compose observent ce flux pour se mettre à jour.
      */
     private val _themeState = MutableStateFlow(goalPreferences.getTheme())
+    val themeState: StateFlow<Int> = _themeState.asStateFlow()
 
     val uiState: StateFlow<TrackingUiState> = getTodayProgressUseCase.observe(tick)
-        .combine(_themeState) { progress, theme ->
+        .map { progress ->
             val isSessionTooLong = progress.activeSession?.let {
                 (progress.activeSessionDurationMillis >= 24 * 60 * 60 * 1000L)
             } ?: false
@@ -73,7 +74,7 @@ class TrackingViewModel @Inject constructor(
                 progress = progress.progress,
                 isSessionTooLong = isSessionTooLong,
                 isGoalReached = progress.isGoalReached,
-                theme = theme
+                theme = _themeState.value
             )
         }
         .catch { e -> 
