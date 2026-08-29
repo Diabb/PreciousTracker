@@ -130,7 +130,7 @@ class TrackingTileService : TileService() {
                                             primaryLayout(
                                                 titleSlot = {
                                                     text(
-                                                        "ANO".layoutString,
+                                                        "RING".layoutString,
                                                         typography = Typography.LABEL_SMALL,
                                                         color = colorScheme.primary
                                                     )

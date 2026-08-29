@@ -13,6 +13,6 @@ object CsvShareIntentFactory {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        return Intent.createChooser(sendIntent, "Exporter TrackerANO")
+        return Intent.createChooser(sendIntent, "Exporter PreciousTracker")
     }
 }

@@ -1,6 +1,6 @@
-# TrackerANO ⌚
+# PreciousTracker 💍
 
-**TrackerANO** est une application Wear OS de haute précision conçue pour le suivi quotidien du port de dispositifs de santé ou de bien-être. Optimisée pour **Wear OS 5 (Android 15)**, elle allie une interface "OLED Black" élégante à une architecture robuste et économe en énergie.
+**PreciousTracker** est une application Wear OS de haute précision conçue pour le suivi quotidien du port de dispositifs de santé ou de bien-être (votre "Précieux"). Optimisée pour **Wear OS 5 (Android 15)**, elle allie une interface "OLED Black" élégante à une architecture robuste et économe en énergie.
 
 ## ✨ Fonctionnalités Premium
 
@@ -26,7 +26,7 @@ L'application est construite selon les standards les plus récents du développe
 
 ## 🔋 Optimisations Batterie & Performance
 
-TrackerANO a été conçu pour ne jamais drainer votre montre :
+PreciousTracker a été conçu pour ne jamais drainer votre montre :
 - **Background Maintenance** : Utilisation de `OneTimeWorkRequest` avec délais précis plutôt que du polling constant.
 - **OLED Black Optimization** : Utilisation du noir pur (`#000000`) pour réduire la consommation d'énergie des écrans AMOLED.
 - **Progress Cache** : Mise en cache mémoire de la progression pour supprimer les requêtes DB répétitives.
@@ -51,4 +51,4 @@ Développé avec ❤️ par **Diabb**.
 
 ---
 > [!TIP]
-> TrackerANO est la preuve qu'une application Wear OS peut être à la fois puissante, réactive et respectueuse de l'autonomie matérielle.
+> PreciousTracker est la preuve qu'une application Wear OS peut être à la fois puissante, réactive et respectueuse de l'autonomie matérielle.

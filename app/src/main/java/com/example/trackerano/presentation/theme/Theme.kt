@@ -27,7 +27,7 @@ private val DarkColorScheme = ColorScheme(
 )
 
 @Composable
-fun TrackerANOTheme(
+fun PreciousTrackerTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
