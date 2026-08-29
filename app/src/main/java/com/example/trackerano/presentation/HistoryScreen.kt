@@ -1,13 +1,12 @@
 package com.example.trackerano.presentation
 
-import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
@@ -18,17 +17,11 @@ import androidx.wear.compose.foundation.rememberSwipeToDismissBoxState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import com.example.trackerano.presentation.theme.AppColors
-import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Écran d'historique affichant les résumés quotidiens du suivi.
- * Propose deux vues :
- * 1. Une liste chronologique des jours (ScalingLazyColumn).
- * 2. Un détail par jour affichant chaque session et permettant leur suppression.
- * 
- * Supporte le défilement rotatif (couronne de la montre).
+ * Écran d'historique optimisé.
  */
 @Composable
 fun HistoryScreen(viewModel: TrackingViewModel) {
@@ -51,10 +44,8 @@ fun HistoryScreen(viewModel: TrackingViewModel) {
         val screenDate = if (isBackground) null else selectedDate
 
         if (screenDate == null) {
-            // VUE LISTE (Jours)
             val scrollState = rememberScalingLazyListState()
             val focusRequester = remember { FocusRequester() }
-            val coroutineScope = rememberCoroutineScope()
             
             val today = remember { java.time.LocalDate.now() }
             val yesterday = remember { today.minusDays(1) }
@@ -63,19 +54,16 @@ fun HistoryScreen(viewModel: TrackingViewModel) {
                 focusRequester.requestFocus()
             }
 
-            ScreenScaffold(scrollState = scrollState) { padding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+            ) {
                 ScalingLazyColumn(
                     state = scrollState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding)
-                        .focusRequester(focusRequester)
-                        .onRotaryScrollEvent {
-                            coroutineScope.launch {
-                                scrollState.scrollBy(it.verticalScrollPixels)
-                            }
-                            true
-                        },
+                        .focusRequester(focusRequester),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -133,37 +121,21 @@ fun HistoryScreen(viewModel: TrackingViewModel) {
                                     style = MaterialTheme.typography.titleLarge,
                                     color = if (summary.isGoalReached) AppColors.Success else MaterialTheme.colorScheme.primary
                                 )
-                                Spacer(modifier = Modifier.height(6.dp))
                                 
                                 Box(
-                                    modifier = Modifier.size(36.dp),
+                                    modifier = Modifier.size(24.dp).padding(top = 4.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     CircularProgressIndicator(
                                         progress = { summary.progress },
                                         modifier = Modifier.fillMaxSize(),
-                                        strokeWidth = 4.dp,
+                                        strokeWidth = 3.dp,
                                         colors = ProgressIndicatorDefaults.colors(
                                             indicatorColor = if (summary.isGoalReached) AppColors.Success else MaterialTheme.colorScheme.primary,
                                             trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
                                         )
                                     )
-                                    if (summary.isGoalReached) {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                            tint = AppColors.Success
-                                        )
-                                    }
                                 }
-                                
-                                Text(
-                                    text = "${(summary.progress * 100).toInt()}%",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 2.dp)
-                                )
                             }
                         }
                     }
@@ -178,28 +150,21 @@ fun HistoryScreen(viewModel: TrackingViewModel) {
             val dailySummary = history.find { it.date == screenDate }
             val scrollState = rememberScalingLazyListState()
             val focusRequester = remember { FocusRequester() }
-            val coroutineScope = rememberCoroutineScope()
-            
-            val today = remember { java.time.LocalDate.now() }
-            val yesterday = remember { today.minusDays(1) }
 
             LaunchedEffect(Unit) {
                 focusRequester.requestFocus()
             }
 
-            ScreenScaffold(scrollState = scrollState) { padding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+            ) {
                 ScalingLazyColumn(
                     state = scrollState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding)
-                        .focusRequester(focusRequester)
-                        .onRotaryScrollEvent {
-                            coroutineScope.launch {
-                                scrollState.scrollBy(it.verticalScrollPixels)
-                            }
-                            true
-                        },
+                        .focusRequester(focusRequester),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     item {
