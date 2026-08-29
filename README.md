@@ -44,7 +44,10 @@ TrackerANO a été conçu pour ne jamais drainer votre montre :
 4. Déployez sur un émulateur Wear OS ou une montre connectée.
 
 ## 📜 Licence
-Ce projet est développé par **Diabb**. 
+
+Ce projet est sous licence **MIT**. Voir le fichier [LICENSE](LICENSE) pour plus de détails.
+
+Développé avec ❤️ par **Diabb**. 
 
 ---
 > [!TIP]
