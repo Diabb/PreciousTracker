@@ -4,6 +4,10 @@ import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
+/**
+ * Interface d'accès aux données (DAO) pour la base de données Room.
+ * Gère les sessions de suivi et les segments temporels associés.
+ */
 @Dao
 abstract class TrackingDao {
     // Sessions
@@ -125,6 +129,10 @@ abstract class TrackingDao {
     }
 }
 
+/**
+ * Modèle relationnel immuable regroupant une session et tous ses segments.
+ * Utilisé pour calculer la durée totale de port effective sur une période donnée.
+ */
 data class SessionWithSegments(
     @Embedded val session: TrackingSession,
     @Relation(

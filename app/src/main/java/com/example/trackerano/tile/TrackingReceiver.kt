@@ -3,25 +3,25 @@ package com.example.trackerano.tile
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.example.trackerano.data.AppDatabase
 import com.example.trackerano.data.SessionStatus
 import com.example.trackerano.data.TrackingRepository
 import com.example.trackerano.domain.TrackingEngine
-import com.example.trackerano.notifications.GoalScheduler
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class TrackingReceiver : BroadcastReceiver() {
+    @Inject
+    lateinit var engine: TrackingEngine
+    @Inject
+    lateinit var repository: TrackingRepository
+
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
         val pendingResult = goAsync()
-        
-        val database = AppDatabase.getDatabase(context)
-        val repository = TrackingRepository(database.trackingDao())
-        val scheduler = GoalScheduler(context)
-        val updateManager = com.example.trackerano.domain.UpdateManager(context)
-        val engine = TrackingEngine(repository, scheduler, updateManager)
         
         CoroutineScope(Dispatchers.IO).launch {
             try {

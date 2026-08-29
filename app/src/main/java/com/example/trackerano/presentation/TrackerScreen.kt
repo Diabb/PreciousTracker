@@ -23,11 +23,20 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.lerp
 import androidx.wear.compose.material3.*
+import com.example.trackerano.R
 import com.example.trackerano.presentation.theme.AppColors
 import java.util.Locale
 
+/**
+ * Écran principal de l'application (Tableau de bord).
+ * Affiche la progression actuelle via une jauge circulaire "Hero" et permet de
+ * contrôler le suivi (Démarrer/Pause/Stop).
+ * 
+ * Optimisé pour Wear OS avec un support du retour haptique et des animations fluides.
+ */
 @Composable
 fun TrackerScreen(viewModel: TrackingViewModel) {
     val uiState by viewModel.uiState.collectAsState()
@@ -145,6 +154,7 @@ fun TrackerScreen(viewModel: TrackingViewModel) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
+                        .minimumInteractiveComponentSize() // Garantit la zone tactile de 48dp min
                         .size(72.dp)
                         .pointerInput(Unit) {
                             detectTapGestures(
@@ -169,16 +179,21 @@ fun TrackerScreen(viewModel: TrackingViewModel) {
                             shape = CircleShape
                         )
                 ) {
-                    Icon(
-                        imageVector = when {
-                            isGoalReached -> Icons.Default.Check
-                            isTracking -> Icons.Default.Pause
-                            else -> Icons.Default.PlayArrow
-                        },
-                        contentDescription = "Toggle/Stop",
-                        modifier = Modifier.size(36.dp),
-                        tint = if (isGoalReached) AppColors.Success else MaterialTheme.colorScheme.onSurface
-                    )
+                    if (isGoalReached) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Objectif atteint",
+                            modifier = Modifier.size(36.dp),
+                            tint = AppColors.Success
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(id = if (isTracking) R.drawable.ic_pause else R.drawable.ic_play),
+                            contentDescription = if (isTracking) "Pause" else "Démarrer",
+                            modifier = Modifier.size(32.dp),
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
                 
                 if (isTracking || isPaused) {
