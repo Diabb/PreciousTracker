@@ -9,8 +9,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,10 +22,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.lerp
 import androidx.wear.compose.material3.*
 import com.example.trackerano.R
 import com.example.trackerano.presentation.theme.AppColors
@@ -32,13 +31,13 @@ import java.util.Locale
 
 /**
  * Écran principal de l'application (Tableau de bord).
- * Affiche la progression actuelle via une jauge circulaire "Hero" et permet de
- * contrôler le suivi (Démarrer/Pause/Stop).
- * 
- * Optimisé pour Wear OS avec un support du retour haptique et des animations fluides.
  */
 @Composable
-fun TrackerScreen(viewModel: TrackingViewModel) {
+fun TrackerScreen(
+    viewModel: TrackingViewModel,
+    onNavigateToHistory: () -> Unit,
+    onNavigateToSettings: () -> Unit
+) {
     val uiState by viewModel.uiState.collectAsState()
     val haptic = LocalHapticFeedback.current
     
@@ -64,155 +63,161 @@ fun TrackerScreen(viewModel: TrackingViewModel) {
         label = "progress"
     )
 
-    // Animation de l'anneau quand on track (subtile)
     val infiniteTransition = rememberInfiniteTransition(label = "tracking_animation")
-    val ringAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.6f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "ring_alpha"
-    )
+    val ringAlpha by if (isTracking) {
+        infiniteTransition.animateFloat(
+            initialValue = 0.6f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1500, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "ring_alpha"
+        )
+    } else {
+        remember { mutableStateOf(1.0f) }
+    }
 
-    ScreenScaffold {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
-            contentAlignment = Alignment.Center
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator(
+            progress = { animatedProgress },
+            modifier = Modifier.fillMaxSize().padding(2.dp),
+            startAngle = 135f,
+            endAngle = 135f,
+            strokeWidth = 8.dp,
+            colors = ProgressIndicatorDefaults.colors(
+                indicatorColor = when {
+                    isGoalReached -> AppColors.Success
+                    isTracking -> MaterialTheme.colorScheme.primary.copy(alpha = ringAlpha)
+                    else -> MaterialTheme.colorScheme.primary
+                },
+                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
+            )
+        )
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxSize().padding(top = 8.dp)
         ) {
-            // L'anneau le long de la bordure
-            CircularProgressIndicator(
-                progress = { animatedProgress },
-                modifier = Modifier.fillMaxSize().padding(2.dp),
-                startAngle = 135f,
-                endAngle = 135f,
-                strokeWidth = 8.dp,
-                colors = ProgressIndicatorDefaults.colors(
-                    indicatorColor = when {
-                        isGoalReached -> AppColors.Success
-                        isTracking -> MaterialTheme.colorScheme.primary.copy(alpha = ringAlpha)
-                        else -> MaterialTheme.colorScheme.primary
-                    },
-                    trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
-                )
+            // Boutons de navigation discrets en haut
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                IconButton(onClick = onNavigateToHistory, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Default.History, contentDescription = "Historique", modifier = Modifier.size(18.dp))
+                }
+                IconButton(onClick = onNavigateToSettings, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Default.Settings, contentDescription = "Réglages", modifier = Modifier.size(18.dp))
+                }
+            }
+
+            Text(
+                text = "$percentage %",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 26.sp
+                ),
+                color = if (isGoalReached) AppColors.Success else MaterialTheme.colorScheme.primary
             )
 
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier.fillMaxSize().padding(top = 16.dp)
-            ) {
-                // 1. LE POURCENTAGE (Haut)
+            AnimatedContent(
+                targetState = durationText,
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(300)) togetherWith fadeOut(animationSpec = tween(300))
+                },
+                label = "duration_animation"
+            ) { targetTime ->
                 Text(
-                    text = "$percentage %",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.ExtraBold, // Plus affirmé (Expressive)
-                        fontSize = 30.sp
+                    text = targetTime,
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontWeight = FontWeight.Black,
+                        fontSize = 54.sp,
+                        letterSpacing = (-1).sp
                     ),
-                    color = if (isGoalReached) AppColors.Success else MaterialTheme.colorScheme.primary // Plus de couleur
+                    color = if (isGoalReached) AppColors.Success else MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
                 )
+            }
 
-                Spacer(modifier = Modifier.height(4.dp))
+            val statusText = when {
+                isGoalReached -> "MISSION ACCOMPLIE"
+                isPaused -> "EN PAUSE"
+                isTracking -> "SUIVI ACTIF"
+                else -> "PRÊT"
+            }
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 2.sp),
+                color = when {
+                    isGoalReached -> AppColors.Success
+                    isTracking -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                fontWeight = FontWeight.Bold
+            )
 
-                // 2. LE TEMPS (Héros au centre)
-                AnimatedContent(
-                    targetState = durationText,
-                    transitionSpec = {
-                        fadeIn(animationSpec = tween(300)) togetherWith fadeOut(animationSpec = tween(300))
-                    },
-                    label = "duration_animation"
-                ) { targetTime ->
-                    Text(
-                        text = targetTime,
-                        style = MaterialTheme.typography.displayLarge.copy( // Utilisation de displayLarge (Expressive)
-                            fontWeight = FontWeight.Black,
-                            fontSize = 58.sp,
-                            letterSpacing = (-1).sp // Plus serré pour le look moderne
-                        ),
-                        color = if (isGoalReached) AppColors.Success else MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center
-                    )
-                }
+            Spacer(modifier = Modifier.height(10.dp))
 
-                // 3. STATUT
-                val statusText = when {
-                    isGoalReached -> "MISSION ACCOMPLIE" // Texte plus épique
-                    isPaused -> "EN PAUSE"
-                    isTracking -> "SUIVI ACTIF"
-                    else -> "PRÊT"
-                }
-                Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 2.sp),
-                    color = when {
-                        isGoalReached -> AppColors.Success
-                        isTracking -> MaterialTheme.colorScheme.primary
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // 4. BOUTON UNIQUE AVEC LONG PRESS POUR STOP
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize() // Garantit la zone tactile de 48dp min
-                        .size(72.dp)
-                        .pointerInput(Unit) {
-                            detectTapGestures(
-                                onTap = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    viewModel.toggleTracking()
-                                },
-                                onLongPress = {
-                                    if (isTracking || isPaused) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        viewModel.stopTracking()
-                                    }
-                                }
-                            )
-                        }
-                        .background(
-                            color = when {
-                                isGoalReached -> AppColors.Success.copy(alpha = 0.2f)
-                                isPaused -> MaterialTheme.colorScheme.primaryContainer
-                                else -> MaterialTheme.colorScheme.surfaceContainer
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(64.dp)
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onTap = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                viewModel.toggleTracking()
                             },
-                            shape = CircleShape
-                        )
-                ) {
-                    if (isGoalReached) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = "Objectif atteint",
-                            modifier = Modifier.size(36.dp),
-                            tint = AppColors.Success
-                        )
-                    } else {
-                        Icon(
-                            painter = painterResource(id = if (isTracking) R.drawable.ic_pause else R.drawable.ic_play),
-                            contentDescription = if (isTracking) "Pause" else "Démarrer",
-                            modifier = Modifier.size(32.dp),
-                            tint = MaterialTheme.colorScheme.onSurface
+                            onLongPress = {
+                                if (isTracking || isPaused) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.stopTracking()
+                                }
+                            }
                         )
                     }
-                }
-                
-                if (isTracking || isPaused) {
-                    Text(
-                        "Maintenir pour arrêter",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier.padding(top = 4.dp)
+                    .background(
+                        color = when {
+                            isGoalReached -> AppColors.Success.copy(alpha = 0.2f)
+                            isPaused -> MaterialTheme.colorScheme.primaryContainer
+                            else -> MaterialTheme.colorScheme.surfaceContainer
+                        },
+                        shape = CircleShape
+                    )
+            ) {
+                if (isGoalReached) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = "Objectif atteint",
+                        modifier = Modifier.size(32.dp),
+                        tint = AppColors.Success
                     )
                 } else {
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Icon(
+                        painter = painterResource(id = if (isTracking) R.drawable.ic_pause else R.drawable.ic_play),
+                        contentDescription = if (isTracking) "Pause" else "Démarrer",
+                        modifier = Modifier.size(28.dp),
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
                 }
+            }
+            
+            if (isTracking || isPaused) {
+                Text(
+                    "Maintenir pour arrêter",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.padding(top = 4.dp),
+                    fontSize = 10.sp
+                )
             }
         }
     }

@@ -43,15 +43,23 @@ class TrackingViewModel @Inject constructor(
      * Source d'impulsions temporelles.
      * Émet l'instant actuel toutes les secondes si le suivi est actif, sinon toutes les 30 secondes.
      */
+    private val _isScreenVisible = MutableStateFlow(true)
+
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    private val tick = trackingStatus.flatMapLatest { isTracking ->
+    private val tick = combine(trackingStatus, _isScreenVisible) { isTracking, isVisible ->
+        isTracking && isVisible
+    }.flatMapLatest { active ->
         flow {
             while (true) {
                 emit(Instant.now())
-                delay(if (isTracking) 1.seconds else 30.seconds)
+                delay(if (active) 1.seconds else 30.seconds)
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Instant.now())
+
+    fun setScreenVisible(visible: Boolean) {
+        _isScreenVisible.value = visible
+    }
 
     /**
      * État unique et complet de l'interface, exposé sous forme de StateFlow.
