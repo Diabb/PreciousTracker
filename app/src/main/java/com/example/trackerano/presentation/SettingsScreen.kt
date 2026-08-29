@@ -67,7 +67,7 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
                             }
                         },
                         enabled = !isExporting,
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.size(48.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                     ) { Text("−", style = MaterialTheme.typography.titleMedium) }
 
@@ -84,7 +84,7 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
                             }
                         },
                         enabled = !isExporting,
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.size(48.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                     ) { Text("+", style = MaterialTheme.typography.titleMedium) }
                 }
