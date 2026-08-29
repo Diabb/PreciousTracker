@@ -32,11 +32,11 @@ import java.util.Locale
  */
 @Composable
 fun HistoryScreen(viewModel: TrackingViewModel) {
-    val history by viewModel.getDailyHistory().collectAsState(initial = emptyList())
+    val history by viewModel.historyState.collectAsState()
     var selectedDate by remember { mutableStateOf<java.time.LocalDate?>(null) }
     
-    val dateFormatter = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH)
-    val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH) }
+    val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
 
     val swipeState = rememberSwipeToDismissBoxState()
 
@@ -55,6 +55,9 @@ fun HistoryScreen(viewModel: TrackingViewModel) {
             val scrollState = rememberScalingLazyListState()
             val focusRequester = remember { FocusRequester() }
             val coroutineScope = rememberCoroutineScope()
+            
+            val today = remember { java.time.LocalDate.now() }
+            val yesterday = remember { today.minusDays(1) }
 
             LaunchedEffect(Unit) {
                 focusRequester.requestFocus()
@@ -101,10 +104,11 @@ fun HistoryScreen(viewModel: TrackingViewModel) {
                     items(history, key = { it.date }) { summary ->
                         val hours = summary.totalMillis / (1000 * 60 * 60)
                         val minutes = (summary.totalMillis / (1000 * 60)) % 60
+                        
                         val dateText = when (summary.date) {
-                            java.time.LocalDate.now() -> "AUJOURD'HUI"
-                            java.time.LocalDate.now().minusDays(1) -> "HIER"
-                            else -> summary.date.format(DateTimeFormatter.ofPattern("d MMMM", Locale.FRENCH)).uppercase()
+                            today -> "AUJOURD'HUI"
+                            yesterday -> "HIER"
+                            else -> summary.date.format(dateFormatter).uppercase()
                         }
                         
                         Card(
@@ -171,10 +175,13 @@ fun HistoryScreen(viewModel: TrackingViewModel) {
             }
         } else {
             // VUE DÉTAIL
-            val dailySummary by viewModel.getSummaryForDate(screenDate).collectAsState(initial = null)
+            val dailySummary = history.find { it.date == screenDate }
             val scrollState = rememberScalingLazyListState()
             val focusRequester = remember { FocusRequester() }
             val coroutineScope = rememberCoroutineScope()
+            
+            val today = remember { java.time.LocalDate.now() }
+            val yesterday = remember { today.minusDays(1) }
 
             LaunchedEffect(Unit) {
                 focusRequester.requestFocus()

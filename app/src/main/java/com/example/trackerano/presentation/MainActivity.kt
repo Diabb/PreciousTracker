@@ -68,7 +68,8 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(MaterialTheme.colorScheme.background),
-                            userScrollEnabled = true
+                            userScrollEnabled = true,
+                            beyondViewportPageCount = 1
                         ) { page ->
                             when (page) {
                                 0 -> TrackerScreen(viewModel = viewModel)
