@@ -6,19 +6,20 @@ plugins {
 }
 
 android {
-    namespace = "com.example.trackerano"
-    // Compile SDK 36 (Android 16 / Wear OS 7 Ready)
+    namespace = "com.example.precioustracker"
+    // Compile SDK 36
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.trackerano"
-        // Min SDK 34 (Wear OS 5) pour supporter les montres actuelles
+        applicationId = "com.example.precioustracker"
         minSdk = 34
-        // Target SDK 35 (Android 15 / Wear OS 6)
         targetSdk = 35
         versionCode = 3
         versionName = "0.3.0"
+    }
 
+    androidResources {
+        localeFilters += listOf("en", "fr")
     }
 
     buildTypes {
@@ -55,7 +56,8 @@ dependencies {
     implementation(libs.tiles.tooling.preview)
     implementation(libs.watchface.complications.data.source.ktx)
     implementation(libs.wear.tooling.preview)
-    implementation("androidx.wear.compose:compose-navigation:1.4.2")
+    implementation(libs.wear.core)
+    implementation(libs.wear.compose.navigation)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.ui.test.junit4)
     debugImplementation(libs.tiles.renderer)
@@ -63,12 +65,14 @@ dependencies {
     debugImplementation(libs.ui.test.manifest)
     debugImplementation(libs.ui.tooling)
     
-    // Room
+    implementation(libs.room.runtime)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.compose.material.icons.extended)
     testImplementation(libs.junit)
+    testImplementation(libs.mockk)
+    androidTestImplementation("io.mockk:mockk-android:1.14.11")
     implementation(libs.work.runtime.ktx)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.concurrent.futures.ktx)
