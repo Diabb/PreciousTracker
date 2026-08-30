@@ -1,0 +1,326 @@
+package com.example.precioustracker.presentation
+
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.core.content.ContextCompat
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.material3.*
+import com.example.precioustracker.R
+import com.example.precioustracker.export.CsvShareIntentFactory
+import kotlinx.coroutines.launch
+
+/**
+ * Écran de configuration de l'application.
+ * Permet de :
+ * - Définir l'objectif de port quotidien (en heures).
+ * - Activer/Désactiver les notifications (Objectif et Rappels).
+ * - Exporter les données au format CSV.
+ * - Réinitialiser l'intégralité des données.
+ */
+@Composable
+fun SettingsScreen(viewModel: TrackingViewModel) {
+    val scrollState = rememberScalingLazyListState()
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var isExporting by remember { mutableStateOf(false) }
+    var showPermissionDialog by remember { mutableStateOf(false) }
+    var pendingNotifToggle by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    
+    val settings by viewModel.settingsState.collectAsState()
+    val goalValueText = stringResource(R.string.settings_goal_hours_format, settings.goalHours)
+    val a11yDecrease = "${stringResource(R.string.a11y_decrease_goal)}. $goalValueText"
+    val a11yIncrease = "${stringResource(R.string.a11y_increase_goal)}. $goalValueText"
+
+    // Launcher pour la permission de notification
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted && pendingNotifToggle != null) {
+            val (type, value) = pendingNotifToggle!!
+            if (type == "goal") viewModel.setGoalNotifEnabled(value)
+            else viewModel.setReminderNotifEnabled(value)
+        }
+        pendingNotifToggle = null
+    }
+
+    fun handleNotifToggle(type: String, enabled: Boolean) {
+        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val hasPermission = ContextCompat.checkSelfPermission(
+                context, Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+
+            if (!hasPermission) {
+                pendingNotifToggle = type to enabled
+                showPermissionDialog = true
+                return
+            }
+        }
+        
+        if (type == "goal") viewModel.setGoalNotifEnabled(enabled)
+        else viewModel.setReminderNotifEnabled(enabled)
+    }
+
+    // Dialogue d'explication contextuel
+    AlertDialog(
+        visible = showPermissionDialog,
+        onDismissRequest = { showPermissionDialog = false },
+        title = { Text(stringResource(R.string.perm_notif_title), textAlign = TextAlign.Center) },
+        text = { Text(stringResource(R.string.perm_notif_desc), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall) },
+        confirmButton = {
+            Button(onClick = {
+                showPermissionDialog = false
+                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }) { Text(stringResource(R.string.perm_notif_ok)) }
+        },
+        dismissButton = {
+            FilledTonalButton(onClick = { showPermissionDialog = false }) { 
+                Text(stringResource(R.string.perm_notif_cancel)) 
+            }
+        }
+    )
+
+    ScreenScaffold(scrollState = scrollState) { padding ->
+        ScalingLazyColumn(
+            state = scrollState,
+            modifier = Modifier.fillMaxSize().padding(padding),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item(key = "header") {
+                ListHeader {
+                    Text(stringResource(R.string.settings_title), color = MaterialTheme.colorScheme.primary)
+                }
+            }
+
+            item(key = "goal_label") {
+                Text(
+                    stringResource(R.string.settings_goal_label), 
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+            
+            item(key = "goal_picker") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(0.9f),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = {
+                            if (settings.goalHours > 1) {
+                                viewModel.setGoalHours(settings.goalHours - 1)
+                            }
+                        },
+                        enabled = !isExporting,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .semantics { contentDescription = a11yDecrease },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Remove,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+
+                    Text(
+                        text = stringResource(R.string.settings_goal_hours_format, settings.goalHours),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+
+                    Button(
+                        onClick = {
+                            if (settings.goalHours < 24) {
+                                viewModel.setGoalHours(settings.goalHours + 1)
+                            }
+                        },
+                        enabled = !isExporting,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .semantics { contentDescription = a11yIncrease },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+            }
+
+            // --- SECTION NOTIFICATIONS ---
+            item(key = "notif_label") {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.settings_notif_label), 
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+            item(key = "notif_goal") {
+                CheckboxButton(
+                    checked = settings.isGoalNotifEnabled,
+                    onCheckedChange = { checked ->
+                        handleNotifToggle("goal", checked)
+                    },
+                    enabled = !isExporting,
+                    label = { Text(stringResource(R.string.settings_notif_goal_reached)) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            item(key = "notif_reminder") {
+                CheckboxButton(
+                    checked = settings.isReminderNotifEnabled,
+                    onCheckedChange = { checked ->
+                        handleNotifToggle("reminder", checked)
+                    },
+                    enabled = !isExporting,
+                    label = { Text(stringResource(R.string.settings_notif_pause_reminder)) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            // --- SECTION THÈME ---
+            item(key = "theme_label") {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.settings_appearance_label), 
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+            item(key = "theme_switch") {
+                val themeMode by viewModel.themeState.collectAsState()
+                val isDark = themeMode == com.example.precioustracker.data.GoalPreferences.THEME_DARK
+                
+                SwitchButton(
+                    checked = isDark,
+                    onCheckedChange = { viewModel.toggleTheme() },
+                    label = { Text(if (isDark) stringResource(R.string.settings_theme_dark) else stringResource(R.string.settings_theme_light)) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            // --- SECTION DONNÉES ---
+            item(key = "data_label") {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.settings_data_label), 
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+            item(key = "export_csv") {
+                val exportNoApp = stringResource(R.string.settings_export_no_app)
+                val exportNoData = stringResource(R.string.settings_export_no_data)
+                Button(
+                    onClick = {
+                        scope.launch {
+                            isExporting = true
+                            try {
+                                val file = viewModel.exportDataToFile(context)
+                                if (file != null) {
+                                    try {
+                                        val intent = CsvShareIntentFactory.createShareIntent(context, file)
+                                        context.startActivity(intent)
+                                    } catch (e: ActivityNotFoundException) {
+                                        Toast.makeText(context, exportNoApp, Toast.LENGTH_SHORT).show()
+                                    }
+                                } else {
+                                    Toast.makeText(context, exportNoData, Toast.LENGTH_SHORT).show()
+                                }
+                            } finally {
+                                isExporting = false
+                            }
+                        }
+                    },
+                    enabled = !isExporting,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = {
+                        if (isExporting) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        } else {
+                            Text(stringResource(R.string.settings_export_csv))
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    )
+                )
+            }
+
+            item(key = "delete_all") {
+                var showConfirm by remember { mutableStateOf(false) }
+                if (!showConfirm) {
+                    Button(
+                        onClick = { showConfirm = true },
+                        enabled = !isExporting,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.settings_delete_all)) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Button(
+                            onClick = { viewModel.clearAllData(); showConfirm = false },
+                            enabled = !isExporting,
+                            modifier = Modifier.weight(1f),
+                            label = { Text(stringResource(R.string.history_confirm_yes)) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError
+                            )
+                        )
+                        Button(
+                            onClick = { showConfirm = false },
+                            enabled = !isExporting,
+                            modifier = Modifier.weight(1f),
+                            label = { Text(stringResource(R.string.history_confirm_no)) }
+                        )
+                    }
+                }
+            }
+
+            item(key = "spacer_bottom") {
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+    }
+}

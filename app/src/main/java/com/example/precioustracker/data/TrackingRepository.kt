@@ -1,0 +1,49 @@
+package com.example.precioustracker.data
+
+import com.example.precioustracker.domain.TrackingCalculator
+import kotlinx.coroutines.flow.Flow
+import java.time.Instant
+
+/**
+ * Source de vérité unique pour les données de suivi.
+ * Abstraite le DAO Room et coordonne les transactions complexes.
+ */
+class TrackingRepository(private val dao: TrackingDao) {
+
+    fun getAllSessionsWithSegments(): Flow<List<SessionWithSegments>> = dao.getAllSessionsWithSegments()
+
+    fun getActiveSessionFlow(): Flow<TrackingSession?> = dao.getActiveSessionFlow()
+
+    suspend fun getActiveSession(): TrackingSession? = dao.getActiveSession()
+
+    suspend fun startNewSession(now: Instant): Long = dao.startSessionTransaction(now)
+
+    suspend fun pauseSession(sessionId: Long, now: Instant) = dao.pauseSessionTransaction(sessionId, now)
+
+    suspend fun resumeSession(sessionId: Long, now: Instant) = dao.resumeSessionTransaction(sessionId, now)
+
+    suspend fun stopSession(sessionId: Long, now: Instant) = dao.stopSessionTransaction(sessionId, now)
+
+    suspend fun deleteSession(sessionId: Long) = dao.deleteSessionById(sessionId)
+
+    fun getSessionsOverlapping(start: Instant, end: Instant): Flow<List<SessionWithSegments>> = 
+        dao.getSessionsWithSegmentsOverlapping(start, end)
+
+    suspend fun insertManualSession(start: Instant, end: Instant): Long = 
+        dao.insertManualSessionTransaction(start, end)
+
+    suspend fun clearAllData() {
+        dao.deleteAllSegments()
+        dao.deleteAllSessions()
+    }
+
+    /**
+     * Utilitaire de calcul déléguant au [TrackingCalculator].
+     */
+    fun calculateDurationInWindow(
+        sessions: List<SessionWithSegments>,
+        windowStart: Instant,
+        windowEnd: Instant,
+        now: Instant = Instant.now()
+    ): Long = TrackingCalculator().calculateDurationInWindow(sessions, windowStart, windowEnd, now)
+}
