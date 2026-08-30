@@ -1,0 +1,186 @@
+package com.example.precioustracker.presentation
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.material3.*
+import com.example.precioustracker.R
+import com.example.precioustracker.domain.usecase.AddManualSessionUseCase
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+/**
+ * Écran d'ajout manuel de session : Guide l'utilisateur pas à pas.
+ */
+@Composable
+fun AddManualSessionScreen(
+    viewModel: TrackingViewModel,
+    onDone: () -> Unit,
+) {
+    var day by remember { mutableStateOf(value = LocalDate.now()) }
+    var step by remember { mutableStateOf(value = 0) } // 0: Jour, 1: Début, 2: Fin, 3: Erreur
+    var startTime by remember { mutableStateOf(value = LocalTime.of(8, 0)) }
+    var endTime by remember { mutableStateOf(value = LocalTime.of(9, 0)) }
+    var errorType by remember { mutableStateOf<AddManualSessionUseCase.Result?>(value = null) }
+    val scope = rememberCoroutineScope()
+
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        when (step) {
+            0 -> StepSelectDay(
+                onDaySelected = { 
+                    day = it
+                    step = 1 
+                }
+            )
+            1 -> StepSelectTime(
+                title = stringResource(R.string.manual_step_start),
+                initialTime = startTime,
+                onTimePicked = { 
+                    startTime = it
+                    endTime = it.plusHours(1)
+                    step = 2 
+                }
+            )
+            2 -> StepSelectTime(
+                title = stringResource(R.string.manual_step_end),
+                initialTime = endTime,
+                onTimePicked = { pickedEndTime ->
+                    endTime = pickedEndTime
+                    val zone = ZoneId.systemDefault()
+                    val startInstant = day.atTime(startTime).atZone(zone).toInstant()
+                    val endInstant = day.atTime(endTime).atZone(zone).toInstant()
+                    
+                    scope.launch {
+                        val result = viewModel.addManualSession(startInstant, endInstant)
+                        if (result is AddManualSessionUseCase.Result.Success) {
+                            onDone()
+                        } else {
+                            errorType = result
+                            step = 3
+                        }
+                    }
+                }
+            )
+            3 -> StepError(
+                errorType = errorType,
+                onRetry = { step = 0 }
+            )
+        }
+    }
+}
+
+@Composable
+private fun StepSelectDay(onDaySelected: (LocalDate) -> Unit) {
+    val scrollState = rememberScalingLazyListState()
+    ScalingLazyColumn(
+        state = scrollState,
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        item {
+            ListHeader {
+                Text(
+                    text = stringResource(R.string.manual_title),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+        item {
+            Text(
+                text = stringResource(R.string.manual_step_day),
+                style = MaterialTheme.typography.labelSmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
+        item {
+            Button(
+                onClick = { onDaySelected(LocalDate.now()) },
+                modifier = Modifier.fillMaxWidth(0.8f)
+            ) {
+                Text(stringResource(R.string.history_today), style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        item {
+            FilledTonalButton(
+                onClick = { onDaySelected(LocalDate.now().minusDays(1)) },
+                modifier = Modifier.fillMaxWidth(0.8f)
+            ) {
+                Text(stringResource(R.string.history_yesterday), style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepSelectTime(
+    title: String,
+    initialTime: LocalTime,
+    onTimePicked: (LocalTime) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.secondary
+        )
+        TimePicker(
+            initialTime = initialTime,
+            onTimePicked = onTimePicked,
+            timePickerType = TimePickerType.HoursMinutes24H,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun StepError(
+    errorType: AddManualSessionUseCase.Result?,
+    onRetry: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = Icons.Default.Error,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(32.dp)
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        val errorMsg = when (errorType) {
+            is AddManualSessionUseCase.Result.InvalidRange -> stringResource(R.string.manual_error_range)
+            is AddManualSessionUseCase.Result.Overlap -> stringResource(R.string.manual_error_overlap)
+            else -> "Erreur"
+        }
+        Text(
+            text = errorMsg,
+            style = MaterialTheme.typography.labelSmall,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.error
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(onClick = onRetry) {
+            Text(stringResource(R.string.manual_retry), style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
