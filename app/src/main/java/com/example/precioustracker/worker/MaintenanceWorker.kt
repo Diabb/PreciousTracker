@@ -8,6 +8,7 @@ import com.example.precioustracker.data.GoalPreferences
 import com.example.precioustracker.data.SessionStatus
 import com.example.precioustracker.data.TrackingRepository
 import com.example.precioustracker.domain.GetTodayProgressUseCase
+import com.example.precioustracker.domain.UpdateManager
 import com.example.precioustracker.domain.time.TimeProvider
 import com.example.precioustracker.notifications.GoalHelper
 import com.example.precioustracker.notifications.GoalScheduler
@@ -30,6 +31,7 @@ class MaintenanceWorker @AssistedInject constructor(
     private val getTodayProgressUseCase: GetTodayProgressUseCase,
     private val repository: TrackingRepository,
     private val goalPreferences: GoalPreferences,
+    private val updateManager: UpdateManager,
     private val timeProvider: TimeProvider
 ) : CoroutineWorker(context, params) {
 
@@ -42,34 +44,36 @@ class MaintenanceWorker @AssistedInject constructor(
         val now = timeProvider.now()
         val goalHelper = GoalHelper(applicationContext)
 
-        // 1. Vérification de l'objectif (Goal)
         if (goalPreferences.isGoalNotificationEnabled()) {
             val todayProgress = getTodayProgressUseCase.invokeOnce(now)
             if (todayProgress.isGoalReached) {
                 val lastNotifiedDate = goalPreferences.getLastGoalNotifiedDate()
-                val todayStr = LocalDate.now().toString()
+                val todayStr = now.atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
                 if (lastNotifiedDate != todayStr) {
-                    goalHelper.showGoalReachedNotification()
-                    goalPreferences.setLastGoalNotifiedDate(todayStr)
+                    if (goalHelper.showGoalReachedNotification()) {
+                        goalPreferences.setLastGoalNotifiedDate(todayStr)
+                        // On force la mise à jour des widgets pour afficher l'état "Objectif atteint" (Audit)
+                        updateManager.requestAllUpdates()
+                    }
                 }
             }
         }
 
-        // 2. Vérification du rappel de pause (Reminder)
         if (goalPreferences.isReminderNotificationEnabled()) {
             val activeSession = repository.getActiveSession()
             if (activeSession?.status == SessionStatus.PAUSED) {
-                val pausedDuration = Duration.between(activeSession.updatedAt, now)
+                val pausedDuration = java.time.Duration.between(activeSession.updatedAt, now)
                 
-                // On notifie si la pause dépasse 2h ET qu'on n'a pas déjà notifié pour CETTE pause
-                // (On compare le timestamp de la notification avec le timestamp du début de pause)
                 if (pausedDuration.toHours() >= 2) {
+                    val lastNotifiedSessionId = goalPreferences.getLastPauseNotifiedSessionId()
                     val lastNotifiedTime = goalPreferences.getLastPauseNotifiedTime()
                     val pauseStartedAt = activeSession.updatedAt.toEpochMilli()
                     
-                    if (lastNotifiedTime < pauseStartedAt) {
-                        goalHelper.showPauseReminderNotification()
-                        goalPreferences.setLastPauseNotifiedTime(now.toEpochMilli())
+                    if (lastNotifiedSessionId != activeSession.id || lastNotifiedTime < pauseStartedAt) {
+                        if (goalHelper.showPauseReminderNotification()) {
+                            goalPreferences.setLastPauseNotifiedSessionId(activeSession.id)
+                            goalPreferences.setLastPauseNotifiedTime(now.toEpochMilli())
+                        }
                     }
                 }
             }

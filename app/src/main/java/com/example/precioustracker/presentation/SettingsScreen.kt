@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.*
 import androidx.core.content.ContextCompat
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,7 +39,7 @@ import kotlinx.coroutines.launch
  * - Réinitialiser l'intégralité des données.
  */
 @Composable
-fun SettingsScreen(viewModel: TrackingViewModel) {
+fun SettingsScreen(viewModel: SettingsViewModel) {
     val scrollState = rememberScalingLazyListState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -46,6 +48,7 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
     var pendingNotifToggle by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     
     val settings by viewModel.settingsState.collectAsState()
+    val themeMode by viewModel.themeState.collectAsState()
     val goalValueText = stringResource(R.string.settings_goal_hours_format, settings.goalHours)
     val a11yDecrease = "${stringResource(R.string.a11y_decrease_goal)}. $goalValueText"
     val a11yIncrease = "${stringResource(R.string.a11y_increase_goal)}. $goalValueText"
@@ -266,18 +269,28 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
                     },
                     enabled = !isExporting,
                     modifier = Modifier.fillMaxWidth(),
-                    label = {
-                        if (isExporting) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                        } else {
-                            Text(stringResource(R.string.settings_export_csv))
-                        }
-                    },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainer,
                         contentColor = MaterialTheme.colorScheme.onSurface
                     )
-                )
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        if (isExporting) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp).align(Alignment.Center))
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.FileDownload,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_export_csv),
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
             }
 
             item(key = "delete_all") {
@@ -287,12 +300,24 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
                         onClick = { showConfirm = true },
                         enabled = !isExporting,
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.settings_delete_all)) },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                             contentColor = MaterialTheme.colorScheme.onErrorContainer
                         )
-                    )
+                    ) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_delete_all),
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
                 } else {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -302,18 +327,28 @@ fun SettingsScreen(viewModel: TrackingViewModel) {
                             onClick = { viewModel.clearAllData(); showConfirm = false },
                             enabled = !isExporting,
                             modifier = Modifier.weight(1f),
-                            label = { Text(stringResource(R.string.history_confirm_yes)) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.error,
                                 contentColor = MaterialTheme.colorScheme.onError
                             )
-                        )
+                        ) {
+                            Text(
+                                text = stringResource(R.string.history_confirm_yes),
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center
+                            )
+                        }
                         Button(
                             onClick = { showConfirm = false },
                             enabled = !isExporting,
-                            modifier = Modifier.weight(1f),
-                            label = { Text(stringResource(R.string.history_confirm_no)) }
-                        )
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.history_confirm_no),
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
             }

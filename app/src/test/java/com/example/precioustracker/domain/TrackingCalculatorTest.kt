@@ -15,6 +15,7 @@ class TrackingCalculatorTest {
     fun `calculateDurationInWindow handles segment crossing midnight`() {
         val windowStart = Instant.parse("2026-08-26T00:00:00Z")
         val windowEnd = Instant.parse("2026-08-27T00:00:00Z")
+        val sessionStart = Instant.parse("2026-08-25T20:00:00Z")
         
         val segmentBefore = TrackingSegment(
             sessionId = 1,
@@ -25,17 +26,17 @@ class TrackingCalculatorTest {
         val segmentAfter = TrackingSegment(
             sessionId = 1,
             startedAt = Instant.parse("2026-08-26T23:00:00Z"),
-            endedAt = Instant.parse("2027-01-01T00:00:00Z") // Crosses much further
+            endedAt = Instant.parse("2026-08-27T01:00:00Z")
         )
         
         val sessions = listOf(
             SessionWithSegments(
-                session = TrackingSession(id = 1, startedAt = Instant.MIN),
+                session = TrackingSession(id = 1, startedAt = sessionStart),
                 segments = listOf(segmentBefore, segmentAfter)
             )
         )
         
-        val duration = calculator.calculateDurationInWindow(sessions, windowStart, windowEnd)
+        val duration = calculator.calculateDurationInWindow(sessions, windowStart, windowEnd, Instant.parse("2026-08-27T00:00:00Z"))
         
         // 2h from first segment (00:00 to 02:00) + 1h from second segment (23:00 to 00:00)
         val expected = (3 * 60 * 60 * 1000).toLong()
@@ -56,8 +57,8 @@ class TrackingCalculatorTest {
             endedAt = java.time.ZonedDateTime.of(2026, 3, 29, 4, 0, 0, 0, zoneId).toInstant()
         )
         
-        val sessions = listOf(SessionWithSegments(TrackingSession(id=1, startedAt=Instant.MIN), listOf(segment)))
-        val duration = calculator.calculateDurationInWindow(sessions, windowStart, windowEnd)
+        val sessions = listOf(SessionWithSegments(TrackingSession(id=1, startedAt=windowStart), listOf(segment)))
+        val duration = calculator.calculateDurationInWindow(sessions, windowStart, windowEnd, Instant.parse("2026-08-27T00:00:00Z"))
         
         assertEquals(2 * 60 * 60 * 1000L, duration)
     }
@@ -68,14 +69,21 @@ class TrackingCalculatorTest {
         val goalHours = 5
         val gc = GoalCalculator(goalHours)
         val targetMillis = goalHours * 60 * 60 * 1000L
+        val now = Instant.parse("2026-08-26T10:00:00Z")
         
         val segment = TrackingSegment(
             sessionId = 1,
             startedAt = Instant.parse("2026-08-26T00:00:00Z"),
             endedAt = Instant.parse("2026-08-26T05:00:00Z")
         )
-        val sessions = listOf(SessionWithSegments(TrackingSession(id=1, startedAt=Instant.MIN), listOf(segment)))
-        val summaries = calculator.calculateDailySummaries(sessions, gc, zoneId, Instant.parse("2026-08-26T10:00:00Z"))
+        val sessions = listOf(SessionWithSegments(TrackingSession(id=1, startedAt=segment.startedAt), listOf(segment)))
+        val summaries = calculator.calculateDailySummaries(
+            sessions = sessions, 
+            goalCalculator = gc, 
+            zoneId = zoneId, 
+            now = now,
+            requestedStartDate = java.time.LocalDate.parse("2026-08-25")
+        )
         
         val today = summaries.first()
         assertEquals(targetMillis, today.totalMillis)
@@ -87,17 +95,25 @@ class TrackingCalculatorTest {
     fun `calculateDailySummaries handles exceeded goal`() {
         val zoneId = java.time.ZoneId.of("UTC")
         val gc = GoalCalculator(5)
+        val now = Instant.parse("2026-08-26T10:00:00Z")
         
         val segment = TrackingSegment(
             sessionId = 1,
             startedAt = Instant.parse("2026-08-26T00:00:00Z"),
             endedAt = Instant.parse("2026-08-26T08:00:00Z")
         )
-        val sessions = listOf(SessionWithSegments(TrackingSession(id=1, startedAt=Instant.MIN), listOf(segment)))
-        val summaries = calculator.calculateDailySummaries(sessions, gc, zoneId, Instant.parse("2026-08-26T10:00:00Z"))
+        val sessions = listOf(SessionWithSegments(TrackingSession(id=1, startedAt=segment.startedAt), listOf(segment)))
+        val summaries = calculator.calculateDailySummaries(
+            sessions = sessions, 
+            goalCalculator = gc, 
+            zoneId = zoneId, 
+            now = now,
+            requestedStartDate = java.time.LocalDate.parse("2026-08-25")
+        )
         
         val today = summaries.first()
-        assertEquals(true, today.progress > 1.0f)
+        // 100% must stay 100% visually for the progress ring
+        assertEquals(1.0f, today.progress, 0.001f)
         assertEquals(true, today.isGoalReached)
     }
 
@@ -105,14 +121,22 @@ class TrackingCalculatorTest {
     fun `calculateDailySummaries handles 24h session`() {
         val zoneId = java.time.ZoneId.of("UTC")
         val gc = GoalCalculator(15)
+        val segmentStart = Instant.parse("2026-08-26T00:00:00Z")
+        val segmentEnd = Instant.parse("2026-08-27T00:00:00Z")
         
         val segment = TrackingSegment(
             sessionId = 1,
-            startedAt = Instant.parse("2026-08-26T00:00:00Z"),
-            endedAt = Instant.parse("2026-08-27T00:00:00Z")
+            startedAt = segmentStart,
+            endedAt = segmentEnd
         )
-        val sessions = listOf(SessionWithSegments(TrackingSession(id=1, startedAt=Instant.MIN), listOf(segment)))
-        val summaries = calculator.calculateDailySummaries(sessions, gc, zoneId, Instant.parse("2026-08-27T00:00:00Z"))
+        val sessions = listOf(SessionWithSegments(TrackingSession(id=1, startedAt=segmentStart), listOf(segment)))
+        val summaries = calculator.calculateDailySummaries(
+            sessions = sessions, 
+            goalCalculator = gc, 
+            zoneId = zoneId, 
+            now = segmentEnd,
+            requestedStartDate = java.time.LocalDate.parse("2026-08-26")
+        )
         
         val day = summaries.find { it.date == java.time.LocalDate.parse("2026-08-26") }
         assertEquals(24 * 60 * 60 * 1000L, day?.totalMillis)
@@ -123,16 +147,17 @@ class TrackingCalculatorTest {
         val windowStart = Instant.parse("2026-08-26T00:00:00Z")
         val windowEnd = Instant.parse("2026-08-27T00:00:00Z")
         val now = Instant.parse("2026-08-26T10:00:00Z")
+        val segmentStart = Instant.parse("2026-08-26T08:00:00Z")
         
         val activeSegment = TrackingSegment(
             sessionId = 1,
-            startedAt = Instant.parse("2026-08-26T08:00:00Z"),
+            startedAt = segmentStart,
             endedAt = null
         )
         
         val sessions = listOf(
             SessionWithSegments(
-                session = TrackingSession(id = 1, startedAt = Instant.MIN),
+                session = TrackingSession(id = 1, startedAt = segmentStart),
                 segments = listOf(activeSegment)
             )
         )
@@ -158,7 +183,13 @@ class TrackingCalculatorTest {
         val sessions = listOf(SessionWithSegments(session, listOf(segment)))
         val now = Instant.parse("2026-08-26T10:00:00Z")
         
-        val summaries = calculator.calculateDailySummaries(sessions, gc, zoneId, now)
+        val summaries = calculator.calculateDailySummaries(
+            sessions = sessions, 
+            goalCalculator = gc, 
+            zoneId = zoneId, 
+            now = now,
+            requestedStartDate = java.time.LocalDate.parse("2026-08-25")
+        )
         
         assertEquals(2, summaries.size)
         

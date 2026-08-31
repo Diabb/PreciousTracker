@@ -49,8 +49,8 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun MainContent() {
-        val viewModel: TrackingViewModel = hiltViewModel()
-        val themeMode by viewModel.themeState.collectAsState()
+        val settingsViewModel: SettingsViewModel = hiltViewModel()
+        val themeMode by settingsViewModel.themeState.collectAsState()
         val navController = rememberSwipeDismissableNavController()
         val isAmbient by isAmbientMode
 
@@ -58,32 +58,36 @@ class MainActivity : ComponentActivity() {
             AppScaffold {
                 SwipeDismissableNavHost(navController = navController, startDestination = "tracker") {
                     composable("tracker") {
+                        val trackerViewModel: TrackerViewModel = hiltViewModel()
                         // Optimisation batterie : désactive le ticker UI en mode Ambiant
                         DisposableEffect(isAmbient) {
-                            viewModel.setScreenVisible(!isAmbient)
-                            onDispose { viewModel.setScreenVisible(false) }
+                            trackerViewModel.setScreenVisible(!isAmbient)
+                            onDispose { trackerViewModel.setScreenVisible(false) }
                         }
                         TrackerScreen(
-                            viewModel = viewModel,
+                            viewModel = trackerViewModel,
                             isAmbient = isAmbient,
                             onNavigateToHistory = { navController.navigate("history") },
                             onNavigateToSettings = { navController.navigate("settings") }
                         )
                     }
                     composable("history") {
+                        val historyViewModel: HistoryViewModel = hiltViewModel()
                         HistoryScreen(
-                            viewModel = viewModel, 
+                            viewModel = historyViewModel, 
+                            isAmbient = isAmbient,
                             onNavigateToDetail = { date -> 
                                 navController.navigate("history_detail/${date}")
                             },
-                            onNavigateToAddManual = {
+                            onAddManual = {
                                 navController.navigate("add_manual")
                             }
                         )
                     }
                     composable("add_manual") {
+                        val historyViewModel: HistoryViewModel = hiltViewModel()
                         AddManualSessionScreen(
-                            viewModel = viewModel,
+                            viewModel = historyViewModel,
                             onDone = { navController.popBackStack() }
                         )
                     }
@@ -91,11 +95,17 @@ class MainActivity : ComponentActivity() {
                         route = "history_detail/{date}",
                         arguments = listOf(navArgument("date") { type = NavType.StringType })
                     ) { backStackEntry ->
+                        val historyViewModel: HistoryViewModel = hiltViewModel()
                         val date = backStackEntry.arguments?.getString("date") ?: ""
-                        HistoryDetailScreen(viewModel = viewModel, dateString = date)
+                        HistoryDetailScreen(
+                            viewModel = historyViewModel, 
+                            isAmbient = isAmbient,
+                            dateString = date
+                        )
                     }
                     composable("settings") {
-                        SettingsScreen(viewModel = viewModel)
+                        val settingsViewModel: SettingsViewModel = hiltViewModel()
+                        SettingsScreen(viewModel = settingsViewModel)
                     }
                 }
             }

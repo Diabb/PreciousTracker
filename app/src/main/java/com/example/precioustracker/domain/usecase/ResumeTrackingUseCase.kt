@@ -5,6 +5,10 @@ import com.example.precioustracker.domain.UpdateManager
 import com.example.precioustracker.domain.time.TimeProvider
 import javax.inject.Inject
 
+/**
+ * Use Case gérant la reprise d'une session de suivi actuellement en pause.
+ * Ajoute un nouveau segment temporel à la session existante.
+ */
 class ResumeTrackingUseCase @Inject constructor(
     private val repository: TrackingRepository,
     private val updateManager: UpdateManager,
