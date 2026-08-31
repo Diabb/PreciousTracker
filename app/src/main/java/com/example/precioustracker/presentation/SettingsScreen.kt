@@ -272,7 +272,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                         contentColor = MaterialTheme.colorScheme.onSurface
                     )
                 ) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
                         if (isExporting) {
                             CircularProgressIndicator(modifier = Modifier.size(24.dp).align(Alignment.Center))
                         } else {
@@ -283,7 +283,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                             )
                             Text(
                                 text = stringResource(R.string.settings_export_csv),
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().align(Alignment.Center),
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -303,7 +303,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                             contentColor = MaterialTheme.colorScheme.onErrorContainer
                         )
                     ) {
-                        Box(modifier = Modifier.fillMaxWidth()) {
+                        Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
                                 contentDescription = null,
@@ -311,7 +311,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                             )
                             Text(
                                 text = stringResource(R.string.settings_delete_all),
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().align(Alignment.Center),
                                 textAlign = TextAlign.Center
                             )
                         }
