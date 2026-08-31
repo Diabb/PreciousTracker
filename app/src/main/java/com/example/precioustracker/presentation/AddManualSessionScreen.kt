@@ -117,7 +117,7 @@ private fun StepSelectDay(today: LocalDate, onDaySelected: (LocalDate) -> Unit) 
                 onClick = { onDaySelected(today) },
                 modifier = Modifier.fillMaxWidth(0.8f)
             ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
                     Icon(
                         imageVector = Icons.Default.Today,
                         contentDescription = null,
@@ -126,7 +126,7 @@ private fun StepSelectDay(today: LocalDate, onDaySelected: (LocalDate) -> Unit) 
                     Text(
                         text = stringResource(R.string.history_today), 
                         style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().align(Alignment.Center),
                         textAlign = TextAlign.Center
                     )
                 }
@@ -137,7 +137,7 @@ private fun StepSelectDay(today: LocalDate, onDaySelected: (LocalDate) -> Unit) 
                 onClick = { onDaySelected(today.minusDays(1)) },
                 modifier = Modifier.fillMaxWidth(0.8f)
             ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
                     Icon(
                         imageVector = Icons.Default.History,
                         contentDescription = null,
@@ -146,7 +146,7 @@ private fun StepSelectDay(today: LocalDate, onDaySelected: (LocalDate) -> Unit) 
                     Text(
                         text = stringResource(R.string.history_yesterday), 
                         style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().align(Alignment.Center),
                         textAlign = TextAlign.Center
                     )
                 }
