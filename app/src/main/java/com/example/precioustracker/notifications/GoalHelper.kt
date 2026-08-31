@@ -43,7 +43,7 @@ class GoalHelper(private val context: Context) {
         notificationManager.createNotificationChannel(reminderChannel)
     }
 
-    fun showGoalReachedNotification() {
+    fun showGoalReachedNotification(): Boolean {
         val goalHours = goalPreferences.getGoalHours()
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_ano_rose)
@@ -52,17 +52,16 @@ class GoalHelper(private val context: Context) {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
 
-        with(NotificationManagerCompat.from(context)) {
-            try {
-                notify(GOAL_NOTIFICATION_ID, builder.build())
-                vibrateForGoalReached()
-            } catch (e: SecurityException) {
-                // Log or handle
-            }
+        return try {
+            NotificationManagerCompat.from(context).notify(GOAL_NOTIFICATION_ID, builder.build())
+            vibrateForGoalReached()
+            true
+        } catch (e: SecurityException) {
+            false
         }
     }
 
-    fun showPauseReminderNotification() {
+    fun showPauseReminderNotification(): Boolean {
         val builder = NotificationCompat.Builder(context, REMINDER_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_ano_rose)
             .setContentTitle(context.getString(R.string.notif_reminder_title))
@@ -70,12 +69,11 @@ class GoalHelper(private val context: Context) {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setAutoCancel(true)
 
-        with(NotificationManagerCompat.from(context)) {
-            try {
-                notify(REMINDER_NOTIFICATION_ID, builder.build())
-            } catch (e: SecurityException) {
-                // Log or handle
-            }
+        return try {
+            NotificationManagerCompat.from(context).notify(REMINDER_NOTIFICATION_ID, builder.build())
+            true
+        } catch (e: SecurityException) {
+            false
         }
     }
 

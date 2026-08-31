@@ -38,17 +38,23 @@ class TrackingCalculator @Inject constructor() {
     /**
      * Génère une liste de résumés quotidiens (`DailyTrackingSummary`) à partir des sessions.
      * Cette méthode découpe les segments à cheval sur plusieurs jours (ex: 23h - 01h).
+     * Le calcul est borné par [requestedStartDate] pour optimiser les performances.
      */
     fun calculateDailySummaries(
         sessions: List<SessionWithSegments>,
         goalCalculator: GoalCalculator,
         zoneId: ZoneId = ZoneId.systemDefault(),
-        now: Instant = Instant.now(),
+        now: Instant,
+        requestedStartDate: java.time.LocalDate
     ): List<DailyTrackingSummary> {
         if (sessions.isEmpty()) return emptyList()
 
         val summaries = mutableListOf<DailyTrackingSummary>()
-        val startDate = sessions.minOf { it.session.startedAt }.atZone(zoneId).toLocalDate()
+        val minSessionDate = sessions.minOf { it.session.startedAt }.atZone(zoneId).toLocalDate()
+        
+        // On commence au maximum de la session la plus ancienne ou de la date demandée
+        val startDate = if (requestedStartDate.isAfter(minSessionDate)) requestedStartDate else minSessionDate
+        
         val endDate = now.atZone(zoneId).toLocalDate()
 
         var currentDate = startDate

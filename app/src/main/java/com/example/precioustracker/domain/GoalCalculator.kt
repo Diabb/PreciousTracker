@@ -1,5 +1,8 @@
 package com.example.precioustracker.domain
 
+/**
+ * Utilitaire de calcul pour transformer les durées de port en progression d'objectif.
+ */
 class GoalCalculator(private val goalHours: Int = 15) {
     val dailyGoalMillis: Long get() = goalHours * 60 * 60 * 1000L
 

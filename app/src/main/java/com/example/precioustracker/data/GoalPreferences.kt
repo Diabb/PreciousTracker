@@ -16,6 +16,7 @@ class GoalPreferences(context: Context) {
         private const val KEY_THEME = "ui_theme"
         private const val KEY_LAST_GOAL_NOTIF_DATE = "last_goal_notified_date"
         private const val KEY_LAST_PAUSE_NOTIF_TIME = "last_pause_notified_time"
+        private const val KEY_LAST_PAUSE_NOTIF_SESSION_ID = "last_pause_notified_session_id"
         
         const val DEFAULT_GOAL_HOURS = 15
         const val MIN_GOAL_HOURS = 1
@@ -47,4 +48,7 @@ class GoalPreferences(context: Context) {
 
     fun getLastPauseNotifiedTime(): Long = prefs.getLong(KEY_LAST_PAUSE_NOTIF_TIME, 0L)
     fun setLastPauseNotifiedTime(timeMillis: Long) = prefs.edit().putLong(KEY_LAST_PAUSE_NOTIF_TIME, timeMillis).apply()
+
+    fun getLastPauseNotifiedSessionId(): Long = prefs.getLong(KEY_LAST_PAUSE_NOTIF_SESSION_ID, -1L)
+    fun setLastPauseNotifiedSessionId(sessionId: Long) = prefs.edit().putLong(KEY_LAST_PAUSE_NOTIF_SESSION_ID, sessionId).apply()
 }

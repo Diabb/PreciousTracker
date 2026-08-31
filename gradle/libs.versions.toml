@@ -25,7 +25,7 @@ hilt-navigation-compose = "1.2.0"
 hilt-work = "1.2.0"
 ksp = "2.2.10-2.0.2"
 junit = "4.13.2"
-work = "2.10.0"
+work = "2.11.2"
 mockk = "1.14.11"
 
 [libraries]

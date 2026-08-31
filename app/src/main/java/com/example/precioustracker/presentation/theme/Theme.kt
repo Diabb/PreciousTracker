@@ -64,9 +64,8 @@ private val LightColorScheme = ColorScheme(
  * Thème principal de l'application PreciousTracker.
  * 
  * Stratégie de couleurs :
- * 1. Priorité à la couleur dynamique "Material You" si l'OS le supporte et que les couleurs sont disponibles.
- * 2. Repli vers [DarkColorScheme] (palette personnalisée) si les couleurs dynamiques sont absentes.
- * 3. Le mode clair utilise systématiquement [LightColorScheme].
+ * 1. Priorité aux couleurs dynamiques "Material You" (Sombre ou Clair) si l'OS le supporte.
+ * 2. Repli vers les palettes [DarkColorScheme] ou [LightColorScheme] personnalisées si indisponibles.
  */
 @Composable
 fun PreciousTrackerTheme(
@@ -77,15 +76,14 @@ fun PreciousTrackerTheme(
     
     val colors = when (theme) {
         GoalPreferences.THEME_DARK -> {
-            // dynamicColorScheme renvoie null si non supporté ou non disponible
-            val dynamic = dynamicColorScheme(context)
-            if (dynamic != null) {
-                dynamic.copy(background = AppColors.Background)
-            } else {
-                DarkColorScheme
-            }
+            // Tentative de récupération du schéma dynamique sombre
+            dynamicColorScheme(context)?.copy(background = AppColors.Background) ?: DarkColorScheme
         }
-        else -> LightColorScheme
+        else -> {
+            // Tentative de récupération du schéma dynamique (Wear OS est principalement sombre, 
+            // mais on utilise le flux dynamique si disponible, sinon notre thème clair fixe)
+            dynamicColorScheme(context) ?: LightColorScheme
+        }
     }
     
     MaterialTheme(

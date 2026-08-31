@@ -21,12 +21,13 @@ class GetTodayProgressUseCase(
 ) {
     /**
      * Résultat consolidé de la progression pour une date donnée.
-     * @property totalMillis Durée totale cumulée sur la journée.
+     * @property totalMillis Durée totale cumulée sur la journée (toutes sessions confondues).
      * @property progress Ratio entre 0.0 et 1.0 par rapport à l'objectif.
      * @property isGoalReached Vrai si l'objectif quotidien est atteint ou dépassé.
      * @property now Instant de référence pour le calcul (temps réel).
      * @property activeSession Référence à la session en cours, si elle existe.
-     * @property activeSessionDurationMillis Durée de la session active uniquement.
+     * @property activeSessionTotalDurationMillis Durée totale de la session active (depuis son début réel).
+     * @property activeSessionTodayDurationMillis Part de la session active réalisée aujourd'hui uniquement.
      */
     data class TodayProgress(
         val totalMillis: Long,
@@ -34,7 +35,8 @@ class GetTodayProgressUseCase(
         val isGoalReached: Boolean,
         val now: Instant,
         val activeSession: TrackingSession?,
-        val activeSessionDurationMillis: Long = 0L
+        val activeSessionTotalDurationMillis: Long = 0L,
+        val activeSessionTodayDurationMillis: Long = 0L
     )
 
     /**
@@ -43,12 +45,10 @@ class GetTodayProgressUseCase(
     fun getGoalCalculator() = GoalCalculator(goalPreferences.getGoalHours())
 
     /**
-     * Récupère la progression actuelle pour aujourd'hui de manière unique (One-shot).
-     * Lit directement les données depuis le repository.
-     * 
-     * @param now L'instant actuel (utile pour les tests ou les calculs précis).
+     * Récupère la progression actuelle pour aujourd'hui (One-shot).
+     * @param now L'instant actuel de référence.
      */
-    suspend fun invokeOnce(now: Instant = Instant.now()): TodayProgress {
+    suspend fun invokeOnce(now: Instant): TodayProgress {
         val today = now.atZone(ZoneId.systemDefault()).toLocalDate()
         val startOfDay = today.atStartOfDay(ZoneId.systemDefault()).toInstant()
         val endOfDay = today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant()
@@ -61,9 +61,13 @@ class GetTodayProgressUseCase(
             it.session.status == SessionStatus.TRACKING || it.session.status == SessionStatus.PAUSED
         }
         
-        val activeSessionDuration = activeSessionWithSegments?.segments?.sumOf { seg ->
+        val activeSessionTotalDuration = activeSessionWithSegments?.segments?.sumOf { seg ->
             val end = seg.endedAt ?: now
             end.toEpochMilli() - seg.startedAt.toEpochMilli()
+        } ?: 0L
+
+        val activeSessionTodayDuration = activeSessionWithSegments?.let {
+            calculator.calculateDurationInWindow(listOf(it), startOfDay, endOfDay, now)
         } ?: 0L
         
         val gc = getGoalCalculator()
@@ -73,16 +77,14 @@ class GetTodayProgressUseCase(
             isGoalReached = gc.isGoalReached(totalMillis),
             now = now,
             activeSession = activeSessionWithSegments?.session,
-            activeSessionDurationMillis = activeSessionDuration
+            activeSessionTotalDurationMillis = activeSessionTotalDuration,
+            activeSessionTodayDurationMillis = activeSessionTodayDuration
         )
     }
 
     /**
-     * Observe la progression en temps réel sous forme de flux (Flow).
-     * Combine les changements de la base de données avec un "tick" temporel pour mettre à jour
-     * les secondes qui défilent à l'écran.
-     * 
-     * @param tick Un flux d'instants émis périodiquement (ex: chaque seconde).
+     * Observe la progression quotidienne en temps réel.
+     * Combine les données Room avec un "tick" pour mettre à jour l'UI chaque seconde.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observe(tick: Flow<Instant>): Flow<TodayProgress> {
@@ -106,9 +108,13 @@ class GetTodayProgressUseCase(
                 it.session.status == SessionStatus.TRACKING || it.session.status == SessionStatus.PAUSED
             }
             
-            val activeSessionDuration = activeSessionWithSegments?.segments?.sumOf { seg ->
+            val activeSessionTotalDuration = activeSessionWithSegments?.segments?.sumOf { seg ->
                 val end = seg.endedAt ?: now
                 end.toEpochMilli() - seg.startedAt.toEpochMilli()
+            } ?: 0L
+
+            val activeSessionTodayDuration = activeSessionWithSegments?.let {
+                calculator.calculateDurationInWindow(listOf(it), startOfDay, endOfDay, now)
             } ?: 0L
 
             val gc = getGoalCalculator()
@@ -118,7 +124,8 @@ class GetTodayProgressUseCase(
                 isGoalReached = gc.isGoalReached(totalMillis),
                 now = now,
                 activeSession = activeSessionWithSegments?.session,
-                activeSessionDurationMillis = activeSessionDuration
+                activeSessionTotalDurationMillis = activeSessionTotalDuration,
+                activeSessionTodayDurationMillis = activeSessionTodayDuration
             )
         }
     }

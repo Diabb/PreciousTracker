@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -37,7 +38,7 @@ import java.util.Locale
  */
 @Composable
 fun TrackerScreen(
-    viewModel: TrackingViewModel,
+    viewModel: TrackerViewModel,
     isAmbient: Boolean,
     onNavigateToHistory: () -> Unit,
     onNavigateToSettings: () -> Unit,
@@ -57,6 +58,7 @@ fun TrackerScreen(
     val isGoalReached = uiState.isGoalReached
     val isTracking = uiState.isTracking
     val isPaused = uiState.isPaused
+    val progressPercentage = (uiState.progress * 100).toInt()
     val isDark = uiState.theme == GoalPreferences.THEME_DARK
     val successColor = if (isDark) AppColors.Success else AppColors.LightSuccess
 
@@ -68,7 +70,7 @@ fun TrackerScreen(
     )
 
     val ringAlpha by animateFloatAsState(
-        targetValue = if (isAmbient) 0.5f else if (isTracking) 1.0f else 0.4f,
+        targetValue = if (isAmbient) 0.3f else if (isTracking) 1.0f else 0.4f,
         animationSpec = if (isAmbient) snap() else tween(600),
         label = "ring_alpha"
     )
@@ -83,14 +85,20 @@ fun TrackerScreen(
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.Center
         ) {
-            // --- Arrière-plan : L'Anneau de Progression ---
+            // --- Arrière-plan : L'Anneau de Progression (Simplifié en mode Ambiant) ---
             CircularProgressIndicator(
                 progress = { animatedProgress },
                 modifier = Modifier.fillMaxSize().padding(all = 2.dp),
-                strokeWidth = 4.dp,
+                strokeWidth = if (isAmbient) 2.dp else 4.dp,
                 colors = ProgressIndicatorDefaults.colors(
-                    indicatorColor = if (isGoalReached) successColor else MaterialTheme.colorScheme.primary.copy(alpha = ringAlpha),
-                    trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+                    indicatorColor = if (isAmbient) {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = ringAlpha)
+                    } else if (isGoalReached) {
+                        successColor
+                    } else {
+                        MaterialTheme.colorScheme.primary.copy(alpha = ringAlpha)
+                    },
+                    trackColor = if (isAmbient) Color.Transparent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
                 )
             )
 
@@ -100,11 +108,12 @@ fun TrackerScreen(
                 modifier = Modifier.fillMaxSize().focusRequester(focusRequester),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                autoCentering = AutoCenteringParams(itemIndex = 1)
+                autoCentering = AutoCenteringParams(itemIndex = 1),
+                userScrollEnabled = !isAmbient
             ) {
                 item { Spacer(modifier = Modifier.height(24.dp)) }
 
-                // 1. LE HERO (Temps et Statut)
+                // Informations Hero (Temps & Progrès)
                 item {
                     val statusText = when {
                         isGoalReached -> stringResource(R.string.tracker_goal_reached)
@@ -112,141 +121,212 @@ fun TrackerScreen(
                         isTracking -> stringResource(R.string.tracker_status_active)
                         else -> stringResource(R.string.tracker_status_ready)
                     }
+                    
+                    val a11yWearTime = stringResource(R.string.a11y_wear_time, hours.toInt(), minutes.toInt())
+                    val a11yProgress = stringResource(R.string.a11y_progress_percentage, progressPercentage)
+
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
-                            contentDescription = "${(uiState.progress * 100).toInt()} %. $durationText. $statusText"
-                        }
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 16.dp)
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = "$a11yProgress. $a11yWearTime. $statusText"
+                            }
                     ) {
+                        Text(
+                            text = "$progressPercentage %",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (isAmbient) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else if (isGoalReached) {
+                                successColor
+                            } else {
+                                MaterialTheme.colorScheme.secondary
+                            }
+                        )
+                        
                         AnimatedContent(targetState = durationText, label = "time_anim") { targetTime ->
                             Text(
                                 text = targetTime,
                                 style = MaterialTheme.typography.displayLarge,
-                                color = if (isGoalReached) successColor else MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-
-                        Text(
-                            text = statusText,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (isGoalReached) successColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                // Alerte Sécurité (Session Trop Longue)
-                if (uiState.isSessionTooLong) {
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-                        ) {
-                            Text(
-                                stringResource(R.string.tracker_session_too_long_title),
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.fillMaxWidth(),
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
-
-                // 2. BOUTONS D'ACTION (Pill standard MD3)
-                item {
-                    val stopLabel = stringResource(R.string.tracker_action_stop)
-                    Column(
-                        modifier = Modifier.fillMaxWidth(0.9f).padding(top = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        if (isTracking) {
-                            Button(
-                                onClick = { 
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    viewModel.pauseTracking() 
+                                color = if (isAmbient) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else if (isGoalReached) {
+                                    successColor
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
                                 },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .semantics {
-                                        role = Role.Button
-                                        customActions = listOf(
-                                            CustomAccessibilityAction(stopLabel) {
-                                                viewModel.stopTracking()
-                                                true
-                                            }
+                                textAlign = TextAlign.Center
+                            )
+                        }
+
+                        if (!isAmbient) {
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isGoalReached) successColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                if (!isAmbient) {
+                    // Alerte Sécurité (Session Trop Longue)
+                    if (uiState.isSessionTooLong) {
+                        item {
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                            ) {
+                                Text(
+                                    stringResource(R.string.tracker_session_too_long_title),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+
+                    // Boutons d'Action Principaux
+                    item {
+                        val stopLabel = stringResource(R.string.tracker_action_stop)
+                        Column(
+                            modifier = Modifier.fillMaxWidth(0.9f).padding(top = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            if (isTracking) {
+                                Button(
+                                    onClick = { 
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        viewModel.pauseTracking() 
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .semantics {
+                                            role = Role.Button
+                                            customActions = listOf(
+                                                CustomAccessibilityAction(stopLabel) {
+                                                    viewModel.stopTracking()
+                                                    true
+                                                }
+                                            )
+                                        }
+                                ) {
+                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_pause), 
+                                            contentDescription = null, 
+                                            modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.tracker_action_pause),
+                                            modifier = Modifier.fillMaxWidth(),
+                                            textAlign = TextAlign.Center
                                         )
                                     }
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(painterResource(R.drawable.ic_pause), contentDescription = null, modifier = Modifier.size(24.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(stringResource(R.string.tracker_action_pause))
                                 }
-                            }
-                        } else if (isPaused) {
-                            Button(
-                                onClick = { viewModel.resumeTracking() },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .semantics { role = Role.Button }
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(24.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(stringResource(R.string.tracker_action_resume))
+                            } else if (isPaused) {
+                                Button(
+                                    onClick = { viewModel.resumeTracking() },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .semantics { role = Role.Button }
+                                ) {
+                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_play), 
+                                            contentDescription = null, 
+                                            modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.tracker_action_resume),
+                                            modifier = Modifier.fillMaxWidth(),
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
                                 }
-                            }
-                            Button(
-                                onClick = { viewModel.stopTracking() },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                                    contentColor = MaterialTheme.colorScheme.onErrorContainer
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .semantics { role = Role.Button }
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(24.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(stringResource(R.string.tracker_action_stop))
+                                Button(
+                                    onClick = { viewModel.stopTracking() },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .semantics { role = Role.Button }
+                                ) {
+                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_stop), 
+                                            contentDescription = null, 
+                                            modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.tracker_action_stop),
+                                            modifier = Modifier.fillMaxWidth(),
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
                                 }
-                            }
-                        } else if (!isGoalReached) {
-                            Button(
-                                onClick = { viewModel.startTracking() },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .semantics { role = Role.Button }
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(24.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(stringResource(R.string.tracker_action_start))
+                            } else if (!isGoalReached) {
+                                Button(
+                                    onClick = { viewModel.startTracking() },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .semantics { role = Role.Button }
+                                ) {
+                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_play), 
+                                            contentDescription = null, 
+                                            modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.tracker_action_start),
+                                            modifier = Modifier.fillMaxWidth(),
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                // 3. NAVIGATION SECONDAIRE
-                item {
-                    Button(onClick = onNavigateToHistory, colors = ButtonDefaults.filledTonalButtonColors(), modifier = Modifier.fillMaxWidth(0.9f).padding(top = 12.dp).semantics { contentDescription = a11yNavHistory }) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(24.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.tracker_nav_history))
+                    // Navigation Secondaire
+                    item {
+                        Button(onClick = onNavigateToHistory, colors = ButtonDefaults.filledTonalButtonColors(), modifier = Modifier.fillMaxWidth(0.9f).padding(top = 12.dp).semantics { contentDescription = a11yNavHistory }) {
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                Icon(
+                                    imageVector = Icons.Default.History, 
+                                    contentDescription = null, 
+                                    modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
+                                )
+                                Text(
+                                    text = stringResource(R.string.tracker_nav_history),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     }
-                }
 
-                item {
-                    Button(onClick = onNavigateToSettings, colors = ButtonDefaults.filledTonalButtonColors(), modifier = Modifier.fillMaxWidth(0.9f).semantics { contentDescription = a11yNavSettings }) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(24.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.tracker_nav_settings))
+                    item {
+                        Button(onClick = onNavigateToSettings, colors = ButtonDefaults.filledTonalButtonColors(), modifier = Modifier.fillMaxWidth(0.9f).semantics { contentDescription = a11yNavSettings }) {
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                Icon(
+                                    imageVector = Icons.Default.Settings, 
+                                    contentDescription = null, 
+                                    modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
+                                )
+                                Text(
+                                    text = stringResource(R.string.tracker_nav_settings),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     }
                 }

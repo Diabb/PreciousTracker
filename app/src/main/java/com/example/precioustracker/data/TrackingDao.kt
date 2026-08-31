@@ -21,10 +21,10 @@ abstract class TrackingDao {
     @Query("SELECT * FROM tracking_sessions WHERE startedAt >= :start AND startedAt < :end ORDER BY startedAt ASC")
     abstract fun getSessionsBetween(start: Instant, end: Instant): Flow<List<TrackingSession>>
 
-    @Query("SELECT * FROM tracking_sessions WHERE status IN ('TRACKING', 'PAUSED') LIMIT 1")
+    @Query("SELECT * FROM tracking_sessions WHERE status IN ('TRACKING', 'PAUSED') ORDER BY updatedAt DESC LIMIT 1")
     abstract fun getActiveSessionFlow(): Flow<TrackingSession?>
 
-    @Query("SELECT * FROM tracking_sessions WHERE status IN ('TRACKING', 'PAUSED') LIMIT 1")
+    @Query("SELECT * FROM tracking_sessions WHERE status IN ('TRACKING', 'PAUSED') ORDER BY updatedAt DESC LIMIT 1")
     abstract suspend fun getActiveSession(): TrackingSession?
 
     @Query("SELECT * FROM tracking_sessions WHERE id = :sessionId")
@@ -77,22 +77,34 @@ abstract class TrackingDao {
     @Query("DELETE FROM tracking_segments")
     abstract suspend fun deleteAllSegments()
 
+    @Query("SELECT * FROM tracking_sessions WHERE status IN ('TRACKING', 'PAUSED')")
+    abstract suspend fun getAllActiveSessions(): List<TrackingSession>
+
     // Transactional Operations
     @Transaction
     open suspend fun startSessionTransaction(now: Instant): Long {
-        // Prevent concurrent active sessions
-        return getActiveSession()?.id ?: run {
-            val sessionId = insertSession(
-                TrackingSession(
-                    startedAt = now,
-                    status = SessionStatus.TRACKING,
-                    createdAt = now,
-                    updatedAt = now
-                )
-            )
-            insertSegment(TrackingSegment(sessionId = sessionId, startedAt = now))
-            sessionId
+        val activeSessions = getAllActiveSessions()
+        
+        // If exactly one session is active, we return it (idempotency)
+        if (activeSessions.size == 1) {
+            return activeSessions[0].id
         }
+        
+        // Integrity: Stop any other lingering active sessions (Audit Point 34)
+        for (session in activeSessions) {
+            stopSessionTransaction(session.id, now)
+        }
+        
+        val sessionId = insertSession(
+            TrackingSession(
+                startedAt = now,
+                status = SessionStatus.TRACKING,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+        insertSegment(TrackingSegment(sessionId = sessionId, startedAt = now))
+        return sessionId
     }
 
     @Transaction
@@ -132,8 +144,7 @@ abstract class TrackingDao {
      * Insère une session manuelle complète avec son segment unique.
      */
     @Transaction
-    open suspend fun insertManualSessionTransaction(start: Instant, end: Instant): Long {
-        val now = Instant.now()
+    open suspend fun insertManualSessionTransaction(start: Instant, end: Instant, now: Instant): Long {
         val sessionId = insertSession(
             TrackingSession(
                 startedAt = start,

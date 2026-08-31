@@ -1,0 +1,117 @@
+package com.example.precioustracker.presentation
+
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.precioustracker.data.GoalPreferences
+import com.example.precioustracker.data.SessionStatus
+import com.example.precioustracker.data.TrackingRepository
+import com.example.precioustracker.data.TrackingSession
+import com.example.precioustracker.domain.GetTodayProgressUseCase
+import com.example.precioustracker.domain.theme.ThemeStateHolder
+import com.example.precioustracker.domain.time.TimeProvider
+import com.example.precioustracker.domain.usecase.*
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import java.time.Instant
+import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * ViewModel gérant l'état de l'écran principal de suivi (Tracker).
+ */
+@HiltViewModel
+class TrackerViewModel @Inject constructor(
+    private val repository: TrackingRepository,
+    private val startTrackingUseCase: StartTrackingUseCase,
+    private val pauseTrackingUseCase: PauseTrackingUseCase,
+    private val resumeTrackingUseCase: ResumeTrackingUseCase,
+    private val stopTrackingUseCase: StopTrackingUseCase,
+    getTodayProgressUseCase: GetTodayProgressUseCase,
+    themeStateHolder: ThemeStateHolder,
+    private val timeProvider: TimeProvider,
+) : ViewModel() {
+
+    private val trackingStatus = repository.getActiveSessionFlow()
+        .map { it?.status == SessionStatus.TRACKING }
+        .distinctUntilChanged()
+
+    private val _isScreenVisible = MutableStateFlow(value = true)
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val tick = combine(trackingStatus, _isScreenVisible) { isTracking, isVisible ->
+        isTracking && isVisible
+    }.flatMapLatest { active ->
+        flow {
+            while (true) {
+                emit(timeProvider.now())
+                delay(if (active) 1.seconds else 30.seconds)
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), timeProvider.now())
+
+    fun setScreenVisible(visible: Boolean) {
+        _isScreenVisible.value = visible
+    }
+
+    val uiState: StateFlow<TrackingUiState> = getTodayProgressUseCase.observe(tick)
+        .combine(themeStateHolder.theme) { progress, theme ->
+            val isSessionTooLong = progress.activeSession?.let {
+                progress.activeSessionTotalDurationMillis >= (24 * 60 * 60 * 1000L)
+            } ?: false
+
+            TrackingUiState(
+                totalDurationMillis = progress.totalMillis,
+                activeSession = progress.activeSession,
+                isTracking = progress.activeSession?.status == SessionStatus.TRACKING,
+                isPaused = progress.activeSession?.status == SessionStatus.PAUSED,
+                progress = progress.progress,
+                isSessionTooLong = isSessionTooLong,
+                isGoalReached = progress.isGoalReached,
+                theme = theme,
+                now = progress.now,
+            )
+        }
+        .catch { e -> 
+            android.util.Log.e("TrackerViewModel", "Error in uiState flow", e)
+            emit(TrackingUiState())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TrackingUiState())
+
+    fun startTracking() {
+        viewModelScope.launch { startTrackingUseCase() }
+    }
+
+    fun pauseTracking() {
+        viewModelScope.launch {
+            uiState.value.activeSession?.let { pauseTrackingUseCase(it.id) }
+        }
+    }
+
+    fun resumeTracking() {
+        viewModelScope.launch {
+            uiState.value.activeSession?.let { resumeTrackingUseCase(it.id) }
+        }
+    }
+
+    fun stopTracking() {
+        viewModelScope.launch {
+            uiState.value.activeSession?.let { stopTrackingUseCase(it.id) }
+        }
+    }
+}
+
+@Immutable
+data class TrackingUiState(
+    val totalDurationMillis: Long = 0,
+    val activeSession: TrackingSession? = null,
+    val isTracking: Boolean = false,
+    val isPaused: Boolean = false,
+    val progress: Float = 0f,
+    val isSessionTooLong: Boolean = false,
+    val isGoalReached: Boolean = false,
+    val theme: Int = GoalPreferences.THEME_DARK,
+    val now: Instant = Instant.now(),
+)

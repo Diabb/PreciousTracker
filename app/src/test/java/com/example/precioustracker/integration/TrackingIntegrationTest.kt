@@ -20,6 +20,7 @@ class TrackingIntegrationTest {
     private val scheduler = mockk<GoalScheduler>(relaxed = true)
     private val updateManager = mockk<UpdateManager>(relaxed = true)
     private val goalPreferences = mockk<GoalPreferences>(relaxed = true)
+    private val timeProvider = mockk<com.example.precioustracker.domain.time.TimeProvider>(relaxed = true)
     
     // Real repository with Fake DAO
     private val dao = FakeTrackingDao()
@@ -37,16 +38,17 @@ class TrackingIntegrationTest {
     @Before
     fun setUp() {
         getTodayProgressUseCase = GetTodayProgressUseCase(repository, goalPreferences)
-        refreshScheduling = RefreshSchedulingUseCase(repository, scheduler, getTodayProgressUseCase)
+        refreshScheduling = RefreshSchedulingUseCase(repository, scheduler, getTodayProgressUseCase, timeProvider)
         
-        startTracking = StartTrackingUseCase(repository, updateManager, refreshScheduling)
-        pauseTracking = PauseTrackingUseCase(repository, updateManager, refreshScheduling)
-        resumeTracking = ResumeTrackingUseCase(repository, updateManager, refreshScheduling)
-        stopTracking = StopTrackingUseCase(repository, scheduler, updateManager)
+        startTracking = StartTrackingUseCase(repository, updateManager, refreshScheduling, timeProvider)
+        pauseTracking = PauseTrackingUseCase(repository, updateManager, refreshScheduling, timeProvider)
+        resumeTracking = ResumeTrackingUseCase(repository, updateManager, refreshScheduling, timeProvider)
+        stopTracking = StopTrackingUseCase(repository, scheduler, updateManager, timeProvider)
         
         toggleTracking = ToggleTrackingUseCase(repository, startTracking, pauseTracking, resumeTracking)
         
         every { goalPreferences.getGoalHours() } returns 15
+        every { timeProvider.now() } returns Instant.now()
     }
 
     @Test
@@ -63,7 +65,7 @@ class TrackingIntegrationTest {
         pauseTracking(active!!.id)
         val paused = repository.getActiveSession()
         assertEquals(SessionStatus.PAUSED, paused?.status)
-        verify { scheduler.schedulePauseReminder() }
+        verify { scheduler.schedulePauseReminder(any()) }
         
         // 3. RESUME
         resumeTracking(paused!!.id)
@@ -119,6 +121,9 @@ class FakeTrackingDao : TrackingDao() {
 
     override suspend fun getActiveSession(): TrackingSession? = 
         sessions.value.find { it.status == SessionStatus.TRACKING || it.status == SessionStatus.PAUSED }
+
+    override suspend fun getAllActiveSessions(): List<TrackingSession> =
+        sessions.value.filter { it.status == SessionStatus.TRACKING || it.status == SessionStatus.PAUSED }
 
     override fun getActiveSessionFlow(): Flow<TrackingSession?> = 
         sessions.map { list -> list.find { it.status == SessionStatus.TRACKING || it.status == SessionStatus.PAUSED } }

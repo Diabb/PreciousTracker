@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,10 +27,13 @@ import java.time.ZoneId
  */
 @Composable
 fun AddManualSessionScreen(
-    viewModel: TrackingViewModel,
+    viewModel: HistoryViewModel,
     onDone: () -> Unit,
 ) {
-    var day by remember { mutableStateOf(value = LocalDate.now()) }
+    val nowInstant by viewModel.now.collectAsState()
+    val today = nowInstant.atZone(ZoneId.systemDefault()).toLocalDate()
+    
+    var day by remember { mutableStateOf(value = today) }
     var step by remember { mutableStateOf(value = 0) } // 0: Jour, 1: Début, 2: Fin, 3: Erreur
     var startTime by remember { mutableStateOf(value = LocalTime.of(8, 0)) }
     var endTime by remember { mutableStateOf(value = LocalTime.of(9, 0)) }
@@ -38,6 +43,7 @@ fun AddManualSessionScreen(
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         when (step) {
             0 -> StepSelectDay(
+                today = today,
                 onDaySelected = { 
                     day = it
                     step = 1 
@@ -81,7 +87,7 @@ fun AddManualSessionScreen(
 }
 
 @Composable
-private fun StepSelectDay(onDaySelected: (LocalDate) -> Unit) {
+private fun StepSelectDay(today: LocalDate, onDaySelected: (LocalDate) -> Unit) {
     val scrollState = rememberScalingLazyListState()
     ScalingLazyColumn(
         state = scrollState,
@@ -108,18 +114,42 @@ private fun StepSelectDay(onDaySelected: (LocalDate) -> Unit) {
         }
         item {
             Button(
-                onClick = { onDaySelected(LocalDate.now()) },
+                onClick = { onDaySelected(today) },
                 modifier = Modifier.fillMaxWidth(0.8f)
             ) {
-                Text(stringResource(R.string.history_today), style = MaterialTheme.typography.labelSmall)
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Icon(
+                        imageVector = Icons.Default.Today,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
+                    )
+                    Text(
+                        text = stringResource(R.string.history_today), 
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
         item {
             FilledTonalButton(
-                onClick = { onDaySelected(LocalDate.now().minusDays(1)) },
+                onClick = { onDaySelected(today.minusDays(1)) },
                 modifier = Modifier.fillMaxWidth(0.8f)
             ) {
-                Text(stringResource(R.string.history_yesterday), style = MaterialTheme.typography.labelSmall)
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Icon(
+                        imageVector = Icons.Default.History,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
+                    )
+                    Text(
+                        text = stringResource(R.string.history_yesterday), 
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
     }
@@ -168,7 +198,6 @@ private fun StepError(
         )
         Spacer(modifier = Modifier.height(8.dp))
         val errorMsg = when (errorType) {
-            is AddManualSessionUseCase.Result.InvalidRange -> stringResource(R.string.manual_error_range)
             is AddManualSessionUseCase.Result.Overlap -> stringResource(R.string.manual_error_overlap)
             else -> "Erreur"
         }
@@ -179,8 +208,16 @@ private fun StepError(
             color = MaterialTheme.colorScheme.error
         )
         Spacer(modifier = Modifier.height(12.dp))
-        Button(onClick = onRetry) {
-            Text(stringResource(R.string.manual_retry), style = MaterialTheme.typography.labelSmall)
+        Button(
+            onClick = onRetry,
+            modifier = Modifier.fillMaxWidth(0.6f)
+        ) {
+            Text(
+                text = stringResource(R.string.manual_retry), 
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center
+            )
         }
     }
 }

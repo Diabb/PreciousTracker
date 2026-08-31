@@ -84,7 +84,8 @@ class TrackingRepositoryTest {
         dao.stopSessionTransaction(s2, Instant.parse("2026-08-26T15:30:00Z"))
         
         val sessions = dao.getSessionsWithSegmentsOverlapping(windowStart, windowEnd).first()
-        val total = repository.calculateDurationInWindow(sessions, windowStart, windowEnd)
+        val now = Instant.parse("2026-08-26T20:00:00Z")
+        val total = repository.calculateDurationInWindow(sessions, windowStart, windowEnd, now)
         
         assertEquals((3.5 * 60 * 60 * 1000).toLong(), total)
     }
@@ -137,6 +138,9 @@ class FakeTrackingDao : TrackingDao() {
 
     override suspend fun getActiveSession(): TrackingSession? = 
         sessions.value.find { it.status == SessionStatus.TRACKING || it.status == SessionStatus.PAUSED }
+
+    override suspend fun getAllActiveSessions(): List<TrackingSession> =
+        sessions.value.filter { it.status == SessionStatus.TRACKING || it.status == SessionStatus.PAUSED }
 
     override fun getActiveSessionFlow(): Flow<TrackingSession?> = 
         sessions.map { list -> list.find { it.status == SessionStatus.TRACKING || it.status == SessionStatus.PAUSED } }
