@@ -36,7 +36,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import java.time.Instant
 import java.util.Locale
 import javax.inject.Inject
 
@@ -92,7 +91,7 @@ class TrackingTileService : TileService() {
                         surfaceContainerHigh = AppColors.SurfaceContainerHigh.toArgb().argb,
                         onSurface = AppColors.OnSurface.toArgb().argb,
                         onSurfaceVariant = AppColors.OnSurfaceVariant.toArgb().argb,
-                        outline = AppColors.Outline.toArgb().argb
+                        outline = AppColors.Outline.toArgb().argb,
                     )
 
                     val tile = TileBuilders.Tile.Builder()

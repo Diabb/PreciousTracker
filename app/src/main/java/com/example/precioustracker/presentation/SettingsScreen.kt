@@ -3,7 +3,6 @@ package com.example.precioustracker.presentation
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
-import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,7 +47,6 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     var pendingNotifToggle by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     
     val settings by viewModel.settingsState.collectAsState()
-    val themeMode by viewModel.themeState.collectAsState()
     val goalValueText = stringResource(R.string.settings_goal_hours_format, settings.goalHours)
     val a11yDecrease = "${stringResource(R.string.a11y_decrease_goal)}. $goalValueText"
     val a11yIncrease = "${stringResource(R.string.a11y_increase_goal)}. $goalValueText"
@@ -66,7 +64,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     }
 
     fun handleNotifToggle(type: String, enabled: Boolean) {
-        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (enabled) {
             val hasPermission = ContextCompat.checkSelfPermission(
                 context, Manifest.permission.POST_NOTIFICATIONS
             ) == PackageManager.PERMISSION_GRANTED
@@ -256,7 +254,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                                     try {
                                         val intent = CsvShareIntentFactory.createShareIntent(context, file)
                                         context.startActivity(intent)
-                                    } catch (e: ActivityNotFoundException) {
+                                    } catch (_: ActivityNotFoundException) {
                                         Toast.makeText(context, exportNoApp, Toast.LENGTH_SHORT).show()
                                     }
                                 } else {

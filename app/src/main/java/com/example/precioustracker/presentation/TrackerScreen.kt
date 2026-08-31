@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
@@ -66,7 +65,7 @@ fun TrackerScreen(
     val animatedProgress by animateFloatAsState(
         targetValue = uiState.progress,
         animationSpec = if (isAmbient) snap() else tween(durationMillis = 1500, easing = FastOutSlowInEasing),
-        label = "progress"
+        label = "progress",
     )
 
     val ringAlpha by animateFloatAsState(
