@@ -106,11 +106,11 @@ fun TrackerScreen(
                 state = scrollState,
                 modifier = Modifier.fillMaxSize().focusRequester(focusRequester),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
                 autoCentering = AutoCenteringParams(itemIndex = 1),
                 userScrollEnabled = !isAmbient
             ) {
-                item { Spacer(modifier = Modifier.height(24.dp)) }
+                item { Spacer(modifier = Modifier.height(4.dp)) }
 
                 // Informations Hero (Temps & Progrès)
                 item {
@@ -128,14 +128,16 @@ fun TrackerScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 16.dp)
+                            .padding(top = 2.dp)
                             .semantics(mergeDescendants = true) {
                                 contentDescription = "$a11yProgress. $a11yWearTime. $statusText"
                             }
                     ) {
                         Text(
                             text = "$progressPercentage %",
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold
+                            ),
                             color = if (isAmbient) {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             } else if (isGoalReached) {
@@ -148,7 +150,11 @@ fun TrackerScreen(
                         AnimatedContent(targetState = durationText, label = "time_anim") { targetTime ->
                             Text(
                                 text = targetTime,
-                                style = MaterialTheme.typography.displayLarge,
+                                style = MaterialTheme.typography.displayLarge.copy(
+                                    fontSize = 80.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = (-2).sp
+                                ),
                                 color = if (isAmbient) {
                                     MaterialTheme.colorScheme.onSurface
                                 } else if (isGoalReached) {
@@ -163,7 +169,7 @@ fun TrackerScreen(
                         if (!isAmbient) {
                             Text(
                                 text = statusText,
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = if (isGoalReached) successColor else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Bold
                             )
@@ -192,8 +198,8 @@ fun TrackerScreen(
                     item {
                         val stopLabel = stringResource(R.string.tracker_action_stop)
                         Column(
-                            modifier = Modifier.fillMaxWidth(0.9f).padding(top = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth(0.9f).padding(top = 2.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             if (isTracking) {
@@ -214,7 +220,7 @@ fun TrackerScreen(
                                             )
                                         }
                                 ) {
-                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                    Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
                                         Icon(
                                             painter = painterResource(R.drawable.ic_pause), 
                                             contentDescription = null, 
@@ -222,7 +228,7 @@ fun TrackerScreen(
                                         )
                                         Text(
                                             text = stringResource(R.string.tracker_action_pause),
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier.fillMaxWidth().align(Alignment.Center),
                                             textAlign = TextAlign.Center
                                         )
                                     }
@@ -234,7 +240,7 @@ fun TrackerScreen(
                                         .fillMaxWidth()
                                         .semantics { role = Role.Button }
                                 ) {
-                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                    Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
                                         Icon(
                                             painter = painterResource(R.drawable.ic_play), 
                                             contentDescription = null, 
@@ -242,7 +248,7 @@ fun TrackerScreen(
                                         )
                                         Text(
                                             text = stringResource(R.string.tracker_action_resume),
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier.fillMaxWidth().align(Alignment.Center),
                                             textAlign = TextAlign.Center
                                         )
                                     }
@@ -257,7 +263,7 @@ fun TrackerScreen(
                                         .fillMaxWidth()
                                         .semantics { role = Role.Button }
                                 ) {
-                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                    Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
                                         Icon(
                                             painter = painterResource(R.drawable.ic_stop), 
                                             contentDescription = null, 
@@ -265,7 +271,7 @@ fun TrackerScreen(
                                         )
                                         Text(
                                             text = stringResource(R.string.tracker_action_stop),
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier.fillMaxWidth().align(Alignment.Center),
                                             textAlign = TextAlign.Center
                                         )
                                     }
@@ -277,7 +283,7 @@ fun TrackerScreen(
                                         .fillMaxWidth()
                                         .semantics { role = Role.Button }
                                 ) {
-                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                    Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
                                         Icon(
                                             painter = painterResource(R.drawable.ic_play), 
                                             contentDescription = null, 
@@ -285,7 +291,7 @@ fun TrackerScreen(
                                         )
                                         Text(
                                             text = stringResource(R.string.tracker_action_start),
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier.fillMaxWidth().align(Alignment.Center),
                                             textAlign = TextAlign.Center
                                         )
                                     }
@@ -296,8 +302,8 @@ fun TrackerScreen(
 
                     // Navigation Secondaire
                     item {
-                        Button(onClick = onNavigateToHistory, colors = ButtonDefaults.filledTonalButtonColors(), modifier = Modifier.fillMaxWidth(0.9f).padding(top = 12.dp).semantics { contentDescription = a11yNavHistory }) {
-                            Box(modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = onNavigateToHistory, colors = ButtonDefaults.filledTonalButtonColors(), modifier = Modifier.fillMaxWidth(0.9f).padding(top = 8.dp).semantics { contentDescription = a11yNavHistory }) {
+                            Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
                                 Icon(
                                     imageVector = Icons.Default.History, 
                                     contentDescription = null, 
@@ -305,7 +311,7 @@ fun TrackerScreen(
                                 )
                                 Text(
                                     text = stringResource(R.string.tracker_nav_history),
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().align(Alignment.Center),
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -314,7 +320,7 @@ fun TrackerScreen(
 
                     item {
                         Button(onClick = onNavigateToSettings, colors = ButtonDefaults.filledTonalButtonColors(), modifier = Modifier.fillMaxWidth(0.9f).semantics { contentDescription = a11yNavSettings }) {
-                            Box(modifier = Modifier.fillMaxWidth()) {
+                            Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
                                 Icon(
                                     imageVector = Icons.Default.Settings, 
                                     contentDescription = null, 
@@ -322,7 +328,7 @@ fun TrackerScreen(
                                 )
                                 Text(
                                     text = stringResource(R.string.tracker_nav_settings),
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().align(Alignment.Center),
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -330,7 +336,7 @@ fun TrackerScreen(
                     }
                 }
 
-                item { Spacer(modifier = Modifier.height(20.dp)) }
+                item { Spacer(modifier = Modifier.height(8.dp)) }
             }
         }
     }

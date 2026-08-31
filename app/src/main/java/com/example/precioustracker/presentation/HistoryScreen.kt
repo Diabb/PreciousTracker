@@ -297,7 +297,7 @@ private fun HistoryDetailContent(
                                     modifier = Modifier.padding(top = 4.dp).height(48.dp).fillMaxWidth(0.8f), 
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)
                                 ) {
-                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                    Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
                                         Icon(
                                             imageVector = Icons.Default.Delete,
                                             contentDescription = null,
@@ -306,7 +306,7 @@ private fun HistoryDetailContent(
                                         Text(
                                             text = stringResource(R.string.history_delete_button), 
                                             style = MaterialTheme.typography.labelSmall,
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier.fillMaxWidth().align(Alignment.Center),
                                             textAlign = TextAlign.Center
                                         )
                                     }
