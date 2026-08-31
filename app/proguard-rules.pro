@@ -1,6 +1,6 @@
 # Add project specific ProGuard rules here.
 # By default, the flags in this file are appended to flags specified
-# in C:\Users\Gwenael\AppData\Local\Android\Sdk/tools/proguard/proguard-android.txt
+# in the Android SDK's default ProGuard rules.
 # You can edit the include path and order by changing the proguardFiles
 # directive in build.gradle.
 

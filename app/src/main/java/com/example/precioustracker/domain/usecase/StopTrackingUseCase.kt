@@ -6,6 +6,10 @@ import com.example.precioustracker.domain.time.TimeProvider
 import com.example.precioustracker.notifications.GoalScheduler
 import javax.inject.Inject
 
+/**
+ * Use Case clôturant définitivement une session de suivi active.
+ * Nettoie les planifications de fond et notifie les widgets.
+ */
 class StopTrackingUseCase @Inject constructor(
     private val repository: TrackingRepository,
     private val scheduler: GoalScheduler,

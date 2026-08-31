@@ -26,6 +26,7 @@ import androidx.wear.tiles.TileService
 import com.example.precioustracker.R
 import com.example.precioustracker.data.SessionStatus
 import com.example.precioustracker.domain.GetTodayProgressUseCase
+import com.example.precioustracker.domain.time.TimeProvider
 import com.example.precioustracker.domain.usecase.ToggleTrackingUseCase
 import com.example.precioustracker.presentation.theme.AppColors
 import dagger.hilt.android.AndroidEntryPoint
@@ -50,19 +51,20 @@ class TrackingTileService : TileService() {
 
     @Inject lateinit var toggleTrackingUseCase: ToggleTrackingUseCase
     @Inject lateinit var getTodayProgressUseCase: GetTodayProgressUseCase
+    @Inject lateinit var timeProvider: TimeProvider
 
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
         return CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
                 try {
-                    val now = Instant.now()
-                    val todayProgress = getTodayProgressUseCase.invokeOnce(now)
-                    val activeSession = todayProgress.activeSession
-                    
                     val clickableId = requestParams.currentState.lastClickableId
                     if (clickableId == ID_TOGGLE) {
                         toggleTrackingUseCase()
                     }
+
+                    val now = timeProvider.now()
+                    val todayProgress = getTodayProgressUseCase.invokeOnce(now)
+                    val activeSession = todayProgress.activeSession
 
                     val hours = todayProgress.totalMillis / (1000 * 60 * 60)
                     val minutes = (todayProgress.totalMillis / (1000 * 60)) % 60
@@ -70,7 +72,7 @@ class TrackingTileService : TileService() {
                     val percentage = (todayProgress.progress * 100).toInt()
                     val isTracking = activeSession?.status == SessionStatus.TRACKING
 
-                    // Palette de couleurs AMOLED fixe pour la batterie
+                    // Palette de couleurs "Precious" servant de repli (fallback)
                     val customColorScheme = ColorScheme(
                         primary = AppColors.Primary.toArgb().argb,
                         onPrimary = AppColors.OnPrimary.toArgb().argb,
@@ -100,7 +102,7 @@ class TrackingTileService : TileService() {
                                 materialScope(
                                     context = this@TrackingTileService,
                                     deviceConfiguration = requestParams.deviceConfiguration,
-                                    allowDynamicTheme = false,
+                                    allowDynamicTheme = true,
                                     defaultColorScheme = customColorScheme
                                 ) {
                                     LayoutElementBuilders.Box.Builder()

@@ -64,15 +64,20 @@ class GoalScheduler(private val context: Context) {
             .setConstraints(criticalConstraints)
             .build()
 
-        workManager.enqueueUniqueWork(WORK_GOAL_PRECISE, ExistingWorkPolicy.REPLACE, workRequest)
+        workManager.enqueueUniqueWork(WORK_GOAL_CHECK, ExistingWorkPolicy.REPLACE, workRequest)
     }
 
     /**
-     * Planifie un rappel dans 2h si l'appareil est resté en pause.
+     * Planifie un rappel dans [delayMillis] si l'appareil est resté en pause.
      */
-    fun schedulePauseReminder() {
+    fun schedulePauseReminder(delayMillis: Long) {
+        if (delayMillis <= 0) {
+            triggerImmediateCheck()
+            return
+        }
+
         val workRequest = OneTimeWorkRequestBuilder<MaintenanceWorker>()
-            .setInitialDelay(2, TimeUnit.HOURS)
+            .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
             .setConstraints(criticalConstraints)
             .build()
 
@@ -81,12 +86,12 @@ class GoalScheduler(private val context: Context) {
 
     fun cancelAll() {
         workManager.cancelUniqueWork(WORK_MAINTENANCE_PERIODIC)
-        workManager.cancelUniqueWork(WORK_GOAL_PRECISE)
+        workManager.cancelUniqueWork(WORK_GOAL_CHECK)
         workManager.cancelUniqueWork(WORK_PAUSE_REMINDER)
     }
 
     fun cancelPauseReminder() = workManager.cancelUniqueWork(WORK_PAUSE_REMINDER)
-    fun cancelGoalCheck() = workManager.cancelUniqueWork(WORK_GOAL_PRECISE)
+    fun cancelGoalCheck() = workManager.cancelUniqueWork(WORK_GOAL_CHECK)
 
     fun triggerImmediateCheck() {
         val workRequest = OneTimeWorkRequestBuilder<MaintenanceWorker>()
@@ -97,7 +102,7 @@ class GoalScheduler(private val context: Context) {
 
     companion object {
         private const val WORK_MAINTENANCE_PERIODIC = "maintenance_periodic"
-        private const val WORK_GOAL_PRECISE = "goal_precise"
+        private const val WORK_GOAL_CHECK = "goal_check"
         private const val WORK_PAUSE_REMINDER = "pause_reminder"
     }
 }

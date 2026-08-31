@@ -42,30 +42,33 @@ android {
     }
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.activity.compose)
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
-    implementation(libs.compose.ui.tooling)
     implementation(libs.core.splashscreen)
     implementation(libs.play.services.wearable)
     implementation(libs.protolayout)
     implementation(libs.protolayout.material3)
     implementation(libs.tiles)
-    implementation(libs.tiles.tooling.preview)
     implementation(libs.watchface.complications.data.source.ktx)
-    implementation(libs.wear.tooling.preview)
     implementation(libs.wear.core)
     implementation(libs.wear.compose.navigation)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.ui.test.junit4)
     debugImplementation(libs.tiles.renderer)
     debugImplementation(libs.tiles.tooling)
+    debugImplementation(libs.tiles.tooling.preview)
     debugImplementation(libs.ui.test.manifest)
     debugImplementation(libs.ui.tooling)
+    debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.wear.tooling.preview)
     
-    implementation(libs.room.runtime)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)

@@ -1,0 +1,24 @@
+package com.example.precioustracker.domain.usecase
+
+import android.content.Context
+import com.example.precioustracker.data.GoalPreferences
+import com.example.precioustracker.data.TrackingRepository
+import com.example.precioustracker.export.CsvExporter
+import kotlinx.coroutines.flow.first
+import java.io.File
+import javax.inject.Inject
+
+/**
+ * Use Case gérant l'exportation des données de suivi au format CSV.
+ */
+class ExportDataUseCase @Inject constructor(
+    private val repository: TrackingRepository,
+    private val csvExporter: CsvExporter,
+    private val goalPreferences: GoalPreferences
+) {
+    suspend operator fun invoke(context: Context): File? {
+        val sessions = repository.getAllSessionsWithSegments().first()
+        if (sessions.isEmpty()) return null
+        return csvExporter.writeToCache(context, sessions, goalPreferences.getGoalHours())
+    }
+}

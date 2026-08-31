@@ -11,6 +11,7 @@ import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
 import com.example.precioustracker.R
 import com.example.precioustracker.domain.GetTodayProgressUseCase
+import com.example.precioustracker.domain.time.TimeProvider
 import dagger.hilt.android.AndroidEntryPoint
 import java.time.Instant
 import java.util.Locale
@@ -27,6 +28,9 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
     @Inject
     lateinit var getTodayProgressUseCase: GetTodayProgressUseCase
 
+    @Inject
+    lateinit var timeProvider: TimeProvider
+
     override fun getPreviewData(type: ComplicationType): ComplicationData? {
         return when (type) {
             ComplicationType.SHORT_TEXT -> createShortTextData("12h", "12 hours tracked")
@@ -36,7 +40,7 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
     }
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
-        val now = Instant.now()
+        val now = timeProvider.now()
         val todayProgress = getTodayProgressUseCase.invokeOnce(now)
         
         val totalMillis = todayProgress.totalMillis

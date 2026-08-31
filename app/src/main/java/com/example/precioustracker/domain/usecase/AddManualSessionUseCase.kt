@@ -2,6 +2,7 @@ package com.example.precioustracker.domain.usecase
 
 import com.example.precioustracker.data.TrackingRepository
 import com.example.precioustracker.domain.UpdateManager
+import com.example.precioustracker.domain.time.TimeProvider
 import kotlinx.coroutines.flow.first
 import java.time.Instant
 import javax.inject.Inject
@@ -13,25 +14,31 @@ import javax.inject.Inject
 class AddManualSessionUseCase @Inject constructor(
     private val repository: TrackingRepository,
     private val refreshScheduling: RefreshSchedulingUseCase,
-    private val updateManager: UpdateManager
+    private val updateManager: UpdateManager,
+    private val timeProvider: TimeProvider
 ) {
     sealed class Result {
         object Success : Result()
-        object InvalidRange : Result()
         object Overlap : Result()
     }
 
     suspend operator fun invoke(start: Instant, end: Instant): Result {
-        // 1. Validation de la plage temporelle
-        if (end <= start) return Result.InvalidRange
+        val now = timeProvider.now()
+        
+        // 1. Détection automatique du passage à minuit (Point 19 Audit)
+        val effectiveEnd = if (end.isBefore(start)) {
+            // Si la fin est avant le début, on considère que c'est le lendemain
+            end.plus(java.time.Duration.ofDays(1))
+        } else {
+            end
+        }
 
         // 2. Vérification des chevauchements
-        // On récupère toutes les sessions qui intersectent cette plage [start, end]
-        val overlapping = repository.getSessionsOverlapping(start, end).first()
+        val overlapping = repository.getSessionsOverlapping(start, effectiveEnd).first()
         if (overlapping.isNotEmpty()) return Result.Overlap
 
         // 3. Insertion et mise à jour
-        repository.insertManualSession(start, end)
+        repository.insertManualSession(start, effectiveEnd, now)
         refreshScheduling()
         updateManager.requestAllUpdates()
         
