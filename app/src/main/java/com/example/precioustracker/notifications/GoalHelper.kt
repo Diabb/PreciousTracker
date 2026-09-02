@@ -3,11 +3,6 @@ package com.example.precioustracker.notifications
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
-import android.os.VibrationAttributes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.precioustracker.R
@@ -60,11 +55,11 @@ class GoalHelper(private val context: Context) {
             .setContentTitle(context.getString(R.string.notif_goal_reached_title))
             .setContentText(context.getString(R.string.notif_goal_reached_text, goalHours))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVibrate(longArrayOf(0, 500)) // Géré nativement par l'OS (respecte DND / Silent)
             .setAutoCancel(true)
 
         return try {
             NotificationManagerCompat.from(context).notify(GOAL_NOTIFICATION_ID, builder.build())
-            vibrateForGoalReached()
             true
         } catch (e: SecurityException) {
             false
@@ -77,11 +72,11 @@ class GoalHelper(private val context: Context) {
             .setContentTitle(context.getString(R.string.notif_reminder_title))
             .setContentText(context.getString(R.string.notif_reminder_text))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVibrate(longArrayOf(0, 200, 100, 200)) // Double vibration native
             .setAutoCancel(true)
 
         return try {
             NotificationManagerCompat.from(context).notify(REMINDER_NOTIFICATION_ID, builder.build())
-            vibrateForReminder()
             true
         } catch (e: SecurityException) {
             false
@@ -94,55 +89,14 @@ class GoalHelper(private val context: Context) {
             .setContentTitle(context.getString(R.string.notif_start_reminder_title))
             .setContentText(context.getString(R.string.notif_start_reminder_text))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVibrate(longArrayOf(0, 100, 50, 300)) // Vibration montante native
             .setAutoCancel(true)
 
         return try {
             NotificationManagerCompat.from(context).notify(START_REMINDER_NOTIFICATION_ID, builder.build())
-            vibrateForStartReminder()
             true
         } catch (e: SecurityException) {
             false
-        }
-    }
-
-    private fun vibrateForGoalReached() {
-        vibrate(500)
-    }
-
-    private fun vibrateForReminder() {
-        // Double vibration courte pour le rappel de pause
-        vibrate(200)
-        Thread.sleep(100)
-        vibrate(200)
-    }
-
-    private fun vibrateForStartReminder() {
-        // Vibration montante pour le début de journée
-        vibrate(100)
-        Thread.sleep(50)
-        vibrate(300)
-    }
-
-    private fun vibrate(millis: Long) {
-        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val vibratorManager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-            vibratorManager.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        }
-
-        if (vibrator.hasVibrator()) {
-            val effect = VibrationEffect.createOneShot(millis, VibrationEffect.DEFAULT_AMPLITUDE)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val attributes = VibrationAttributes.Builder()
-                    .setUsage(VibrationAttributes.USAGE_NOTIFICATION)
-                    .build()
-                vibrator.vibrate(effect, attributes)
-            } else {
-                @Suppress("DEPRECATION")
-                vibrator.vibrate(effect)
-            }
         }
     }
 }

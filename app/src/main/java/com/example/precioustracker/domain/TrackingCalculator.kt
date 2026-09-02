@@ -19,7 +19,7 @@ class TrackingCalculator @Inject constructor() {
         sessions: List<SessionWithSegments>,
         windowStart: Instant,
         windowEnd: Instant,
-        now: Instant = Instant.now(),
+        now: Instant,
     ): Long {
         var totalMillis = 0L
         for (session in sessions) {
