@@ -44,15 +44,24 @@ class MaintenanceWorker @AssistedInject constructor(
         val now = timeProvider.now()
         val goalHelper = GoalHelper(applicationContext)
 
+        val lastMaintenanceDate = goalPreferences.getLastMaintenanceDate()
+        val todayStr = now.atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+
+        // 0. Détection du passage à minuit (Biais Point 4)
+        // Si le worker tourne et que la date a changé depuis la dernière exécution, on force un rafraîchissement
+        if (lastMaintenanceDate.isNotEmpty() && lastMaintenanceDate != todayStr) {
+            updateManager.requestAllUpdates()
+        }
+        goalPreferences.setLastMaintenanceDate(todayStr)
+
         if (goalPreferences.isGoalNotificationEnabled()) {
             val todayProgress = getTodayProgressUseCase.invokeOnce(now)
             if (todayProgress.isGoalReached) {
                 val lastNotifiedDate = goalPreferences.getLastGoalNotifiedDate()
-                val todayStr = now.atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
                 if (lastNotifiedDate != todayStr) {
                     if (goalHelper.showGoalReachedNotification()) {
                         goalPreferences.setLastGoalNotifiedDate(todayStr)
-                        // On force la mise à jour des widgets pour afficher l'état "Objectif atteint" (Audit)
+                        // On force la mise à jour des widgets pour afficher l'état "Objectif atteint"
                         updateManager.requestAllUpdates()
                     }
                 }

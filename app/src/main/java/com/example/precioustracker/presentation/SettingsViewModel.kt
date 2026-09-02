@@ -8,7 +8,9 @@ import com.example.precioustracker.domain.theme.ThemeStateHolder
 import com.example.precioustracker.domain.usecase.ClearAllDataUseCase
 import com.example.precioustracker.domain.usecase.ExportDataUseCase
 import com.example.precioustracker.domain.usecase.RefreshSchedulingUseCase
+import com.example.precioustracker.notifications.StartReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +24,7 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
+    @ApplicationContext private val context: android.content.Context,
     private val goalPreferences: GoalPreferences,
     private val clearAllDataUseCase: ClearAllDataUseCase,
     private val exportDataUseCase: ExportDataUseCase,
@@ -33,7 +36,10 @@ class SettingsViewModel @Inject constructor(
         SettingsUiState(
             goalHours = goalPreferences.getGoalHours(),
             isGoalNotifEnabled = goalPreferences.isGoalNotificationEnabled(),
-            isReminderNotifEnabled = goalPreferences.isReminderNotificationEnabled()
+            isReminderNotifEnabled = goalPreferences.isReminderNotificationEnabled(),
+            isStartReminderEnabled = goalPreferences.isStartReminderEnabled(),
+            startReminderHour = goalPreferences.getStartReminderHour(),
+            startReminderMinute = goalPreferences.getStartReminderMinute()
         )
     )
     val settingsState: StateFlow<SettingsUiState> = _settingsState.asStateFlow()
@@ -58,6 +64,18 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { refreshSchedulingUseCase() }
     }
 
+    fun setStartReminderEnabled(enabled: Boolean) {
+        goalPreferences.setStartReminderEnabled(enabled)
+        _settingsState.update { it.copy(isStartReminderEnabled = enabled) }
+        StartReminderScheduler(context).schedule()
+    }
+
+    fun setStartReminderTime(hour: Int, minute: Int) {
+        goalPreferences.setStartReminderTime(hour, minute)
+        _settingsState.update { it.copy(startReminderHour = hour, startReminderMinute = minute) }
+        StartReminderScheduler(context).schedule()
+    }
+
     fun toggleTheme() {
         themeStateHolder.toggleTheme()
     }
@@ -76,4 +94,7 @@ data class SettingsUiState(
     val goalHours: Int = 15,
     val isGoalNotifEnabled: Boolean = true,
     val isReminderNotifEnabled: Boolean = true,
+    val isStartReminderEnabled: Boolean = false,
+    val startReminderHour: Int = 8,
+    val startReminderMinute: Int = 0
 )

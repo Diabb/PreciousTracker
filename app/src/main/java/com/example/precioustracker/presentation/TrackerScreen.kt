@@ -110,7 +110,7 @@ fun TrackerScreen(
                 autoCentering = AutoCenteringParams(itemIndex = 1),
                 userScrollEnabled = !isAmbient
             ) {
-                item { Spacer(modifier = Modifier.height(4.dp)) }
+                item { Spacer(modifier = Modifier.height(24.dp)) }
 
                 // Informations Hero (Temps & Progrès)
                 item {
@@ -128,7 +128,7 @@ fun TrackerScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 2.dp)
+                            .padding(top = 4.dp)
                             .semantics(mergeDescendants = true) {
                                 contentDescription = "$a11yProgress. $a11yWearTime. $statusText"
                             }
@@ -151,9 +151,9 @@ fun TrackerScreen(
                             Text(
                                 text = targetTime,
                                 style = MaterialTheme.typography.displayLarge.copy(
-                                    fontSize = 80.sp,
+                                    fontSize = 60.sp,
                                     fontWeight = FontWeight.Black,
-                                    letterSpacing = (-2).sp
+                                    letterSpacing = (-1).sp
                                 ),
                                 color = if (isAmbient) {
                                     MaterialTheme.colorScheme.onSurface
@@ -179,20 +179,30 @@ fun TrackerScreen(
 
                 if (!isAmbient) {
                     // Alerte Sécurité (Session Trop Longue)
-                    if (uiState.isSessionTooLong) {
-                        item {
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                if (uiState.isSessionTooLong) {
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                            modifier = Modifier.fillMaxWidth(0.9f).padding(vertical = 4.dp),
+                            contentPadding = PaddingValues(0.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    stringResource(R.string.tracker_session_too_long_title),
+                                    text = stringResource(R.string.tracker_session_too_long_title),
                                     style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.fillMaxWidth(),
+                                    fontWeight = FontWeight.Black,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
                                     textAlign = TextAlign.Center
                                 )
                             }
                         }
                     }
+                }
 
                     // Boutons d'Action Principaux
                     item {
@@ -228,7 +238,9 @@ fun TrackerScreen(
                                         )
                                         Text(
                                             text = stringResource(R.string.tracker_action_pause),
-                                            modifier = Modifier.fillMaxWidth().align(Alignment.Center),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .align(Alignment.Center),
                                             textAlign = TextAlign.Center
                                         )
                                     }
@@ -248,7 +260,9 @@ fun TrackerScreen(
                                         )
                                         Text(
                                             text = stringResource(R.string.tracker_action_resume),
-                                            modifier = Modifier.fillMaxWidth().align(Alignment.Center),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .align(Alignment.Center),
                                             textAlign = TextAlign.Center
                                         )
                                     }
@@ -271,7 +285,9 @@ fun TrackerScreen(
                                         )
                                         Text(
                                             text = stringResource(R.string.tracker_action_stop),
-                                            modifier = Modifier.fillMaxWidth().align(Alignment.Center),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .align(Alignment.Center),
                                             textAlign = TextAlign.Center
                                         )
                                     }
@@ -291,7 +307,9 @@ fun TrackerScreen(
                                         )
                                         Text(
                                             text = stringResource(R.string.tracker_action_start),
-                                            modifier = Modifier.fillMaxWidth().align(Alignment.Center),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .align(Alignment.Center),
                                             textAlign = TextAlign.Center
                                         )
                                     }
@@ -311,7 +329,9 @@ fun TrackerScreen(
                                 )
                                 Text(
                                     text = stringResource(R.string.tracker_nav_history),
-                                    modifier = Modifier.fillMaxWidth().align(Alignment.Center),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .align(Alignment.Center),
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -328,7 +348,9 @@ fun TrackerScreen(
                                 )
                                 Text(
                                     text = stringResource(R.string.tracker_nav_settings),
-                                    modifier = Modifier.fillMaxWidth().align(Alignment.Center),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .align(Alignment.Center),
                                     textAlign = TextAlign.Center
                                 )
                             }

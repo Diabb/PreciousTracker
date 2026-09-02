@@ -306,7 +306,9 @@ private fun HistoryDetailContent(
                                         Text(
                                             text = stringResource(R.string.history_delete_button), 
                                             style = MaterialTheme.typography.labelSmall,
-                                            modifier = Modifier.fillMaxWidth().align(Alignment.Center),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .align(Alignment.Center),
                                             textAlign = TextAlign.Center
                                         )
                                     }

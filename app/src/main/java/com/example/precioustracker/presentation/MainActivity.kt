@@ -13,6 +13,7 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.wear.ambient.AmbientLifecycleObserver
 import com.example.precioustracker.notifications.GoalHelper
+import com.example.precioustracker.notifications.StartReminderScheduler
 import com.example.precioustracker.presentation.theme.PreciousTrackerTheme
 import dagger.hilt.android.AndroidEntryPoint
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -43,6 +44,7 @@ class MainActivity : ComponentActivity() {
         lifecycle.addObserver(ambientObserver)
         
         GoalHelper(this).createNotificationChannel()
+        StartReminderScheduler(this).schedule()
         
         setContent { MainContent() }
     }
