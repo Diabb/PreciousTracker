@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.*
 import androidx.core.content.ContextCompat
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileDownload
@@ -119,6 +118,12 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         ScalingLazyColumn(
             state = scrollState,
             modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(
+                top = 40.dp,
+                bottom = 32.dp,
+                start = 8.dp,
+                end = 8.dp
+            ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -240,41 +245,26 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             if (settings.isStartReminderEnabled) {
                 item(key = "notif_start_time") {
                     val timeText = String.format(java.util.Locale.getDefault(), "%02d:%02d", settings.startReminderHour, settings.startReminderMinute)
+                    val reminderLabel = stringResource(R.string.settings_start_reminder_time)
                     Button(
                         onClick = { showTimePicker = true },
                         enabled = !isExporting,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Box(modifier = Modifier.fillMaxWidth()) {
+                        icon = {
                             Icon(
                                 imageVector = Icons.Default.AccessTime,
                                 contentDescription = null,
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .align(Alignment.CenterStart)
-                                    .padding(start = 2.dp)
+                                modifier = Modifier.size(24.dp)
                             )
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .align(Alignment.Center),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.settings_start_reminder_time),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = timeText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "$reminderLabel\n$timeText",
+                            style = MaterialTheme.typography.labelSmall,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             }
