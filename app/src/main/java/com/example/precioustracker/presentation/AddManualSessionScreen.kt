@@ -126,7 +126,9 @@ private fun StepSelectDay(today: LocalDate, onDaySelected: (LocalDate) -> Unit) 
                     Text(
                         text = stringResource(R.string.history_today), 
                         style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.fillMaxWidth().align(Alignment.Center),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.Center),
                         textAlign = TextAlign.Center
                     )
                 }
@@ -146,7 +148,9 @@ private fun StepSelectDay(today: LocalDate, onDaySelected: (LocalDate) -> Unit) 
                     Text(
                         text = stringResource(R.string.history_yesterday), 
                         style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.fillMaxWidth().align(Alignment.Center),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.Center),
                         textAlign = TextAlign.Center
                     )
                 }

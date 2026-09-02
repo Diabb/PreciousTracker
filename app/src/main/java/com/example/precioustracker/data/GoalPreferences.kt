@@ -1,6 +1,10 @@
 package com.example.precioustracker.data
 
 import android.content.Context
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.onStart
 
 /**
  * Gestionnaire des préférences utilisateur stockées via SharedPreferences.
@@ -13,10 +17,14 @@ class GoalPreferences(context: Context) {
         private const val KEY_GOAL_HOURS = "daily_goal_hours"
         private const val KEY_NOTIF_GOAL = "notif_goal_reached"
         private const val KEY_NOTIF_REMINDER = "notif_pause_reminder"
+        private const val KEY_NOTIF_START_REMINDER = "notif_start_reminder"
+        private const val KEY_START_REMINDER_HOUR = "start_reminder_hour"
+        private const val KEY_START_REMINDER_MINUTE = "start_reminder_minute"
         private const val KEY_THEME = "ui_theme"
         private const val KEY_LAST_GOAL_NOTIF_DATE = "last_goal_notified_date"
         private const val KEY_LAST_PAUSE_NOTIF_TIME = "last_pause_notified_time"
         private const val KEY_LAST_PAUSE_NOTIF_SESSION_ID = "last_pause_notified_session_id"
+        private const val KEY_LAST_MAINTENANCE_DATE = "last_maintenance_run_date"
         
         const val DEFAULT_GOAL_HOURS = 15
         const val MIN_GOAL_HOURS = 1
@@ -31,6 +39,19 @@ class GoalPreferences(context: Context) {
 
     fun getGoalHours(): Int = prefs.getInt(KEY_GOAL_HOURS, DEFAULT_GOAL_HOURS)
 
+    /**
+     * Observe dynamiquement les changements de l'objectif quotidien.
+     */
+    fun getGoalHoursFlow(): Flow<Int> = callbackFlow {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
+            if (key == KEY_GOAL_HOURS) {
+                trySend(p.getInt(key, DEFAULT_GOAL_HOURS))
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.onStart { emit(getGoalHours()) }
+
     fun setGoalHours(hours: Int) {
         prefs.edit().putInt(KEY_GOAL_HOURS, hours.coerceIn(MIN_GOAL_HOURS, MAX_GOAL_HOURS)).apply()
     }
@@ -40,6 +61,19 @@ class GoalPreferences(context: Context) {
 
     fun isReminderNotificationEnabled(): Boolean = prefs.getBoolean(KEY_NOTIF_REMINDER, true)
     fun setReminderNotificationEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_NOTIF_REMINDER, enabled).apply()
+
+    fun isStartReminderEnabled(): Boolean = prefs.getBoolean(KEY_NOTIF_START_REMINDER, false)
+    fun setStartReminderEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_NOTIF_START_REMINDER, enabled).apply()
+
+    fun getStartReminderHour(): Int = prefs.getInt(KEY_START_REMINDER_HOUR, 8)
+    fun getStartReminderMinute(): Int = prefs.getInt(KEY_START_REMINDER_MINUTE, 0)
+
+    fun setStartReminderTime(hour: Int, minute: Int) {
+        prefs.edit()
+            .putInt(KEY_START_REMINDER_HOUR, hour)
+            .putInt(KEY_START_REMINDER_MINUTE, minute)
+            .apply()
+    }
 
     // --- Suivi des Notifications (Déduplication) ---
 
@@ -51,4 +85,7 @@ class GoalPreferences(context: Context) {
 
     fun getLastPauseNotifiedSessionId(): Long = prefs.getLong(KEY_LAST_PAUSE_NOTIF_SESSION_ID, -1L)
     fun setLastPauseNotifiedSessionId(sessionId: Long) = prefs.edit().putLong(KEY_LAST_PAUSE_NOTIF_SESSION_ID, sessionId).apply()
+
+    fun getLastMaintenanceDate(): String = prefs.getString(KEY_LAST_MAINTENANCE_DATE, "") ?: ""
+    fun setLastMaintenanceDate(date: String) = prefs.edit().putString(KEY_LAST_MAINTENANCE_DATE, date).apply()
 }
