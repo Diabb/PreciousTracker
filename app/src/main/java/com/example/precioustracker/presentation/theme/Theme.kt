@@ -76,12 +76,10 @@ fun PreciousTrackerTheme(
     
     val colors = when (theme) {
         GoalPreferences.THEME_DARK -> {
-            // Tentative de récupération du schéma dynamique sombre
-            dynamicColorScheme(context)?.copy(background = AppColors.Background) ?: DarkColorScheme
+            // Respect total de la palette Material You sans écrasement arbitraire
+            dynamicColorScheme(context) ?: DarkColorScheme
         }
         else -> {
-            // Tentative de récupération du schéma dynamique (Wear OS est principalement sombre, 
-            // mais on utilise le flux dynamique si disponible, sinon notre thème clair fixe)
             dynamicColorScheme(context) ?: LightColorScheme
         }
     }
