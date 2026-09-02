@@ -16,9 +16,9 @@ class CsvExporter @Inject constructor(
     fun exportDailyReport(
         sessions: List<SessionWithSegments>,
         goalHours: Int,
+        now: Instant,
         zoneId: ZoneId = ZoneId.systemDefault()
     ): String {
-        val now = Instant.now()
         val csv = StringBuilder()
         val gc = GoalCalculator(goalHours)
         
@@ -55,13 +55,13 @@ class CsvExporter @Inject constructor(
         return csv.toString()
     }
 
-    fun writeToCache(context: Context, sessions: List<SessionWithSegments>, goalHours: Int): File {
+    fun writeToCache(context: Context, sessions: List<SessionWithSegments>, goalHours: Int, now: Instant): File {
         val exportsDir = File(context.cacheDir, "exports").apply { mkdirs() }
-        val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        val cutoff = now.toEpochMilli() - 24 * 60 * 60 * 1000L
         exportsDir.listFiles()?.forEach { f -> if (f.lastModified() < cutoff) f.delete() }
 
-        val csv = exportDailyReport(sessions, goalHours)
-        val timestamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").withZone(ZoneId.systemDefault()).format(Instant.now())
+        val csv = exportDailyReport(sessions, goalHours, now)
+        val timestamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").withZone(ZoneId.systemDefault()).format(now)
         val file = File(exportsDir, "precious_daily_report_$timestamp.csv")
         file.writeText(csv)
         return file

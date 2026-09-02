@@ -58,18 +58,29 @@ class TrackerViewModel @Inject constructor(
 
     val uiState: StateFlow<TrackingUiState> = getTodayProgressUseCase.observe(tick)
         .combine(themeStateHolder.theme) { progress, theme ->
-            val isSessionTooLong = progress.activeSession?.let {
+            val activeSession = progress.activeSession
+            val effectiveMillis = if (activeSession != null) {
+                progress.activeSessionTotalDurationMillis
+            } else {
+                progress.totalMillis
+            }
+            
+            val goalCalculator = getTodayProgressUseCase.getGoalCalculator()
+            val effectiveProgress = goalCalculator.calculateProgress(effectiveMillis)
+            val isGoalReached = goalCalculator.isGoalReached(effectiveMillis)
+
+            val isSessionTooLong = activeSession?.let {
                 progress.activeSessionTotalDurationMillis >= (24 * 60 * 60 * 1000L)
             } ?: false
 
             TrackingUiState(
-                totalDurationMillis = progress.totalMillis,
-                activeSession = progress.activeSession,
-                isTracking = progress.activeSession?.status == SessionStatus.TRACKING,
-                isPaused = progress.activeSession?.status == SessionStatus.PAUSED,
-                progress = progress.progress,
+                totalDurationMillis = effectiveMillis,
+                activeSession = activeSession,
+                isTracking = activeSession?.status == SessionStatus.TRACKING,
+                isPaused = activeSession?.status == SessionStatus.PAUSED,
+                progress = effectiveProgress,
                 isSessionTooLong = isSessionTooLong,
-                isGoalReached = progress.isGoalReached,
+                isGoalReached = isGoalReached,
                 theme = theme,
                 now = progress.now,
             )

@@ -3,6 +3,7 @@ package com.example.precioustracker.domain.usecase
 import android.content.Context
 import com.example.precioustracker.data.GoalPreferences
 import com.example.precioustracker.data.TrackingRepository
+import com.example.precioustracker.domain.time.TimeProvider
 import com.example.precioustracker.export.CsvExporter
 import kotlinx.coroutines.flow.first
 import java.io.File
@@ -14,11 +15,12 @@ import javax.inject.Inject
 class ExportDataUseCase @Inject constructor(
     private val repository: TrackingRepository,
     private val csvExporter: CsvExporter,
-    private val goalPreferences: GoalPreferences
+    private val goalPreferences: GoalPreferences,
+    private val timeProvider: TimeProvider
 ) {
     suspend operator fun invoke(context: Context): File? {
         val sessions = repository.getAllSessionsWithSegments().first()
         if (sessions.isEmpty()) return null
-        return csvExporter.writeToCache(context, sessions, goalPreferences.getGoalHours())
+        return csvExporter.writeToCache(context, sessions, goalPreferences.getGoalHours(), timeProvider.now())
     }
 }

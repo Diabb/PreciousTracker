@@ -84,6 +84,6 @@ class HistoryViewModel @Inject constructor(
     suspend fun exportDataToFile(context: android.content.Context): java.io.File? {
         val sessions = repository.getAllSessionsWithSegments().first()
         if (sessions.isEmpty()) return null
-        return csvExporter.writeToCache(context, sessions, goalPreferences.getGoalHours())
+        return csvExporter.writeToCache(context, sessions, goalPreferences.getGoalHours(), timeProvider.now())
     }
 }
