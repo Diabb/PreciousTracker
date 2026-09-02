@@ -39,6 +39,8 @@
     <string name="settings_notif_label">NOTIFICATIONS</string>
     <string name="settings_notif_goal_reached">Goal reached</string>
     <string name="settings_notif_pause_reminder">Pause reminder</string>
+    <string name="settings_notif_start_reminder">Start of day reminder</string>
+    <string name="settings_start_reminder_time">Reminder time</string>
     <string name="settings_appearance_label">APPEARANCE</string>
     <string name="settings_theme_dark">Dark Mode</string>
     <string name="settings_theme_light">Light Mode</string>
@@ -53,10 +55,14 @@
     <string name="notif_channel_goal_desc">Notifications when the wear goal is reached</string>
     <string name="notif_channel_reminder_name">Wear reminders</string>
     <string name="notif_channel_reminder_desc">Reminders if the device is removed for too long</string>
+    <string name="notif_channel_start_name">Start reminders</string>
+    <string name="notif_channel_start_desc">Daily reminder to put on your device</string>
     <string name="notif_goal_reached_title">Goal reached! ✓</string>
     <string name="notif_goal_reached_text">Congratulations, you\'ve worn your Precious for %1$d hours today.</string>
     <string name="notif_reminder_title">Wear reminder</string>
     <string name="notif_reminder_text">Your Precious has been paused for over 2 hours. Remember to put it back on!</string>
+    <string name="notif_start_reminder_title">Good morning! ✨</string>
+    <string name="notif_start_reminder_text">It\'s time to put on your ring for today\'s tracking.</string>
 
     <!-- Export -->
     <string name="export_chooser_title">Export PreciousTracker</string>

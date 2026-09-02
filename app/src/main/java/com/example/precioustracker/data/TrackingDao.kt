@@ -85,9 +85,13 @@ abstract class TrackingDao {
     open suspend fun startSessionTransaction(now: Instant): Long {
         val activeSessions = getAllActiveSessions()
         
-        // If exactly one session is active, we return it (idempotency)
         if (activeSessions.size == 1) {
-            return activeSessions[0].id
+            val session = activeSessions[0]
+            if (session.status == SessionStatus.PAUSED) {
+                // Si la session est en pause, on la reprend automatiquement (Biais Point 3)
+                resumeSessionTransaction(session.id, now)
+            }
+            return session.id
         }
         
         // Integrity: Stop any other lingering active sessions (Audit Point 34)

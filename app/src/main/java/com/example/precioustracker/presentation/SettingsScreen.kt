@@ -9,6 +9,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.core.content.ContextCompat
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileDownload
@@ -20,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
@@ -45,11 +48,24 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     var isExporting by remember { mutableStateOf(false) }
     var showPermissionDialog by remember { mutableStateOf(false) }
     var pendingNotifToggle by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var showTimePicker by remember { mutableStateOf(false) }
     
     val settings by viewModel.settingsState.collectAsState()
     val goalValueText = stringResource(R.string.settings_goal_hours_format, settings.goalHours)
     val a11yDecrease = "${stringResource(R.string.a11y_decrease_goal)}. $goalValueText"
     val a11yIncrease = "${stringResource(R.string.a11y_increase_goal)}. $goalValueText"
+
+    if (showTimePicker) {
+        TimePicker(
+            initialTime = java.time.LocalTime.of(settings.startReminderHour, settings.startReminderMinute),
+            onTimePicked = {
+                viewModel.setStartReminderTime(it.hour, it.minute)
+                showTimePicker = false
+            },
+            timePickerType = TimePickerType.HoursMinutes24H
+        )
+        return
+    }
 
     // Launcher pour la permission de notification
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -189,7 +205,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 )
             }
             item(key = "notif_goal") {
-                CheckboxButton(
+                SwitchButton(
                     checked = settings.isGoalNotifEnabled,
                     onCheckedChange = { checked ->
                         handleNotifToggle("goal", checked)
@@ -200,7 +216,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 )
             }
             item(key = "notif_reminder") {
-                CheckboxButton(
+                SwitchButton(
                     checked = settings.isReminderNotifEnabled,
                     onCheckedChange = { checked ->
                         handleNotifToggle("reminder", checked)
@@ -209,6 +225,58 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     label = { Text(stringResource(R.string.settings_notif_pause_reminder)) },
                     modifier = Modifier.fillMaxWidth()
                 )
+            }
+            item(key = "notif_start") {
+                SwitchButton(
+                    checked = settings.isStartReminderEnabled,
+                    onCheckedChange = { checked ->
+                        viewModel.setStartReminderEnabled(checked)
+                    },
+                    enabled = !isExporting,
+                    label = { Text(stringResource(R.string.settings_notif_start_reminder)) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (settings.isStartReminderEnabled) {
+                item(key = "notif_start_time") {
+                    val timeText = String.format(java.util.Locale.getDefault(), "%02d:%02d", settings.startReminderHour, settings.startReminderMinute)
+                    Button(
+                        onClick = { showTimePicker = true },
+                        enabled = !isExporting,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Icon(
+                                imageVector = Icons.Default.AccessTime,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .align(Alignment.CenterStart)
+                                    .padding(start = 2.dp)
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .align(Alignment.Center),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.settings_start_reminder_time),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = timeText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             // --- SECTION THÈME ---
@@ -283,7 +351,9 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                             )
                             Text(
                                 text = stringResource(R.string.settings_export_csv),
-                                modifier = Modifier.fillMaxWidth().align(Alignment.Center),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .align(Alignment.Center),
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -311,7 +381,9 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                             )
                             Text(
                                 text = stringResource(R.string.settings_delete_all),
-                                modifier = Modifier.fillMaxWidth().align(Alignment.Center),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .align(Alignment.Center),
                                 textAlign = TextAlign.Center
                             )
                         }

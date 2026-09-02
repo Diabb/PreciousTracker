@@ -47,9 +47,8 @@ class HistoryViewModel @Inject constructor(
 
     val now: StateFlow<Instant> = tick
     val themeState: StateFlow<Int> = themeStateHolder.theme
-    val goalHours: StateFlow<Int> = flow {
-        emit(goalPreferences.getGoalHours())
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, goalPreferences.getGoalHours())
+    val goalHours: StateFlow<Int> = goalPreferences.getGoalHoursFlow()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), goalPreferences.getGoalHours())
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val historyState: StateFlow<List<DailyTrackingSummary>> = tick
