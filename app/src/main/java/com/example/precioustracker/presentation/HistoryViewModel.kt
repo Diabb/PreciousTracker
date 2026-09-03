@@ -74,6 +74,14 @@ class HistoryViewModel @Inject constructor(
         .flowOn(kotlinx.coroutines.Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val currentStreak: StateFlow<Int> = historyState
+        .map { summaries ->
+            summaries.sortedByDescending { it.date }
+                .takeWhile { it.isGoalReached }
+                .size
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
     fun deleteSession(sessionId: Long) {
         viewModelScope.launch { deleteSessionUseCase(sessionId) }
     }

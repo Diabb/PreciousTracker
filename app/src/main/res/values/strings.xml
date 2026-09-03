@@ -20,6 +20,7 @@
 
     <!-- History Screen -->
     <string name="history_title">HISTORY</string>
+    <string name="history_streak">Current streak: %1$d days</string>
     <string name="history_date_pattern">EEEE, MMMM d</string>
     <string name="history_no_data">No data</string>
     <string name="history_today">TODAY</string>
@@ -40,6 +41,8 @@
     <string name="settings_notif_goal_reached">Goal reached</string>
     <string name="settings_notif_pause_reminder">Pause reminder</string>
     <string name="settings_notif_start_reminder">Start of day reminder</string>
+    <string name="settings_notif_end_of_day">End of day reminder (10 PM)</string>
+    <string name="settings_contraception_active">Active contraception</string>
     <string name="settings_start_reminder_time">Reminder time</string>
     <string name="settings_appearance_label">APPEARANCE</string>
     <string name="settings_theme_dark">Dark Mode</string>
@@ -57,12 +60,16 @@
     <string name="notif_channel_reminder_desc">Reminders if the device is removed for too long</string>
     <string name="notif_channel_start_name">Start reminders</string>
     <string name="notif_channel_start_desc">Daily reminder to put on your device</string>
+    <string name="notif_channel_end_of_day_name">Evening reminders</string>
+    <string name="notif_channel_end_of_day_desc">Reminder at 10 PM if no tracking was recorded</string>
     <string name="notif_goal_reached_title">Goal reached! ✓</string>
     <string name="notif_goal_reached_text">Congratulations, you\'ve worn your Precious for %1$d hours today.</string>
     <string name="notif_reminder_title">Wear reminder</string>
     <string name="notif_reminder_text">Your Precious has been paused for over 2 hours. Remember to put it back on!</string>
     <string name="notif_start_reminder_title">Good morning! ✨</string>
     <string name="notif_start_reminder_text">It\'s time to put on your ring for today\'s tracking.</string>
+    <string name="notif_end_of_day_title">Nothing tracked today? 🌙</string>
+    <string name="notif_end_of_day_text">No wear detected today. Remember to log your tracking.</string>
 
     <!-- Export -->
     <string name="export_chooser_title">Export PreciousTracker</string>
@@ -92,4 +99,16 @@
     <string name="manual_error_overlap">This period overlaps with an existing session.</string>
     <string name="manual_retry">RETRY</string>
     <string name="a11y_add_manual">Add manual session</string>
+
+    <!-- Medical Tracking -->
+    <string name="medical_title">MEDICAL TRACKING</string>
+    <string name="medical_next_test">Next test in %1$d d</string>
+    <string name="medical_no_data">No tests recorded</string>
+    <string name="medical_add">New test</string>
+    <string name="medical_concentration">Concentration (M/mL)</string>
+    <string name="medical_mobility">Motility (%)</string>
+    <string name="medical_abstinence">Abstinence (days)</string>
+    <string name="medical_note">Notes / Remarks</string>
+    <string name="medical_date">Test date</string>
+    <string name="tracker_nav_medical">Medical tracking</string>
 </resources>

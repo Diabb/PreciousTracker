@@ -13,6 +13,7 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.wear.ambient.AmbientLifecycleObserver
 import com.example.precioustracker.notifications.GoalHelper
+import com.example.precioustracker.notifications.EndOfDayReminderScheduler
 import com.example.precioustracker.notifications.StartReminderScheduler
 import com.example.precioustracker.presentation.theme.PreciousTrackerTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -45,6 +46,7 @@ class MainActivity : ComponentActivity() {
         
         GoalHelper(this).createNotificationChannel()
         StartReminderScheduler(this).schedule()
+        EndOfDayReminderScheduler(this).schedule()
         
         setContent { MainContent() }
     }
@@ -107,7 +109,24 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("settings") {
                         val settingsViewModel: SettingsViewModel = hiltViewModel()
-                        SettingsScreen(viewModel = settingsViewModel)
+                        SettingsScreen(
+                            viewModel = settingsViewModel,
+                            onNavigateToMedical = { navController.navigate("medical") }
+                        )
+                    }
+                    composable("medical") {
+                        val medicalViewModel: MedicalViewModel = hiltViewModel()
+                        MedicalScreen(
+                            viewModel = medicalViewModel,
+                            onAddTest = { navController.navigate("add_medical") }
+                        )
+                    }
+                    composable("add_medical") {
+                        val medicalViewModel: MedicalViewModel = hiltViewModel()
+                        AddSpermTestScreen(
+                            viewModel = medicalViewModel,
+                            onDone = { navController.popBackStack() }
+                        )
                     }
                 }
             }

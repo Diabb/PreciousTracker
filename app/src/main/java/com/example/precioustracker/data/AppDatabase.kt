@@ -12,10 +12,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * Base de données Room principale de l'application.
  * Gère le stockage persistant des sessions et segments de suivi.
  */
-@Database(entities = [TrackingSession::class, TrackingSegment::class], version = 6, exportSchema = true)
+@Database(entities = [TrackingSession::class, TrackingSegment::class, SpermTestResult::class], version = 7, exportSchema = true)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun trackingDao(): TrackingDao
+    abstract fun spermTestDao(): SpermTestDao
 
     companion object {
         @Volatile
@@ -57,6 +58,24 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sperm_test_results` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `date` INTEGER NOT NULL,
+                        `concentrationMillionPerMl` REAL,
+                        `mobilityPercent` INTEGER,
+                        `abstinenceDays` INTEGER,
+                        `note` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL
+                    )
+                    """
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -64,7 +83,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "tracker_database"
                 )
-                .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
                 INSTANCE = instance
                 instance

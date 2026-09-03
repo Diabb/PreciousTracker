@@ -18,6 +18,8 @@ class GoalPreferences(context: Context) {
         private const val KEY_NOTIF_GOAL = "notif_goal_reached"
         private const val KEY_NOTIF_REMINDER = "notif_pause_reminder"
         private const val KEY_NOTIF_START_REMINDER = "notif_start_reminder"
+        private const val KEY_NOTIF_END_OF_DAY = "notif_end_of_day"
+        private const val KEY_CONTRACEPTION_ACTIVE = "contraception_active"
         private const val KEY_START_REMINDER_HOUR = "start_reminder_hour"
         private const val KEY_START_REMINDER_MINUTE = "start_reminder_minute"
         private const val KEY_THEME = "ui_theme"
@@ -64,6 +66,12 @@ class GoalPreferences(context: Context) {
 
     fun isStartReminderEnabled(): Boolean = prefs.getBoolean(KEY_NOTIF_START_REMINDER, false)
     fun setStartReminderEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_NOTIF_START_REMINDER, enabled).apply()
+
+    fun isEndOfDayReminderEnabled(): Boolean = prefs.getBoolean(KEY_NOTIF_END_OF_DAY, false)
+    fun setEndOfDayReminderEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_NOTIF_END_OF_DAY, enabled).apply()
+
+    fun isGoalTrackingActive(): Boolean = prefs.getBoolean(KEY_CONTRACEPTION_ACTIVE, true)
+    fun setGoalTrackingActive(active: Boolean) = prefs.edit().putBoolean(KEY_CONTRACEPTION_ACTIVE, active).apply()
 
     fun getStartReminderHour(): Int = prefs.getInt(KEY_START_REMINDER_HOUR, 8)
     fun getStartReminderMinute(): Int = prefs.getInt(KEY_START_REMINDER_MINUTE, 0)
