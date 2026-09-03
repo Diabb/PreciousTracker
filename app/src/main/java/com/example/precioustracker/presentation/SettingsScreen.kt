@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,7 +41,10 @@ import kotlinx.coroutines.launch
  * - Réinitialiser l'intégralité des données.
  */
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel) {
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    onNavigateToMedical: () -> Unit
+) {
     val scrollState = rememberScalingLazyListState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -242,6 +246,28 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+            item(key = "notif_end_of_day") {
+                SwitchButton(
+                    checked = settings.isEndOfDayReminderEnabled,
+                    onCheckedChange = { checked ->
+                        viewModel.setEndOfDayReminderEnabled(checked)
+                    },
+                    enabled = !isExporting,
+                    label = { Text(stringResource(R.string.settings_notif_end_of_day)) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            item(key = "contraception_active") {
+                SwitchButton(
+                    checked = settings.isGoalTrackingActive,
+                    onCheckedChange = { checked ->
+                        viewModel.setGoalTrackingActive(checked)
+                    },
+                    enabled = !isExporting,
+                    label = { Text(stringResource(R.string.settings_contraception_active)) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             if (settings.isStartReminderEnabled) {
                 item(key = "notif_start_time") {
                     val timeText = String.format(java.util.Locale.getDefault(), "%02d:%02d", settings.startReminderHour, settings.startReminderMinute)
@@ -298,6 +324,29 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.secondary
                 )
+            }
+            item(key = "medical_nav") {
+                Button(
+                    onClick = onNavigateToMedical,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    )
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Icon(
+                            imageVector = Icons.Default.Science,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
+                        )
+                        Text(
+                            text = stringResource(R.string.tracker_nav_medical),
+                            modifier = Modifier.fillMaxWidth().align(Alignment.Center),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
             }
             item(key = "export_csv") {
                 val exportNoApp = stringResource(R.string.settings_export_no_app)

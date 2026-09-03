@@ -20,6 +20,7 @@
 
     <!-- History Screen -->
     <string name="history_title">HISTORIQUE</string>
+    <string name="history_streak">Série en cours : %1$d jours</string>
     <string name="history_date_pattern">EEEE d MMMM</string>
     <string name="history_no_data">Aucune donnée</string>
     <string name="history_today">AUJOURD\'HUI</string>
@@ -40,6 +41,8 @@
     <string name="settings_notif_goal_reached">Objectif atteint</string>
     <string name="settings_notif_pause_reminder">Rappel de pause</string>
     <string name="settings_notif_start_reminder">Rappel de début de journée</string>
+    <string name="settings_notif_end_of_day">Rappel de fin de journée (22h)</string>
+    <string name="settings_contraception_active">Contraception en cours</string>
     <string name="settings_start_reminder_time">Heure du rappel</string>
     <string name="settings_appearance_label">APPARENCE</string>
     <string name="settings_theme_dark">Mode Sombre</string>
@@ -57,12 +60,16 @@
     <string name="notif_channel_reminder_desc">Rappels si le dispositif est retiré trop longtemps</string>
     <string name="notif_channel_start_name">Rappels de début</string>
     <string name="notif_channel_start_desc">Rappel quotidien pour penser à mettre votre dispositif</string>
+    <string name="notif_channel_end_of_day_name">Rappels du soir</string>
+    <string name="notif_channel_end_of_day_desc">Rappel à 22h si aucun suivi n\'a été enregistré</string>
     <string name="notif_goal_reached_title">Objectif atteint ! ✓</string>
     <string name="notif_goal_reached_text">Félicitations, vous avez porté votre Précieux pendant %1$d heures aujourd\'hui.</string>
     <string name="notif_reminder_title">Rappel de port</string>
     <string name="notif_reminder_text">Votre Précieux est en pause depuis plus de 2 heures. Pensez à le remettre !</string>
     <string name="notif_start_reminder_title">Bonjour ! ✨</string>
     <string name="notif_start_reminder_text">C\'est le moment de mettre votre anneau pour le suivi d\'aujourd\'hui.</string>
+    <string name="notif_end_of_day_title">Rien enregistré aujourd\'hui ? 🌙</string>
+    <string name="notif_end_of_day_text">Aucun port n\'a été détecté aujourd\'hui. Pensez à enregistrer votre suivi.</string>
 
     <!-- Export -->
     <string name="export_chooser_title">Exporter PreciousTracker</string>
@@ -92,4 +99,16 @@
     <string name="manual_error_overlap">Cette période chevauche une session existante.</string>
     <string name="manual_retry">RÉESSAYER</string>
     <string name="a11y_add_manual">Ajouter une session manuelle</string>
+
+    <!-- Suivi Médical (Spermogrammes) -->
+    <string name="medical_title">SUIVI MÉDICAL</string>
+    <string name="medical_next_test">Prochain test dans %1$d j</string>
+    <string name="medical_no_data">Aucun test enregistré</string>
+    <string name="medical_add">Nouveau test</string>
+    <string name="medical_concentration">Concentration (M/mL)</string>
+    <string name="medical_mobility">Mobilité (%)</string>
+    <string name="medical_abstinence">Abstinence (jours)</string>
+    <string name="medical_note">Notes / Remarques</string>
+    <string name="medical_date">Date du test</string>
+    <string name="tracker_nav_medical">Suivi médical</string>
 </resources>

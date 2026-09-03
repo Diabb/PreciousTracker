@@ -3,6 +3,7 @@ package com.example.precioustracker.di
 import android.content.Context
 import com.example.precioustracker.data.AppDatabase
 import com.example.precioustracker.data.GoalPreferences
+import com.example.precioustracker.data.SpermTestDao
 import com.example.precioustracker.data.TrackingDao
 import com.example.precioustracker.data.TrackingRepository
 import com.example.precioustracker.domain.GetTodayProgressUseCase
@@ -34,6 +35,11 @@ object DatabaseModule {
     @Provides
     fun provideTrackingDao(database: AppDatabase): TrackingDao {
         return database.trackingDao()
+    }
+
+    @Provides
+    fun provideSpermTestDao(database: AppDatabase): SpermTestDao {
+        return database.spermTestDao()
     }
 
     @Provides
