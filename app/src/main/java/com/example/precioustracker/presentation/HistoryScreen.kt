@@ -40,6 +40,7 @@ fun HistoryScreen(
     val themeMode by viewModel.themeState.collectAsState()
     val now by viewModel.now.collectAsState()
     val goalHours by viewModel.goalHours.collectAsState()
+    val currentStreak by viewModel.currentStreak.collectAsState()
     val isDark = themeMode == com.example.precioustracker.data.GoalPreferences.THEME_DARK
     val successColor = if (isDark) AppColors.Success else AppColors.LightSuccess
     
@@ -52,6 +53,7 @@ fun HistoryScreen(
         successColor = successColor,
         now = now,
         goalHours = goalHours,
+        currentStreak = currentStreak,
         isAmbient = isAmbient,
         onDateSelected = onNavigateToDetail,
         onAddManual = onAddManual
@@ -94,6 +96,7 @@ private fun HistoryListContent(
     successColor: androidx.compose.ui.graphics.Color,
     now: java.time.Instant,
     goalHours: Int,
+    currentStreak: Int,
     isAmbient: Boolean,
     onDateSelected: (java.time.LocalDate) -> Unit,
     onAddManual: () -> Unit,
@@ -139,6 +142,21 @@ private fun HistoryListContent(
                             }
                         }
                     }
+                }
+            }
+
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.history_streak, currentStreak),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                    )
                 }
             }
 

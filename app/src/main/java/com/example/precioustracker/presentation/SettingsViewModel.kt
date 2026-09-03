@@ -8,6 +8,7 @@ import com.example.precioustracker.domain.theme.ThemeStateHolder
 import com.example.precioustracker.domain.usecase.ClearAllDataUseCase
 import com.example.precioustracker.domain.usecase.ExportDataUseCase
 import com.example.precioustracker.domain.usecase.RefreshSchedulingUseCase
+import com.example.precioustracker.notifications.EndOfDayReminderScheduler
 import com.example.precioustracker.notifications.StartReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -39,7 +40,9 @@ class SettingsViewModel @Inject constructor(
             isReminderNotifEnabled = goalPreferences.isReminderNotificationEnabled(),
             isStartReminderEnabled = goalPreferences.isStartReminderEnabled(),
             startReminderHour = goalPreferences.getStartReminderHour(),
-            startReminderMinute = goalPreferences.getStartReminderMinute()
+            startReminderMinute = goalPreferences.getStartReminderMinute(),
+            isEndOfDayReminderEnabled = goalPreferences.isEndOfDayReminderEnabled(),
+            isGoalTrackingActive = goalPreferences.isGoalTrackingActive()
         )
     )
     val settingsState: StateFlow<SettingsUiState> = _settingsState.asStateFlow()
@@ -76,6 +79,20 @@ class SettingsViewModel @Inject constructor(
         StartReminderScheduler(context).schedule()
     }
 
+    fun setEndOfDayReminderEnabled(enabled: Boolean) {
+        goalPreferences.setEndOfDayReminderEnabled(enabled)
+        _settingsState.update { it.copy(isEndOfDayReminderEnabled = enabled) }
+        EndOfDayReminderScheduler(context).schedule()
+    }
+
+    fun setGoalTrackingActive(active: Boolean) {
+        goalPreferences.setGoalTrackingActive(active)
+        _settingsState.update { it.copy(isGoalTrackingActive = active) }
+        StartReminderScheduler(context).schedule()
+        EndOfDayReminderScheduler(context).schedule()
+        viewModelScope.launch { refreshSchedulingUseCase() }
+    }
+
     fun toggleTheme() {
         themeStateHolder.toggleTheme()
     }
@@ -96,5 +113,7 @@ data class SettingsUiState(
     val isReminderNotifEnabled: Boolean = true,
     val isStartReminderEnabled: Boolean = false,
     val startReminderHour: Int = 8,
-    val startReminderMinute: Int = 0
+    val startReminderMinute: Int = 0,
+    val isEndOfDayReminderEnabled: Boolean = false,
+    val isGoalTrackingActive: Boolean = true
 )
