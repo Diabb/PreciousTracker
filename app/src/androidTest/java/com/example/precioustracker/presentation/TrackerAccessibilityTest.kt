@@ -3,6 +3,7 @@ package com.example.precioustracker.presentation
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.precioustracker.R
 import com.example.precioustracker.presentation.theme.PreciousTrackerTheme
 import io.mockk.every
 import io.mockk.mockk
@@ -181,8 +182,9 @@ class TrackerAccessibilityTest {
         }
 
         // Verify that the history card merges its children (date + time) into one announcement
+        val todayString = context.getString(R.string.history_today)
         composeTestRule.onNode(
-            hasContentDescription("AUJOURD'HUI", substring = true) and 
+            hasContentDescription(todayString, substring = true) and 
             hasClickAction()
         ).assertExists()
     }
