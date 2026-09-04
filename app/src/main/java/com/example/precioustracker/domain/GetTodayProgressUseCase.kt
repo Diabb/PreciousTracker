@@ -71,10 +71,16 @@ class GetTodayProgressUseCase(
         } ?: 0L
         
         val gc = getGoalCalculator()
+        val effectiveMillis = if (activeSessionWithSegments != null) {
+            activeSessionTotalDuration
+        } else {
+            totalMillis
+        }
+
         return TodayProgress(
             totalMillis = totalMillis,
-            progress = gc.calculateProgress(totalMillis),
-            isGoalReached = gc.isGoalReached(totalMillis),
+            progress = gc.calculateProgress(effectiveMillis),
+            isGoalReached = gc.isGoalReached(effectiveMillis),
             now = now,
             activeSession = activeSessionWithSegments?.session,
             activeSessionTotalDurationMillis = activeSessionTotalDuration,
@@ -118,10 +124,16 @@ class GetTodayProgressUseCase(
             } ?: 0L
 
             val gc = getGoalCalculator()
+            val effectiveMillis = if (activeSessionWithSegments != null) {
+                activeSessionTotalDuration
+            } else {
+                totalMillis
+            }
+
             TodayProgress(
                 totalMillis = totalMillis,
-                progress = gc.calculateProgress(totalMillis),
-                isGoalReached = gc.isGoalReached(totalMillis),
+                progress = gc.calculateProgress(effectiveMillis),
+                isGoalReached = gc.isGoalReached(effectiveMillis),
                 now = now,
                 activeSession = activeSessionWithSegments?.session,
                 activeSessionTotalDurationMillis = activeSessionTotalDuration,
