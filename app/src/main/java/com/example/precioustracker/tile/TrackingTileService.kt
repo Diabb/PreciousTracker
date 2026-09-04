@@ -65,14 +65,8 @@ class TrackingTileService : TileService() {
                     val todayProgress = getTodayProgressUseCase.invokeOnce(now)
                     val activeSession = todayProgress.activeSession
 
-                    val effectiveMillis = if (activeSession != null) {
-                        todayProgress.activeSessionTotalDurationMillis
-                    } else {
-                        todayProgress.totalMillis
-                    }
-
-                    val hours = effectiveMillis / (1000 * 60 * 60)
-                    val minutes = (effectiveMillis / (1000 * 60)) % 60
+                    val hours = todayProgress.totalMillis / (1000 * 60 * 60)
+                    val minutes = (todayProgress.totalMillis / (1000 * 60)) % 60
                     val timeStr = String.format(Locale.getDefault(), "%02d:%02d", hours, minutes)
                     val percentage = (todayProgress.progress * 100).toInt()
                     val isTracking = activeSession?.status == SessionStatus.TRACKING
