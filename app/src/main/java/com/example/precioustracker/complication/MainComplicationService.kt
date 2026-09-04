@@ -39,25 +39,21 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
         val now = timeProvider.now()
         val todayProgress = getTodayProgressUseCase.invokeOnce(now)
         
-        val activeSession = todayProgress.activeSession
-        val isTracking = activeSession?.status == SessionStatus.TRACKING
-
-        val effectiveMillis = if (activeSession != null) {
-            todayProgress.activeSessionTotalDurationMillis
-        } else {
-            todayProgress.totalMillis
-        }
+        val isTracking = todayProgress.activeSession?.status == SessionStatus.TRACKING
         
         val complicationText = if (isTracking) {
             // Création d'un texte dynamique qui tique automatiquement (Audit)
-            val referenceInstant = now.minusMillis(todayProgress.activeSessionTotalDurationMillis)
+            // On calcule l'instant de référence "virtuel" pour que la différence avec "maintenant" 
+            // corresponde au temps déjà cumulé aujourd'hui.
+            val referenceInstant = now.minusMillis(todayProgress.totalMillis)
             TimeDifferenceComplicationText.Builder(
                 TimeDifferenceStyle.STOPWATCH,
                 CountUpTimeReference(referenceInstant)
             ).build()
         } else {
-            val hours = effectiveMillis / (1000 * 60 * 60)
-            val minutes = (effectiveMillis / (1000 * 60)) % 60
+            val totalMillis = todayProgress.totalMillis
+            val hours = totalMillis / (1000 * 60 * 60)
+            val minutes = (totalMillis / (1000 * 60)) % 60
             val text = if (hours > 0) {
                 String.format(Locale.getDefault(), "%dh", hours)
             } else {
@@ -67,7 +63,7 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
         }
 
         val contentDescription = PlainComplicationText.Builder(
-            "${effectiveMillis / 60000} minutes tracked"
+            "${todayProgress.totalMillis / 60000} minutes tracked today"
         ).build()
 
         return when (request.complicationType) {
