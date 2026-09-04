@@ -39,19 +39,25 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
         val now = timeProvider.now()
         val todayProgress = getTodayProgressUseCase.invokeOnce(now)
         
-        val isTracking = todayProgress.activeSession?.status == SessionStatus.TRACKING
+        val activeSession = todayProgress.activeSession
+        val isTracking = activeSession?.status == SessionStatus.TRACKING
+
+        val effectiveMillis = if (activeSession != null) {
+            todayProgress.activeSessionTotalDurationMillis
+        } else {
+            todayProgress.totalMillis
+        }
         
         val complicationText = if (isTracking) {
             // Création d'un texte dynamique qui tique automatiquement (Audit)
-            val referenceInstant = now.minusMillis(todayProgress.totalMillis)
+            val referenceInstant = now.minusMillis(todayProgress.activeSessionTotalDurationMillis)
             TimeDifferenceComplicationText.Builder(
                 TimeDifferenceStyle.STOPWATCH,
                 CountUpTimeReference(referenceInstant)
             ).build()
         } else {
-            val totalMillis = todayProgress.totalMillis
-            val hours = totalMillis / (1000 * 60 * 60)
-            val minutes = (totalMillis / (1000 * 60)) % 60
+            val hours = effectiveMillis / (1000 * 60 * 60)
+            val minutes = (effectiveMillis / (1000 * 60)) % 60
             val text = if (hours > 0) {
                 String.format(Locale.getDefault(), "%dh", hours)
             } else {
@@ -61,7 +67,7 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
         }
 
         val contentDescription = PlainComplicationText.Builder(
-            "${todayProgress.totalMillis / 60000} minutes tracked today"
+            "${effectiveMillis / 60000} minutes tracked"
         ).build()
 
         return when (request.complicationType) {

@@ -205,4 +205,63 @@ class TrackingCalculatorTest {
         assertEquals(1, yesterday?.sessions?.size)
         assertEquals(2 * 60 * 60 * 1000L, yesterday?.sessions?.first()?.totalMillis)
     }
+
+    @Test
+    fun `test mandatory scenarios 12h to 03h goal 15h`() {
+        val goalHours = 15
+        val gc = GoalCalculator(goalHours)
+        
+        // Session: 12:00 Day 1 -> 03:00 Day 2 (15h total)
+        val sessionStart = Instant.parse("2026-08-25T12:00:00Z")
+        val sessionEnd = Instant.parse("2026-08-26T03:00:00Z")
+        val segment = TrackingSegment(
+            sessionId = 1,
+            startedAt = sessionStart,
+            endedAt = sessionEnd
+        )
+        val sessions = listOf(SessionWithSegments(TrackingSession(id = 1, startedAt = sessionStart), listOf(segment)))
+
+        // Test B: At midnight (23:59 Day 1 / 00:00 Day 2) -> 12h = 80%
+        val atMidnight = Instant.parse("2026-08-26T00:00:00Z")
+        val durMidnight = calculator.calculateDurationInWindow(sessions, Instant.parse("2026-08-25T00:00:00Z"), atMidnight, atMidnight)
+        assertEquals(12 * 60 * 60 * 1000L, durMidnight)
+        assertEquals(0.8f, gc.calculateProgress(durMidnight), 0.001f)
+
+        // Test C: At 01:00 Day 2 -> 13h = 86.67%
+        val at01 = Instant.parse("2026-08-26T01:00:00Z")
+        val dur01 = calculator.calculateDurationInWindow(sessions, Instant.parse("2026-08-25T00:00:00Z"), at01, at01)
+        assertEquals(13 * 60 * 60 * 1000L, dur01)
+        assertEquals(13f / 15f, gc.calculateProgress(dur01), 0.001f)
+
+        // Test E / Test 4: At 03:00 Day 2 -> 15h = 100% goal reached
+        val at03 = Instant.parse("2026-08-26T03:00:00Z")
+        val dur03 = calculator.calculateDurationInWindow(sessions, Instant.parse("2026-08-25T00:00:00Z"), at03, at03)
+        assertEquals(15 * 60 * 60 * 1000L, dur03)
+        assertEquals(1.0f, gc.calculateProgress(dur03), 0.001f)
+        assertEquals(true, gc.isGoalReached(dur03))
+
+        // Test F: Exceeding goal at 04:00 Day 2 -> 16h = capped at 100%
+        val dur04 = (16 * 60 * 60 * 1000L)
+        assertEquals(1.0f, gc.calculateProgress(dur04), 0.001f)
+        assertEquals(true, gc.isGoalReached(dur04))
+    }
+
+    @Test
+    fun `test pause crossing midnight does not count paused time`() {
+        val sessionStart = Instant.parse("2026-08-25T22:00:00Z")
+        // Segment 1: 22:00 -> 23:30 (1h30)
+        val seg1 = TrackingSegment(sessionId = 1, startedAt = Instant.parse("2026-08-25T22:00:00Z"), endedAt = Instant.parse("2026-08-25T23:30:00Z"))
+        // Pause: 23:30 -> 00:30 (Not in segments)
+        // Segment 2: 00:30 -> 02:00 (1h30)
+        val seg2 = TrackingSegment(sessionId = 1, startedAt = Instant.parse("2026-08-26T00:30:00Z"), endedAt = Instant.parse("2026-08-26T02:00:00Z"))
+
+        val sessions = listOf(SessionWithSegments(TrackingSession(id = 1, startedAt = sessionStart), listOf(seg1, seg2)))
+        val windowStart = Instant.parse("2026-08-25T00:00:00Z")
+        val windowEnd = Instant.parse("2026-08-27T00:00:00Z")
+        val now = Instant.parse("2026-08-26T10:00:00Z")
+
+        val totalDuration = calculator.calculateDurationInWindow(sessions, windowStart, windowEnd, now)
+        // 1h30 + 1h30 = 3h effective (the 1h pause is excluded)
+        assertEquals(3 * 60 * 60 * 1000L, totalDuration)
+    }
 }
