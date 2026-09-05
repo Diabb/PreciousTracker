@@ -20,6 +20,7 @@ import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.*
 import com.example.precioustracker.R
+import com.example.precioustracker.domain.DurationFormatter
 import com.example.precioustracker.presentation.theme.AppColors
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -108,14 +109,15 @@ private fun HistoryListContent(
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        ScalingLazyColumn(
-            state = scrollState,
-            modifier = Modifier.fillMaxSize().focusRequester(focusRequester),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            userScrollEnabled = !isAmbient
-        ) {
+    ScreenScaffold(scrollState = scrollState) { padding ->
+        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            ScalingLazyColumn(
+                state = scrollState,
+                modifier = Modifier.fillMaxSize().padding(padding).focusRequester(focusRequester),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                userScrollEnabled = !isAmbient
+            ) {
             item {
                 ListHeader {
                     Row(
@@ -175,15 +177,14 @@ private fun HistoryListContent(
                     summary.totalMillis
                 }
 
-                val hours = totalMillis / (1000 * 60 * 60)
-                val minutes = (totalMillis / (1000 * 60)) % 60
+                val totalMinutes = totalMillis / 60000
                 val dateText = when (summary.date) {
                     today -> stringResource(R.string.history_today)
                     yesterday -> stringResource(R.string.history_yesterday)
                     else -> summary.date.format(dateFormatter).uppercase()
                 }
                 
-                val a11ySummary = stringResource(R.string.a11y_wear_time, hours.toInt(), minutes.toInt())
+                val a11ySummary = stringResource(R.string.a11y_wear_time, (totalMinutes / 60).toInt(), (totalMinutes % 60).toInt())
                 val progress = if (summary.date == today) {
                     (totalMillis.toFloat() / (goalHours * 3600000f)).coerceIn(0f, 1.0f)
                 } else {
@@ -205,7 +206,7 @@ private fun HistoryListContent(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = stringResource(R.string.history_total_duration_format, hours.toInt(), minutes.toInt()), 
+                            text = DurationFormatter.formatHoursMinutes(totalMillis), 
                             style = MaterialTheme.typography.titleLarge, 
                             color = if (isAmbient) {
                                 MaterialTheme.colorScheme.onSurface
@@ -240,6 +241,7 @@ private fun HistoryListContent(
         }
     }
 }
+}
 
 @Composable
 private fun HistoryDetailContent(
@@ -255,13 +257,14 @@ private fun HistoryDetailContent(
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        ScalingLazyColumn(
-            state = scrollState, 
-            modifier = Modifier.fillMaxSize().focusRequester(focusRequester), 
-            horizontalAlignment = Alignment.CenterHorizontally,
-            userScrollEnabled = !isAmbient
-        ) {
+    ScreenScaffold(scrollState = scrollState) { padding ->
+        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            ScalingLazyColumn(
+                state = scrollState, 
+                modifier = Modifier.fillMaxSize().padding(padding).focusRequester(focusRequester), 
+                horizontalAlignment = Alignment.CenterHorizontally,
+                userScrollEnabled = !isAmbient
+            ) {
             item {
                 ListHeader {
                     Text(
@@ -281,8 +284,6 @@ private fun HistoryDetailContent(
                     sessionSummary.segments.sumOf { seg -> (seg.endedAt ?: now).toEpochMilli() - seg.startedAt.toEpochMilli() }
                 } else sessionSummary.totalMillis
 
-                val sHours = totalMillis / (1000 * 60 * 60)
-                val sMinutes = (totalMillis / (1000 * 60)) % 60
                 var showConfirmDelete by remember { mutableStateOf(value = false) }
 
                 Card(
@@ -291,7 +292,7 @@ private fun HistoryDetailContent(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth().padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = stringResource(R.string.history_session_duration_format, sHours, sMinutes), 
+                            text = DurationFormatter.formatVerbose(totalMillis), 
                             style = MaterialTheme.typography.labelMedium, 
                             color = if (isAmbient) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary, 
                             textAlign = TextAlign.Center
@@ -352,4 +353,5 @@ private fun HistoryDetailContent(
             item { Spacer(modifier = Modifier.height(24.dp)) }
         }
     }
+}
 }

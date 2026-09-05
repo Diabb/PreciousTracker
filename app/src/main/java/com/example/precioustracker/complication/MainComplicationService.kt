@@ -6,10 +6,10 @@ import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
 import com.example.precioustracker.R
 import com.example.precioustracker.data.SessionStatus
+import com.example.precioustracker.domain.DurationFormatter
 import com.example.precioustracker.domain.GetTodayProgressUseCase
 import com.example.precioustracker.domain.time.TimeProvider
 import dagger.hilt.android.AndroidEntryPoint
-import java.util.Locale
 import javax.inject.Inject
 
 /**
@@ -51,19 +51,12 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
                 CountUpTimeReference(referenceInstant)
             ).build()
         } else {
-            val totalMillis = todayProgress.totalMillis
-            val hours = totalMillis / (1000 * 60 * 60)
-            val minutes = (totalMillis / (1000 * 60)) % 60
-            val text = if (hours > 0) {
-                String.format(Locale.getDefault(), "%dh", hours)
-            } else {
-                String.format(Locale.getDefault(), "%dm", minutes)
-            }
+            val text = DurationFormatter.formatHoursMinutes(todayProgress.totalMillis)
             PlainComplicationText.Builder(text).build()
         }
 
         val contentDescription = PlainComplicationText.Builder(
-            "${todayProgress.totalMillis / 60000} minutes tracked today"
+            "${DurationFormatter.formatMinutesOnly(todayProgress.totalMillis)} tracked today"
         ).build()
 
         return when (request.complicationType) {

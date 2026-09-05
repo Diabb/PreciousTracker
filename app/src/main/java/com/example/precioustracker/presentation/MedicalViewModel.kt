@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
@@ -36,18 +37,23 @@ class MedicalViewModel @Inject constructor(
         .map { date -> date?.let { ChronoUnit.DAYS.between(timeProvider.now(), it) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    suspend fun addResult(daysAgo: Int, concentration: Double?, mobility: Int?, abstinence: Int?) {
+    suspend fun addResult(daysAgo: Int, concentration: Double?, mobility: Int?) {
         val testDate = timeProvider.now().minus(daysAgo.toLong(), ChronoUnit.DAYS)
         dao.insert(
             SpermTestResult(
                 date = testDate,
                 concentrationMillionPerMl = concentration,
                 mobilityPercent = mobility,
-                abstinenceDays = abstinence,
                 note = "",
                 createdAt = timeProvider.now()
             )
         )
+    }
+
+    fun deleteResult(id: Long) {
+        viewModelScope.launch {
+            dao.delete(id)
+        }
     }
 
     fun setNextTestDate(date: Instant) = goalPreferences.setNextTestDateOverride(date)

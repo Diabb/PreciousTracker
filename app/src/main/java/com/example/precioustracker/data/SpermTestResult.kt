@@ -13,7 +13,6 @@ data class SpermTestResult(
     val date: Instant,
     val concentrationMillionPerMl: Double?,
     val mobilityPercent: Int?,
-    val abstinenceDays: Int?,
     val note: String = "",
     val createdAt: Instant
 )

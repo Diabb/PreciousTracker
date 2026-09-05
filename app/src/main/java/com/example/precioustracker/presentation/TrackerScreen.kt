@@ -28,7 +28,9 @@ import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.*
 import com.example.precioustracker.R
 import com.example.precioustracker.data.GoalPreferences
+import com.example.precioustracker.domain.DurationFormatter
 import com.example.precioustracker.presentation.theme.AppColors
+import java.time.ZoneId
 import java.util.Locale
 
 /**
@@ -48,10 +50,25 @@ fun TrackerScreen(
     val focusRequester = remember { FocusRequester() }
     
     // Formattage du temps
-    val hours = uiState.totalDurationMillis / (1000 * 60 * 60)
-    val minutes = (uiState.totalDurationMillis / (1000 * 60)) % 60
     val durationText by remember(uiState.totalDurationMillis) {
-        derivedStateOf { String.format(Locale.getDefault(), "%02d:%02d", hours, minutes) }
+        derivedStateOf { DurationFormatter.formatHoursMinutes(uiState.totalDurationMillis) }
+    }
+    
+    val estimatedEndTime = uiState.estimatedEndTime
+    val estimatedEndTimeText by remember(estimatedEndTime, uiState.now) {
+        derivedStateOf {
+            estimatedEndTime?.let { end ->
+                val zone = ZoneId.systemDefault()
+                val endZoned = end.atZone(zone)
+                val nowZoned = uiState.now.atZone(zone)
+                val timeStr = String.format(Locale.getDefault(), "%02d:%02d", endZoned.hour, endZoned.minute)
+                if (endZoned.toLocalDate() != nowZoned.toLocalDate()) {
+                    "$timeStr (+1j)"
+                } else {
+                    timeStr
+                }
+            }
+        }
     }
     
     val isGoalReached = uiState.isGoalReached
@@ -121,7 +138,8 @@ fun TrackerScreen(
                         else -> stringResource(R.string.tracker_status_ready)
                     }
                     
-                    val a11yWearTime = stringResource(R.string.a11y_wear_time, hours.toInt(), minutes.toInt())
+                    val totalMinutes = uiState.totalDurationMillis / 60000
+                    val a11yWearTime = stringResource(R.string.a11y_wear_time, (totalMinutes / 60).toInt(), (totalMinutes % 60).toInt())
                     val a11yProgress = stringResource(R.string.a11y_progress_percentage, progressPercentage)
 
                     Column(
@@ -151,7 +169,7 @@ fun TrackerScreen(
                             Text(
                                 text = targetTime,
                                 style = MaterialTheme.typography.displayLarge.copy(
-                                    fontSize = 60.sp,
+                                    fontSize = 52.sp,
                                     fontWeight = FontWeight.Black,
                                     letterSpacing = (-1).sp
                                 ),
@@ -173,6 +191,14 @@ fun TrackerScreen(
                                 color = if (isGoalReached) successColor else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Bold
                             )
+                            estimatedEndTimeText?.let { endText ->
+                                Text(
+                                    text = stringResource(R.string.tracker_estimated_end, endText),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
                         }
                     }
                 }
