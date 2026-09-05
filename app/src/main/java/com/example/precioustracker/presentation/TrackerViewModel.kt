@@ -63,16 +63,25 @@ class TrackerViewModel @Inject constructor(
                 progress.activeSessionTotalDurationMillis >= (24 * 60 * 60 * 1000L)
             } ?: false
 
+            val isTracking = activeSession?.status == SessionStatus.TRACKING
+            val goalMillis = progress.goalHours * 3600 * 1000L
+            val remainingMillis = goalMillis - progress.totalMillis
+
+            val estimatedEndTime = if (isTracking && !progress.isGoalReached && remainingMillis > 0) {
+                progress.now.plusMillis(remainingMillis)
+            } else null
+
             TrackingUiState(
                 totalDurationMillis = progress.totalMillis,
                 activeSession = activeSession,
-                isTracking = activeSession?.status == SessionStatus.TRACKING,
+                isTracking = isTracking,
                 isPaused = activeSession?.status == SessionStatus.PAUSED,
                 progress = progress.progress,
                 isSessionTooLong = isSessionTooLong,
                 isGoalReached = progress.isGoalReached,
                 theme = theme,
                 now = progress.now,
+                estimatedEndTime = estimatedEndTime,
             )
         }
         .catch { e -> 
@@ -115,4 +124,5 @@ data class TrackingUiState(
     val isGoalReached: Boolean = false,
     val theme: Int = GoalPreferences.THEME_DARK,
     val now: Instant = Instant.now(),
+    val estimatedEndTime: Instant? = null,
 )

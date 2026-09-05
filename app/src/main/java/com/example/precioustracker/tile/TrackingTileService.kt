@@ -31,12 +31,12 @@ import com.example.precioustracker.domain.usecase.ToggleTrackingUseCase
 import com.example.precioustracker.presentation.theme.AppColors
 import dagger.hilt.android.AndroidEntryPoint
 import androidx.compose.ui.graphics.toArgb
+import com.example.precioustracker.domain.DurationFormatter
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import java.util.Locale
 import javax.inject.Inject
 
 /**
@@ -65,9 +65,7 @@ class TrackingTileService : TileService() {
                     val todayProgress = getTodayProgressUseCase.invokeOnce(now)
                     val activeSession = todayProgress.activeSession
 
-                    val hours = todayProgress.totalMillis / (1000 * 60 * 60)
-                    val minutes = (todayProgress.totalMillis / (1000 * 60)) % 60
-                    val timeStr = String.format(Locale.getDefault(), "%02d:%02d", hours, minutes)
+                    val timeStr = DurationFormatter.formatHoursMinutes(todayProgress.totalMillis)
                     val percentage = (todayProgress.progress * 100).toInt()
                     val isTracking = activeSession?.status == SessionStatus.TRACKING
 
