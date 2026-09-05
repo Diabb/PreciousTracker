@@ -12,9 +12,7 @@ import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.*
 import com.example.precioustracker.R
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlinx.coroutines.launch
 
 @Composable
 fun AddSpermTestScreen(
@@ -22,11 +20,10 @@ fun AddSpermTestScreen(
     onDone: () -> Unit
 ) {
     val scrollState = rememberScalingLazyListState()
-    var concentrationText by remember { mutableStateOf("50.0") }
-    var mobilityText by remember { mutableStateOf("60") }
-    var abstinenceText by remember { mutableStateOf("3") }
-    var noteText by remember { mutableStateOf("") }
-    
+    var daysAgo by remember { mutableStateOf(0) }
+    var concentration by remember { mutableStateOf(50.0) }
+    var mobility by remember { mutableStateOf(60) }
+    var abstinence by remember { mutableStateOf(3) }
     val scope = rememberCoroutineScope()
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -45,73 +42,82 @@ fun AddSpermTestScreen(
                     )
                 }
             }
-            
+
+            // Jour du test
             item {
-                Text(
-                    text = stringResource(R.string.medical_concentration),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(text = stringResource(R.string.medical_date), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(0.9f),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(onClick = { daysAgo = (daysAgo + 1).coerceAtMost(30) }, modifier = Modifier.size(40.dp)) { Text("−") }
+                        Text(if (daysAgo == 0) "Aujourd'hui" else "Il y a $daysAgo j", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                        Button(onClick = { daysAgo = (daysAgo - 1).coerceAtLeast(0) }, modifier = Modifier.size(40.dp)) { Text("+") }
+                    }
+                }
             }
+
+            // Concentration (pas de 5, 0-200)
             item {
-                Button(
-                    onClick = {
-                        val current = concentrationText.toDoubleOrNull() ?: 50.0
-                        concentrationText = ((current + 5.0).coerceAtMost(200.0)).toString()
-                    },
-                    modifier = Modifier.fillMaxWidth(0.8f)
-                ) {
-                    Text(text = "$concentrationText M/mL", style = MaterialTheme.typography.titleSmall)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(text = stringResource(R.string.medical_concentration), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(0.9f),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(onClick = { concentration = (concentration - 5.0).coerceAtLeast(0.0) }, modifier = Modifier.size(40.dp)) { Text("−") }
+                        Text("$concentration M/mL", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                        Button(onClick = { concentration = (concentration + 5.0).coerceAtMost(200.0) }, modifier = Modifier.size(40.dp)) { Text("+") }
+                    }
+                }
+            }
+
+            // Mobilité (pas de 5, 0-100)
+            item {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(text = stringResource(R.string.medical_mobility), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(0.9f),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(onClick = { mobility = (mobility - 5).coerceAtLeast(0) }, modifier = Modifier.size(40.dp)) { Text("−") }
+                        Text("$mobility %", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                        Button(onClick = { mobility = (mobility + 5).coerceAtMost(100) }, modifier = Modifier.size(40.dp)) { Text("+") }
+                    }
+                }
+            }
+
+            // Abstinence (pas de 1, 0-15)
+            item {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(text = stringResource(R.string.medical_abstinence), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(0.9f),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(onClick = { abstinence = (abstinence - 1).coerceAtLeast(0) }, modifier = Modifier.size(40.dp)) { Text("−") }
+                        Text("$abstinence jours", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                        Button(onClick = { abstinence = (abstinence + 1).coerceAtMost(15) }, modifier = Modifier.size(40.dp)) { Text("+") }
+                    }
                 }
             }
 
             item {
-                Text(
-                    text = stringResource(R.string.medical_mobility),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-            }
-            item {
                 Button(
                     onClick = {
-                        val current = mobilityText.toIntOrNull() ?: 60
-                        mobilityText = ((current + 5).coerceAtMost(100)).toString()
-                    },
-                    modifier = Modifier.fillMaxWidth(0.8f)
-                ) {
-                    Text(text = "$mobilityText %", style = MaterialTheme.typography.titleSmall)
-                }
-            }
-
-            item {
-                Text(
-                    text = stringResource(R.string.medical_abstinence),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-            }
-            item {
-                Button(
-                    onClick = {
-                        val current = abstinenceText.toIntOrNull() ?: 3
-                        abstinenceText = ((current + 1).coerceAtMost(10)).toString()
-                    },
-                    modifier = Modifier.fillMaxWidth(0.8f)
-                ) {
-                    Text(text = "$abstinenceText jours", style = MaterialTheme.typography.titleSmall)
-                }
-            }
-
-            item {
-                Button(
-                    onClick = {
-                        val conc = concentrationText.toDoubleOrNull()
-                        val mob = mobilityText.toIntOrNull()
-                        val abs = abstinenceText.toIntOrNull()
-                        val now = Instant.now()
-                        viewModel.addResult(now, conc, mob, abs, noteText)
-                        onDone()
+                        scope.launch {
+                            viewModel.addResult(daysAgo, concentration, mobility, abstinence)
+                            onDone()
+                        }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                     modifier = Modifier.fillMaxWidth(0.8f).padding(top = 8.dp)
