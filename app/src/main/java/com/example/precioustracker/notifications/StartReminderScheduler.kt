@@ -6,18 +6,22 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.example.precioustracker.data.GoalPreferences
 import com.example.precioustracker.worker.StartReminderWorker
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Gère la planification du rappel quotidien via WorkManager.
- * Remplace l'AlarmManager pour une meilleure fiabilité et une persistance automatique après boot.
  */
-class StartReminderScheduler(private val context: Context) {
+@Singleton
+class StartReminderScheduler @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val goalPreferences: GoalPreferences
+) {
 
-    private val goalPreferences = GoalPreferences(context)
-
-    fun schedule() {
+    suspend fun schedule() {
         if (!goalPreferences.isStartReminderEnabled()) {
             cancel()
             return

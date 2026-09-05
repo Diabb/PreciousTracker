@@ -1,35 +1,42 @@
 package com.example.precioustracker.data
 
-import android.content.Context
-import kotlinx.coroutines.channels.awaitClose
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.*
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import java.io.IOException
 import java.time.Instant
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
- * Gestionnaire des préférences utilisateur stockées via SharedPreferences.
- * Centralise l'accès aux réglages d'objectif, de thèmes et de notifications.
+ * Gestionnaire des préférences utilisateur stockées via Jetpack DataStore Preferences.
+ * Centralise l'accès asynchrone aux réglages d'objectif, de thèmes et de notifications.
  */
-class GoalPreferences(context: Context) {
-    private val prefs = context.getSharedPreferences("tracker_prefs", Context.MODE_PRIVATE)
+@Singleton
+class GoalPreferences @Inject constructor(
+    private val dataStore: DataStore<Preferences>
+) {
+    private object Keys {
+        val GOAL_HOURS = intPreferencesKey("daily_goal_hours")
+        val NOTIF_GOAL = booleanPreferencesKey("notif_goal_reached")
+        val NOTIF_REMINDER = booleanPreferencesKey("notif_pause_reminder")
+        val NOTIF_START_REMINDER = booleanPreferencesKey("notif_start_reminder")
+        val NOTIF_END_OF_DAY = booleanPreferencesKey("notif_end_of_day")
+        val CONTRACEPTION_ACTIVE = booleanPreferencesKey("contraception_active")
+        val START_REMINDER_HOUR = intPreferencesKey("start_reminder_hour")
+        val START_REMINDER_MINUTE = intPreferencesKey("start_reminder_minute")
+        val THEME = intPreferencesKey("ui_theme")
+        val LAST_GOAL_NOTIF_DATE = stringPreferencesKey("last_goal_notified_date")
+        val LAST_PAUSE_NOTIF_TIME = longPreferencesKey("last_pause_notified_time")
+        val LAST_PAUSE_NOTIF_SESSION_ID = longPreferencesKey("last_pause_notified_session_id")
+        val LAST_MAINTENANCE_DATE = stringPreferencesKey("last_maintenance_run_date")
+        val NEXT_TEST_OVERRIDE = longPreferencesKey("next_test_date_override")
+    }
 
     companion object {
-        private const val KEY_GOAL_HOURS = "daily_goal_hours"
-        private const val KEY_NOTIF_GOAL = "notif_goal_reached"
-        private const val KEY_NOTIF_REMINDER = "notif_pause_reminder"
-        private const val KEY_NOTIF_START_REMINDER = "notif_start_reminder"
-        private const val KEY_NOTIF_END_OF_DAY = "notif_end_of_day"
-        private const val KEY_CONTRACEPTION_ACTIVE = "contraception_active"
-        private const val KEY_START_REMINDER_HOUR = "start_reminder_hour"
-        private const val KEY_START_REMINDER_MINUTE = "start_reminder_minute"
-        private const val KEY_THEME = "ui_theme"
-        private const val KEY_LAST_GOAL_NOTIF_DATE = "last_goal_notified_date"
-        private const val KEY_LAST_PAUSE_NOTIF_TIME = "last_pause_notified_time"
-        private const val KEY_LAST_PAUSE_NOTIF_SESSION_ID = "last_pause_notified_session_id"
-        private const val KEY_LAST_MAINTENANCE_DATE = "last_maintenance_run_date"
-        private const val KEY_NEXT_TEST_OVERRIDE = "next_test_date_override"
-        
         const val DEFAULT_GOAL_HOURS = 15
         const val MIN_GOAL_HOURS = 1
         const val MAX_GOAL_HOURS = 24
@@ -38,75 +45,82 @@ class GoalPreferences(context: Context) {
         const val THEME_LIGHT = 1
     }
 
-    fun getTheme(): Int = prefs.getInt(KEY_THEME, THEME_DARK)
-    fun setTheme(theme: Int) = prefs.edit().putInt(KEY_THEME, theme).apply()
+    private val data: Flow<Preferences> = dataStore.data.catch { e ->
+        if (e is IOException) emit(emptyPreferences()) else throw e
+    }
 
-    fun getGoalHours(): Int = prefs.getInt(KEY_GOAL_HOURS, DEFAULT_GOAL_HOURS)
+    val goalHoursFlow: Flow<Int> = data.map { it[Keys.GOAL_HOURS] ?: DEFAULT_GOAL_HOURS }
+    suspend fun getGoalHours(): Int = goalHoursFlow.first()
+    suspend fun setGoalHours(hours: Int) {
+        dataStore.edit { it[Keys.GOAL_HOURS] = hours.coerceIn(MIN_GOAL_HOURS, MAX_GOAL_HOURS) }
+    }
 
-    /**
-     * Observe dynamiquement les changements de l'objectif quotidien.
-     */
-    fun getGoalHoursFlow(): Flow<Int> = callbackFlow {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
-            if (key == KEY_GOAL_HOURS) {
-                trySend(p.getInt(key, DEFAULT_GOAL_HOURS))
-            }
+    val themeFlow: Flow<Int> = data.map { it[Keys.THEME] ?: THEME_DARK }
+    suspend fun getTheme(): Int = themeFlow.first()
+    suspend fun setTheme(theme: Int) {
+        dataStore.edit { it[Keys.THEME] = theme }
+    }
+
+    suspend fun isGoalNotificationEnabled(): Boolean = data.map { it[Keys.NOTIF_GOAL] ?: true }.first()
+    suspend fun setGoalNotificationEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.NOTIF_GOAL] = enabled }
+    }
+
+    suspend fun isReminderNotificationEnabled(): Boolean = data.map { it[Keys.NOTIF_REMINDER] ?: true }.first()
+    suspend fun setReminderNotificationEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.NOTIF_REMINDER] = enabled }
+    }
+
+    suspend fun isStartReminderEnabled(): Boolean = data.map { it[Keys.NOTIF_START_REMINDER] ?: false }.first()
+    suspend fun setStartReminderEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.NOTIF_START_REMINDER] = enabled }
+    }
+
+    suspend fun isEndOfDayReminderEnabled(): Boolean = data.map { it[Keys.NOTIF_END_OF_DAY] ?: false }.first()
+    suspend fun setEndOfDayReminderEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.NOTIF_END_OF_DAY] = enabled }
+    }
+
+    suspend fun isGoalTrackingActive(): Boolean = data.map { it[Keys.CONTRACEPTION_ACTIVE] ?: true }.first()
+    suspend fun setGoalTrackingActive(active: Boolean) {
+        dataStore.edit { it[Keys.CONTRACEPTION_ACTIVE] = active }
+    }
+
+    suspend fun getStartReminderHour(): Int = data.map { it[Keys.START_REMINDER_HOUR] ?: 8 }.first()
+    suspend fun getStartReminderMinute(): Int = data.map { it[Keys.START_REMINDER_MINUTE] ?: 0 }.first()
+    suspend fun setStartReminderTime(hour: Int, minute: Int) {
+        dataStore.edit {
+            it[Keys.START_REMINDER_HOUR] = hour
+            it[Keys.START_REMINDER_MINUTE] = minute
         }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }.onStart { emit(getGoalHours()) }
-
-    fun setGoalHours(hours: Int) {
-        prefs.edit().putInt(KEY_GOAL_HOURS, hours.coerceIn(MIN_GOAL_HOURS, MAX_GOAL_HOURS)).apply()
     }
 
-    fun isGoalNotificationEnabled(): Boolean = prefs.getBoolean(KEY_NOTIF_GOAL, true)
-    fun setGoalNotificationEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_NOTIF_GOAL, enabled).apply()
-
-    fun isReminderNotificationEnabled(): Boolean = prefs.getBoolean(KEY_NOTIF_REMINDER, true)
-    fun setReminderNotificationEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_NOTIF_REMINDER, enabled).apply()
-
-    fun isStartReminderEnabled(): Boolean = prefs.getBoolean(KEY_NOTIF_START_REMINDER, false)
-    fun setStartReminderEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_NOTIF_START_REMINDER, enabled).apply()
-
-    fun isEndOfDayReminderEnabled(): Boolean = prefs.getBoolean(KEY_NOTIF_END_OF_DAY, false)
-    fun setEndOfDayReminderEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_NOTIF_END_OF_DAY, enabled).apply()
-
-    fun isGoalTrackingActive(): Boolean = prefs.getBoolean(KEY_CONTRACEPTION_ACTIVE, true)
-    fun setGoalTrackingActive(active: Boolean) = prefs.edit().putBoolean(KEY_CONTRACEPTION_ACTIVE, active).apply()
-
-    fun getStartReminderHour(): Int = prefs.getInt(KEY_START_REMINDER_HOUR, 8)
-    fun getStartReminderMinute(): Int = prefs.getInt(KEY_START_REMINDER_MINUTE, 0)
-
-    fun setStartReminderTime(hour: Int, minute: Int) {
-        prefs.edit()
-            .putInt(KEY_START_REMINDER_HOUR, hour)
-            .putInt(KEY_START_REMINDER_MINUTE, minute)
-            .apply()
+    suspend fun getLastGoalNotifiedDate(): String = data.map { it[Keys.LAST_GOAL_NOTIF_DATE] ?: "" }.first()
+    suspend fun setLastGoalNotifiedDate(date: String) {
+        dataStore.edit { it[Keys.LAST_GOAL_NOTIF_DATE] = date }
     }
 
-    // --- Suivi des Notifications (Déduplication) ---
-
-    fun getLastGoalNotifiedDate(): String = prefs.getString(KEY_LAST_GOAL_NOTIF_DATE, "") ?: ""
-    fun setLastGoalNotifiedDate(date: String) = prefs.edit().putString(KEY_LAST_GOAL_NOTIF_DATE, date).apply()
-
-    fun getLastPauseNotifiedTime(): Long = prefs.getLong(KEY_LAST_PAUSE_NOTIF_TIME, 0L)
-    fun setLastPauseNotifiedTime(timeMillis: Long) = prefs.edit().putLong(KEY_LAST_PAUSE_NOTIF_TIME, timeMillis).apply()
-
-    fun getLastPauseNotifiedSessionId(): Long = prefs.getLong(KEY_LAST_PAUSE_NOTIF_SESSION_ID, -1L)
-    fun setLastPauseNotifiedSessionId(sessionId: Long) = prefs.edit().putLong(KEY_LAST_PAUSE_NOTIF_SESSION_ID, sessionId).apply()
-
-    fun getLastMaintenanceDate(): String = prefs.getString(KEY_LAST_MAINTENANCE_DATE, "") ?: ""
-    fun setLastMaintenanceDate(date: String) = prefs.edit().putString(KEY_LAST_MAINTENANCE_DATE, date).apply()
-
-    fun getNextTestDateOverride(): Instant? {
-        val millis = prefs.getLong(KEY_NEXT_TEST_OVERRIDE, -1L)
-        return if (millis == -1L) null else Instant.ofEpochMilli(millis)
+    suspend fun getLastPauseNotifiedTime(): Long = data.map { it[Keys.LAST_PAUSE_NOTIF_TIME] ?: 0L }.first()
+    suspend fun setLastPauseNotifiedTime(timeMillis: Long) {
+        dataStore.edit { it[Keys.LAST_PAUSE_NOTIF_TIME] = timeMillis }
     }
 
-    fun setNextTestDateOverride(date: Instant?) {
-        prefs.edit().apply {
-            if (date == null) remove(KEY_NEXT_TEST_OVERRIDE) else putLong(KEY_NEXT_TEST_OVERRIDE, date.toEpochMilli())
-        }.apply()
+    suspend fun getLastPauseNotifiedSessionId(): Long = data.map { it[Keys.LAST_PAUSE_NOTIF_SESSION_ID] ?: -1L }.first()
+    suspend fun setLastPauseNotifiedSessionId(sessionId: Long) {
+        dataStore.edit { it[Keys.LAST_PAUSE_NOTIF_SESSION_ID] = sessionId }
+    }
+
+    suspend fun getLastMaintenanceDate(): String = data.map { it[Keys.LAST_MAINTENANCE_DATE] ?: "" }.first()
+    suspend fun setLastMaintenanceDate(date: String) {
+        dataStore.edit { it[Keys.LAST_MAINTENANCE_DATE] = date }
+    }
+
+    suspend fun getNextTestDateOverride(): Instant? =
+        data.map { it[Keys.NEXT_TEST_OVERRIDE] }.first()?.let { Instant.ofEpochMilli(it) }
+
+    suspend fun setNextTestDateOverride(date: Instant?) {
+        dataStore.edit {
+            if (date == null) it.remove(Keys.NEXT_TEST_OVERRIDE) else it[Keys.NEXT_TEST_OVERRIDE] = date.toEpochMilli()
+        }
     }
 }

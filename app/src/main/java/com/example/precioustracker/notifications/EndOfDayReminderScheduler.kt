@@ -6,17 +6,22 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.example.precioustracker.data.GoalPreferences
 import com.example.precioustracker.worker.EndOfDayReminderWorker
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Gère la planification du rappel de fin de journée (22h) via WorkManager.
  */
-class EndOfDayReminderScheduler(private val context: Context) {
+@Singleton
+class EndOfDayReminderScheduler @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val goalPreferences: GoalPreferences
+) {
 
-    private val goalPreferences = GoalPreferences(context)
-
-    fun schedule() {
+    suspend fun schedule() {
         if (!goalPreferences.isEndOfDayReminderEnabled() || !goalPreferences.isGoalTrackingActive()) {
             cancel()
             return
