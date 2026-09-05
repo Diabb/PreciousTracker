@@ -30,13 +30,64 @@ fun MedicalScreen(
     onAddTest: () -> Unit
 ) {
     val results by viewModel.results.collectAsState()
+    val daysUntilNext by viewModel.daysUntilNextTest.collectAsState()
     val nextTestDate by viewModel.nextTestDate.collectAsState()
     val scrollState = rememberScalingLazyListState()
     val focusRequester = remember { FocusRequester() }
     
+    var showAdjustDialog by remember { mutableStateOf(false) }
     val dateFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.getDefault()) }
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    if (showAdjustDialog) {
+        // Dialogue / Vue d'ajustement du prochain test
+        ScalingLazyColumn(
+            state = rememberScalingLazyListState(),
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            item {
+                Text(
+                    text = "Ajuster prochain test",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(onClick = {
+                        val current = nextTestDate ?: Instant.now()
+                        viewModel.setNextTestDate(current.minus(7, ChronoUnit.DAYS))
+                    }) { Text("-7j") }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = {
+                        val current = nextTestDate ?: Instant.now()
+                        viewModel.setNextTestDate(current.plus(7, ChronoUnit.DAYS))
+                    }) { Text("+7j") }
+                }
+            }
+            item {
+                Button(
+                    onClick = { viewModel.resetNextTestDateToAuto(); showAdjustDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                ) {
+                    Text("Réinitialiser (Auto)")
+                }
+            }
+            item {
+                Button(onClick = { showAdjustDialog = false }) {
+                    Text("Fermer")
+                }
+            }
+        }
+        return
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         ScalingLazyColumn(
@@ -71,13 +122,11 @@ fun MedicalScreen(
                 }
             }
 
-            // Bannière du prochain test (90 jours)
+            // Bannière du prochain test (tappable)
             item {
-                val daysUntilNext = nextTestDate?.let {
-                    ChronoUnit.DAYS.between(Instant.now(), it)
-                }
-
+                val days = daysUntilNext
                 Card(
+                    onClick = { showAdjustDialog = true },
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
                 ) {
@@ -92,9 +141,9 @@ fun MedicalScreen(
                             modifier = Modifier.size(24.dp)
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        val text = if (daysUntilNext != null) {
-                            if (daysUntilNext >= 0) {
-                                stringResource(R.string.medical_next_test, daysUntilNext)
+                        val text = if (days != null) {
+                            if (days >= 0) {
+                                stringResource(R.string.medical_next_test, days)
                             } else {
                                 "Test recommandé dépassé !"
                             }
@@ -154,13 +203,6 @@ fun MedicalScreen(
                             Text(
                                 text = "Abstinence: ${test.abstinenceDays} j",
                                 style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                        if (test.note.isNotBlank()) {
-                            Text(
-                                text = test.note,
-                                style = MaterialTheme.typography.bodySmall,
-                                textAlign = TextAlign.Center
                             )
                         }
                     }
