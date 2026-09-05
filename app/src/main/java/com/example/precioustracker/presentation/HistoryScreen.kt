@@ -311,25 +311,21 @@ private fun HistoryDetailContent(
                         if (!isAmbient) {
                             if (!showConfirmDelete) {
                                 Button(
-                                    onClick = { showConfirmDelete = true }, 
-                                    modifier = Modifier.padding(top = 4.dp).height(48.dp).fillMaxWidth(0.8f), 
-                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)
-                                ) {
-                                    Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
+                                    onClick = { showConfirmDelete = true },
+                                    icon = {
                                         Icon(
                                             imageVector = Icons.Default.Delete,
                                             contentDescription = null,
-                                            modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
+                                            modifier = Modifier.size(24.dp)
                                         )
-                                        Text(
-                                            text = stringResource(R.string.history_delete_button), 
-                                            style = MaterialTheme.typography.labelSmall,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .align(Alignment.Center),
-                                            textAlign = TextAlign.Center
-                                        )
-                                    }
+                                    },
+                                    modifier = Modifier.padding(top = 4.dp).height(48.dp).fillMaxWidth(0.8f),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.history_delete_button),
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
                                 }
                             } else {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
