@@ -53,4 +53,6 @@ class MedicalViewModel @Inject constructor(
     fun setNextTestDate(date: Instant) = goalPreferences.setNextTestDateOverride(date)
 
     fun resetNextTestDateToAuto() = goalPreferences.setNextTestDateOverride(null)
+
+    fun getFallbackDate(): Instant = timeProvider.now()
 }

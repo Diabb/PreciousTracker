@@ -17,13 +17,13 @@ import kotlinx.coroutines.launch
 @Composable
 fun AddSpermTestScreen(
     viewModel: MedicalViewModel,
-    onDone: () -> Unit
+    onDone: () -> Unit,
 ) {
     val scrollState = rememberScalingLazyListState()
-    var daysAgo by remember { mutableStateOf(0) }
-    var concentration by remember { mutableStateOf(50.0) }
-    var mobility by remember { mutableStateOf(60) }
-    var abstinence by remember { mutableStateOf(3) }
+    var daysAgo by remember { mutableIntStateOf(0) }
+    var concentration by remember { mutableDoubleStateOf(0.0) }
+    var mobility by remember { mutableIntStateOf(0) }
+    var abstinence by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -53,9 +53,9 @@ fun AddSpermTestScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Button(onClick = { daysAgo = (daysAgo + 1).coerceAtMost(30) }, modifier = Modifier.size(40.dp)) { Text("−") }
+                        Button(onClick = { daysAgo = (daysAgo - 1).coerceAtLeast(0) }, modifier = Modifier.size(40.dp)) { Text("−") }
                         Text(if (daysAgo == 0) "Aujourd'hui" else "Il y a $daysAgo j", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-                        Button(onClick = { daysAgo = (daysAgo - 1).coerceAtLeast(0) }, modifier = Modifier.size(40.dp)) { Text("+") }
+                        Button(onClick = { daysAgo = (daysAgo + 1).coerceAtMost(30) }, modifier = Modifier.size(40.dp)) { Text("+") }
                     }
                 }
             }
