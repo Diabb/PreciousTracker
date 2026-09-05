@@ -228,47 +228,48 @@ fun TrackerScreen(
                                                     true
                                                 }
                                             )
-                                        }
-                                ) {
-                                    Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
+                                        },
+                                    icon = {
                                         Icon(
-                                            painter = painterResource(R.drawable.ic_pause), 
-                                            contentDescription = null, 
-                                            modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.tracker_action_pause),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .align(Alignment.Center),
-                                            textAlign = TextAlign.Center
+                                            painter = painterResource(R.drawable.ic_pause),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp)
                                         )
                                     }
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.tracker_action_pause),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
                                 }
                             } else if (isPaused) {
                                 Button(
                                     onClick = { viewModel.resumeTracking() },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_play),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .semantics { role = Role.Button }
                                 ) {
-                                    Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_play), 
-                                            contentDescription = null, 
-                                            modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.tracker_action_resume),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .align(Alignment.Center),
-                                            textAlign = TextAlign.Center
-                                        )
-                                    }
+                                    Text(
+                                        text = stringResource(R.string.tracker_action_resume),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
                                 }
                                 Button(
                                     onClick = { viewModel.stopTracking() },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_stop),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.errorContainer,
                                         contentColor = MaterialTheme.colorScheme.onErrorContainer
@@ -277,42 +278,29 @@ fun TrackerScreen(
                                         .fillMaxWidth()
                                         .semantics { role = Role.Button }
                                 ) {
-                                    Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_stop), 
-                                            contentDescription = null, 
-                                            modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.tracker_action_stop),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .align(Alignment.Center),
-                                            textAlign = TextAlign.Center
-                                        )
-                                    }
+                                    Text(
+                                        text = stringResource(R.string.tracker_action_stop),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
                                 }
                             } else if (!isGoalReached) {
                                 Button(
                                     onClick = { viewModel.startTracking() },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_play),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .semantics { role = Role.Button }
                                 ) {
-                                    Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_play), 
-                                            contentDescription = null, 
-                                            modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.tracker_action_start),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .align(Alignment.Center),
-                                            textAlign = TextAlign.Center
-                                        )
-                                    }
+                                    Text(
+                                        text = stringResource(R.string.tracker_action_start),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
                                 }
                             }
                         }
@@ -320,40 +308,42 @@ fun TrackerScreen(
 
                     // Navigation Secondaire
                     item {
-                        Button(onClick = onNavigateToHistory, colors = ButtonDefaults.filledTonalButtonColors(), modifier = Modifier.fillMaxWidth(0.9f).padding(top = 8.dp).semantics { contentDescription = a11yNavHistory }) {
-                            Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
+                        Button(
+                            onClick = onNavigateToHistory,
+                            icon = {
                                 Icon(
-                                    imageVector = Icons.Default.History, 
-                                    contentDescription = null, 
-                                    modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
+                                    imageVector = Icons.Default.History,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp)
                                 )
-                                Text(
-                                    text = stringResource(R.string.tracker_nav_history),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .align(Alignment.Center),
-                                    textAlign = TextAlign.Center
-                                )
-                            }
+                            },
+                            colors = ButtonDefaults.filledTonalButtonColors(),
+                            modifier = Modifier.fillMaxWidth(0.9f).padding(top = 8.dp).semantics { contentDescription = a11yNavHistory }
+                        ) {
+                            Text(
+                                text = stringResource(R.string.tracker_nav_history),
+                                style = MaterialTheme.typography.labelMedium
+                            )
                         }
                     }
 
                     item {
-                        Button(onClick = onNavigateToSettings, colors = ButtonDefaults.filledTonalButtonColors(), modifier = Modifier.fillMaxWidth(0.9f).semantics { contentDescription = a11yNavSettings }) {
-                            Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
+                        Button(
+                            onClick = onNavigateToSettings,
+                            icon = {
                                 Icon(
-                                    imageVector = Icons.Default.Settings, 
-                                    contentDescription = null, 
-                                    modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
+                                    imageVector = Icons.Default.Settings,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp)
                                 )
-                                Text(
-                                    text = stringResource(R.string.tracker_nav_settings),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .align(Alignment.Center),
-                                    textAlign = TextAlign.Center
-                                )
-                            }
+                            },
+                            colors = ButtonDefaults.filledTonalButtonColors(),
+                            modifier = Modifier.fillMaxWidth(0.9f).semantics { contentDescription = a11yNavSettings }
+                        ) {
+                            Text(
+                                text = stringResource(R.string.tracker_nav_settings),
+                                style = MaterialTheme.typography.labelMedium
+                            )
                         }
                     }
                 }

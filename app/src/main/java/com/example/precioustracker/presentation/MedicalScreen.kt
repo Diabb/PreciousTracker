@@ -18,7 +18,6 @@ import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.*
 import com.example.precioustracker.R
-import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -27,7 +26,7 @@ import java.util.Locale
 @Composable
 fun MedicalScreen(
     viewModel: MedicalViewModel,
-    onAddTest: () -> Unit
+    onAddTest: () -> Unit,
 ) {
     val results by viewModel.results.collectAsState()
     val daysUntilNext by viewModel.daysUntilNextTest.collectAsState()
@@ -62,12 +61,12 @@ fun MedicalScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Button(onClick = {
-                        val current = nextTestDate ?: Instant.now()
+                        val current = nextTestDate ?: viewModel.getFallbackDate()
                         viewModel.setNextTestDate(current.minus(7, ChronoUnit.DAYS))
                     }) { Text("-7j") }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(onClick = {
-                        val current = nextTestDate ?: Instant.now()
+                        val current = nextTestDate ?: viewModel.getFallbackDate()
                         viewModel.setNextTestDate(current.plus(7, ChronoUnit.DAYS))
                     }) { Text("+7j") }
                 }
@@ -98,27 +97,36 @@ fun MedicalScreen(
         ) {
             item {
                 ListHeader {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            stringResource(R.string.medical_title),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
+                    Text(
+                        stringResource(R.string.medical_title),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            // Bouton d'ajout de test
+            item {
+                Button(
+                    onClick = onAddTest,
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp)
                         )
-                        IconButton(
-                            onClick = onAddTest,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = stringResource(R.string.medical_add),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
+                    },
+                    modifier = Modifier.fillMaxWidth(0.9f),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                ) {
+                    Text(
+                        text = stringResource(R.string.medical_add),
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
             }
 

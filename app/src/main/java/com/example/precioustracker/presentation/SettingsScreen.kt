@@ -328,24 +328,23 @@ fun SettingsScreen(
             item(key = "medical_nav") {
                 Button(
                     onClick = onNavigateToMedical,
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Default.Science,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainer,
                         contentColor = MaterialTheme.colorScheme.onSurface
                     )
                 ) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Icon(
-                            imageVector = Icons.Default.Science,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
-                        )
-                        Text(
-                            text = stringResource(R.string.tracker_nav_medical),
-                            modifier = Modifier.fillMaxWidth().align(Alignment.Center),
-                            textAlign = TextAlign.Center
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.tracker_nav_medical),
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
             }
             item(key = "export_csv") {
@@ -373,30 +372,27 @@ fun SettingsScreen(
                         }
                     },
                     enabled = !isExporting,
+                    icon = {
+                        if (isExporting) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.FileDownload,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainer,
                         contentColor = MaterialTheme.colorScheme.onSurface
                     )
                 ) {
-                    Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
-                        if (isExporting) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp).align(Alignment.Center))
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.FileDownload,
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_export_csv),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .align(Alignment.Center),
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
+                    Text(
+                        text = stringResource(R.string.settings_export_csv),
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
             }
 
@@ -406,26 +402,23 @@ fun SettingsScreen(
                     Button(
                         onClick = { showConfirm = true },
                         enabled = !isExporting,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                             contentColor = MaterialTheme.colorScheme.onErrorContainer
                         )
                     ) {
-                        Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_delete_all),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .align(Alignment.Center),
-                                textAlign = TextAlign.Center
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.settings_delete_all),
+                            style = MaterialTheme.typography.labelMedium
+                        )
                     }
                 } else {
                     Row(

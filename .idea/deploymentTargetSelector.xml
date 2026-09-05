@@ -8,10 +8,10 @@
       </SelectionState>
       <SelectionState runConfigName="PreciousTracker">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2026-09-05T12:41:51.222798300Z">
+        <DropdownSelection timestamp="2026-09-05T20:30:59.005599500Z">
           <Target type="DEFAULT_BOOT">
             <handle>
-              <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\Gwenael\.android\avd\Wear_OS_XL_Round.avd" />
+              <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\Gwenael\.android\avd\Wear_OS_Small_Round.avd" />
             </handle>
           </Target>
         </DropdownSelection>

@@ -115,45 +115,37 @@ private fun StepSelectDay(today: LocalDate, onDaySelected: (LocalDate) -> Unit) 
         item {
             Button(
                 onClick = { onDaySelected(today) },
-                modifier = Modifier.fillMaxWidth(0.8f)
-            ) {
-                Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
+                icon = {
                     Icon(
                         imageVector = Icons.Default.Today,
                         contentDescription = null,
-                        modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
+                        modifier = Modifier.size(24.dp)
                     )
-                    Text(
-                        text = stringResource(R.string.history_today), 
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.Center),
-                        textAlign = TextAlign.Center
-                    )
-                }
+                },
+                modifier = Modifier.fillMaxWidth(0.8f)
+            ) {
+                Text(
+                    text = stringResource(R.string.history_today),
+                    style = MaterialTheme.typography.labelSmall
+                )
             }
         }
         item {
             FilledTonalButton(
                 onClick = { onDaySelected(today.minusDays(1)) },
-                modifier = Modifier.fillMaxWidth(0.8f)
-            ) {
-                Box(modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically)) {
+                icon = {
                     Icon(
                         imageVector = Icons.Default.History,
                         contentDescription = null,
-                        modifier = Modifier.size(24.dp).align(Alignment.CenterStart)
+                        modifier = Modifier.size(24.dp)
                     )
-                    Text(
-                        text = stringResource(R.string.history_yesterday), 
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.Center),
-                        textAlign = TextAlign.Center
-                    )
-                }
+                },
+                modifier = Modifier.fillMaxWidth(0.8f)
+            ) {
+                Text(
+                    text = stringResource(R.string.history_yesterday),
+                    style = MaterialTheme.typography.labelSmall
+                )
             }
         }
     }
