@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,6 +19,7 @@ import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.*
 import com.example.precioustracker.R
+import com.example.precioustracker.data.SpermTestResult
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -35,9 +37,62 @@ fun MedicalScreen(
     val focusRequester = remember { FocusRequester() }
     
     var showAdjustDialog by remember { mutableStateOf(false) }
+    var testToDelete by remember { mutableStateOf<SpermTestResult?>(null) }
     val dateFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.getDefault()) }
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    if (testToDelete != null) {
+        val test = testToDelete!!
+        ScalingLazyColumn(
+            state = rememberScalingLazyListState(),
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            item {
+                Text(
+                    text = "Supprimer ce test ?",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            item {
+                Text(
+                    text = dateFormatter.format(test.date.atZone(ZoneId.systemDefault())),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = {
+                            viewModel.deleteResult(test.id)
+                            testToDelete = null
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        )
+                    ) {
+                        Text("Oui")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = { testToDelete = null }
+                    ) {
+                        Text("Non")
+                    }
+                }
+            }
+        }
+        return
+    }
 
     if (showAdjustDialog) {
         // Dialogue / Vue d'ajustement du prochain test
@@ -88,135 +143,158 @@ fun MedicalScreen(
         return
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        ScalingLazyColumn(
-            state = scrollState,
-            modifier = Modifier.fillMaxSize().focusRequester(focusRequester),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            item {
-                ListHeader {
-                    Text(
-                        stringResource(R.string.medical_title),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-
-            // Bouton d'ajout de test
-            item {
-                Button(
-                    onClick = onAddTest,
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(0.9f),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                ) {
-                    Text(
-                        text = stringResource(R.string.medical_add),
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
-            }
-
-            // Bannière du prochain test (tappable)
-            item {
-                val days = daysUntilNext
-                Card(
-                    onClick = { showAdjustDialog = true },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Science,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        val text = if (days != null) {
-                            if (days >= 0) {
-                                stringResource(R.string.medical_next_test, days)
-                            } else {
-                                "Test recommandé dépassé !"
-                            }
-                        } else {
-                            "Aucun test de référence"
-                        }
-                        Text(
-                            text = text,
-                            style = MaterialTheme.typography.labelSmall,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            }
-
-            if (results.isEmpty()) {
+    ScreenScaffold(scrollState = scrollState) { padding ->
+        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            ScalingLazyColumn(
+                state = scrollState,
+                modifier = Modifier.fillMaxSize().padding(padding).focusRequester(focusRequester),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 item {
-                    Text(
-                        stringResource(R.string.medical_no_data),
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(top = 20.dp)
-                    )
+                    ListHeader {
+                        Text(
+                            stringResource(R.string.medical_title),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
-            }
 
-            items(results, key = { it.id }) { test ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                // Bouton d'ajout de test
+                item {
+                    Button(
+                        onClick = onAddTest,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(0.9f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
                     ) {
                         Text(
-                            text = dateFormatter.format(test.date.atZone(ZoneId.systemDefault())),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary
+                            text = stringResource(R.string.medical_add),
+                            style = MaterialTheme.typography.labelMedium
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        if (test.concentrationMillionPerMl != null) {
-                            Text(
-                                text = "Conc: ${test.concentrationMillionPerMl} M/mL",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary
+                    }
+                }
+
+                // Bannière du prochain test (tappable)
+                item {
+                    val days = daysUntilNext
+                    Card(
+                        onClick = { showAdjustDialog = true },
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Science,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(24.dp)
                             )
-                        }
-                        if (test.mobilityPercent != null) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            val text = if (days != null) {
+                                if (days >= 0) {
+                                    stringResource(R.string.medical_next_test, days)
+                                } else {
+                                    "Test recommandé dépassé !"
+                                }
+                            } else {
+                                "Aucun test de référence"
+                            }
                             Text(
-                                text = "Mobilité: ${test.mobilityPercent}%",
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                        if (test.abstinenceDays != null) {
-                            Text(
-                                text = "Abstinence: ${test.abstinenceDays} j",
-                                style = MaterialTheme.typography.labelSmall
+                                text = text,
+                                style = MaterialTheme.typography.labelSmall,
+                                textAlign = TextAlign.Center,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
                 }
+
+                if (results.isEmpty()) {
+                    item {
+                        Text(
+                            stringResource(R.string.medical_no_data),
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(top = 20.dp)
+                        )
+                    }
+                }
+
+                items(results, key = { it.id }) { test ->
+                    Card(
+                        onClick = { testToDelete = test },
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = dateFormatter.format(test.date.atZone(ZoneId.systemDefault())),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                                IconButton(
+                                    onClick = { testToDelete = test },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = "Supprimer",
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(2.dp))
+
+                            if (test.concentrationMillionPerMl != null) {
+                                val concStr = if (test.concentrationMillionPerMl % 1.0 == 0.0) {
+                                    test.concentrationMillionPerMl.toInt().toString()
+                                } else {
+                                    test.concentrationMillionPerMl.toString()
+                                }
+                                Text(
+                                    text = "Conc: $concStr M/mL",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                            if (test.mobilityPercent != null) {
+                                Text(
+                                    text = "Mobilité: ${test.mobilityPercent}%",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                }
+                item { Spacer(modifier = Modifier.height(24.dp)) }
             }
-            item { Spacer(modifier = Modifier.height(24.dp)) }
         }
     }
 }

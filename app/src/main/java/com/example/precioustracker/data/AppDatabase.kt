@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * Base de données Room principale de l'application.
  * Gère le stockage persistant des sessions et segments de suivi.
  */
-@Database(entities = [TrackingSession::class, TrackingSegment::class, SpermTestResult::class], version = 7, exportSchema = true)
+@Database(entities = [TrackingSession::class, TrackingSegment::class, SpermTestResult::class], version = 8, exportSchema = true)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun trackingDao(): TrackingDao
@@ -76,6 +76,31 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sperm_test_results_new` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `date` INTEGER NOT NULL,
+                        `concentrationMillionPerMl` REAL,
+                        `mobilityPercent` INTEGER,
+                        `note` TEXT NOT NULL DEFAULT '',
+                        `createdAt` INTEGER NOT NULL
+                    )
+                    """
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO `sperm_test_results_new` (`id`, `date`, `concentrationMillionPerMl`, `mobilityPercent`, `note`, `createdAt`)
+                    SELECT `id`, `date`, `concentrationMillionPerMl`, `mobilityPercent`, `note`, `createdAt` FROM `sperm_test_results`
+                    """
+                )
+                db.execSQL("DROP TABLE `sperm_test_results`")
+                db.execSQL("ALTER TABLE `sperm_test_results_new` RENAME TO `sperm_test_results`")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -83,7 +108,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "tracker_database"
                 )
-                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .build()
                 INSTANCE = instance
                 instance

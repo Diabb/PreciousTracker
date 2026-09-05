@@ -36,7 +36,8 @@ class GetTodayProgressUseCase(
         val now: Instant,
         val activeSession: TrackingSession?,
         val activeSessionTotalDurationMillis: Long = 0L,
-        val activeSessionTodayDurationMillis: Long = 0L
+        val activeSessionTodayDurationMillis: Long = 0L,
+        val goalHours: Int = 15
     )
 
     /**
@@ -70,6 +71,7 @@ class GetTodayProgressUseCase(
             calculator.calculateDurationInWindow(listOf(it), startOfDay, endOfDay, now)
         } ?: 0L
         
+        val goalHours = goalPreferences.getGoalHours()
         val gc = getGoalCalculator()
         return TodayProgress(
             totalMillis = totalMillis,
@@ -78,7 +80,8 @@ class GetTodayProgressUseCase(
             now = now,
             activeSession = activeSessionWithSegments?.session,
             activeSessionTotalDurationMillis = activeSessionTotalDuration,
-            activeSessionTodayDurationMillis = activeSessionTodayDuration
+            activeSessionTodayDurationMillis = activeSessionTodayDuration,
+            goalHours = goalHours
         )
     }
 
@@ -117,6 +120,7 @@ class GetTodayProgressUseCase(
                 calculator.calculateDurationInWindow(listOf(it), startOfDay, endOfDay, now)
             } ?: 0L
 
+            val goalHours = goalPreferences.getGoalHours()
             val gc = getGoalCalculator()
             TodayProgress(
                 totalMillis = totalMillis,
@@ -125,7 +129,8 @@ class GetTodayProgressUseCase(
                 now = now,
                 activeSession = activeSessionWithSegments?.session,
                 activeSessionTotalDurationMillis = activeSessionTotalDuration,
-                activeSessionTodayDurationMillis = activeSessionTodayDuration
+                activeSessionTodayDurationMillis = activeSessionTodayDuration,
+                goalHours = goalHours
             )
         }
     }
