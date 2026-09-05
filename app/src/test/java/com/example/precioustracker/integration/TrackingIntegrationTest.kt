@@ -47,7 +47,8 @@ class TrackingIntegrationTest {
         
         toggleTracking = ToggleTrackingUseCase(repository, startTracking, pauseTracking, resumeTracking)
         
-        every { goalPreferences.getGoalHours() } returns 15
+        every { goalPreferences.goalHoursFlow } returns kotlinx.coroutines.flow.flowOf(15)
+        coEvery { goalPreferences.getGoalHours() } returns 15
         every { timeProvider.now() } returns Instant.now()
     }
 

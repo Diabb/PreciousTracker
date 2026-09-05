@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
@@ -37,11 +39,11 @@ class MedicalViewModel @Inject constructor(
         .map { date -> date?.let { ChronoUnit.DAYS.between(timeProvider.now(), it) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    suspend fun addResult(daysAgo: Int, concentration: Double?, mobility: Int?) {
-        val testDate = timeProvider.now().minus(daysAgo.toLong(), ChronoUnit.DAYS)
+    suspend fun addResult(testDate: LocalDate, concentration: Double?, mobility: Int?) {
+        val dateInstant = testDate.atStartOfDay(ZoneId.systemDefault()).toInstant()
         dao.insert(
             SpermTestResult(
-                date = testDate,
+                date = dateInstant,
                 concentrationMillionPerMl = concentration,
                 mobilityPercent = mobility,
                 note = "",
@@ -56,9 +58,17 @@ class MedicalViewModel @Inject constructor(
         }
     }
 
-    fun setNextTestDate(date: Instant) = goalPreferences.setNextTestDateOverride(date)
+    fun setNextTestDate(date: Instant) {
+        viewModelScope.launch {
+            goalPreferences.setNextTestDateOverride(date)
+        }
+    }
 
-    fun resetNextTestDateToAuto() = goalPreferences.setNextTestDateOverride(null)
+    fun resetNextTestDateToAuto() {
+        viewModelScope.launch {
+            goalPreferences.setNextTestDateOverride(null)
+        }
+    }
 
     fun getFallbackDate(): Instant = timeProvider.now()
 }

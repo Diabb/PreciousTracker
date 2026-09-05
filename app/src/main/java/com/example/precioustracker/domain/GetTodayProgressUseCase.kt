@@ -8,26 +8,20 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import java.time.Instant
 import java.time.ZoneId
+import javax.inject.Inject
 
 /**
  * Encapsule la logique de calcul de la progression quotidienne.
  * Utilisé par le ViewModel, les Tiles, les Complications et le GoalWorker.
  * Assure la cohérence des calculs à travers toute l'application.
  */
-class GetTodayProgressUseCase(
+class GetTodayProgressUseCase @Inject constructor(
     private val repository: TrackingRepository,
     private val goalPreferences: GoalPreferences,
     private val calculator: TrackingCalculator = TrackingCalculator()
 ) {
     /**
      * Résultat consolidé de la progression pour une date donnée.
-     * @property totalMillis Durée totale cumulée sur la journée (toutes sessions confondues).
-     * @property progress Ratio entre 0.0 et 1.0 par rapport à l'objectif.
-     * @property isGoalReached Vrai si l'objectif quotidien est atteint ou dépassé.
-     * @property now Instant de référence pour le calcul (temps réel).
-     * @property activeSession Référence à la session en cours, si elle existe.
-     * @property activeSessionTotalDurationMillis Durée totale de la session active (depuis son début réel).
-     * @property activeSessionTodayDurationMillis Part de la session active réalisée aujourd'hui uniquement.
      */
     data class TodayProgress(
         val totalMillis: Long,
@@ -40,10 +34,7 @@ class GetTodayProgressUseCase(
         val goalHours: Int = 15
     )
 
-    /**
-     * Récupère l'outil de calcul d'objectif basé sur les préférences utilisateur.
-     */
-    fun getGoalCalculator() = GoalCalculator(goalPreferences.getGoalHours())
+    suspend fun getGoalCalculator() = GoalCalculator(goalPreferences.getGoalHours())
 
     /**
      * Récupère la progression actuelle pour aujourd'hui (One-shot).
@@ -72,7 +63,7 @@ class GetTodayProgressUseCase(
         } ?: 0L
         
         val goalHours = goalPreferences.getGoalHours()
-        val gc = getGoalCalculator()
+        val gc = GoalCalculator(goalHours)
         return TodayProgress(
             totalMillis = totalMillis,
             progress = gc.calculateProgress(totalMillis),
@@ -87,7 +78,7 @@ class GetTodayProgressUseCase(
 
     /**
      * Observe la progression quotidienne en temps réel.
-     * Combine les données Room avec un "tick" pour mettre à jour l'UI chaque seconde.
+     * Combine les données Room avec un "tick" et le flux d'objectif.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observe(tick: Flow<Instant>): Flow<TodayProgress> {
@@ -100,7 +91,7 @@ class GetTodayProgressUseCase(
                 repository.getSessionsOverlapping(startOfDay, endOfDay)
             }
 
-        return combine(tick, sessionsFlow) { now, sessions ->
+        return combine(tick, sessionsFlow, goalPreferences.goalHoursFlow) { now, sessions, goalHours ->
             val today = now.atZone(ZoneId.systemDefault()).toLocalDate()
             val startOfDay = today.atStartOfDay(ZoneId.systemDefault()).toInstant()
             val endOfDay = today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant()
@@ -120,8 +111,7 @@ class GetTodayProgressUseCase(
                 calculator.calculateDurationInWindow(listOf(it), startOfDay, endOfDay, now)
             } ?: 0L
 
-            val goalHours = goalPreferences.getGoalHours()
-            val gc = getGoalCalculator()
+            val gc = GoalCalculator(goalHours)
             TodayProgress(
                 totalMillis = totalMillis,
                 progress = gc.calculateProgress(totalMillis),

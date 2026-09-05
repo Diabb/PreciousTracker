@@ -22,6 +22,8 @@ class EndOfDayReminderWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val getTodayProgressUseCase: GetTodayProgressUseCase,
     private val goalPreferences: GoalPreferences,
+    private val goalHelper: GoalHelper,
+    private val endOfDayReminderScheduler: EndOfDayReminderScheduler,
     private val timeProvider: TimeProvider
 ) : CoroutineWorker(context, params) {
 
@@ -29,10 +31,10 @@ class EndOfDayReminderWorker @AssistedInject constructor(
         if (goalPreferences.isEndOfDayReminderEnabled() && goalPreferences.isGoalTrackingActive()) {
             val progress = getTodayProgressUseCase.invokeOnce(timeProvider.now())
             if (progress.totalMillis == 0L) {
-                GoalHelper(applicationContext).showEndOfDayReminderNotification()
+                goalHelper.showEndOfDayReminderNotification()
             }
         }
-        EndOfDayReminderScheduler(applicationContext).schedule()
+        endOfDayReminderScheduler.schedule()
         return Result.success()
     }
 }

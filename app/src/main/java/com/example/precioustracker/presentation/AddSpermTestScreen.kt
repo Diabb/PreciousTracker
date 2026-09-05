@@ -2,6 +2,8 @@ package com.example.precioustracker.presentation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -13,6 +15,9 @@ import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.*
 import com.example.precioustracker.R
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun AddSpermTestScreen(
@@ -20,10 +25,23 @@ fun AddSpermTestScreen(
     onDone: () -> Unit,
 ) {
     val scrollState = rememberScalingLazyListState()
-    var daysAgo by remember { mutableIntStateOf(0) }
+    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    var showDatePicker by remember { mutableStateOf(false) }
     var concentration by remember { mutableDoubleStateOf(0.0) }
     var mobility by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.getDefault()) }
+
+    if (showDatePicker) {
+        DatePicker(
+            initialDate = selectedDate,
+            onDatePicked = { date ->
+                selectedDate = if (date.isAfter(LocalDate.now())) LocalDate.now() else date
+                showDatePicker = false
+            }
+        )
+        return
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         ScalingLazyColumn(
@@ -42,19 +60,39 @@ fun AddSpermTestScreen(
                 }
             }
 
-            // Jour du test
+            // Date du test
             item {
+                val dateText = remember(selectedDate) {
+                    val today = LocalDate.now()
+                    if (selectedDate == today) {
+                        "Aujourd'hui (${dateFormatter.format(selectedDate)})"
+                    } else {
+                        dateFormatter.format(selectedDate)
+                    }
+                }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(text = stringResource(R.string.medical_date), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    Text(
+                        text = stringResource(R.string.medical_date),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
                     Spacer(modifier = Modifier.height(2.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(0.9f),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Button(
+                        onClick = { showDatePicker = true },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.CalendarToday,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(0.9f)
                     ) {
-                        Button(onClick = { daysAgo = (daysAgo - 1).coerceAtLeast(0) }, modifier = Modifier.size(40.dp)) { Text("−") }
-                        Text(if (daysAgo == 0) "Aujourd'hui" else "Il y a $daysAgo j", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-                        Button(onClick = { daysAgo = (daysAgo + 1).coerceAtMost(30) }, modifier = Modifier.size(40.dp)) { Text("+") }
+                        Text(
+                            text = dateText,
+                            style = MaterialTheme.typography.labelMedium,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             }
@@ -62,7 +100,11 @@ fun AddSpermTestScreen(
             // Concentration (pas de 5, 0-200)
             item {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(text = stringResource(R.string.medical_concentration), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    Text(
+                        text = stringResource(R.string.medical_concentration),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
                     Spacer(modifier = Modifier.height(2.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(0.9f),
@@ -79,7 +121,11 @@ fun AddSpermTestScreen(
             // Mobilité (pas de 5, 0-100)
             item {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(text = stringResource(R.string.medical_mobility), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    Text(
+                        text = stringResource(R.string.medical_mobility),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
                     Spacer(modifier = Modifier.height(2.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(0.9f),
@@ -97,7 +143,7 @@ fun AddSpermTestScreen(
                 Button(
                     onClick = {
                         scope.launch {
-                            viewModel.addResult(daysAgo, concentration, mobility)
+                            viewModel.addResult(selectedDate, concentration, mobility)
                             onDone()
                         }
                     },
