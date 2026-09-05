@@ -43,7 +43,7 @@
     <string name="settings_notif_pause_reminder">Pause reminder</string>
     <string name="settings_notif_start_reminder">Start of day reminder</string>
     <string name="settings_notif_end_of_day">End of day reminder (10 PM)</string>
-    <string name="settings_contraception_active">Active contraception</string>
+    <string name="settings_contraception_active">Contraception active</string>
     <string name="settings_start_reminder_time">Reminder time</string>
     <string name="settings_appearance_label">APPEARANCE</string>
     <string name="settings_theme_dark">Dark Mode</string>

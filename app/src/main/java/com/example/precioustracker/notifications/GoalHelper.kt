@@ -7,10 +7,15 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.precioustracker.R
 import com.example.precioustracker.data.GoalPreferences
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 
-class GoalHelper(private val context: Context) {
-
-    private val goalPreferences = GoalPreferences(context)
+@Singleton
+class GoalHelper @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val goalPreferences: GoalPreferences
+) {
 
     companion object {
         const val CHANNEL_ID = "tracker_goal_channel"
@@ -36,7 +41,6 @@ class GoalHelper(private val context: Context) {
 
         val reminderName = context.getString(R.string.notif_channel_reminder_name)
         val reminderDesc = context.getString(R.string.notif_channel_reminder_desc)
-        // Importance DEFAULT + Vibration pour ne pas manquer le rappel de pause (Biais Point 2)
         val reminderChannel = NotificationChannel(REMINDER_CHANNEL_ID, reminderName, NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = reminderDesc
         }
@@ -57,14 +61,14 @@ class GoalHelper(private val context: Context) {
         notificationManager.createNotificationChannel(endOfDayChannel)
     }
 
-    fun showGoalReachedNotification(): Boolean {
+    suspend fun showGoalReachedNotification(): Boolean {
         val goalHours = goalPreferences.getGoalHours()
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_ano_rose)
             .setContentTitle(context.getString(R.string.notif_goal_reached_title))
             .setContentText(context.getString(R.string.notif_goal_reached_text, goalHours))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setVibrate(longArrayOf(0, 500)) // Géré nativement par l'OS (respecte DND / Silent)
+            .setVibrate(longArrayOf(0, 500))
             .setAutoCancel(true)
 
         return try {
@@ -81,7 +85,7 @@ class GoalHelper(private val context: Context) {
             .setContentTitle(context.getString(R.string.notif_reminder_title))
             .setContentText(context.getString(R.string.notif_reminder_text))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setVibrate(longArrayOf(0, 200, 100, 200)) // Double vibration native
+            .setVibrate(longArrayOf(0, 200, 100, 200))
             .setAutoCancel(true)
 
         return try {
@@ -98,7 +102,7 @@ class GoalHelper(private val context: Context) {
             .setContentTitle(context.getString(R.string.notif_start_reminder_title))
             .setContentText(context.getString(R.string.notif_start_reminder_text))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setVibrate(longArrayOf(0, 100, 50, 300)) // Vibration montante native
+            .setVibrate(longArrayOf(0, 100, 50, 300))
             .setAutoCancel(true)
 
         return try {

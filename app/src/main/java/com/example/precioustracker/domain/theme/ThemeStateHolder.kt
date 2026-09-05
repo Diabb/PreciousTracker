@@ -1,9 +1,12 @@
 package com.example.precioustracker.domain.theme
 
 import com.example.precioustracker.data.GoalPreferences
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -14,16 +17,21 @@ import javax.inject.Singleton
 class ThemeStateHolder @Inject constructor(
     private val goalPreferences: GoalPreferences
 ) {
-    private val _theme = MutableStateFlow(goalPreferences.getTheme())
-    val theme: StateFlow<Int> = _theme.asStateFlow()
+    private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
 
-    fun toggleTheme() {
-        val next = if (_theme.value == GoalPreferences.THEME_DARK) {
+    val theme: StateFlow<Int> = goalPreferences.themeFlow
+        .stateIn(
+            scope = scope,
+            started = SharingStarted.Eagerly,
+            initialValue = GoalPreferences.THEME_DARK
+        )
+
+    suspend fun toggleTheme() {
+        val next = if (theme.value == GoalPreferences.THEME_DARK) {
             GoalPreferences.THEME_LIGHT
         } else {
             GoalPreferences.THEME_DARK
         }
         goalPreferences.setTheme(next)
-        _theme.value = next
     }
 }

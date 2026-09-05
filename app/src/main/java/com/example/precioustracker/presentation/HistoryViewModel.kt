@@ -1,5 +1,6 @@
 package com.example.precioustracker.presentation
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.precioustracker.data.GoalPreferences
@@ -13,10 +14,14 @@ import com.example.precioustracker.domain.usecase.AddManualSessionUseCase
 import com.example.precioustracker.domain.usecase.DeleteSessionUseCase
 import com.example.precioustracker.export.CsvExporter
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.io.File
 import java.time.Instant
+import java.time.ZoneId
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
@@ -35,9 +40,6 @@ class HistoryViewModel @Inject constructor(
     themeStateHolder: ThemeStateHolder,
 ) : ViewModel() {
 
-    /**
-     * Tick lent (30s) pour détecter le changement de jour dans l'historique.
-     */
     private val tick = flow {
         while (true) {
             emit(timeProvider.now())
@@ -47,32 +49,31 @@ class HistoryViewModel @Inject constructor(
 
     val now: StateFlow<Instant> = tick
     val themeState: StateFlow<Int> = themeStateHolder.theme
-    val goalHours: StateFlow<Int> = goalPreferences.getGoalHoursFlow()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), goalPreferences.getGoalHours())
+    val goalHours: StateFlow<Int> = goalPreferences.goalHoursFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GoalPreferences.DEFAULT_GOAL_HOURS)
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val historyState: StateFlow<List<DailyTrackingSummary>> = tick
-        .map { it.atZone(java.time.ZoneId.systemDefault()).toLocalDate() }
-        .distinctUntilChanged()
-        .flatMapLatest { today ->
-            val start = today.minusDays(29).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant()
-            val end = today.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val historyState: StateFlow<List<DailyTrackingSummary>> = combine(
+        tick.map { it.atZone(ZoneId.systemDefault()).toLocalDate() }.distinctUntilChanged().flatMapLatest { today ->
+            val start = today.minusDays(29).atStartOfDay(ZoneId.systemDefault()).toInstant()
+            val end = today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant()
             repository.getSessionsOverlapping(start, end)
-        }
-        .map { sessions ->
-            val now = timeProvider.now()
-            val today = now.atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-            val requestedStart = today.minusDays(29)
-            val gc = GoalCalculator(goalPreferences.getGoalHours())
-            calculator.calculateDailySummaries(
-                sessions = sessions, 
-                goalCalculator = gc, 
-                now = now,
-                requestedStartDate = requestedStart
-            )
-        }
-        .flowOn(kotlinx.coroutines.Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        },
+        goalPreferences.goalHoursFlow,
+        tick
+    ) { sessions, targetGoalHours, now ->
+        val today = now.atZone(ZoneId.systemDefault()).toLocalDate()
+        val requestedStart = today.minusDays(29)
+        val gc = GoalCalculator(targetGoalHours)
+        calculator.calculateDailySummaries(
+            sessions = sessions, 
+            goalCalculator = gc, 
+            now = now,
+            requestedStartDate = requestedStart
+        )
+    }
+    .flowOn(Dispatchers.Default)
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val currentStreak: StateFlow<Int> = historyState
         .map { summaries ->
@@ -89,7 +90,7 @@ class HistoryViewModel @Inject constructor(
     suspend fun addManualSession(start: Instant, end: Instant): AddManualSessionUseCase.Result =
         addManualSessionUseCase(start, end)
 
-    suspend fun exportDataToFile(context: android.content.Context): java.io.File? {
+    suspend fun exportDataToFile(context: Context): File? {
         val sessions = repository.getAllSessionsWithSegments().first()
         if (sessions.isEmpty()) return null
         return csvExporter.writeToCache(context, sessions, goalPreferences.getGoalHours(), timeProvider.now())

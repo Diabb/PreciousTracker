@@ -43,7 +43,7 @@
     <string name="settings_notif_pause_reminder">Rappel de pause</string>
     <string name="settings_notif_start_reminder">Rappel de début de journée</string>
     <string name="settings_notif_end_of_day">Rappel de fin de journée (22h)</string>
-    <string name="settings_contraception_active">Contraception en cours</string>
+    <string name="settings_contraception_active">Contraception active</string>
     <string name="settings_start_reminder_time">Heure du rappel</string>
     <string name="settings_appearance_label">APPARENCE</string>
     <string name="settings_theme_dark">Mode Sombre</string>

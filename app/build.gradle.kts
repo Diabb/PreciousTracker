@@ -78,6 +78,7 @@ dependencies {
     testImplementation(libs.mockk)
     androidTestImplementation("io.mockk:mockk-android:1.14.11")
     implementation(libs.work.runtime.ktx)
+    implementation(libs.datastore.preferences)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.concurrent.futures.ktx)
 

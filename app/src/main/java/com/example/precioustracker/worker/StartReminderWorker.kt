@@ -21,17 +21,17 @@ class StartReminderWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val repository: TrackingRepository,
     private val goalPreferences: GoalPreferences,
+    private val goalHelper: GoalHelper,
+    private val startReminderScheduler: StartReminderScheduler,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         if (goalPreferences.isStartReminderEnabled()) {
             val activeSession = repository.getActiveSession()
-            // On ne notifie que si aucune session n'est en cours
             if (activeSession == null) {
-                GoalHelper(applicationContext).showStartReminderNotification()
+                goalHelper.showStartReminderNotification()
             }
-            // Replanification automatique pour demain (Audit Bug 2)
-            StartReminderScheduler(applicationContext).schedule()
+            startReminderScheduler.schedule()
         }
         return Result.success()
     }

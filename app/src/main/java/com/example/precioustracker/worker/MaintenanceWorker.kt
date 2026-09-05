@@ -11,18 +11,14 @@ import com.example.precioustracker.domain.GetTodayProgressUseCase
 import com.example.precioustracker.domain.UpdateManager
 import com.example.precioustracker.domain.time.TimeProvider
 import com.example.precioustracker.notifications.GoalHelper
-import com.example.precioustracker.notifications.GoalScheduler
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.time.Duration
-import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * Worker unique regroupant les vérifications de fond pour économiser la batterie sur Wear OS.
  * Gère à la fois l'atteinte de l'objectif quotidien et les rappels de pause prolongée.
- * 
- * Ce worker est déclenché par [GoalScheduler] soit de manière périodique (sécurité),
- * soit via un délai calculé précisément pour correspondre à l'atteinte de l'objectif.
  */
 @HiltWorker
 class MaintenanceWorker @AssistedInject constructor(
@@ -31,24 +27,17 @@ class MaintenanceWorker @AssistedInject constructor(
     private val getTodayProgressUseCase: GetTodayProgressUseCase,
     private val repository: TrackingRepository,
     private val goalPreferences: GoalPreferences,
+    private val goalHelper: GoalHelper,
     private val updateManager: UpdateManager,
     private val timeProvider: TimeProvider
 ) : CoroutineWorker(context, params) {
 
-    /**
-     * Exécute les tâches de vérification.
-     * 1. Calcule la progression actuelle pour envoyer une notification si l'objectif est atteint.
-     * 2. Vérifie si une session est en pause depuis plus de 2 heures pour envoyer un rappel.
-     */
     override suspend fun doWork(): Result {
         val now = timeProvider.now()
-        val goalHelper = GoalHelper(applicationContext)
 
         val lastMaintenanceDate = goalPreferences.getLastMaintenanceDate()
-        val todayStr = now.atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+        val todayStr = now.atZone(ZoneId.systemDefault()).toLocalDate().toString()
 
-        // 0. Détection du passage à minuit (Biais Point 4)
-        // Si le worker tourne et que la date a changé depuis la dernière exécution, on force un rafraîchissement
         if (lastMaintenanceDate.isNotEmpty() && lastMaintenanceDate != todayStr) {
             updateManager.requestAllUpdates()
         }
@@ -61,7 +50,6 @@ class MaintenanceWorker @AssistedInject constructor(
                 if (lastNotifiedDate != todayStr) {
                     if (goalHelper.showGoalReachedNotification()) {
                         goalPreferences.setLastGoalNotifiedDate(todayStr)
-                        // On force la mise à jour des widgets pour afficher l'état "Objectif atteint"
                         updateManager.requestAllUpdates()
                     }
                 }
@@ -71,7 +59,7 @@ class MaintenanceWorker @AssistedInject constructor(
         if (goalPreferences.isReminderNotificationEnabled()) {
             val activeSession = repository.getActiveSession()
             if (activeSession?.status == SessionStatus.PAUSED) {
-                val pausedDuration = java.time.Duration.between(activeSession.updatedAt, now)
+                val pausedDuration = Duration.between(activeSession.updatedAt, now)
                 
                 if (pausedDuration.toHours() >= 2) {
                     val lastNotifiedSessionId = goalPreferences.getLastPauseNotifiedSessionId()

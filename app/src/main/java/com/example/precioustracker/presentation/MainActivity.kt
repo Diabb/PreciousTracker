@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.lifecycleScope
 import androidx.wear.compose.material3.*
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
@@ -18,12 +19,18 @@ import com.example.precioustracker.notifications.StartReminderScheduler
 import com.example.precioustracker.presentation.theme.PreciousTrackerTheme
 import dagger.hilt.android.AndroidEntryPoint
 import androidx.hilt.navigation.compose.hiltViewModel
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /**
  * Activité principale gérant le cycle de vie, l'Ambient Mode et la navigation Wear OS.
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject lateinit var goalHelper: GoalHelper
+    @Inject lateinit var startReminderScheduler: StartReminderScheduler
+    @Inject lateinit var endOfDayReminderScheduler: EndOfDayReminderScheduler
 
     private lateinit var ambientObserver: AmbientLifecycleObserver
     private val isAmbientMode = mutableStateOf(false)
@@ -44,9 +51,11 @@ class MainActivity : ComponentActivity() {
         })
         lifecycle.addObserver(ambientObserver)
         
-        GoalHelper(this).createNotificationChannel()
-        StartReminderScheduler(this).schedule()
-        EndOfDayReminderScheduler(this).schedule()
+        goalHelper.createNotificationChannel()
+        lifecycleScope.launch {
+            startReminderScheduler.schedule()
+            endOfDayReminderScheduler.schedule()
+        }
         
         setContent { MainContent() }
     }
