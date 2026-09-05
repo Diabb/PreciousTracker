@@ -5,6 +5,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.onStart
+import java.time.Instant
 
 /**
  * Gestionnaire des préférences utilisateur stockées via SharedPreferences.
@@ -27,6 +28,7 @@ class GoalPreferences(context: Context) {
         private const val KEY_LAST_PAUSE_NOTIF_TIME = "last_pause_notified_time"
         private const val KEY_LAST_PAUSE_NOTIF_SESSION_ID = "last_pause_notified_session_id"
         private const val KEY_LAST_MAINTENANCE_DATE = "last_maintenance_run_date"
+        private const val KEY_NEXT_TEST_OVERRIDE = "next_test_date_override"
         
         const val DEFAULT_GOAL_HOURS = 15
         const val MIN_GOAL_HOURS = 1
@@ -96,4 +98,15 @@ class GoalPreferences(context: Context) {
 
     fun getLastMaintenanceDate(): String = prefs.getString(KEY_LAST_MAINTENANCE_DATE, "") ?: ""
     fun setLastMaintenanceDate(date: String) = prefs.edit().putString(KEY_LAST_MAINTENANCE_DATE, date).apply()
+
+    fun getNextTestDateOverride(): Instant? {
+        val millis = prefs.getLong(KEY_NEXT_TEST_OVERRIDE, -1L)
+        return if (millis == -1L) null else Instant.ofEpochMilli(millis)
+    }
+
+    fun setNextTestDateOverride(date: Instant?) {
+        prefs.edit().apply {
+            if (date == null) remove(KEY_NEXT_TEST_OVERRIDE) else putLong(KEY_NEXT_TEST_OVERRIDE, date.toEpochMilli())
+        }.apply()
+    }
 }
