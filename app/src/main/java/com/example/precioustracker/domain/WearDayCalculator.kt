@@ -6,15 +6,23 @@ import javax.inject.Inject
 
 /**
  * Encapsule la représentation d'une "Journée de port" (WearDay).
+ *
+ * @property startedAt Instant de début du tout premier segment de la journée de port.
+ * @property effectiveWearMillis Durée cumulée de port effectif (hors pauses) en millisecondes.
+ * @property goalDurationMillis Objectif visé pour cette journée de port en millisecondes.
+ * @property progress Ratio de progression entre 0.0 et 1.0f.
+ * @property isGoalReached Indique si la durée effective a atteint ou dépassé l'objectif.
+ * @property isOngoing Indique si un segment de port est actuellement ouvert (TRACKING).
+ * @property estimatedEndAt Instant estimé d'atteinte de l'objectif (null si en pause).
  */
 data class WearDay(
     val startedAt: Instant,
     val effectiveWearMillis: Long,
     val goalDurationMillis: Long,
-    val progress: Float,          // plafonné à 1.0
+    val progress: Float,
     val isGoalReached: Boolean,
     val isOngoing: Boolean,
-    val estimatedEndAt: Instant?
+    val estimatedEndAt: Instant?,
 )
 
 /**
@@ -27,14 +35,19 @@ data class WearDay(
 class WearDayCalculator @Inject constructor() {
 
     /**
-     * [pauseThresholdMillis] provient de (24h - objectif actuel), objectif garanti
-     * entre 1h et 24h par GoalPreferences — pas de revalidation ici.
+     * Calcule la [WearDay] active à partir d'une liste de segments triés chronologiquement.
+     *
+     * @param segmentsChronological Liste de segments du plus ancien au plus récent.
+     * @param goalDurationMillis Objectif visé en millisecondes.
+     * @param pauseThresholdMillis Seuil de pause maximal (24h - objectif) en millisecondes.
+     * @param now Instant actuel de référence.
+     * @return La [WearDay] calculée, ou null si aucun segment actif ou si la pause dépasse le seuil.
      */
     fun calculateCurrentWearDay(
         segmentsChronological: List<TrackingSegment>,
         goalDurationMillis: Long,
         pauseThresholdMillis: Long,
-        now: Instant
+        now: Instant,
     ): WearDay? {
         if (segmentsChronological.isEmpty()) return null
         require(goalDurationMillis > 0) { "goalDurationMillis must be positive" }
@@ -81,7 +94,7 @@ class WearDayCalculator @Inject constructor() {
             progress = progress,
             isGoalReached = effectiveMillis >= goalDurationMillis,
             isOngoing = isOngoing,
-            estimatedEndAt = if (isOngoing) now.plusMillis(remainingMillis) else null
+            estimatedEndAt = if (isOngoing) now.plusMillis(remainingMillis) else null,
         )
     }
 }
