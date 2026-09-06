@@ -5,6 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * Base de données Room principale de l'application.
@@ -34,7 +35,20 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "tracker_database",
-                ).build()
+                )
+                    .addCallback(object : Callback() {
+                        override fun onCreate(db: SupportSQLiteDatabase) {
+                            super.onCreate(db)
+                            db.execSQL(
+                                """
+                                CREATE UNIQUE INDEX IF NOT EXISTS index_single_active_session
+                                ON tracking_sessions (status)
+                                WHERE status IN ('TRACKING', 'PAUSED')
+                                """.trimIndent(),
+                            )
+                        }
+                    })
+                    .build()
                 INSTANCE = instance
                 instance
             }
