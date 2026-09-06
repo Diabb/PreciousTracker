@@ -1,8 +1,8 @@
 {
   "formatVersion": 1,
   "database": {
-    "version": 7,
-    "identityHash": "92db0c92c72cc7b215391983ea12cd63",
+    "version": 1,
+    "identityHash": "6ddcec030733b5ee51f948575e4ca267",
     "entities": [
       {
         "tableName": "tracking_sessions",
@@ -141,7 +141,7 @@
       },
       {
         "tableName": "sperm_test_results",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` INTEGER NOT NULL, `concentrationMillionPerMl` REAL, `mobilityPercent` INTEGER, `abstinenceDays` INTEGER, `note` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` INTEGER NOT NULL, `concentrationMillionPerMl` REAL, `mobilityPercent` INTEGER, `note` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -163,11 +163,6 @@
           {
             "fieldPath": "mobilityPercent",
             "columnName": "mobilityPercent",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "abstinenceDays",
-            "columnName": "abstinenceDays",
             "affinity": "INTEGER"
           },
           {
@@ -193,7 +188,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '92db0c92c72cc7b215391983ea12cd63')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6ddcec030733b5ee51f948575e4ca267')"
     ]
   }
 }
