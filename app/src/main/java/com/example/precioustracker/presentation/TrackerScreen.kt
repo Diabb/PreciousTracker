@@ -50,14 +50,14 @@ fun TrackerScreen(
     val focusRequester = remember { FocusRequester() }
     
     // Formattage du temps
-    val durationText by remember(uiState.totalDurationMillis) {
-        derivedStateOf { DurationFormatter.formatHoursMinutes(uiState.totalDurationMillis) }
+    val durationText by remember(uiState.sessionWearDurationMillis) {
+        derivedStateOf { DurationFormatter.formatHoursMinutes(uiState.sessionWearDurationMillis) }
     }
     
-    val estimatedEndTime = uiState.estimatedEndTime
-    val estimatedEndTimeText by remember(estimatedEndTime, uiState.now) {
+    val estimatedEnd = uiState.estimatedEndAt
+    val estimatedEndTimeText by remember(estimatedEnd, uiState.now) {
         derivedStateOf {
-            estimatedEndTime?.let { end ->
+            estimatedEnd?.let { end ->
                 val zone = ZoneId.systemDefault()
                 val endZoned = end.atZone(zone)
                 val nowZoned = uiState.now.atZone(zone)
@@ -138,7 +138,7 @@ fun TrackerScreen(
                         else -> stringResource(R.string.tracker_status_ready)
                     }
                     
-                    val totalMinutes = uiState.totalDurationMillis / 60000
+                    val totalMinutes = uiState.sessionWearDurationMillis / 60000
                     val a11yWearTime = stringResource(R.string.a11y_wear_time, (totalMinutes / 60).toInt(), (totalMinutes % 60).toInt())
                     val a11yProgress = stringResource(R.string.a11y_progress_percentage, progressPercentage)
 

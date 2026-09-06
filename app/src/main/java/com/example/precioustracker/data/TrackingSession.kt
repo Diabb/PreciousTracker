@@ -33,6 +33,7 @@ data class TrackingSession(
     val startedAt: Instant,
     val endedAt: Instant? = null,
     val status: SessionStatus = SessionStatus.TRACKING,
+    val goalDurationMillis: Long = 15 * 3600 * 1000L,
     val createdAt: Instant = Instant.now(),
     val updatedAt: Instant = Instant.now()
 )

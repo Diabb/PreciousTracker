@@ -6,22 +6,25 @@ import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
 import com.example.precioustracker.R
 import com.example.precioustracker.data.SessionStatus
+import com.example.precioustracker.data.TrackingRepository
 import com.example.precioustracker.domain.DurationFormatter
-import com.example.precioustracker.domain.GetTodayProgressUseCase
 import com.example.precioustracker.domain.time.TimeProvider
+import com.example.precioustracker.domain.usecase.GetActiveWearDayProgressUseCase
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 /**
  * Service gérant la complication sur le cadran de la montre.
- * Affiche le temps de port cumulé du jour et la progression vers l'objectif.
- * Utilise des textes dynamiques pour s'actualiser sans réveiller l'application.
+ * Affiche le temps de port de la journée de port (WearDay) et la progression vers l'objectif.
  */
 @AndroidEntryPoint
 class MainComplicationService : SuspendingComplicationDataSourceService() {
 
     @Inject
-    lateinit var getTodayProgressUseCase: GetTodayProgressUseCase
+    lateinit var getActiveWearDayProgressUseCase: GetActiveWearDayProgressUseCase
+
+    @Inject
+    lateinit var repository: TrackingRepository
 
     @Inject
     lateinit var timeProvider: TimeProvider
@@ -37,26 +40,26 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
         val now = timeProvider.now()
-        val todayProgress = getTodayProgressUseCase.invokeOnce(now)
+        val wearDay = getActiveWearDayProgressUseCase.invokeOnce()
+        val activeSession = repository.getActiveSession()
         
-        val isTracking = todayProgress.activeSession?.status == SessionStatus.TRACKING
+        val isTracking = activeSession?.status == SessionStatus.TRACKING
+        val effectiveWear = wearDay?.effectiveWearMillis ?: 0L
+        val progress = wearDay?.progress ?: 0f
         
         val complicationText = if (isTracking) {
-            // Création d'un texte dynamique qui tique automatiquement (Audit)
-            // On calcule l'instant de référence "virtuel" pour que la différence avec "maintenant" 
-            // corresponde au temps déjà cumulé aujourd'hui.
-            val referenceInstant = now.minusMillis(todayProgress.totalMillis)
+            val referenceInstant = now.minusMillis(effectiveWear)
             TimeDifferenceComplicationText.Builder(
                 TimeDifferenceStyle.STOPWATCH,
                 CountUpTimeReference(referenceInstant)
             ).build()
         } else {
-            val text = DurationFormatter.formatHoursMinutes(todayProgress.totalMillis)
+            val text = DurationFormatter.formatHoursMinutes(effectiveWear)
             PlainComplicationText.Builder(text).build()
         }
 
         val contentDescription = PlainComplicationText.Builder(
-            "${DurationFormatter.formatMinutesOnly(todayProgress.totalMillis)} tracked today"
+            "${DurationFormatter.formatMinutesOnly(effectiveWear)} tracked"
         ).build()
 
         return when (request.complicationType) {
@@ -66,7 +69,7 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
             ).build()
             
             ComplicationType.RANGED_VALUE -> createRangedValueData(
-                value = todayProgress.progress,
+                value = progress,
                 text = complicationText,
                 contentDescription = contentDescription.getTextAt(resources, now).toString()
             )
