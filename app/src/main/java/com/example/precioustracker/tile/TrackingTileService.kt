@@ -25,7 +25,8 @@ import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
 import com.example.precioustracker.R
 import com.example.precioustracker.data.SessionStatus
-import com.example.precioustracker.domain.GetTodayProgressUseCase
+import com.example.precioustracker.data.TrackingRepository
+import com.example.precioustracker.domain.usecase.GetActiveWearDayProgressUseCase
 import com.example.precioustracker.domain.time.TimeProvider
 import com.example.precioustracker.domain.usecase.ToggleTrackingUseCase
 import com.example.precioustracker.presentation.theme.AppColors
@@ -49,7 +50,8 @@ class TrackingTileService : TileService() {
     private val serviceScope = CoroutineScope(Dispatchers.IO + serviceJob)
 
     @Inject lateinit var toggleTrackingUseCase: ToggleTrackingUseCase
-    @Inject lateinit var getTodayProgressUseCase: GetTodayProgressUseCase
+    @Inject lateinit var getActiveWearDayProgressUseCase: GetActiveWearDayProgressUseCase
+    @Inject lateinit var repository: TrackingRepository
     @Inject lateinit var timeProvider: TimeProvider
 
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
@@ -62,11 +64,14 @@ class TrackingTileService : TileService() {
                     }
 
                     val now = timeProvider.now()
-                    val todayProgress = getTodayProgressUseCase.invokeOnce(now)
-                    val activeSession = todayProgress.activeSession
+                    val wearDay = getActiveWearDayProgressUseCase.invokeOnce()
+                    val activeSession = repository.getActiveSession()
 
-                    val timeStr = DurationFormatter.formatHoursMinutes(todayProgress.totalMillis)
-                    val percentage = (todayProgress.progress * 100).toInt()
+                    val effectiveWear = wearDay?.effectiveWearMillis ?: 0L
+                    val progress = wearDay?.progress ?: 0f
+                    val isGoalReached = wearDay?.isGoalReached ?: false
+                    val timeStr = DurationFormatter.formatHoursMinutes(effectiveWear)
+                    val percentage = (progress * 100).toInt()
                     val isTracking = activeSession?.status == SessionStatus.TRACKING
 
                     // Palette de couleurs "Precious" servant de repli (fallback)
@@ -103,7 +108,7 @@ class TrackingTileService : TileService() {
                                     defaultColorScheme = customColorScheme
                                 ) {
                                     LayoutElementBuilders.Box.Builder()
-                                        .addContent(circularProgressIndicator(staticProgress = todayProgress.progress))
+                                        .addContent(circularProgressIndicator(staticProgress = progress))
                                         .addContent(
                                             primaryLayout(
                                                 titleSlot = {
@@ -115,8 +120,8 @@ class TrackingTileService : TileService() {
                                                 },
                                                 mainSlot = {
                                                     LayoutElementBuilders.Column.Builder()
-                                                        .addContent(text(timeStr.layoutString, typography = Typography.DISPLAY_MEDIUM, color = if (todayProgress.isGoalReached) colorScheme.tertiary else colorScheme.onSurface))
-                                                        .addContent(text("$percentage %".layoutString, typography = Typography.TITLE_SMALL, color = if (todayProgress.isGoalReached) colorScheme.tertiary else colorScheme.onSurfaceVariant))
+                                                        .addContent(text(timeStr.layoutString, typography = Typography.DISPLAY_MEDIUM, color = if (isGoalReached) colorScheme.tertiary else colorScheme.onSurface))
+                                                        .addContent(text("$percentage %".layoutString, typography = Typography.TITLE_SMALL, color = if (isGoalReached) colorScheme.tertiary else colorScheme.onSurfaceVariant))
                                                         .build()
                                                 },
                                                 bottomSlot = {

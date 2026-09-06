@@ -7,9 +7,9 @@ import androidx.work.WorkerParameters
 import com.example.precioustracker.data.GoalPreferences
 import com.example.precioustracker.data.SessionStatus
 import com.example.precioustracker.data.TrackingRepository
-import com.example.precioustracker.domain.GetTodayProgressUseCase
 import com.example.precioustracker.domain.UpdateManager
 import com.example.precioustracker.domain.time.TimeProvider
+import com.example.precioustracker.domain.usecase.GetActiveWearDayProgressUseCase
 import com.example.precioustracker.notifications.GoalHelper
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -24,7 +24,7 @@ import java.time.ZoneId
 class MaintenanceWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
-    private val getTodayProgressUseCase: GetTodayProgressUseCase,
+    private val getActiveWearDayProgressUseCase: GetActiveWearDayProgressUseCase,
     private val repository: TrackingRepository,
     private val goalPreferences: GoalPreferences,
     private val goalHelper: GoalHelper,
@@ -44,12 +44,14 @@ class MaintenanceWorker @AssistedInject constructor(
         goalPreferences.setLastMaintenanceDate(todayStr)
 
         if (goalPreferences.isGoalNotificationEnabled()) {
-            val todayProgress = getTodayProgressUseCase.invokeOnce(now)
-            if (todayProgress.isGoalReached) {
-                val lastNotifiedDate = goalPreferences.getLastGoalNotifiedDate()
-                if (lastNotifiedDate != todayStr) {
+            val wearDay = getActiveWearDayProgressUseCase.invokeOnce()
+            if (wearDay != null && wearDay.isGoalReached) {
+                val wearDayStart = wearDay.startedAt.toEpochMilli()
+                val lastNotifiedStart = goalPreferences.getLastNotifiedWearDayStart()
+
+                if (wearDayStart != lastNotifiedStart) {
                     if (goalHelper.showGoalReachedNotification()) {
-                        goalPreferences.setLastGoalNotifiedDate(todayStr)
+                        goalPreferences.setLastNotifiedWearDayStart(wearDayStart)
                         updateManager.requestAllUpdates()
                     }
                 }

@@ -1,5 +1,6 @@
 package com.example.precioustracker.presentation
 
+import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -7,11 +8,11 @@ import com.example.precioustracker.data.GoalPreferences
 import com.example.precioustracker.data.SessionStatus
 import com.example.precioustracker.data.TrackingRepository
 import com.example.precioustracker.data.TrackingSession
-import com.example.precioustracker.domain.GetTodayProgressUseCase
 import com.example.precioustracker.domain.theme.ThemeStateHolder
 import com.example.precioustracker.domain.time.TimeProvider
 import com.example.precioustracker.domain.usecase.*
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -29,7 +30,7 @@ class TrackerViewModel @Inject constructor(
     private val pauseTrackingUseCase: PauseTrackingUseCase,
     private val resumeTrackingUseCase: ResumeTrackingUseCase,
     private val stopTrackingUseCase: StopTrackingUseCase,
-    getTodayProgressUseCase: GetTodayProgressUseCase,
+    getActiveWearDayProgressUseCase: GetActiveWearDayProgressUseCase,
     themeStateHolder: ThemeStateHolder,
     private val timeProvider: TimeProvider,
 ) : ViewModel() {
@@ -40,7 +41,7 @@ class TrackerViewModel @Inject constructor(
 
     private val _isScreenVisible = MutableStateFlow(value = true)
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @OptIn(ExperimentalCoroutinesApi::class)
     private val tick = combine(trackingStatus, _isScreenVisible) { isTracking, isVisible ->
         isTracking && isVisible
     }.flatMapLatest { active ->
@@ -56,39 +57,40 @@ class TrackerViewModel @Inject constructor(
         _isScreenVisible.value = visible
     }
 
-    val uiState: StateFlow<TrackingUiState> = getTodayProgressUseCase.observe(tick)
-        .combine(themeStateHolder.theme) { progress, theme ->
-            val activeSession = progress.activeSession
-            val isSessionTooLong = activeSession?.let {
-                progress.activeSessionTotalDurationMillis >= (24 * 60 * 60 * 1000L)
-            } ?: false
+    val uiState: StateFlow<TrackingUiState> = combine(
+        getActiveWearDayProgressUseCase.observe(tick),
+        repository.getActiveSessionFlow(),
+        themeStateHolder.theme
+    ) { wearDay, activeSession, theme ->
+        val isTracking = activeSession?.status == SessionStatus.TRACKING
+        val isPaused = activeSession?.status == SessionStatus.PAUSED
+        val effectiveWear = wearDay?.effectiveWearMillis ?: 0L
+        val goalDuration = wearDay?.goalDurationMillis ?: (15 * 3600 * 1000L)
+        val progress = wearDay?.progress ?: 0f
+        val isGoalReached = wearDay?.isGoalReached ?: false
+        val isSessionTooLong = effectiveWear >= (24 * 60 * 60 * 1000L)
+        val estimatedEndAt = wearDay?.estimatedEndAt
 
-            val isTracking = activeSession?.status == SessionStatus.TRACKING
-            val goalMillis = progress.goalHours * 3600 * 1000L
-            val remainingMillis = goalMillis - progress.totalMillis
-
-            val estimatedEndTime = if (isTracking && !progress.isGoalReached && remainingMillis > 0) {
-                progress.now.plusMillis(remainingMillis)
-            } else null
-
-            TrackingUiState(
-                totalDurationMillis = progress.totalMillis,
-                activeSession = activeSession,
-                isTracking = isTracking,
-                isPaused = activeSession?.status == SessionStatus.PAUSED,
-                progress = progress.progress,
-                isSessionTooLong = isSessionTooLong,
-                isGoalReached = progress.isGoalReached,
-                theme = theme,
-                now = progress.now,
-                estimatedEndTime = estimatedEndTime,
-            )
-        }
-        .catch { e -> 
-            android.util.Log.e("TrackerViewModel", "Error in uiState flow", e)
-            emit(TrackingUiState())
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TrackingUiState())
+        TrackingUiState(
+            sessionWearDurationMillis = effectiveWear,
+            sessionGoalDurationMillis = goalDuration,
+            activeSession = activeSession,
+            isTracking = isTracking,
+            isPaused = isPaused,
+            progress = progress,
+            isSessionTooLong = isSessionTooLong,
+            isGoalReached = isGoalReached,
+            theme = theme,
+            now = timeProvider.now(),
+            estimatedEndAt = estimatedEndAt,
+            wearDayStartedAt = wearDay?.startedAt
+        )
+    }
+    .catch { e -> 
+        Log.e("TrackerViewModel", "Error in uiState flow", e)
+        emit(TrackingUiState())
+    }
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TrackingUiState())
 
     fun startTracking() {
         viewModelScope.launch { startTrackingUseCase() }
@@ -115,7 +117,8 @@ class TrackerViewModel @Inject constructor(
 
 @Immutable
 data class TrackingUiState(
-    val totalDurationMillis: Long = 0,
+    val sessionWearDurationMillis: Long = 0,
+    val sessionGoalDurationMillis: Long = 15 * 3600 * 1000L,
     val activeSession: TrackingSession? = null,
     val isTracking: Boolean = false,
     val isPaused: Boolean = false,
@@ -124,5 +127,6 @@ data class TrackingUiState(
     val isGoalReached: Boolean = false,
     val theme: Int = GoalPreferences.THEME_DARK,
     val now: Instant = Instant.now(),
-    val estimatedEndTime: Instant? = null,
+    val estimatedEndAt: Instant? = null,
+    val wearDayStartedAt: Instant? = null
 )

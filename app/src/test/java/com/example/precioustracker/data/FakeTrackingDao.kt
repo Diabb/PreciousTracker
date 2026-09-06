@@ -36,6 +36,14 @@ class FakeTrackingDao : TrackingDao() {
     override fun getActiveSessionFlow(): Flow<TrackingSession?> = 
         sessions.map { list -> list.find { it.status == SessionStatus.TRACKING || it.status == SessionStatus.PAUSED } }
 
+    override fun getActiveSessionWithSegmentsFlow(): Flow<SessionWithSegments?> = 
+        sessions.map { list ->
+            val active = list.find { it.status == SessionStatus.TRACKING || it.status == SessionStatus.PAUSED }
+            active?.let { s ->
+                SessionWithSegments(s, segments.value.filter { it.sessionId == s.id })
+            }
+        }
+
     override suspend fun getSessionById(sessionId: Long): TrackingSession? = 
         sessions.value.find { it.id == sessionId }
 
@@ -60,6 +68,12 @@ class FakeTrackingDao : TrackingDao() {
 
     override fun getSegmentsForSession(sessionId: Long): Flow<List<TrackingSegment>> = 
         segments.map { list -> list.filter { it.sessionId == sessionId } }
+
+    override fun getRecentSegmentsChronological(since: Instant): Flow<List<TrackingSegment>> = 
+        segments.map { list ->
+            list.filter { it.endedAt == null || it.endedAt!! >= since }
+                .sortedBy { it.startedAt }
+        }
 
     override suspend fun insertSegment(segment: TrackingSegment): Long {
         val seg = segment.copy(id = nextId++)
