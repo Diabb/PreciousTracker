@@ -18,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TrackingSegment::class,
         SpermTestResult::class,
     ],
-    version = 9,
+    version = 8,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -103,12 +103,6 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        private val MIGRATION_8_9 = object : Migration(8, 9) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE tracking_sessions ADD COLUMN goalDurationMillis INTEGER NOT NULL DEFAULT 54000000")
-            }
-        }
-
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -116,7 +110,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "tracker_database",
                 )
-                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .build()
                 INSTANCE = instance
                 instance

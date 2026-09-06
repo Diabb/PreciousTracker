@@ -25,17 +25,16 @@ enum class SessionStatus {
     tableName = "tracking_sessions",
     indices = [
         Index("startedAt"),
-        Index("status")
-    ]
+        Index("status"),
+    ],
 )
 data class TrackingSession(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val startedAt: Instant,
     val endedAt: Instant? = null,
     val status: SessionStatus = SessionStatus.TRACKING,
-    val goalDurationMillis: Long = 15 * 3600 * 1000L,
     val createdAt: Instant = Instant.now(),
-    val updatedAt: Instant = Instant.now()
+    val updatedAt: Instant = Instant.now(),
 )
 
 /**
@@ -49,17 +48,17 @@ data class TrackingSession(
             entity = TrackingSession::class,
             parentColumns = ["id"],
             childColumns = ["sessionId"],
-            onDelete = ForeignKey.CASCADE
-        )
+            onDelete = ForeignKey.CASCADE,
+        ),
     ],
     indices = [
         Index("sessionId"),
-        Index("startedAt")
-    ]
+        Index("startedAt"),
+    ],
 )
 data class TrackingSegment(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val sessionId: Long,
     val startedAt: Instant,
-    val endedAt: Instant? = null
+    val endedAt: Instant? = null,
 )
