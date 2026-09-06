@@ -12,7 +12,15 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * Base de données Room principale de l'application.
  * Gère le stockage persistant des sessions et segments de suivi.
  */
-@Database(entities = [TrackingSession::class, TrackingSegment::class, SpermTestResult::class], version = 9, exportSchema = true)
+@Database(
+    entities = [
+        TrackingSession::class,
+        TrackingSegment::class,
+        SpermTestResult::class,
+    ],
+    version = 9,
+    exportSchema = true,
+)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun trackingDao(): TrackingDao
@@ -23,15 +31,11 @@ abstract class AppDatabase : RoomDatabase() {
         private var INSTANCE: AppDatabase? = null
 
         private val MIGRATION_4_5 = object : Migration(4, 5) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                // No schema changes in this version, but we increment to manage migrations properly
-            }
+            override fun migrate(db: SupportSQLiteDatabase) {}
         }
 
         private val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                // 1. Nettoyage défensif : si plusieurs sessions actives existent, 
-                // on clôture les plus anciennes et on ne garde que la plus récente.
                 db.execSQL(
                     """
                     UPDATE tracking_sessions 
@@ -43,17 +47,15 @@ abstract class AppDatabase : RoomDatabase() {
                         ORDER BY updatedAt DESC, startedAt DESC 
                         LIMIT 1
                     )
-                    """
+                    """,
                 )
 
-                // 2. Index unique partiel garantissant au niveau SQLite qu'il ne peut y avoir 
-                // qu'une seule ligne active (TRACKING ou PAUSED) à la fois (P1 Intégrité).
                 db.execSQL(
                     """
                     CREATE UNIQUE INDEX IF NOT EXISTS index_single_active_session 
                     ON tracking_sessions( (1) ) 
                     WHERE status IN ('TRACKING', 'PAUSED')
-                    """
+                    """,
                 )
             }
         }
@@ -71,7 +73,7 @@ abstract class AppDatabase : RoomDatabase() {
                         `note` TEXT NOT NULL,
                         `createdAt` INTEGER NOT NULL
                     )
-                    """
+                    """,
                 )
             }
         }
@@ -88,13 +90,13 @@ abstract class AppDatabase : RoomDatabase() {
                         `note` TEXT NOT NULL DEFAULT '',
                         `createdAt` INTEGER NOT NULL
                     )
-                    """
+                    """,
                 )
                 db.execSQL(
                     """
                     INSERT INTO `sperm_test_results_new` (`id`, `date`, `concentrationMillionPerMl`, `mobilityPercent`, `note`, `createdAt`)
                     SELECT `id`, `date`, `concentrationMillionPerMl`, `mobilityPercent`, `note`, `createdAt` FROM `sperm_test_results`
-                    """
+                    """,
                 )
                 db.execSQL("DROP TABLE `sperm_test_results`")
                 db.execSQL("ALTER TABLE `sperm_test_results_new` RENAME TO `sperm_test_results`")
@@ -112,7 +114,7 @@ abstract class AppDatabase : RoomDatabase() {
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
-                    "tracker_database"
+                    "tracker_database",
                 )
                 .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .build()
