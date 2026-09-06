@@ -43,7 +43,7 @@ class TrackingIntegrationTest {
             WearDayCalculator(), goalPreferences, timeProvider)
         refreshScheduling = RefreshSchedulingUseCase(repository, scheduler, getActiveWearDayProgressUseCase, timeProvider)
         
-        startTracking = StartTrackingUseCase(repository, goalPreferences, updateManager, refreshScheduling, timeProvider)
+        startTracking = StartTrackingUseCase(repository, updateManager, refreshScheduling, timeProvider)
         pauseTracking = PauseTrackingUseCase(repository, updateManager, refreshScheduling, timeProvider)
         resumeTracking = ResumeTrackingUseCase(repository, updateManager, refreshScheduling, timeProvider)
         stopTracking = StopTrackingUseCase(repository, scheduler, updateManager, timeProvider)
