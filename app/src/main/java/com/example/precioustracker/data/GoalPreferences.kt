@@ -30,6 +30,7 @@ class GoalPreferences @Inject constructor(
         val START_REMINDER_MINUTE = intPreferencesKey("start_reminder_minute")
         val THEME = intPreferencesKey("ui_theme")
         val LAST_GOAL_NOTIF_DATE = stringPreferencesKey("last_goal_notified_date")
+        val LAST_GOAL_NOTIFIED_WEAR_DAY_START = longPreferencesKey("last_goal_notified_wear_day_start")
         val LAST_PAUSE_NOTIF_TIME = longPreferencesKey("last_pause_notified_time")
         val LAST_PAUSE_NOTIF_SESSION_ID = longPreferencesKey("last_pause_notified_session_id")
         val LAST_MAINTENANCE_DATE = stringPreferencesKey("last_maintenance_run_date")
@@ -93,6 +94,11 @@ class GoalPreferences @Inject constructor(
             it[Keys.START_REMINDER_HOUR] = hour
             it[Keys.START_REMINDER_MINUTE] = minute
         }
+    }
+
+    suspend fun getLastNotifiedWearDayStart(): Long = data.map { it[Keys.LAST_GOAL_NOTIFIED_WEAR_DAY_START] ?: -1L }.first()
+    suspend fun setLastNotifiedWearDayStart(startEpochMillis: Long) {
+        dataStore.edit { it[Keys.LAST_GOAL_NOTIFIED_WEAR_DAY_START] = startEpochMillis }
     }
 
     suspend fun getLastGoalNotifiedDate(): String = data.map { it[Keys.LAST_GOAL_NOTIF_DATE] ?: "" }.first()

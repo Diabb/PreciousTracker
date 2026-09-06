@@ -3,12 +3,12 @@ package com.example.precioustracker.integration
 import com.example.precioustracker.data.*
 import com.example.precioustracker.domain.GetTodayProgressUseCase
 import com.example.precioustracker.domain.UpdateManager
+import com.example.precioustracker.domain.WearDayCalculator
+import com.example.precioustracker.domain.time.TimeProvider
 import com.example.precioustracker.domain.usecase.*
 import com.example.precioustracker.notifications.GoalScheduler
 import io.mockk.*
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -20,7 +20,7 @@ class TrackingIntegrationTest {
     private val scheduler = mockk<GoalScheduler>(relaxed = true)
     private val updateManager = mockk<UpdateManager>(relaxed = true)
     private val goalPreferences = mockk<GoalPreferences>(relaxed = true)
-    private val timeProvider = mockk<com.example.precioustracker.domain.time.TimeProvider>(relaxed = true)
+    private val timeProvider = mockk<TimeProvider>(relaxed = true)
     
     // Real repository with Fake DAO
     private val dao = FakeTrackingDao()
@@ -28,6 +28,7 @@ class TrackingIntegrationTest {
     
     // Use Cases
     private lateinit var getTodayProgressUseCase: GetTodayProgressUseCase
+    private lateinit var getActiveWearDayProgressUseCase: GetActiveWearDayProgressUseCase
     private lateinit var refreshScheduling: RefreshSchedulingUseCase
     private lateinit var startTracking: StartTrackingUseCase
     private lateinit var pauseTracking: PauseTrackingUseCase
@@ -38,16 +39,18 @@ class TrackingIntegrationTest {
     @Before
     fun setUp() {
         getTodayProgressUseCase = GetTodayProgressUseCase(repository, goalPreferences)
-        refreshScheduling = RefreshSchedulingUseCase(repository, scheduler, getTodayProgressUseCase, timeProvider)
+        getActiveWearDayProgressUseCase = GetActiveWearDayProgressUseCase(repository,
+            WearDayCalculator(), goalPreferences, timeProvider)
+        refreshScheduling = RefreshSchedulingUseCase(repository, scheduler, getActiveWearDayProgressUseCase, timeProvider)
         
-        startTracking = StartTrackingUseCase(repository, updateManager, refreshScheduling, timeProvider)
+        startTracking = StartTrackingUseCase(repository, goalPreferences, updateManager, refreshScheduling, timeProvider)
         pauseTracking = PauseTrackingUseCase(repository, updateManager, refreshScheduling, timeProvider)
         resumeTracking = ResumeTrackingUseCase(repository, updateManager, refreshScheduling, timeProvider)
         stopTracking = StopTrackingUseCase(repository, scheduler, updateManager, timeProvider)
         
         toggleTracking = ToggleTrackingUseCase(repository, startTracking, pauseTracking, resumeTracking)
         
-        every { goalPreferences.goalHoursFlow } returns kotlinx.coroutines.flow.flowOf(15)
+        every { goalPreferences.goalHoursFlow } returns flowOf(15)
         coEvery { goalPreferences.getGoalHours() } returns 15
         every { timeProvider.now() } returns Instant.now()
     }

@@ -14,9 +14,11 @@ class TrackingRepository(private val dao: TrackingDao) {
 
     fun getActiveSessionFlow(): Flow<TrackingSession?> = dao.getActiveSessionFlow()
 
+    fun getActiveSessionWithSegments(): Flow<SessionWithSegments?> = dao.getActiveSessionWithSegmentsFlow()
+
     suspend fun getActiveSession(): TrackingSession? = dao.getActiveSession()
 
-    suspend fun startNewSession(now: Instant): Long = dao.startSessionTransaction(now)
+    suspend fun startNewSession(now: Instant, goalDurationMillis: Long = 15 * 3600 * 1000L): Long = dao.startSessionTransaction(now, goalDurationMillis)
 
     suspend fun pauseSession(sessionId: Long, now: Instant) = dao.pauseSessionTransaction(sessionId, now)
 
@@ -29,8 +31,11 @@ class TrackingRepository(private val dao: TrackingDao) {
     fun getSessionsOverlapping(start: Instant, end: Instant): Flow<List<SessionWithSegments>> = 
         dao.getSessionsWithSegmentsOverlapping(start, end)
 
-    suspend fun insertManualSession(start: Instant, end: Instant, now: Instant): Long = 
-        dao.insertManualSessionTransaction(start, end, now)
+    fun getRecentSegments(since: Instant): Flow<List<TrackingSegment>> = 
+        dao.getRecentSegmentsChronological(since)
+
+    suspend fun insertManualSession(start: Instant, end: Instant, now: Instant, goalDurationMillis: Long = 15 * 3600 * 1000L): Long = 
+        dao.insertManualSessionTransaction(start, end, now, goalDurationMillis)
 
     suspend fun clearAllData() {
         dao.deleteAllSegments()

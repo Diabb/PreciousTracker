@@ -24,6 +24,10 @@ abstract class TrackingDao {
     @Query("SELECT * FROM tracking_sessions WHERE status IN ('TRACKING', 'PAUSED') ORDER BY updatedAt DESC LIMIT 1")
     abstract fun getActiveSessionFlow(): Flow<TrackingSession?>
 
+    @Transaction
+    @Query("SELECT * FROM tracking_sessions WHERE status IN ('TRACKING', 'PAUSED') ORDER BY updatedAt DESC LIMIT 1")
+    abstract fun getActiveSessionWithSegmentsFlow(): Flow<SessionWithSegments?>
+
     @Query("SELECT * FROM tracking_sessions WHERE status IN ('TRACKING', 'PAUSED') ORDER BY updatedAt DESC LIMIT 1")
     abstract suspend fun getActiveSession(): TrackingSession?
 
@@ -45,6 +49,15 @@ abstract class TrackingDao {
     // Segments
     @Query("SELECT * FROM tracking_segments WHERE sessionId = :sessionId ORDER BY startedAt ASC")
     abstract fun getSegmentsForSession(sessionId: Long): Flow<List<TrackingSegment>>
+
+    @Query(
+        """
+        SELECT * FROM tracking_segments 
+        WHERE endedAt IS NULL OR endedAt >= :since 
+        ORDER BY startedAt ASC
+        """
+    )
+    abstract fun getRecentSegmentsChronological(since: Instant): Flow<List<TrackingSegment>>
 
     @Insert
     abstract suspend fun insertSegment(segment: TrackingSegment): Long
@@ -82,7 +95,7 @@ abstract class TrackingDao {
 
     // Transactional Operations
     @Transaction
-    open suspend fun startSessionTransaction(now: Instant): Long {
+    open suspend fun startSessionTransaction(now: Instant, goalDurationMillis: Long = 15 * 3600 * 1000L): Long {
         val activeSessions = getAllActiveSessions()
         
         if (activeSessions.size == 1) {
@@ -103,6 +116,7 @@ abstract class TrackingDao {
             TrackingSession(
                 startedAt = now,
                 status = SessionStatus.TRACKING,
+                goalDurationMillis = goalDurationMillis,
                 createdAt = now,
                 updatedAt = now
             )
@@ -148,12 +162,13 @@ abstract class TrackingDao {
      * Insère une session manuelle complète avec son segment unique.
      */
     @Transaction
-    open suspend fun insertManualSessionTransaction(start: Instant, end: Instant, now: Instant): Long {
+    open suspend fun insertManualSessionTransaction(start: Instant, end: Instant, now: Instant, goalDurationMillis: Long = 15 * 3600 * 1000L): Long {
         val sessionId = insertSession(
             TrackingSession(
                 startedAt = start,
                 endedAt = end,
                 status = SessionStatus.COMPLETED,
+                goalDurationMillis = goalDurationMillis,
                 createdAt = now,
                 updatedAt = now
             )
