@@ -5,8 +5,6 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * Base de données Room principale de l'application.
@@ -18,7 +16,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TrackingSegment::class,
         SpermTestResult::class,
     ],
-    version = 8,
+    version = 1,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -30,88 +28,13 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
-        private val MIGRATION_4_5 = object : Migration(4, 5) {
-            override fun migrate(db: SupportSQLiteDatabase) {}
-        }
-
-        private val MIGRATION_5_6 = object : Migration(5, 6) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL(
-                    """
-                    UPDATE tracking_sessions 
-                    SET status = 'COMPLETED', endedAt = COALESCE(endedAt, updatedAt, startedAt), updatedAt = COALESCE(updatedAt, startedAt)
-                    WHERE status IN ('TRACKING', 'PAUSED') 
-                    AND id NOT IN (
-                        SELECT id FROM tracking_sessions 
-                        WHERE status IN ('TRACKING', 'PAUSED') 
-                        ORDER BY updatedAt DESC, startedAt DESC 
-                        LIMIT 1
-                    )
-                    """,
-                )
-
-                db.execSQL(
-                    """
-                    CREATE UNIQUE INDEX IF NOT EXISTS index_single_active_session 
-                    ON tracking_sessions( (1) ) 
-                    WHERE status IN ('TRACKING', 'PAUSED')
-                    """,
-                )
-            }
-        }
-
-        private val MIGRATION_6_7 = object : Migration(6, 7) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL(
-                    """
-                    CREATE TABLE IF NOT EXISTS `sperm_test_results` (
-                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                        `date` INTEGER NOT NULL,
-                        `concentrationMillionPerMl` REAL,
-                        `mobilityPercent` INTEGER,
-                        `abstinenceDays` INTEGER,
-                        `note` TEXT NOT NULL,
-                        `createdAt` INTEGER NOT NULL
-                    )
-                    """,
-                )
-            }
-        }
-
-        private val MIGRATION_7_8 = object : Migration(7, 8) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL(
-                    """
-                    CREATE TABLE IF NOT EXISTS `sperm_test_results_new` (
-                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                        `date` INTEGER NOT NULL,
-                        `concentrationMillionPerMl` REAL,
-                        `mobilityPercent` INTEGER,
-                        `note` TEXT NOT NULL DEFAULT '',
-                        `createdAt` INTEGER NOT NULL
-                    )
-                    """,
-                )
-                db.execSQL(
-                    """
-                    INSERT INTO `sperm_test_results_new` (`id`, `date`, `concentrationMillionPerMl`, `mobilityPercent`, `note`, `createdAt`)
-                    SELECT `id`, `date`, `concentrationMillionPerMl`, `mobilityPercent`, `note`, `createdAt` FROM `sperm_test_results`
-                    """,
-                )
-                db.execSQL("DROP TABLE `sperm_test_results`")
-                db.execSQL("ALTER TABLE `sperm_test_results_new` RENAME TO `sperm_test_results`")
-            }
-        }
-
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "tracker_database",
-                )
-                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
-                .build()
+                ).build()
                 INSTANCE = instance
                 instance
             }
