@@ -41,8 +41,8 @@
     <string name="settings_notif_label">NOTIFICATIONS</string>
     <string name="settings_notif_goal_reached">Goal reached</string>
     <string name="settings_notif_pause_reminder">Pause reminder</string>
-    <string name="settings_notif_start_reminder">Start of day reminder</string>
-    <string name="settings_notif_end_of_day">End of day reminder (10 PM)</string>
+    <string name="settings_notif_start_reminder">Morning reminder</string>
+    <string name="settings_notif_end_of_day">Evening (22:00)</string>
     <string name="settings_contraception_active">Active tracking</string>
     <string name="settings_start_reminder_time">Reminder time</string>
     <string name="settings_appearance_label">APPEARANCE</string>
