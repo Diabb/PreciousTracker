@@ -55,7 +55,7 @@ abstract class TrackingDao {
         SELECT * FROM tracking_segments 
         WHERE endedAt IS NULL OR endedAt >= :since 
         ORDER BY startedAt ASC
-        """
+        """,
     )
     abstract fun getRecentSegmentsChronological(since: Instant): Flow<List<TrackingSegment>>
 
@@ -68,7 +68,6 @@ abstract class TrackingDao {
     @Query("SELECT * FROM tracking_segments WHERE sessionId = :sessionId AND endedAt IS NULL LIMIT 1")
     abstract suspend fun getActiveSegment(sessionId: Long): TrackingSegment?
 
-    // Full relation (optional for now, but useful)
     @Transaction
     @Query(
         """
@@ -76,7 +75,7 @@ abstract class TrackingDao {
         WHERE startedAt < :end 
         AND (endedAt IS NULL OR endedAt >= :start) 
         ORDER BY startedAt ASC
-        """
+        """,
     )
     abstract fun getSessionsWithSegmentsOverlapping(start: Instant, end: Instant): Flow<List<SessionWithSegments>>
 
@@ -101,13 +100,13 @@ abstract class TrackingDao {
         if (activeSessions.size == 1) {
             val session = activeSessions[0]
             if (session.status == SessionStatus.PAUSED) {
-                // Si la session est en pause, on la reprend automatiquement (Biais Point 3)
+                // Si la session est en pause, on la reprend automatiquement
                 resumeSessionTransaction(session.id, now)
             }
             return session.id
         }
         
-        // Integrity: Stop any other lingering active sessions (Audit Point 34)
+        // Clôture défensive de toute autre session active résiduelle
         for (session in activeSessions) {
             stopSessionTransaction(session.id, now)
         }
@@ -118,8 +117,8 @@ abstract class TrackingDao {
                 status = SessionStatus.TRACKING,
                 goalDurationMillis = goalDurationMillis,
                 createdAt = now,
-                updatedAt = now
-            )
+                updatedAt = now,
+            ),
         )
         insertSegment(TrackingSegment(sessionId = sessionId, startedAt = now))
         return sessionId
@@ -127,12 +126,11 @@ abstract class TrackingDao {
 
     @Transaction
     open suspend fun pauseSessionTransaction(sessionId: Long, now: Instant) {
-        val activeSegment = getActiveSegment(sessionId)
-        if (activeSegment != null) {
+        getActiveSegment(sessionId)?.let { activeSegment ->
             updateSegment(activeSegment.copy(endedAt = now))
         }
         val session = getSessionById(sessionId)
-        if (session != null && (session.status == SessionStatus.TRACKING)) {
+        if (session != null && session.status == SessionStatus.TRACKING) {
             updateSession(session.copy(status = SessionStatus.PAUSED, updatedAt = now))
         }
     }
@@ -148,8 +146,7 @@ abstract class TrackingDao {
 
     @Transaction
     open suspend fun stopSessionTransaction(sessionId: Long, now: Instant) {
-        val activeSegment = getActiveSegment(sessionId)
-        if (activeSegment != null) {
+        getActiveSegment(sessionId)?.let { activeSegment ->
             updateSegment(activeSegment.copy(endedAt = now))
         }
         val session = getSessionById(sessionId)
@@ -170,8 +167,8 @@ abstract class TrackingDao {
                 status = SessionStatus.COMPLETED,
                 goalDurationMillis = goalDurationMillis,
                 createdAt = now,
-                updatedAt = now
-            )
+                updatedAt = now,
+            ),
         )
         insertSegment(TrackingSegment(sessionId = sessionId, startedAt = start, endedAt = end))
         return sessionId
@@ -186,7 +183,7 @@ data class SessionWithSegments(
     @Embedded val session: TrackingSession,
     @Relation(
         parentColumn = "id",
-        entityColumn = "sessionId"
+        entityColumn = "sessionId",
     )
-    val segments: List<TrackingSegment>
+    val segments: List<TrackingSegment>,
 )

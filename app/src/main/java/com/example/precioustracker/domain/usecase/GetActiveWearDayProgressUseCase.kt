@@ -14,6 +14,7 @@ import javax.inject.Inject
 
 /**
  * UseCase retournant la progression réactive de la "Journée de port" (WearDay) active.
+ * Consommé par le ViewModel principal, la Tuile, la Complication et le MaintenanceWorker.
  */
 class GetActiveWearDayProgressUseCase @Inject constructor(
     private val repository: TrackingRepository,
@@ -25,16 +26,21 @@ class GetActiveWearDayProgressUseCase @Inject constructor(
         // Fenêtre de reconstruction technique — PAS une règle métier.
         // Une chaîne de journée de port sans jamais de pause > seuil pourrait
         // théoriquement dépasser 30 jours (improbable en pratique) et serait
-        // alors tronquée silencieusement. Documenté, pas garanti à 100%.
+        // alors tronquée silencieusement.
         private const val LOOKBACK_DAYS = 30L
     }
 
+    /**
+     * Observe la progression de la [WearDay] active en temps réel.
+     *
+     * @param tick Flux d'horloge (Instant) d'actualisation.
+     */
     fun observe(tick: Flow<Instant>): Flow<WearDay?> {
         val since = timeProvider.now().minus(LOOKBACK_DAYS, ChronoUnit.DAYS)
         return combine(
             repository.getRecentSegments(since),
             goalPreferences.goalHoursFlow,
-            tick
+            tick,
         ) { segments, goalHours, now ->
             val coercedGoalHours = goalHours.coerceIn(GoalPreferences.MIN_GOAL_HOURS, GoalPreferences.MAX_GOAL_HOURS)
             val goalMillis = coercedGoalHours * 3_600_000L
@@ -43,6 +49,9 @@ class GetActiveWearDayProgressUseCase @Inject constructor(
         }
     }
 
+    /**
+     * Calcule la [WearDay] active de manière ponctuelle.
+     */
     suspend fun invokeOnce(): WearDay? {
         val since = timeProvider.now().minus(LOOKBACK_DAYS, ChronoUnit.DAYS)
         val segments = repository.getRecentSegments(since).first()
