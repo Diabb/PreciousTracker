@@ -246,16 +246,34 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            item(key = "notif_end_of_day") {
-                SwitchButton(
-                    checked = settings.isEndOfDayReminderEnabled,
-                    onCheckedChange = { checked ->
-                        viewModel.setEndOfDayReminderEnabled(checked)
-                    },
-                    enabled = !isExporting,
-                    label = { Text(text = stringResource(R.string.settings_notif_end_of_day), style = MaterialTheme.typography.labelSmall) },
-                    modifier = Modifier.fillMaxWidth()
-                )
+            if (settings.isStartReminderEnabled) {
+                item(key = "notif_start_time") {
+                    val timeText = String.format(java.util.Locale.getDefault(), "%02d:%02d", settings.startReminderHour, settings.startReminderMinute)
+                    val reminderLabel = stringResource(R.string.settings_start_reminder_time)
+                    FilledTonalButton(
+                        onClick = { showTimePicker = true },
+                        enabled = !isExporting,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AccessTime,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "$reminderLabel : $timeText",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                }
             }
             item(key = "contraception_active") {
                 SwitchButton(
@@ -267,32 +285,6 @@ fun SettingsScreen(
                     label = { Text(text = stringResource(R.string.settings_contraception_active), style = MaterialTheme.typography.labelSmall) },
                     modifier = Modifier.fillMaxWidth()
                 )
-            }
-            if (settings.isStartReminderEnabled) {
-                item(key = "notif_start_time") {
-                    val timeText = String.format(java.util.Locale.getDefault(), "%02d:%02d", settings.startReminderHour, settings.startReminderMinute)
-                    val reminderLabel = stringResource(R.string.settings_start_reminder_time)
-                    Button(
-                        onClick = { showTimePicker = true },
-                        enabled = !isExporting,
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.AccessTime,
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = "$reminderLabel\n$timeText",
-                            style = MaterialTheme.typography.labelSmall,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
             }
 
             // --- SECTION THÈME ---

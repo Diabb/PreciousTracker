@@ -1,19 +1,14 @@
 package com.example.precioustracker.notifications
 
 import android.content.Context
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.example.precioustracker.data.GoalPreferences
-import com.example.precioustracker.worker.EndOfDayReminderWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.Calendar
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Gère la planification du rappel de fin de journée (22h) via WorkManager.
+ * Ancien rappel de fin de journée (désactivé à la demande de l'utilisateur).
  */
 @Singleton
 class EndOfDayReminderScheduler @Inject constructor(
@@ -22,40 +17,11 @@ class EndOfDayReminderScheduler @Inject constructor(
 ) {
 
     suspend fun schedule() {
-        if (!goalPreferences.isEndOfDayReminderEnabled() || !goalPreferences.isGoalTrackingActive()) {
-            cancel()
-            return
-        }
-
-        val delay = computeDelayUntilNextOccurrence(22, 0)
-
-        val request = OneTimeWorkRequestBuilder<EndOfDayReminderWorker>()
-            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
-            .build()
-
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            WORK_NAME,
-            ExistingWorkPolicy.REPLACE,
-            request
-        )
+        cancel()
     }
 
     fun cancel() {
         WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
-    }
-
-    private fun computeDelayUntilNextOccurrence(hour: Int, minute: Int): Long {
-        val now = Calendar.getInstance()
-        val target = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            if (before(now)) {
-                add(Calendar.DATE, 1)
-            }
-        }
-        return target.timeInMillis - now.timeInMillis
     }
 
     companion object {
