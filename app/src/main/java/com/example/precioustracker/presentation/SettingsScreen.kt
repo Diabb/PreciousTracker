@@ -220,7 +220,7 @@ fun SettingsScreen(
                         handleNotifToggle("goal", checked)
                     },
                     enabled = !isExporting,
-                    label = { Text(stringResource(R.string.settings_notif_goal_reached)) },
+                    label = { Text(text = stringResource(R.string.settings_notif_goal_reached), style = MaterialTheme.typography.labelSmall) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -231,7 +231,7 @@ fun SettingsScreen(
                         handleNotifToggle("reminder", checked)
                     },
                     enabled = !isExporting,
-                    label = { Text(stringResource(R.string.settings_notif_pause_reminder)) },
+                    label = { Text(text = stringResource(R.string.settings_notif_pause_reminder), style = MaterialTheme.typography.labelSmall) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -242,7 +242,7 @@ fun SettingsScreen(
                         viewModel.setStartReminderEnabled(checked)
                     },
                     enabled = !isExporting,
-                    label = { Text(stringResource(R.string.settings_notif_start_reminder)) },
+                    label = { Text(text = stringResource(R.string.settings_notif_start_reminder), style = MaterialTheme.typography.labelSmall) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -253,7 +253,7 @@ fun SettingsScreen(
                         viewModel.setEndOfDayReminderEnabled(checked)
                     },
                     enabled = !isExporting,
-                    label = { Text(stringResource(R.string.settings_notif_end_of_day)) },
+                    label = { Text(text = stringResource(R.string.settings_notif_end_of_day), style = MaterialTheme.typography.labelSmall) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -264,7 +264,7 @@ fun SettingsScreen(
                         viewModel.setGoalTrackingActive(checked)
                     },
                     enabled = !isExporting,
-                    label = { Text(stringResource(R.string.settings_contraception_active)) },
+                    label = { Text(text = stringResource(R.string.settings_contraception_active), style = MaterialTheme.typography.labelSmall) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
