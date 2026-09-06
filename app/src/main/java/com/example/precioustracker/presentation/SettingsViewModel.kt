@@ -45,7 +45,6 @@ class SettingsViewModel @Inject constructor(
                 isStartReminderEnabled = goalPreferences.isStartReminderEnabled(),
                 startReminderHour = goalPreferences.getStartReminderHour(),
                 startReminderMinute = goalPreferences.getStartReminderMinute(),
-                isEndOfDayReminderEnabled = goalPreferences.isEndOfDayReminderEnabled(),
                 isGoalTrackingActive = goalPreferences.isGoalTrackingActive()
             )
         }
@@ -91,20 +90,11 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setEndOfDayReminderEnabled(enabled: Boolean) {
-        _settingsState.update { it.copy(isEndOfDayReminderEnabled = enabled) }
-        viewModelScope.launch {
-            goalPreferences.setEndOfDayReminderEnabled(enabled)
-            endOfDayReminderScheduler.schedule()
-        }
-    }
-
     fun setGoalTrackingActive(active: Boolean) {
         _settingsState.update { it.copy(isGoalTrackingActive = active) }
         viewModelScope.launch {
             goalPreferences.setGoalTrackingActive(active)
             startReminderScheduler.schedule()
-            endOfDayReminderScheduler.schedule()
             refreshSchedulingUseCase()
         }
     }
@@ -132,6 +122,5 @@ data class SettingsUiState(
     val isStartReminderEnabled: Boolean = false,
     val startReminderHour: Int = 8,
     val startReminderMinute: Int = 0,
-    val isEndOfDayReminderEnabled: Boolean = false,
     val isGoalTrackingActive: Boolean = true
 )
