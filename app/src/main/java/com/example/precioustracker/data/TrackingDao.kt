@@ -94,7 +94,7 @@ abstract class TrackingDao {
 
     // Transactional Operations
     @Transaction
-    open suspend fun startSessionTransaction(now: Instant, goalDurationMillis: Long = 15 * 3600 * 1000L): Long {
+    open suspend fun startSessionTransaction(now: Instant): Long {
         val activeSessions = getAllActiveSessions()
         
         if (activeSessions.size == 1) {
@@ -115,7 +115,6 @@ abstract class TrackingDao {
             TrackingSession(
                 startedAt = now,
                 status = SessionStatus.TRACKING,
-                goalDurationMillis = goalDurationMillis,
                 createdAt = now,
                 updatedAt = now,
             ),
@@ -159,13 +158,12 @@ abstract class TrackingDao {
      * Insère une session manuelle complète avec son segment unique.
      */
     @Transaction
-    open suspend fun insertManualSessionTransaction(start: Instant, end: Instant, now: Instant, goalDurationMillis: Long = 15 * 3600 * 1000L): Long {
+    open suspend fun insertManualSessionTransaction(start: Instant, end: Instant, now: Instant): Long {
         val sessionId = insertSession(
             TrackingSession(
                 startedAt = start,
                 endedAt = end,
                 status = SessionStatus.COMPLETED,
-                goalDurationMillis = goalDurationMillis,
                 createdAt = now,
                 updatedAt = now,
             ),
