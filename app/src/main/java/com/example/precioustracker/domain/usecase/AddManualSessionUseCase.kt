@@ -4,6 +4,7 @@ import com.example.precioustracker.data.TrackingRepository
 import com.example.precioustracker.domain.UpdateManager
 import com.example.precioustracker.domain.time.TimeProvider
 import kotlinx.coroutines.flow.first
+import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
 
@@ -15,11 +16,12 @@ class AddManualSessionUseCase @Inject constructor(
     private val repository: TrackingRepository,
     private val refreshScheduling: RefreshSchedulingUseCase,
     private val updateManager: UpdateManager,
-    private val timeProvider: TimeProvider
+    private val timeProvider: TimeProvider,
 ) {
     sealed class Result {
         object Success : Result()
         object Overlap : Result()
+        object InvalidRange : Result()
     }
 
     suspend operator fun invoke(start: Instant, end: Instant): Result {
@@ -28,10 +30,12 @@ class AddManualSessionUseCase @Inject constructor(
         // 1. Détection automatique du passage à minuit (Point 19 Audit)
         val effectiveEnd = if (end.isBefore(start)) {
             // Si la fin est avant le début, on considère que c'est le lendemain
-            end.plus(java.time.Duration.ofDays(1))
+            end.plus(Duration.ofDays(1))
         } else {
             end
         }
+
+        if (!effectiveEnd.isAfter(start)) return Result.InvalidRange
 
         // 2. Vérification des chevauchements
         val overlapping = repository.getSessionsOverlapping(start, effectiveEnd).first()

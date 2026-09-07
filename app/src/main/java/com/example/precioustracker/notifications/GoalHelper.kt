@@ -14,18 +14,16 @@ import javax.inject.Singleton
 @Singleton
 class GoalHelper @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val goalPreferences: GoalPreferences
+    private val goalPreferences: GoalPreferences,
 ) {
 
     companion object {
         const val CHANNEL_ID = "tracker_goal_channel"
         const val REMINDER_CHANNEL_ID = "tracker_reminder_channel_v2"
         const val START_REMINDER_CHANNEL_ID = "tracker_start_reminder_channel"
-        const val END_OF_DAY_REMINDER_CHANNEL_ID = "tracker_end_of_day_reminder_channel"
         const val GOAL_NOTIFICATION_ID = 1001
         const val REMINDER_NOTIFICATION_ID = 1002
         const val START_REMINDER_NOTIFICATION_ID = 1003
-        const val END_OF_DAY_REMINDER_NOTIFICATION_ID = 1004
     }
 
     fun createNotificationChannel() {
@@ -52,13 +50,6 @@ class GoalHelper @Inject constructor(
             description = startReminderDesc
         }
         notificationManager.createNotificationChannel(startReminderChannel)
-
-        val endOfDayName = context.getString(R.string.notif_channel_end_of_day_name)
-        val endOfDayDesc = context.getString(R.string.notif_channel_end_of_day_desc)
-        val endOfDayChannel = NotificationChannel(END_OF_DAY_REMINDER_CHANNEL_ID, endOfDayName, NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = endOfDayDesc
-        }
-        notificationManager.createNotificationChannel(endOfDayChannel)
     }
 
     suspend fun showGoalReachedNotification(): Boolean {
@@ -107,23 +98,6 @@ class GoalHelper @Inject constructor(
 
         return try {
             NotificationManagerCompat.from(context).notify(START_REMINDER_NOTIFICATION_ID, builder.build())
-            true
-        } catch (e: SecurityException) {
-            false
-        }
-    }
-
-    fun showEndOfDayReminderNotification(): Boolean {
-        val builder = NotificationCompat.Builder(context, END_OF_DAY_REMINDER_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_ano_rose)
-            .setContentTitle(context.getString(R.string.notif_end_of_day_title))
-            .setContentText(context.getString(R.string.notif_end_of_day_text))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setVibrate(longArrayOf(0, 200, 100, 200))
-            .setAutoCancel(true)
-
-        return try {
-            NotificationManagerCompat.from(context).notify(END_OF_DAY_REMINDER_NOTIFICATION_ID, builder.build())
             true
         } catch (e: SecurityException) {
             false

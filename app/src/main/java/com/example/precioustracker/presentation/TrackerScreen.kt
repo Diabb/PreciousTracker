@@ -207,21 +207,29 @@ fun TrackerScreen(
                     // Alerte Sécurité (Session Trop Longue)
                 if (uiState.isSessionTooLong) {
                     item {
+                        val a11yTooLong = stringResource(R.string.a11y_session_too_long)
                         Card(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                            modifier = Modifier.fillMaxWidth(0.9f).padding(vertical = 4.dp),
-                            contentPadding = PaddingValues(0.dp)
+                            modifier = Modifier
+                                .fillMaxWidth(0.9f)
+                                .padding(vertical = 4.dp)
+                                .semantics { contentDescription = a11yTooLong },
+                            contentPadding = PaddingValues(8.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp),
-                                contentAlignment = Alignment.Center
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = stringResource(R.string.tracker_session_too_long_title),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Black,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    text = stringResource(R.string.tracker_session_too_long_desc),
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onErrorContainer,
                                     textAlign = TextAlign.Center
                                 )

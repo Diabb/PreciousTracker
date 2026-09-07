@@ -14,7 +14,6 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.wear.ambient.AmbientLifecycleObserver
 import com.example.precioustracker.notifications.GoalHelper
-import com.example.precioustracker.notifications.EndOfDayReminderScheduler
 import com.example.precioustracker.notifications.StartReminderScheduler
 import com.example.precioustracker.presentation.theme.PreciousTrackerTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -30,7 +29,6 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var goalHelper: GoalHelper
     @Inject lateinit var startReminderScheduler: StartReminderScheduler
-    @Inject lateinit var endOfDayReminderScheduler: EndOfDayReminderScheduler
 
     private lateinit var ambientObserver: AmbientLifecycleObserver
     private val isAmbientMode = mutableStateOf(false)
@@ -54,7 +52,6 @@ class MainActivity : ComponentActivity() {
         goalHelper.createNotificationChannel()
         lifecycleScope.launch {
             startReminderScheduler.schedule()
-            endOfDayReminderScheduler.schedule()
         }
         
         setContent { MainContent() }

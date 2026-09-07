@@ -1,21 +1,19 @@
 <resources>
     <string name="app_name">PreciousTracker</string>
-    <string name="tile_label">Suivi Précieux</string>
-    <string name="tile_title">PRÉCIEUX</string>
-    <string name="complication_label">Temps de port</string>
 
-    <!-- Tracker Screen -->
-    <string name="tracker_goal_reached">OBJECTIF ATTEINT</string>
-    <string name="tracker_status_paused">EN PAUSE</string>
-    <string name="tracker_status_active">SUIVI ACTIF</string>
-    <string name="tracker_estimated_end">Fin : %s</string>
+    <!-- Main Tracker Screen -->
+    <string name="tracker_title">PRECIOUS</string>
     <string name="tracker_status_ready">PRÊT</string>
-    <string name="tracker_session_too_long_title">SESSION &gt; 24H</string>
+    <string name="tracker_status_active">SUIVI EN COURS</string>
+    <string name="tracker_status_paused">EN PAUSE</string>
+    <string name="tracker_goal_reached">OBJECTIF ATTEINT !</string>
+    <string name="tracker_estimated_end">Fin : %1$s</string>
+    <string name="tracker_session_too_long_title">Session &gt; 24h</string>
     <string name="tracker_session_too_long_desc">Vérifiez votre suivi actuel.</string>
-    <string name="tracker_action_pause">Pause</string>
-    <string name="tracker_action_resume">Reprendre</string>
-    <string name="tracker_action_stop">Arrêter</string>
-    <string name="tracker_action_start">Démarrer</string>
+    <string name="tracker_action_start">DÉMARRER</string>
+    <string name="tracker_action_pause">PAUSE</string>
+    <string name="tracker_action_resume">REPRENDRE</string>
+    <string name="tracker_action_stop">STOP</string>
     <string name="tracker_nav_history">Historique</string>
     <string name="tracker_nav_settings">Réglages</string>
 
@@ -26,8 +24,6 @@
     <string name="history_no_data">Aucune donnée</string>
     <string name="history_today">AUJOURD\'HUI</string>
     <string name="history_yesterday">HIER</string>
-    <string name="history_session_duration_format">Session de %1$dh %2$dm</string>
-    <string name="history_total_duration_format">%1$02dh%2$02d</string>
     <string name="history_delete_button">Supprimer</string>
     <string name="history_confirm_yes">OUI</string>
     <string name="history_confirm_no">NON</string>
@@ -35,14 +31,11 @@
     <!-- Settings Screen -->
     <string name="settings_title">RÉGLAGES</string>
     <string name="settings_goal_label">OBJECTIF</string>
-    <string name="settings_decrease">Diminuer</string>
-    <string name="settings_increase">Augmenter</string>
     <string name="settings_goal_hours_format">%1$dh</string>
     <string name="settings_notif_label">NOTIFICATIONS</string>
     <string name="settings_notif_goal_reached">Objectif atteint</string>
     <string name="settings_notif_pause_reminder">Rappel de pause</string>
     <string name="settings_notif_start_reminder">Rappel du matin</string>
-    <string name="settings_notif_end_of_day">Rappel du soir (22h)</string>
     <string name="settings_contraception_active">Suivi actif</string>
     <string name="settings_start_reminder_time">Heure du rappel</string>
     <string name="settings_appearance_label">APPARENCE</string>
@@ -61,16 +54,12 @@
     <string name="notif_channel_reminder_desc">Rappels si le dispositif est retiré trop longtemps</string>
     <string name="notif_channel_start_name">Rappels de début</string>
     <string name="notif_channel_start_desc">Rappel quotidien pour penser à mettre votre dispositif</string>
-    <string name="notif_channel_end_of_day_name">Rappels du soir</string>
-    <string name="notif_channel_end_of_day_desc">Rappel à 22h si aucun suivi n\'a été enregistré</string>
     <string name="notif_goal_reached_title">Objectif atteint ! ✓</string>
     <string name="notif_goal_reached_text">Félicitations, vous avez porté votre Précieux pendant %1$d heures aujourd\'hui.</string>
     <string name="notif_reminder_title">Rappel de port</string>
     <string name="notif_reminder_text">Votre Précieux est en pause depuis plus de 2 heures. Pensez à le remettre !</string>
     <string name="notif_start_reminder_title">Bonjour ! ✨</string>
     <string name="notif_start_reminder_text">C\'est le moment de mettre votre anneau pour le suivi d\'aujourd\'hui.</string>
-    <string name="notif_end_of_day_title">Rien enregistré aujourd\'hui ? 🌙</string>
-    <string name="notif_end_of_day_text">Aucun port n\'a été détecté aujourd\'hui. Pensez à enregistrer votre suivi.</string>
 
     <!-- Export -->
     <string name="export_chooser_title">Exporter PreciousTracker</string>
@@ -83,14 +72,17 @@
     <string name="a11y_session_too_long">Alerte : Session de plus de 24 heures. Vérifiez votre suivi.</string>
 
     <!-- Tile Accessibility -->
+    <string name="tile_title">PRECIOUS</string>
     <string name="tile_a11y_start">Démarrer le suivi</string>
     <string name="tile_a11y_pause">Mettre en pause le suivi</string>
     <string name="tile_a11y_resume">Reprendre le suivi</string>
+
     <!-- Permissions UX -->
     <string name="perm_notif_title">Activer les alertes ?</string>
     <string name="perm_notif_desc">Recevez une alerte vibrante dès que votre objectif quotidien est atteint ou si vous oubliez de remettre votre Précieux.</string>
     <string name="perm_notif_ok">AUTORISER</string>
     <string name="perm_notif_cancel">PLUS TARD</string>
+
     <!-- Ajout Manuel -->
     <string name="manual_title">AJOUT MANUEL</string>
     <string name="manual_step_day">1. Choisir le jour</string>
@@ -98,6 +90,7 @@
     <string name="manual_step_end">3. Heure de fin</string>
     <string name="manual_error_range">L\'heure de fin doit être après le début.</string>
     <string name="manual_error_overlap">Cette période chevauche une session existante.</string>
+    <string name="manual_error_generic">Une erreur est survenue lors de l\'enregistrement.</string>
     <string name="manual_retry">RÉESSAYER</string>
     <string name="a11y_add_manual">Ajouter une session manuelle</string>
 
@@ -108,8 +101,12 @@
     <string name="medical_add">Nouveau test</string>
     <string name="medical_concentration">Concentration (M/mL)</string>
     <string name="medical_mobility">Mobilité (%)</string>
-    <string name="medical_abstinence">Abstinence (jours)</string>
-    <string name="medical_note">Notes / Remarques</string>
-    <string name="medical_date">Date du test</string>
-    <string name="tracker_nav_medical">Suivi médical</string>
+    <string name="medical_date">Date</string>
+    <string name="medical_save">ENREGISTRER</string>
+    <string name="medical_delete">Supprimer</string>
+    <string name="medical_delete_confirm">Supprimer ce résultat de spermogramme ?</string>
+    <string name="medical_nav">Suivi médical</string>
+    <string name="tracker_nav_medical">Médical</string>
+    <string name="a11y_medical_nav">Afficher le suivi médical</string>
+    <string name="complication_label">PreciousTracker</string>
 </resources>
