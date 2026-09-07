@@ -195,7 +195,8 @@ private fun StepError(
         Spacer(modifier = Modifier.height(8.dp))
         val errorMsg = when (errorType) {
             is AddManualSessionUseCase.Result.Overlap -> stringResource(R.string.manual_error_overlap)
-            else -> "Erreur"
+            is AddManualSessionUseCase.Result.InvalidRange -> stringResource(R.string.manual_error_range)
+            else -> stringResource(R.string.manual_error_generic)
         }
         Text(
             text = errorMsg,

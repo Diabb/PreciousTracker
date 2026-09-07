@@ -9,7 +9,6 @@ import com.example.precioustracker.domain.theme.ThemeStateHolder
 import com.example.precioustracker.domain.usecase.ClearAllDataUseCase
 import com.example.precioustracker.domain.usecase.ExportDataUseCase
 import com.example.precioustracker.domain.usecase.RefreshSchedulingUseCase
-import com.example.precioustracker.notifications.EndOfDayReminderScheduler
 import com.example.precioustracker.notifications.StartReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -28,7 +27,6 @@ class SettingsViewModel @Inject constructor(
     private val refreshSchedulingUseCase: RefreshSchedulingUseCase,
     private val themeStateHolder: ThemeStateHolder,
     private val startReminderScheduler: StartReminderScheduler,
-    private val endOfDayReminderScheduler: EndOfDayReminderScheduler,
 ) : ViewModel() {
 
     private val _settingsState = MutableStateFlow(SettingsUiState())
