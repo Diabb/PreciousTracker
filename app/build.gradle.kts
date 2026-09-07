@@ -1,13 +1,15 @@
+import io.gitlab.arturbosch.detekt.Detekt
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     id("com.google.dagger.hilt.android")
+    id("io.gitlab.arturbosch.detekt")
 }
 
 android {
     namespace = "com.example.precioustracker"
-    // Compile SDK 36
     compileSdk = 36
 
     defaultConfig {
@@ -45,6 +47,24 @@ android {
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    allRules = false
+    config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
+    autoCorrect = true
+    ignoreFailures = true
+}
+
+tasks.withType<Detekt>().configureEach {
+    jvmTarget = "17"
+    reports {
+        html.required.set(true)
+        html.outputLocation.set(file("$rootDir/config/detekt/report.html"))
+        txt.required.set(true)
+        txt.outputLocation.set(file("$rootDir/config/detekt/report.txt"))
+    }
 }
 
 dependencies {
