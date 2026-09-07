@@ -2,8 +2,8 @@ package com.example.precioustracker.domain
 
 import android.content.ComponentName
 import android.content.Context
-import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import androidx.wear.tiles.TileService
+import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import com.example.precioustracker.complication.MainComplicationService
 import com.example.precioustracker.tile.TrackingTileService
 

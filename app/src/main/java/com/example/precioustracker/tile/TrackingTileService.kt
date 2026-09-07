@@ -1,5 +1,6 @@
 package com.example.precioustracker.tile
 
+import androidx.compose.ui.graphics.toArgb
 import androidx.concurrent.futures.CallbackToFutureAdapter
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.LayoutElementBuilders
@@ -8,16 +9,16 @@ import androidx.wear.protolayout.ResourceBuilders
 import androidx.wear.protolayout.TimelineBuilders
 import androidx.wear.protolayout.material3.ButtonDefaults.filledButtonColors
 import androidx.wear.protolayout.material3.ButtonDefaults.filledTonalButtonColors
-import androidx.wear.protolayout.material3.Typography
-import androidx.wear.protolayout.material3.iconButton
-import androidx.wear.protolayout.material3.circularProgressIndicator
 import androidx.wear.protolayout.material3.ColorScheme
+import androidx.wear.protolayout.material3.Typography
+import androidx.wear.protolayout.material3.circularProgressIndicator
 import androidx.wear.protolayout.material3.icon
+import androidx.wear.protolayout.material3.iconButton
 import androidx.wear.protolayout.material3.materialScope
 import androidx.wear.protolayout.material3.primaryLayout
 import androidx.wear.protolayout.material3.text
-import androidx.wear.protolayout.modifiers.contentDescription
 import androidx.wear.protolayout.modifiers.LayoutModifier
+import androidx.wear.protolayout.modifiers.contentDescription
 import androidx.wear.protolayout.types.argb
 import androidx.wear.protolayout.types.layoutString
 import androidx.wear.tiles.RequestBuilders
@@ -26,14 +27,12 @@ import androidx.wear.tiles.TileService
 import com.example.precioustracker.R
 import com.example.precioustracker.data.SessionStatus
 import com.example.precioustracker.data.TrackingRepository
+import com.example.precioustracker.domain.DurationFormatter
 import com.example.precioustracker.domain.usecase.GetActiveWearDayProgressUseCase
-import com.example.precioustracker.domain.time.TimeProvider
 import com.example.precioustracker.domain.usecase.ToggleTrackingUseCase
 import com.example.precioustracker.presentation.theme.AppColors
-import dagger.hilt.android.AndroidEntryPoint
-import androidx.compose.ui.graphics.toArgb
-import com.example.precioustracker.domain.DurationFormatter
 import com.google.common.util.concurrent.ListenableFuture
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -52,7 +51,6 @@ class TrackingTileService : TileService() {
     @Inject lateinit var toggleTrackingUseCase: ToggleTrackingUseCase
     @Inject lateinit var getActiveWearDayProgressUseCase: GetActiveWearDayProgressUseCase
     @Inject lateinit var repository: TrackingRepository
-    @Inject lateinit var timeProvider: TimeProvider
 
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
         return CallbackToFutureAdapter.getFuture { completer ->
@@ -63,7 +61,6 @@ class TrackingTileService : TileService() {
                         toggleTrackingUseCase()
                     }
 
-                    val now = timeProvider.now()
                     val wearDay = getActiveWearDayProgressUseCase.invokeOnce()
                     val activeSession = repository.getActiveSession()
 
