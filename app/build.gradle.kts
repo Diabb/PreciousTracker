@@ -89,6 +89,7 @@ dependencies {
     debugImplementation(libs.ui.tooling)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.wear.tooling.preview)
+    debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
     
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
