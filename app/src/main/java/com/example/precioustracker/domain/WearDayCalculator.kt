@@ -110,13 +110,12 @@ class WearDayCalculator @Inject constructor() {
         val lastCycleEffectiveMillis = cycleEffectiveMillis
         val lastCycleGoalReached = lastCycleEffectiveMillis >= goalDurationMillis
 
-        // Pause ouverte dépassant le seuil : pertinent SEULEMENT si l'objectif n'est pas atteint.
-        // Un cycle terminé (objectif atteint) reste affiché indéfiniment, il ne disparaît jamais.
-        if (!lastCycleGoalReached) {
-            lastSegment.endedAt?.let { end ->
-                val currentPause = (now.toEpochMilli() - end.toEpochMilli()).coerceAtLeast(0L)
-                if (currentPause > pauseThresholdMillis) return null
-            }
+        // Si le dernier segment est fermé (endedAt != null), la pause est en cours (pas de port actif).
+        // Si le temps écoulé depuis la fin du dernier segment dépasse 'pauseThresholdMillis',
+        // le cycle d'hier/précédent est expiré et l'état actuel est au repos (0%, prêt à démarrer).
+        lastSegment.endedAt?.let { end ->
+            val currentPause = (now.toEpochMilli() - end.toEpochMilli()).coerceAtLeast(0L)
+            if (currentPause > pauseThresholdMillis) return null
         }
 
         val progress = (lastCycleEffectiveMillis.toDouble() / goalDurationMillis.toDouble())
