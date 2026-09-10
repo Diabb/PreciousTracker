@@ -13,7 +13,7 @@ import javax.inject.Inject
  * @property progress Ratio de progression entre 0.0 et 1.0f.
  * @property isGoalReached Indique si la durée effective a atteint ou dépassé l'objectif.
  * @property isOngoing Indique si un segment de port est actuellement ouvert (TRACKING).
- * @property estimatedEndAt Instant estimé d'atteinte de l'objectif (null si en pause).
+ * @property estimatedEndAt Instant estimé d'atteinte de l'objectif (null si en pause ou objectif atteint).
  */
 data class WearDay(
     val startedAt: Instant,
@@ -28,20 +28,31 @@ data class WearDay(
 /**
  * Source de vérité unique pour le calcul de la "Journée de port" (WearDay).
  *
- * Règle fondamentale :
+ * Règles fondamentales :
  * - Minuit n'a aucune signification pour une WearDay.
- * - Seule une pause strictement supérieure à (24h - objectif actuel) provoque le démarrage d'une nouvelle WearDay.
+ * - Une pause strictement supérieure à (24h - objectif actuel) démarre une nouvelle WearDay,
+ *   TANT QUE l'objectif n'est pas encore atteint.
+ * - Dès que l'objectif est atteint, la WearDay est définitivement terminée : le prochain
+ *   segment démarre TOUJOURS une nouvelle WearDay, quelle que soit la durée de la pause.
+ *
+ * IMPORTANT — ne pas confondre "WearDay terminé" avec "plus de WearDay actif" :
+ * une fois l'objectif atteint, le dernier WearDay reste le dernier état connu et continue
+ * d'être retourné (isGoalReached = true, isOngoing = false) indéfiniment, jusqu'à ce qu'un
+ * nouveau segment démarre — il ne redevient JAMAIS null simplement parce que du temps a passé
+ * sans nouveau segment. Le retour à null est réservé au cas où l'objectif n'est PAS atteint
+ * et que la pause ouverte dépasse le seuil.
  */
 class WearDayCalculator @Inject constructor() {
 
     /**
-     * Calcule la [WearDay] active à partir d'une liste de segments triés chronologiquement.
+     * Calcule la [WearDay] active en partitionnant [segmentsChronological] en cycles successifs.
      *
-     * @param segmentsChronological Liste de segments du plus ancien au plus récent.
+     * @param segmentsChronological Tous les segments pertinents, du plus ancien au plus récent.
      * @param goalDurationMillis Objectif visé en millisecondes.
      * @param pauseThresholdMillis Seuil de pause maximal (24h - objectif) en millisecondes.
      * @param now Instant actuel de référence.
-     * @return La [WearDay] calculée, ou null si aucun segment actif ou si la pause dépasse le seuil.
+     * @return La [WearDay] du dernier cycle, ou null si aucun segment, ou si l'objectif du
+     *         dernier cycle n'est pas atteint ET que la pause ouverte dépasse le seuil.
      */
     fun calculateCurrentWearDay(
         segmentsChronological: List<TrackingSegment>,
@@ -53,48 +64,74 @@ class WearDayCalculator @Inject constructor() {
         require(goalDurationMillis > 0) { "goalDurationMillis must be positive" }
         require(pauseThresholdMillis >= 0) { "pauseThresholdMillis must be non-negative" }
 
-        val latest = segmentsChronological.last()
+        val lastSegmentIndex = segmentsChronological.lastIndex
 
-        latest.endedAt?.let { end ->
-            val currentPause = (now.toEpochMilli() - end.toEpochMilli()).coerceAtLeast(0L)
-            if (currentPause > pauseThresholdMillis) return null
-        }
+        // Partitionnement chronologique en cycles successifs
+        val cycles = mutableListOf<MutableList<TrackingSegment>>()
+        var cycleEffectiveMillis = 0L
+        var cycleGoalReached = false
 
-        val current = mutableListOf<TrackingSegment>()
-        var newerSegmentStart: Instant? = null
+        for (i in segmentsChronological.indices) {
+            val segment = segmentsChronological[i]
+            val isLatestSegment = (i == lastSegmentIndex)
 
-        for (segment in segmentsChronological.asReversed()) {
-            val end = segment.endedAt ?: now
-            val previousStart = newerSegmentStart
-            if (previousStart != null) {
-                val pauseMillis = (previousStart.toEpochMilli() - end.toEpochMilli()).coerceAtLeast(0L)
-                if (pauseMillis > pauseThresholdMillis) break
+            // Gestion défensive des segments ouverts : seul le dernier segment peut utiliser 'now'.
+            // Pour un segment intermédiaire avec endedAt == null (anomalie), on utilise segment.startedAt
+            // afin d'éviter de créer une pause négative ou artificielle.
+            val effectiveEndedAt = segment.endedAt ?: if (isLatestSegment) now else segment.startedAt
+            val segmentDuration = (effectiveEndedAt.toEpochMilli() - segment.startedAt.toEpochMilli()).coerceAtLeast(0L)
+
+            val startsNewCycle = when {
+                cycles.isEmpty() -> true
+                cycleGoalReached -> true // objectif du cycle précédent déjà atteint => nouveau cycle obligatoire
+                else -> {
+                    val lastSegmentInCycle = cycles.last().last()
+                    val lastIndex = segmentsChronological.indexOf(lastSegmentInCycle)
+                    val lastIsLatest = (lastIndex == lastSegmentIndex)
+                    val lastSegmentEffectiveEnd = lastSegmentInCycle.endedAt ?: if (lastIsLatest) now else lastSegmentInCycle.startedAt
+                    val pauseMillis = (segment.startedAt.toEpochMilli() - lastSegmentEffectiveEnd.toEpochMilli())
+                        .coerceAtLeast(0L)
+                    pauseMillis > pauseThresholdMillis
+                }
             }
-            current.add(0, segment)
-            newerSegmentStart = segment.startedAt
+
+            if (startsNewCycle) {
+                cycles.add(mutableListOf(segment))
+                cycleEffectiveMillis = segmentDuration
+            } else {
+                cycles.last().add(segment)
+                cycleEffectiveMillis += segmentDuration
+            }
+            cycleGoalReached = cycleEffectiveMillis >= goalDurationMillis
         }
 
-        if (current.isEmpty()) return null
+        val lastCycle = cycles.last()
+        val lastSegment = lastCycle.last()
+        val lastCycleEffectiveMillis = cycleEffectiveMillis
+        val lastCycleGoalReached = lastCycleEffectiveMillis >= goalDurationMillis
 
-        val effectiveMillis = current.sumOf { segment ->
-            val end = segment.endedAt ?: now
-            (end.toEpochMilli() - segment.startedAt.toEpochMilli()).coerceAtLeast(0L)
+        // Pause ouverte dépassant le seuil : pertinent SEULEMENT si l'objectif n'est pas atteint.
+        // Un cycle terminé (objectif atteint) reste affiché indéfiniment, il ne disparaît jamais.
+        if (!lastCycleGoalReached) {
+            lastSegment.endedAt?.let { end ->
+                val currentPause = (now.toEpochMilli() - end.toEpochMilli()).coerceAtLeast(0L)
+                if (currentPause > pauseThresholdMillis) return null
+            }
         }
 
-        val progress = (effectiveMillis.toDouble() / goalDurationMillis.toDouble())
+        val progress = (lastCycleEffectiveMillis.toDouble() / goalDurationMillis.toDouble())
             .coerceIn(0.0, 1.0).toFloat()
-
-        val isOngoing = current.last().endedAt == null
-        val remainingMillis = (goalDurationMillis - effectiveMillis).coerceAtLeast(0L)
+        val isOngoing = lastSegment.endedAt == null
+        val remainingMillis = (goalDurationMillis - lastCycleEffectiveMillis).coerceAtLeast(0L)
 
         return WearDay(
-            startedAt = current.first().startedAt,
-            effectiveWearMillis = effectiveMillis,
+            startedAt = lastCycle.first().startedAt,
+            effectiveWearMillis = lastCycleEffectiveMillis,
             goalDurationMillis = goalDurationMillis,
             progress = progress,
-            isGoalReached = effectiveMillis >= goalDurationMillis,
+            isGoalReached = lastCycleGoalReached,
             isOngoing = isOngoing,
-            estimatedEndAt = if (isOngoing) now.plusMillis(remainingMillis) else null,
+            estimatedEndAt = if (isOngoing && !lastCycleGoalReached) now.plusMillis(remainingMillis) else null,
         )
     }
 }
