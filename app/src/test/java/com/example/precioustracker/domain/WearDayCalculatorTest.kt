@@ -76,7 +76,7 @@ class WearDayCalculatorTest {
 
         val wearDay = calculator.calculateCurrentWearDay(listOf(seg1, seg2), goalMillis, thresholdMillis, now)
         assertNotNull(wearDay)
-        // seg1 is excluded because pause (11h) > threshold (9h) and seg1 goal was NOT reached
+        // seg1 is excluded because pause (11h) > threshold (9h)
         assertEquals(seg2Start, wearDay!!.startedAt)
         assertEquals(2 * 3600 * 1000L, wearDay.effectiveWearMillis)
     }
@@ -176,21 +176,24 @@ class WearDayCalculatorTest {
     }
 
     @Test
-    fun `completed WearDay remains returned as 100 percent reached indefinitely even after long time without new segment`() {
+    fun `completed WearDay from yesterday expires after pause threshold and returns null next day`() {
         val start = Instant.parse("2026-08-25T07:00:00Z")
-        val end = Instant.parse("2026-08-25T22:00:00Z") // 15h reached
+        val end = Instant.parse("2026-08-25T22:00:00Z") // 15h reached yesterday at 22:00
         val goalMillis = 15 * 3600 * 1000L
-        val thresholdMillis = 9 * 3600 * 1000L
+        val thresholdMillis = 9 * 3600 * 1000L // 9h threshold
 
         val seg = TrackingSegment(id = 1L, sessionId = 10L, startedAt = start, endedAt = end)
 
-        // Time advances 3 days later with no new segment
-        val threeDaysLater = Instant.parse("2026-08-28T22:00:00Z")
+        // 1. Immediately after end (22:30, pause = 30min < 9h threshold) -> Still returns yesterday's completed WearDay
+        val sameEvening = Instant.parse("2026-08-25T22:30:00Z")
+        val wearDayEvening = calculator.calculateCurrentWearDay(listOf(seg), goalMillis, thresholdMillis, sameEvening)
+        assertNotNull(wearDayEvening)
+        assertTrue(wearDayEvening!!.isGoalReached)
 
-        val wearDay = calculator.calculateCurrentWearDay(listOf(seg), goalMillis, thresholdMillis, threeDaysLater)
-        assertNotNull("Completed WearDay must never revert to null", wearDay)
-        assertTrue(wearDay!!.isGoalReached)
-        assertEquals(1.0f, wearDay.progress, 0.001f)
+        // 2. Next morning at 10:00 (pause = 12h > 9h threshold) -> Returns null (ready for today's new wear session at 0%)
+        val nextMorning = Instant.parse("2026-08-26T10:00:00Z")
+        val wearDayNextDay = calculator.calculateCurrentWearDay(listOf(seg), goalMillis, thresholdMillis, nextMorning)
+        assertNull("After pause threshold expires, previous WearDay must return null so UI shows 0% ready", wearDayNextDay)
     }
 
     @Test
