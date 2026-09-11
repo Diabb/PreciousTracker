@@ -50,7 +50,6 @@ class GoalPreferences @Inject constructor(
         const val DEFAULT_START_REMINDER_MINUTE = 0
 
         const val THEME_DARK = 0
-        const val THEME_LIGHT = 1
     }
 
     private val data: Flow<Preferences> = dataStore.data.catch { e ->

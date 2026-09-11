@@ -58,7 +58,6 @@ import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.diabb.precioustracker.R
-import com.diabb.precioustracker.data.GoalPreferences
 import com.diabb.precioustracker.domain.DurationFormatter
 import com.diabb.precioustracker.presentation.theme.AppColors
 import java.time.ZoneId
@@ -96,8 +95,7 @@ fun TrackerScreen(
         }
     }
 
-    val isDark = uiState.theme == GoalPreferences.THEME_DARK
-    val successColor = if (isDark) AppColors.Success else AppColors.LightSuccess
+    val successColor = AppColors.Success
 
     val animatedProgress by animateFloatAsState(
         targetValue = uiState.progress,

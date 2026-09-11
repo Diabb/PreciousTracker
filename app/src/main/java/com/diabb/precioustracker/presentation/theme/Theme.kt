@@ -6,7 +6,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.dynamicColorScheme
-import com.diabb.precioustracker.data.GoalPreferences
 
 private val DarkColorScheme = ColorScheme(
     primary = AppColors.Primary,
@@ -34,57 +33,22 @@ private val DarkColorScheme = ColorScheme(
     onErrorContainer = Color(0xFFFFDAD6),
 )
 
-private val LightColorScheme = ColorScheme(
-    primary = AppColors.LightPrimary,
-    onPrimary = AppColors.LightOnPrimary,
-    primaryContainer = AppColors.LightPrimaryContainer,
-    onPrimaryContainer = AppColors.LightOnPrimaryContainer,
-    secondary = AppColors.LightSecondary,
-    onSecondary = AppColors.LightOnSecondary,
-    secondaryContainer = AppColors.LightSecondaryContainer,
-    onSecondaryContainer = AppColors.LightOnSecondaryContainer,
-    tertiary = AppColors.LightTertiary,
-    onTertiary = AppColors.LightOnTertiary,
-    tertiaryContainer = AppColors.LightTertiaryContainer,
-    onTertiaryContainer = AppColors.LightOnTertiaryContainer,
-    background = AppColors.LightBackground,
-    onBackground = AppColors.LightOnBackground,
-    surfaceContainer = AppColors.LightSurfaceContainer,
-    surfaceContainerHigh = AppColors.LightSurfaceContainerHigh,
-    onSurface = AppColors.LightOnSurface,
-    onSurfaceVariant = AppColors.LightOnSurfaceVariant,
-    outline = Color(0xFFD4A0A8), // Rose poudré pour les bordures discrètes
-    error = Color(0xFFBA1A1A),
-    onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF410002),
-)
-
 /**
  * Thème principal de l'application PreciousTracker.
  * 
  * Stratégie de couleurs :
- * 1. Priorité aux couleurs dynamiques "Material You" (Sombre ou Clair) si l'OS le supporte.
- * 2. Repli vers les palettes [DarkColorScheme] ou [LightColorScheme] personnalisées si indisponibles.
+ * 1. Priorité aux couleurs dynamiques "Material You" si l'OS le supporte.
+ * 2. Repli vers la palette [DarkColorScheme] (AMOLED) si indisponible.
  */
 @Composable
 fun PreciousTrackerTheme(
-    theme: Int = GoalPreferences.THEME_DARK,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    
-    val colors = when (theme) {
-        GoalPreferences.THEME_DARK -> {
-            dynamicColorScheme(context) ?: DarkColorScheme
-        }
-        else -> {
-            dynamicColorScheme(context) ?: LightColorScheme
-        }
-    }
-    
+    val colors = dynamicColorScheme(context) ?: DarkColorScheme
+
     MaterialTheme(
         colorScheme = colors,
-        content = content
+        content = content,
     )
 }

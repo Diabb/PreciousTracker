@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -62,12 +61,10 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun MainContent() {
-        val settingsViewModel: SettingsViewModel = hiltViewModel()
-        val themeMode by settingsViewModel.themeState.collectAsState()
         val navController = rememberSwipeDismissableNavController()
         val isAmbient by isAmbientMode
 
-        PreciousTrackerTheme(theme = themeMode) {
+        PreciousTrackerTheme {
             AppScaffold {
                 SwipeDismissableNavHost(navController = navController, startDestination = "tracker") {
                     composable("tracker") {

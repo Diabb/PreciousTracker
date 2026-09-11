@@ -21,7 +21,6 @@ import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.*
 import com.diabb.precioustracker.R
-import com.diabb.precioustracker.data.GoalPreferences
 import com.diabb.precioustracker.domain.DailyTrackingSummary
 import com.diabb.precioustracker.domain.DurationFormatter
 import com.diabb.precioustracker.presentation.theme.AppColors
@@ -42,12 +41,10 @@ fun HistoryScreen(
     onAddManual: () -> Unit,
 ) {
     val history by viewModel.historyState.collectAsState()
-    val themeMode by viewModel.themeState.collectAsState()
     val now by viewModel.now.collectAsState()
     val goalHours by viewModel.goalHours.collectAsState()
     val currentStreak by viewModel.currentStreak.collectAsState()
-    val isDark = themeMode == GoalPreferences.THEME_DARK
-    val successColor = if (isDark) AppColors.Success else AppColors.LightSuccess
+    val successColor = AppColors.Success
     
     val datePattern = stringResource(R.string.history_date_pattern)
     val dateFormatter = remember(datePattern) { DateTimeFormatter.ofPattern(datePattern, Locale.getDefault()) }

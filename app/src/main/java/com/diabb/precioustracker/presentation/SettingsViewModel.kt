@@ -28,7 +28,7 @@ class SettingsViewModel @Inject constructor(
     private val clearAllDataUseCase: ClearAllDataUseCase,
     private val exportDataUseCase: ExportDataUseCase,
     private val refreshSchedulingUseCase: RefreshSchedulingUseCase,
-    private val themeStateHolder: ThemeStateHolder,
+    themeStateHolder: ThemeStateHolder,
     private val startReminderScheduler: StartReminderScheduler,
 ) : ViewModel() {
 
@@ -46,7 +46,7 @@ class SettingsViewModel @Inject constructor(
                 isStartReminderEnabled = goalPreferences.isStartReminderEnabled(),
                 startReminderHour = goalPreferences.getStartReminderHour(),
                 startReminderMinute = goalPreferences.getStartReminderMinute(),
-                isGoalTrackingActive = goalPreferences.isGoalTrackingActive()
+                isGoalTrackingActive = goalPreferences.isGoalTrackingActive(),
             )
         }
     }
@@ -66,7 +66,7 @@ class SettingsViewModel @Inject constructor(
             refreshSchedulingUseCase()
         }
     }
-    
+
     fun setReminderNotifEnabled(enabled: Boolean) {
         _settingsState.update { it.copy(isReminderNotifEnabled = enabled) }
         viewModelScope.launch {
@@ -100,12 +100,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun toggleTheme() {
-        viewModelScope.launch {
-            themeStateHolder.toggleTheme()
-        }
-    }
-
     suspend fun exportDataToFile(context: Context): File? {
         return exportDataUseCase(context)
     }
@@ -123,5 +117,5 @@ data class SettingsUiState(
     val isStartReminderEnabled: Boolean = false,
     val startReminderHour: Int = 8,
     val startReminderMinute: Int = 0,
-    val isGoalTrackingActive: Boolean = true
+    val isGoalTrackingActive: Boolean = true,
 )
