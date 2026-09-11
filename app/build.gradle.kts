@@ -107,6 +107,8 @@ dependencies {
     implementation(libs.compose.material.icons.extended)
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
+    testImplementation(libs.turbine)
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     androidTestImplementation("io.mockk:mockk-android:1.14.11")
     implementation(libs.work.runtime.ktx)
     implementation(libs.datastore.preferences)
