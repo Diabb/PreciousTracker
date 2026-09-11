@@ -3,6 +3,7 @@ package com.example.precioustracker.export
 import com.example.precioustracker.domain.TrackingCalculator
 import com.example.precioustracker.domain.time.FakeTimeProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.time.Instant
@@ -17,6 +18,12 @@ class CsvExporterTest {
     fun setUp() {
         fakeTimeProvider = FakeTimeProvider(Instant.parse("2026-08-25T12:00:00Z"), ZoneId.of("UTC"))
         exporter = CsvExporter(TrackingCalculator(), fakeTimeProvider)
+    }
+
+    @Test
+    fun `exportDailyReport prepends UTF-8 BOM byte order mark`() {
+        val csv = exporter.exportDailyReport(emptyList(), 15, fakeTimeProvider.now())
+        assertTrue(csv.startsWith("\uFEFF"))
     }
 
     @Test
@@ -36,6 +43,6 @@ class CsvExporterTest {
     @Test
     fun `exportDailyReport uses ZoneId from TimeProvider by default`() {
         val csv = exporter.exportDailyReport(emptyList(), 15, fakeTimeProvider.now())
-        assertEquals(true, csv.contains("export_date,2026-08-25"))
+        assertTrue(csv.contains("export_date,2026-08-25"))
     }
 }

@@ -13,8 +13,8 @@ import java.util.Locale
 import javax.inject.Inject
 
 /**
- * Service d'export de données au format CSV respectant la norme RFC 4180
- * et incluant une protection contre les injections de formules (CSV/Formula Injection).
+ * Service d'export de données au format CSV respectant la norme RFC 4180 avec entête BOM UTF-8 (\uFEFF)
+ * pour la compatibilité Excel Windows et incluant une protection contre les injections de formules (CSV/Formula Injection).
  */
 class CsvExporter @Inject constructor(
     private val calculator: TrackingCalculator,
@@ -22,6 +22,8 @@ class CsvExporter @Inject constructor(
 ) {
     companion object {
         private const val CRLF = "\r\n"
+        private const val UTF8_BOM = "\uFEFF"
+        private const val MAX_CACHE_FILES = 4 // Limite à 4 anciens + 1 nouveau = 5 fichiers max
     }
 
     fun exportDailyReport(
@@ -30,7 +32,7 @@ class CsvExporter @Inject constructor(
         now: Instant,
         zoneId: ZoneId = timeProvider.zoneId(),
     ): String {
-        val csv = StringBuilder()
+        val csv = StringBuilder(UTF8_BOM)
         val gc = GoalCalculator(goalHours)
 
         if (sessions.isEmpty()) {
@@ -91,12 +93,19 @@ class CsvExporter @Inject constructor(
     ): File {
         val exportsDir = File(context.cacheDir, "exports").apply { mkdirs() }
         val cutoff = now.toEpochMilli() - 24 * 60 * 60 * 1000L
-        exportsDir.listFiles()?.forEach { f -> if (f.lastModified() < cutoff) f.delete() }
+
+        // Limite du cache : suppression des fichiers de plus de 24h ou au-delà des MAX_CACHE_FILES
+        val existingFiles = exportsDir.listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()
+        existingFiles.forEachIndexed { index, f ->
+            if (f.lastModified() < cutoff || index >= MAX_CACHE_FILES) {
+                f.delete()
+            }
+        }
 
         val csv = exportDailyReport(sessions, goalHours, now, zoneId)
         val timestamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").withZone(zoneId).format(now)
         val file = File(exportsDir, "precious_daily_report_$timestamp.csv")
-        file.writeText(csv)
+        file.writeText(csv, Charsets.UTF_8)
         return file
     }
 
