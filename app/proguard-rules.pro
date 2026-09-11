@@ -7,7 +7,7 @@
 -keep,allowobfuscation @dagger.hilt.android.lifecycle.HiltViewModel class *
 
 # --- Room (entities, DAOs, database) ---
--keep class com.example.precioustracker.data.** { *; }
+-keep class com.diabb.precioustracker.data.** { *; }
 -keep class androidx.room.** { *; }
 -dontwarn androidx.room.paging.**
 
