@@ -56,7 +56,6 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TimePicker
 import androidx.wear.compose.material3.TimePickerType
 import com.diabb.precioustracker.R
-import com.diabb.precioustracker.data.GoalPreferences
 import com.diabb.precioustracker.export.CsvShareIntentFactory
 import kotlinx.coroutines.launch
 import java.time.LocalTime
