@@ -46,6 +46,8 @@ class GoalPreferences @Inject constructor(
         const val DEFAULT_GOAL_HOURS = 15
         const val MIN_GOAL_HOURS = 1
         const val MAX_GOAL_HOURS = 24
+        const val DEFAULT_START_REMINDER_HOUR = 8
+        const val DEFAULT_START_REMINDER_MINUTE = 0
 
         const val THEME_DARK = 0
         const val THEME_LIGHT = 1
@@ -110,10 +112,10 @@ class GoalPreferences @Inject constructor(
     }
 
     /** Récupère l'heure programmée pour le rappel du matin (0-23). */
-    suspend fun getStartReminderHour(): Int = data.map { it[Keys.START_REMINDER_HOUR] ?: 8 }.first()
+    suspend fun getStartReminderHour(): Int = data.map { it[Keys.START_REMINDER_HOUR] ?: DEFAULT_START_REMINDER_HOUR }.first()
 
     /** Récupère la minute programmée pour le rappel du matin (0-59). */
-    suspend fun getStartReminderMinute(): Int = data.map { it[Keys.START_REMINDER_MINUTE] ?: 0 }.first()
+    suspend fun getStartReminderMinute(): Int = data.map { it[Keys.START_REMINDER_MINUTE] ?: DEFAULT_START_REMINDER_MINUTE }.first()
 
     /** Enregistre l'heure et la minute du rappel du matin. */
     suspend fun setStartReminderTime(hour: Int, minute: Int) {

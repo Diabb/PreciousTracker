@@ -34,6 +34,10 @@ import java.time.ZoneId
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
+private const val INACTIVE_TICK_SECONDS = 30L
+private const val HISTORY_WINDOW_DAYS = 29L
+private const val SUBSCRIPTION_TIMEOUT_MS = 5000L
+
 /**
  * ViewModel gérant l'état de l'écran d'historique.
  */
@@ -52,37 +56,37 @@ class HistoryViewModel @Inject constructor(
     private val tick = flow {
         while (true) {
             emit(timeProvider.now())
-            delay(30.seconds)
+            delay(INACTIVE_TICK_SECONDS.seconds)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), timeProvider.now())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), timeProvider.now())
 
     val now: StateFlow<Instant> = tick
     val themeState: StateFlow<Int> = themeStateHolder.theme
     val goalHours: StateFlow<Int> = goalPreferences.goalHoursFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GoalPreferences.DEFAULT_GOAL_HOURS)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), GoalPreferences.DEFAULT_GOAL_HOURS)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val historyState: StateFlow<List<DailyTrackingSummary>> = combine(
         tick.map { it.atZone(ZoneId.systemDefault()).toLocalDate() }.distinctUntilChanged().flatMapLatest { today ->
-            val start = today.minusDays(29).atStartOfDay(ZoneId.systemDefault()).toInstant()
+            val start = today.minusDays(HISTORY_WINDOW_DAYS).atStartOfDay(ZoneId.systemDefault()).toInstant()
             val end = today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant()
             repository.getSessionsOverlapping(start, end)
         },
         goalPreferences.goalHoursFlow,
-        tick
+        tick,
     ) { sessions, targetGoalHours, now ->
         val today = now.atZone(ZoneId.systemDefault()).toLocalDate()
-        val requestedStart = today.minusDays(29)
+        val requestedStart = today.minusDays(HISTORY_WINDOW_DAYS)
         val gc = GoalCalculator(targetGoalHours)
         calculator.calculateDailySummaries(
             sessions = sessions, 
             goalCalculator = gc, 
             now = now,
-            requestedStartDate = requestedStart
+            requestedStartDate = requestedStart,
         )
     }
     .flowOn(Dispatchers.Default)
-    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), emptyList())
 
     val currentStreak: StateFlow<Int> = historyState
         .map { summaries ->
@@ -90,7 +94,7 @@ class HistoryViewModel @Inject constructor(
                 .takeWhile { it.isGoalReached }
                 .size
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), 0)
 
     fun deleteSession(sessionId: Long) {
         viewModelScope.launch { deleteSessionUseCase(sessionId) }

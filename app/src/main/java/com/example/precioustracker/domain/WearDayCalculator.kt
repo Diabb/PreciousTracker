@@ -30,29 +30,9 @@ data class WearDay(
 
 /**
  * Source de vérité unique pour le calcul de la "Journée de port" (WearDay).
- *
- * Règles fondamentales :
- * - Minuit n'a aucune signification pour une WearDay.
- * - Une pause (PAUSED) strictement supérieure à (24h - objectif actuel) démarre une nouvelle WearDay,
- *   TANT QUE l'objectif n'est pas encore atteint.
- * - Dès que l'objectif est atteint OU que la session est arrêtée manuellement (COMPLETED), la WearDay est
- *   définitivement clôturée : le prochain START démarrera TOUJOURS une nouvelle WearDay.
- * - Un WearDay clôturé reste affiché indéfiniment jusqu'au prochain START (il ne redevient jamais null
- *   simplement parce que du temps a passé).
- * - Le retour à null est réservé au cas où une session PAUSED (objectif non atteint) voit sa pause dépasser le seuil.
  */
 class WearDayCalculator @Inject constructor() {
 
-    /**
-     * Calcule la [WearDay] active en partitionnant les sessions et segments en cycles successifs.
-     *
-     * @param sessionsChronological Liste de [SessionWithSegments] triées du plus ancien au plus récent.
-     * @param goalDurationMillis Objectif visé en millisecondes.
-     * @param pauseThresholdMillis Seuil de pause maximal (24h - objectif) en millisecondes.
-     * @param now Instant actuel de référence.
-     * @return La [WearDay] du dernier cycle, ou null si aucun segment, ou si une session en pause
-     *         (objectif non atteint) dépasse le seuil de pause.
-     */
     fun calculateCurrentWearDayFromSessions(
         sessionsChronological: List<SessionWithSegments>,
         goalDurationMillis: Long,
@@ -63,21 +43,64 @@ class WearDayCalculator @Inject constructor() {
         require(goalDurationMillis > 0) { "goalDurationMillis must be positive" }
         require(pauseThresholdMillis >= 0) { "pauseThresholdMillis must be non-negative" }
 
-        // Extraction de tous les segments avec le statut de leur session parente
-        val allSegmentsWithStatus = mutableListOf<SegmentWithStatus>()
-        for (sessionWithSegs in sessionsChronological) {
+        val allSegmentsWithStatus = extractSegmentsWithStatus(sessionsChronological)
+        if (allSegmentsWithStatus.isEmpty()) return null
+
+        val (lastCycle, lastCycleEffectiveMillis) = partitionIntoCycles(
+            allSegmentsWithStatus = allSegmentsWithStatus,
+            goalDurationMillis = goalDurationMillis,
+            pauseThresholdMillis = pauseThresholdMillis,
+            now = now,
+        )
+
+        return buildWearDay(
+            lastCycle = lastCycle,
+            rawEffectiveMillis = lastCycleEffectiveMillis,
+            goalDurationMillis = goalDurationMillis,
+            pauseThresholdMillis = pauseThresholdMillis,
+            now = now,
+        )
+    }
+
+    fun calculateCurrentWearDay(
+        segmentsChronological: List<TrackingSegment>,
+        goalDurationMillis: Long,
+        pauseThresholdMillis: Long,
+        now: Instant,
+    ): WearDay? {
+        val dummySessions = segmentsChronological.map { seg ->
+            SessionWithSegments(
+                session = TrackingSession(
+                    id = seg.sessionId,
+                    startedAt = seg.startedAt,
+                    endedAt = seg.endedAt,
+                    status = if (seg.endedAt == null) SessionStatus.TRACKING else SessionStatus.PAUSED,
+                ),
+                segments = listOf(seg),
+            )
+        }
+        return calculateCurrentWearDayFromSessions(dummySessions, goalDurationMillis, pauseThresholdMillis, now)
+    }
+
+    private fun extractSegmentsWithStatus(sessions: List<SessionWithSegments>): List<SegmentWithStatus> {
+        val list = mutableListOf<SegmentWithStatus>()
+        for (sessionWithSegs in sessions) {
             val status = sessionWithSegs.session.status
             val sortedSegments = sessionWithSegs.segments.sortedBy { it.startedAt }
             for (seg in sortedSegments) {
-                allSegmentsWithStatus.add(SegmentWithStatus(seg, status))
+                list.add(SegmentWithStatus(seg, status))
             }
         }
+        return list
+    }
 
-        if (allSegmentsWithStatus.isEmpty()) return null
-
+    private fun partitionIntoCycles(
+        allSegmentsWithStatus: List<SegmentWithStatus>,
+        goalDurationMillis: Long,
+        pauseThresholdMillis: Long,
+        now: Instant,
+    ): Pair<List<SegmentWithStatus>, Long> {
         val lastIndex = allSegmentsWithStatus.lastIndex
-
-        // Partitionnement chronologique en cycles successifs
         val cycles = mutableListOf<MutableList<SegmentWithStatus>>()
         var cycleEffectiveMillis = 0L
         var cycleGoalReached = false
@@ -87,8 +110,6 @@ class WearDayCalculator @Inject constructor() {
             val segment = item.segment
             val isLatestSegment = (i == lastIndex)
 
-            // Gestion défensive des segments ouverts : seul le dernier segment peut utiliser 'now'.
-            // Pour un segment intermédiaire avec endedAt == null (anomalie), on utilise segment.startedAt
             val effectiveEndedAt = segment.endedAt ?: if (isLatestSegment) now else segment.startedAt
             val segmentDuration = (effectiveEndedAt.toEpochMilli() - segment.startedAt.toEpochMilli()).coerceAtLeast(0L)
 
@@ -97,8 +118,8 @@ class WearDayCalculator @Inject constructor() {
 
             val startsNewCycle = when {
                 cycles.isEmpty() -> true
-                previousSessionCompleted -> true // La session précédente a été arrêtée manuellement (COMPLETED) => nouveau cycle!
-                cycleGoalReached -> true // L'objectif du cycle précédent a été atteint => nouveau cycle!
+                previousSessionCompleted -> true
+                cycleGoalReached -> true
                 else -> {
                     val lastSegmentInCycle = cycles.last().last().segment
                     val lastIndexInAll = allSegmentsWithStatus.indexOfFirst { it.segment == lastSegmentInCycle }
@@ -120,14 +141,21 @@ class WearDayCalculator @Inject constructor() {
             cycleGoalReached = cycleEffectiveMillis >= goalDurationMillis
         }
 
-        val lastCycle = cycles.last()
+        return Pair(cycles.last(), cycleEffectiveMillis)
+    }
+
+    private fun buildWearDay(
+        lastCycle: List<SegmentWithStatus>,
+        rawEffectiveMillis: Long,
+        goalDurationMillis: Long,
+        pauseThresholdMillis: Long,
+        now: Instant,
+    ): WearDay? {
         val lastSegment = lastCycle.last().segment
         val lastCycleStatus = lastCycle.last().status
-        val lastCycleEffectiveMillis = minOf(cycleEffectiveMillis, goalDurationMillis)
-        val lastCycleGoalReached = cycleEffectiveMillis >= goalDurationMillis
+        val lastCycleEffectiveMillis = minOf(rawEffectiveMillis, goalDurationMillis)
+        val lastCycleGoalReached = rawEffectiveMillis >= goalDurationMillis
 
-        // Si la session est en PAUSE (non clôturée) et que l'objectif n'est PAS atteint :
-        // Si la pause en cours dépasse le seuil, le cycle expire (return null -> état au repos 0%).
         if (lastCycleStatus == SessionStatus.PAUSED && !lastCycleGoalReached) {
             lastSegment.endedAt?.let { end ->
                 val currentPause = (now.toEpochMilli() - end.toEpochMilli()).coerceAtLeast(0L)
@@ -135,10 +163,10 @@ class WearDayCalculator @Inject constructor() {
             }
         }
 
-        val progress = (cycleEffectiveMillis.toDouble() / goalDurationMillis.toDouble())
+        val progress = (rawEffectiveMillis.toDouble() / goalDurationMillis.toDouble())
             .coerceIn(0.0, 1.0).toFloat()
         val isOngoing = lastSegment.endedAt == null && lastCycleStatus == SessionStatus.TRACKING
-        val remainingMillis = (goalDurationMillis - cycleEffectiveMillis).coerceAtLeast(0L)
+        val remainingMillis = (goalDurationMillis - rawEffectiveMillis).coerceAtLeast(0L)
 
         return WearDay(
             startedAt = lastCycle.first().segment.startedAt,
@@ -149,29 +177,6 @@ class WearDayCalculator @Inject constructor() {
             isOngoing = isOngoing,
             estimatedEndAt = if (isOngoing && !lastCycleGoalReached) now.plusMillis(remainingMillis) else null,
         )
-    }
-
-    /**
-     * Méthode de compatibilité à partir d'une simple liste de segments.
-     */
-    fun calculateCurrentWearDay(
-        segmentsChronological: List<TrackingSegment>,
-        goalDurationMillis: Long,
-        pauseThresholdMillis: Long,
-        now: Instant,
-    ): WearDay? {
-        val dummySessions = segmentsChronological.map { seg ->
-            SessionWithSegments(
-                session = TrackingSession(
-                    id = seg.sessionId,
-                    startedAt = seg.startedAt,
-                    endedAt = seg.endedAt,
-                    status = if (seg.endedAt == null) SessionStatus.TRACKING else SessionStatus.PAUSED,
-                ),
-                segments = listOf(seg),
-            )
-        }
-        return calculateCurrentWearDayFromSessions(dummySessions, goalDurationMillis, pauseThresholdMillis, now)
     }
 
     private data class SegmentWithStatus(
