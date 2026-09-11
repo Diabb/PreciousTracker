@@ -42,7 +42,7 @@ abstract class AppDatabase : RoomDatabase() {
                             db.execSQL(
                                 """
                                 CREATE UNIQUE INDEX IF NOT EXISTS index_single_active_session
-                                ON tracking_sessions (status)
+                                ON tracking_sessions (1)
                                 WHERE status IN ('TRACKING', 'PAUSED')
                                 """.trimIndent(),
                             )
