@@ -104,6 +104,8 @@ class TrackingTileService : TileService() {
                                     allowDynamicTheme = true,
                                     defaultColorScheme = customColorScheme,
                                 ) {
+                                    val statusColor = if (isGoalReached) colorScheme.tertiary else colorScheme.onSurface
+                                    val percentColor = if (isGoalReached) colorScheme.tertiary else colorScheme.onSurfaceVariant
                                     LayoutElementBuilders.Box.Builder()
                                         .addContent(circularProgressIndicator(staticProgress = progress))
                                         .addContent(
@@ -117,8 +119,8 @@ class TrackingTileService : TileService() {
                                                 },
                                                 mainSlot = {
                                                     LayoutElementBuilders.Column.Builder()
-                                                        .addContent(text(timeStr.layoutString, typography = Typography.DISPLAY_MEDIUM, color = if (isGoalReached) colorScheme.tertiary else colorScheme.onSurface))
-                                                        .addContent(text("$percentage %".layoutString, typography = Typography.TITLE_SMALL, color = if (isGoalReached) colorScheme.tertiary else colorScheme.onSurfaceVariant))
+                                                        .addContent(text(timeStr.layoutString, typography = Typography.DISPLAY_MEDIUM, color = statusColor))
+                                                        .addContent(text("$percentage %".layoutString, typography = Typography.TITLE_SMALL, color = percentColor))
                                                         .build()
                                                 },
                                                 bottomSlot = {
@@ -153,20 +155,32 @@ class TrackingTileService : TileService() {
         }
     }
 
-    override fun onTileResourcesRequest(requestParams: RequestBuilders.ResourcesRequest): ListenableFuture<ResourceBuilders.Resources> {
+    override fun onTileResourcesRequest(
+        requestParams: RequestBuilders.ResourcesRequest,
+    ): ListenableFuture<ResourceBuilders.Resources> {
         return CallbackToFutureAdapter.getFuture { completer ->
             completer.set(
                 ResourceBuilders.Resources.Builder()
                     .setVersion(RESOURCES_VERSION)
-                    .addIdToImageMapping(ID_PLAY_ICON, ResourceBuilders.ImageResource.Builder()
-                        .setAndroidResourceByResId(ResourceBuilders.AndroidImageResourceByResId.Builder()
-                            .setResourceId(R.drawable.ic_play)
-                            .build()).build())
-                    .addIdToImageMapping(ID_PAUSE_ICON, ResourceBuilders.ImageResource.Builder()
-                        .setAndroidResourceByResId(ResourceBuilders.AndroidImageResourceByResId.Builder()
-                            .setResourceId(R.drawable.ic_pause)
-                            .build()).build())
-                    .build()
+                    .addIdToImageMapping(
+                        ID_PLAY_ICON,
+                        ResourceBuilders.ImageResource.Builder()
+                            .setAndroidResourceByResId(
+                                ResourceBuilders.AndroidImageResourceByResId.Builder()
+                                    .setResourceId(R.drawable.ic_play)
+                                    .build(),
+                            ).build(),
+                    )
+                    .addIdToImageMapping(
+                        ID_PAUSE_ICON,
+                        ResourceBuilders.ImageResource.Builder()
+                            .setAndroidResourceByResId(
+                                ResourceBuilders.AndroidImageResourceByResId.Builder()
+                                    .setResourceId(R.drawable.ic_pause)
+                                    .build(),
+                            ).build(),
+                    )
+                    .build(),
             )
             "TrackingTileResourcesRequest"
         }

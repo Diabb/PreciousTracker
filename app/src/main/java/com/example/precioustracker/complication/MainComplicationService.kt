@@ -43,7 +43,7 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
         val text = PlainComplicationText.Builder("12h").build()
         return when (type) {
             ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(text, text).build()
-            ComplicationType.RANGED_VALUE -> createRangedValueData(0.8f, text, "80% reach")
+            ComplicationType.RANGED_VALUE -> createRangedValueData(PREVIEW_PROGRESS, text, "${(PREVIEW_PROGRESS * 100).toInt()}% reach")
             else -> null
         }
     }
@@ -106,4 +106,8 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
             ).build(),
         )
         .build()
+
+    companion object {
+        private const val PREVIEW_PROGRESS = 0.8f
+    }
 }

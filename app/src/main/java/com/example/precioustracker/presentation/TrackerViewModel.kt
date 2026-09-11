@@ -1,7 +1,6 @@
 package com.example.precioustracker.presentation
 
 import androidx.compose.runtime.Immutable
-import timber.log.Timber
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.precioustracker.data.GoalPreferences
@@ -29,9 +28,18 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import java.time.Instant
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
+
+private const val INACTIVE_TICK_SECONDS = 30L
+private const val SUBSCRIPTION_TIMEOUT_MS = 5000L
+private const val DEFAULT_GOAL_HOURS = 15L
+private const val SESSION_TOO_LONG_HOURS = 24L
+private const val MILLIS_PER_SECOND = 1000L
+private const val SECONDS_PER_MINUTE = 60L
+private const val SECONDS_PER_HOUR = 3600L
 
 /**
  * ViewModel gérant l'état de l'écran principal de suivi (Tracker).
@@ -61,10 +69,10 @@ class TrackerViewModel @Inject constructor(
         flow {
             while (true) {
                 emit(timeProvider.now())
-                delay(if (active) 1.seconds else 30.seconds)
+                delay(if (active) 1.seconds else INACTIVE_TICK_SECONDS.seconds)
             }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), timeProvider.now())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), timeProvider.now())
 
     fun setScreenVisible(visible: Boolean) {
         _isScreenVisible.value = visible
@@ -73,15 +81,15 @@ class TrackerViewModel @Inject constructor(
     val uiState: StateFlow<TrackingUiState> = combine(
         getActiveWearDayProgressUseCase.observe(tick),
         repository.getActiveSessionFlow(),
-        themeStateHolder.theme
+        themeStateHolder.theme,
     ) { wearDay, activeSession, theme ->
         val isTracking = activeSession?.status == SessionStatus.TRACKING
         val isPaused = activeSession?.status == SessionStatus.PAUSED
         val effectiveWear = wearDay?.effectiveWearMillis ?: 0L
-        val goalDuration = wearDay?.goalDurationMillis ?: (15 * 3600 * 1000L)
+        val goalDuration = wearDay?.goalDurationMillis ?: (DEFAULT_GOAL_HOURS * SECONDS_PER_HOUR * MILLIS_PER_SECOND)
         val progress = wearDay?.progress ?: 0f
         val isGoalReached = wearDay?.isGoalReached ?: false
-        val isSessionTooLong = effectiveWear >= (24 * 60 * 60 * 1000L)
+        val isSessionTooLong = effectiveWear >= (SESSION_TOO_LONG_HOURS * SECONDS_PER_MINUTE * SECONDS_PER_HOUR * MILLIS_PER_SECOND)
         val estimatedEndAt = wearDay?.estimatedEndAt
 
         TrackingUiState(
@@ -96,14 +104,14 @@ class TrackerViewModel @Inject constructor(
             theme = theme,
             now = timeProvider.now(),
             estimatedEndAt = estimatedEndAt,
-            wearDayStartedAt = wearDay?.startedAt
+            wearDayStartedAt = wearDay?.startedAt,
         )
     }
     .catch { e -> 
         Timber.e(e, "Error in uiState flow")
         emit(TrackingUiState())
     }
-    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TrackingUiState())
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), TrackingUiState())
 
     fun startTracking() {
         viewModelScope.launch { startTrackingUseCase() }
@@ -131,7 +139,7 @@ class TrackerViewModel @Inject constructor(
 @Immutable
 data class TrackingUiState(
     val sessionWearDurationMillis: Long = 0,
-    val sessionGoalDurationMillis: Long = 15 * 3600 * 1000L,
+    val sessionGoalDurationMillis: Long = DEFAULT_GOAL_HOURS * SECONDS_PER_HOUR * MILLIS_PER_SECOND,
     val activeSession: TrackingSession? = null,
     val isTracking: Boolean = false,
     val isPaused: Boolean = false,
@@ -141,5 +149,5 @@ data class TrackingUiState(
     val theme: Int = GoalPreferences.THEME_DARK,
     val now: Instant = Instant.now(),
     val estimatedEndAt: Instant? = null,
-    val wearDayStartedAt: Instant? = null
+    val wearDayStartedAt: Instant? = null,
 )

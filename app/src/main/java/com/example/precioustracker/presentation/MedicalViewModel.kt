@@ -18,6 +18,9 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
+private const val SUBSCRIPTION_TIMEOUT_MS = 5000L
+private const val DAYS_BETWEEN_SPERM_TESTS = 90L
+
 @HiltViewModel
 class MedicalViewModel @Inject constructor(
     private val dao: SpermTestDao,
@@ -26,18 +29,18 @@ class MedicalViewModel @Inject constructor(
 ) : ViewModel() {
 
     val results: StateFlow<List<SpermTestResult>> = dao.getAll()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), emptyList())
 
     val nextTestDate: StateFlow<Instant?> = results
         .map { list ->
             goalPreferences.getNextTestDateOverride()
-                ?: list.firstOrNull()?.date?.plus(90, ChronoUnit.DAYS)
+                ?: list.firstOrNull()?.date?.plus(DAYS_BETWEEN_SPERM_TESTS, ChronoUnit.DAYS)
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), null)
 
     val daysUntilNextTest: StateFlow<Long?> = nextTestDate
         .map { date -> date?.let { ChronoUnit.DAYS.between(timeProvider.now(), it) } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), null)
 
     suspend fun addResult(testDate: LocalDate, concentration: Double?, mobility: Int?) {
         val dateInstant = testDate.atStartOfDay(ZoneId.systemDefault()).toInstant()
@@ -47,8 +50,8 @@ class MedicalViewModel @Inject constructor(
                 concentrationMillionPerMl = concentration,
                 mobilityPercent = mobility,
                 note = "",
-                createdAt = timeProvider.now()
-            )
+                createdAt = timeProvider.now(),
+            ),
         )
     }
 

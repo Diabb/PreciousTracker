@@ -2,7 +2,12 @@ package com.example.precioustracker.domain.usecase
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import app.cash.turbine.test
-import com.example.precioustracker.data.*
+import com.example.precioustracker.data.FakeTrackingDao
+import com.example.precioustracker.data.GoalPreferences
+import com.example.precioustracker.data.SessionStatus
+import com.example.precioustracker.data.TrackingRepository
+import com.example.precioustracker.data.TrackingSegment
+import com.example.precioustracker.data.TrackingSession
 import com.example.precioustracker.domain.WearDayCalculator
 import com.example.precioustracker.domain.time.FakeTimeProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi

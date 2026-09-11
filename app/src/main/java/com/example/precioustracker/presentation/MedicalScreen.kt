@@ -45,6 +45,7 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.example.precioustracker.R
 import com.example.precioustracker.data.SpermTestResult
+import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -68,103 +69,29 @@ fun MedicalScreen(
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
     if (testToDelete != null) {
-        val test = testToDelete!!
-        ScalingLazyColumn(
-            state = rememberScalingLazyListState(),
-            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            item {
-                Text(
-                    text = stringResource(R.string.medical_delete_confirm),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-            item {
-                Text(
-                    text = dateFormatter.format(test.date.atZone(ZoneId.systemDefault())),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Button(
-                        onClick = {
-                            viewModel.deleteResult(test.id)
-                            testToDelete = null
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError,
-                        ),
-                    ) {
-                        Text(stringResource(R.string.history_confirm_yes))
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(
-                        onClick = { testToDelete = null },
-                    ) {
-                        Text(stringResource(R.string.history_confirm_no))
-                    }
-                }
-            }
-        }
+        MedicalDeleteDialog(
+            test = testToDelete!!,
+            dateFormatter = dateFormatter,
+            onConfirmDelete = {
+                viewModel.deleteResult(it)
+                testToDelete = null
+            },
+            onDismiss = { testToDelete = null },
+        )
         return
     }
 
     if (showAdjustDialog) {
-        // Dialogue / Vue d'ajustement du prochain test
-        ScalingLazyColumn(
-            state = rememberScalingLazyListState(),
-            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            item {
-                Text(
-                    text = stringResource(R.string.medical_adjust_title),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Button(onClick = {
-                        val current = nextTestDate ?: viewModel.getFallbackDate()
-                        viewModel.setNextTestDate(current.minus(7, ChronoUnit.DAYS))
-                    }) { Text("-7j") }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = {
-                        val current = nextTestDate ?: viewModel.getFallbackDate()
-                        viewModel.setNextTestDate(current.plus(7, ChronoUnit.DAYS))
-                    }) { Text("+7j") }
-                }
-            }
-            item {
-                Button(
-                    onClick = { viewModel.resetNextTestDateToAuto(); showAdjustDialog = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                ) {
-                    Text(stringResource(R.string.medical_reset_auto))
-                }
-            }
-            item {
-                Button(onClick = { showAdjustDialog = false }) {
-                    Text(stringResource(R.string.medical_close))
-                }
-            }
-        }
+        MedicalAdjustDialog(
+            nextTestDate = nextTestDate,
+            fallbackDate = viewModel.getFallbackDate(),
+            onAdjustDate = { viewModel.setNextTestDate(it) },
+            onResetAuto = {
+                viewModel.resetNextTestDateToAuto()
+                showAdjustDialog = false
+            },
+            onClose = { showAdjustDialog = false },
+        )
         return
     }
 
@@ -187,7 +114,6 @@ fun MedicalScreen(
                     }
                 }
 
-                // Bouton d'ajout de test
                 item {
                     Button(
                         onClick = onAddTest,
@@ -211,7 +137,6 @@ fun MedicalScreen(
                     }
                 }
 
-                // Bannière du prochain test (tappable)
                 item {
                     val days = daysUntilNext
                     Card(
@@ -319,6 +244,111 @@ fun MedicalScreen(
                     }
                 }
                 item { Spacer(modifier = Modifier.height(24.dp)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MedicalDeleteDialog(
+    test: SpermTestResult,
+    dateFormatter: DateTimeFormatter,
+    onConfirmDelete: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ScalingLazyColumn(
+        state = rememberScalingLazyListState(),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        item {
+            Text(
+                text = stringResource(R.string.medical_delete_confirm),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        item {
+            Text(
+                text = dateFormatter.format(test.date.atZone(ZoneId.systemDefault())),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(
+                    onClick = { onConfirmDelete(test.id) },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) {
+                    Text(stringResource(R.string.history_confirm_yes))
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(onClick = onDismiss) {
+                    Text(stringResource(R.string.history_confirm_no))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MedicalAdjustDialog(
+    nextTestDate: Instant?,
+    fallbackDate: Instant,
+    onAdjustDate: (Instant) -> Unit,
+    onResetAuto: () -> Unit,
+    onClose: () -> Unit,
+) {
+    ScalingLazyColumn(
+        state = rememberScalingLazyListState(),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        item {
+            Text(
+                text = stringResource(R.string.medical_adjust_title),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(onClick = {
+                    val current = nextTestDate ?: fallbackDate
+                    onAdjustDate(current.minus(7, ChronoUnit.DAYS))
+                }) { Text("-7j") }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(onClick = {
+                    val current = nextTestDate ?: fallbackDate
+                    onAdjustDate(current.plus(7, ChronoUnit.DAYS))
+                }) { Text("+7j") }
+            }
+        }
+        item {
+            Button(
+                onClick = onResetAuto,
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            ) {
+                Text(stringResource(R.string.medical_reset_auto))
+            }
+        }
+        item {
+            Button(onClick = onClose) {
+                Text(stringResource(R.string.medical_close))
             }
         }
     }
