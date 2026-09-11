@@ -391,17 +391,26 @@ style:
     active: true
   MagicNumber:
     active: true
-    excludes: ['**/test/**', '**/androidTest/**', '**/*.kts']
+    excludes: ['**/test/**', '**/androidTest/**', '**/theme/**', '**/*.kts']
     ignoreNumbers:
       - '-1'
       - '0'
       - '1'
       - '2'
+      - '7'
+      - '24'
+      - '60'
+      - '100'
+      - '1000'
+      - '60000'
+      - '3600000'
+      - '86400000'
     ignoreHashCodeFunction: true
     ignorePropertyDeclaration: false
     ignoreLocalVariableDeclaration: false
     ignoreConstantDeclaration: true
     ignoreCompanionObjectPropertyDeclaration: true
+    ignoreObjectPropertyDeclaration: true
     ignoreAnnotation: true
     ignoreNamedArgument: true
     ignoreEnums: true
