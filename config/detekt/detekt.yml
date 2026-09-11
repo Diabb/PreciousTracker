@@ -391,7 +391,7 @@ style:
     active: true
   MagicNumber:
     active: true
-    excludes: ['**/test/**', '**/androidTest/**', '**/theme/**', '**/*.kts']
+    excludes: ['**/test/**', '**/androidTest/**', '**/theme/**', '**/*.kts', '**/theme/AppColors.kt']
     ignoreNumbers:
       - '-1'
       - '0'
@@ -410,7 +410,6 @@ style:
     ignoreLocalVariableDeclaration: false
     ignoreConstantDeclaration: true
     ignoreCompanionObjectPropertyDeclaration: true
-    ignoreObjectPropertyDeclaration: true
     ignoreAnnotation: true
     ignoreNamedArgument: true
     ignoreEnums: true
