@@ -4,8 +4,7 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * Définition statique des couleurs de l'application.
- * Ces palettes servent de repli (fallback) si la couleur dynamique du système
- * est indisponible, ou pour le rendu spécifique du mode clair.
+ * Cette palette sert de repli (fallback) si la couleur dynamique du système est indisponible.
  */
 object AppColors {
     // --- DARK THEME (AMOLED) ---
@@ -35,31 +34,4 @@ object AppColors {
     val OnSurface = Color(0xFFFBEAF0)
     val OnSurfaceVariant = Color(0xFFC9A8AF)
     val Outline = Color(0xFF8B7278)
-
-    // --- LIGHT THEME ---
-    val LightPrimary = Color(0xFF8E4A43)
-    val LightOnPrimary = Color(0xFFFFFFFF)
-    val LightPrimaryContainer = Color(0xFFFFDAD5)
-    val LightOnPrimaryContainer = Color(0xFF3B0905)
-
-    val LightSecondary = Color(0xFF775651)
-    val LightOnSecondary = Color(0xFFFFFFFF)
-    val LightSecondaryContainer = Color(0xFFFFDAD5)
-    val LightOnSecondaryContainer = Color(0xFF2C1512)
-
-    val LightTertiary = Color(0xFFD4537E)
-    val LightOnTertiary = Color(0xFFFFFFFF)
-    val LightTertiaryContainer = Color(0xFFFFD9E2)
-    val LightOnTertiaryContainer = Color(0xFF3B071B)
-
-    val LightBackground = Color(0xFFFAF8F8)
-    val LightOnBackground = Color(0xFF1C1B1B)
-
-    val LightSurfaceContainer = Color(0xFFFFFFFF)
-    val LightSurfaceContainerHigh = Color(0xFFF4F0EF)
-    val LightOnSurface = Color(0xFF1C1B1B)
-    val LightOnSurfaceVariant = Color(0xFF534341)
-    
-    val LightSuccess = Color(0xFF2E6C39)
-    val LightOnSuccess = Color(0xFFFFFFFF)
 }

@@ -179,17 +179,6 @@ fun SettingsScreen(
                 )
             }
 
-            item(key = "theme_section") {
-                val themeMode by viewModel.themeState.collectAsState()
-                val isDark = themeMode == GoalPreferences.THEME_DARK
-                SwitchButton(
-                    checked = isDark,
-                    onCheckedChange = { viewModel.toggleTheme() },
-                    label = { Text(if (isDark) stringResource(R.string.settings_theme_dark) else stringResource(R.string.settings_theme_light)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
             item(key = "data_section") {
                 SettingsDataSection(
                     isExporting = isExporting,
