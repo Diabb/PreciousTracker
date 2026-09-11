@@ -10,6 +10,7 @@ import com.example.precioustracker.notifications.GoalHelper
 import com.example.precioustracker.notifications.StartReminderScheduler
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import timber.log.Timber
 
 /**
  * Worker gérant le rappel quotidien de début de journée.
@@ -26,13 +27,18 @@ class StartReminderWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        if (goalPreferences.isStartReminderEnabled()) {
-            val activeSession = repository.getActiveSession()
-            if (activeSession == null) {
-                goalHelper.showStartReminderNotification()
+        return runCatching {
+            if (goalPreferences.isStartReminderEnabled()) {
+                val activeSession = repository.getActiveSession()
+                if (activeSession == null) {
+                    goalHelper.showStartReminderNotification()
+                }
+                startReminderScheduler.schedule()
             }
-            startReminderScheduler.schedule()
+            Result.success()
+        }.getOrElse { exception ->
+            Timber.e(exception, "Error executing StartReminderWorker")
+            Result.retry()
         }
-        return Result.success()
     }
 }
