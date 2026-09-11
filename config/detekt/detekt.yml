@@ -391,19 +391,22 @@ style:
     active: true
   MagicNumber:
     active: true
-    excludes: ['**/test/**', '**/androidTest/**', '**/presentation/**', '**/*.kts']
+    excludes: ['**/test/**', '**/androidTest/**', '**/*.kts']
     ignoreNumbers:
       - '-1'
       - '0'
       - '1'
       - '2'
     ignoreHashCodeFunction: true
-    ignorePropertyDeclaration: true
-    ignoreLocalVariableDeclaration: true
+    ignorePropertyDeclaration: false
+    ignoreLocalVariableDeclaration: false
     ignoreConstantDeclaration: true
     ignoreCompanionObjectPropertyDeclaration: true
     ignoreAnnotation: true
     ignoreNamedArgument: true
+    ignoreEnums: true
+    ignoreAnnotated:
+      - 'Composable'
   MandatoryBracesLoops:
     active: false
   MaxChainedCallsOnSameLine:
