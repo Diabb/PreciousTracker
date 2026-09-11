@@ -34,6 +34,9 @@ class TrackingRepository(private val dao: TrackingDao) {
     fun getRecentSegments(since: Instant): Flow<List<TrackingSegment>> = 
         dao.getRecentSegmentsChronological(since)
 
+    fun getRecentSessionsWithSegments(since: Instant): Flow<List<SessionWithSegments>> = 
+        dao.getRecentSessionsWithSegments(since)
+
     suspend fun insertManualSession(start: Instant, end: Instant, now: Instant): Long = 
         dao.insertManualSessionTransaction(start, end, now)
 

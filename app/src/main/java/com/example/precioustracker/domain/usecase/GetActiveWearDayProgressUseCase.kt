@@ -23,10 +23,10 @@ class GetActiveWearDayProgressUseCase @Inject constructor(
     private val timeProvider: TimeProvider,
 ) {
     companion object {
-        // Fenêtre de reconstruction technique — PAS une règle métier.
-        // Une chaîne de journée de port sans jamais de pause > seuil pourrait
-        // théoriquement dépasser 30 jours (improbable en pratique) et serait
-        // alors tronquée silencieusement.
+        // Fenêtre de reconstruction technique — NE PAS RÉDUIRE sans certitude que ça ne peut pas
+        // tronquer la frontière d'un WearDay antérieur. Le calculateur reconstruit les cycles à
+        // partir de TOUS les segments fournis ; une fenêtre trop courte pourrait faire disparaître
+        // le début d'un cycle encore pertinent et fausser la reconstruction.
         private const val LOOKBACK_DAYS = 30L
     }
 
@@ -38,14 +38,14 @@ class GetActiveWearDayProgressUseCase @Inject constructor(
     fun observe(tick: Flow<Instant>): Flow<WearDay?> {
         val since = timeProvider.now().minus(LOOKBACK_DAYS, ChronoUnit.DAYS)
         return combine(
-            repository.getRecentSegments(since),
+            repository.getRecentSessionsWithSegments(since),
             goalPreferences.goalHoursFlow,
             tick,
-        ) { segments, goalHours, now ->
+        ) { sessions, goalHours, now ->
             val coercedGoalHours = goalHours.coerceIn(GoalPreferences.MIN_GOAL_HOURS, GoalPreferences.MAX_GOAL_HOURS)
             val goalMillis = coercedGoalHours * 3_600_000L
             val thresholdMillis = (24L - coercedGoalHours) * 3_600_000L
-            calculator.calculateCurrentWearDay(segments, goalMillis, thresholdMillis, now)
+            calculator.calculateCurrentWearDayFromSessions(sessions, goalMillis, thresholdMillis, now)
         }
     }
 
@@ -54,10 +54,10 @@ class GetActiveWearDayProgressUseCase @Inject constructor(
      */
     suspend fun invokeOnce(): WearDay? {
         val since = timeProvider.now().minus(LOOKBACK_DAYS, ChronoUnit.DAYS)
-        val segments = repository.getRecentSegments(since).first()
+        val sessions = repository.getRecentSessionsWithSegments(since).first()
         val goalHours = goalPreferences.getGoalHours().coerceIn(GoalPreferences.MIN_GOAL_HOURS, GoalPreferences.MAX_GOAL_HOURS)
         val goalMillis = goalHours * 3_600_000L
         val thresholdMillis = (24L - goalHours) * 3_600_000L
-        return calculator.calculateCurrentWearDay(segments, goalMillis, thresholdMillis, timeProvider.now())
+        return calculator.calculateCurrentWearDayFromSessions(sessions, goalMillis, thresholdMillis, timeProvider.now())
     }
 }
