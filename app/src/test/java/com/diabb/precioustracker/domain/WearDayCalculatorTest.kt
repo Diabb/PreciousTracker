@@ -1,0 +1,236 @@
+package com.diabb.precioustracker.domain
+
+import com.diabb.precioustracker.data.SessionStatus
+import com.diabb.precioustracker.data.SessionWithSegments
+import com.diabb.precioustracker.data.TrackingSegment
+import com.diabb.precioustracker.data.TrackingSession
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.time.Instant
+
+class WearDayCalculatorTest {
+
+    private lateinit var calculator: WearDayCalculator
+
+    @Before
+    fun setup() {
+        calculator = WearDayCalculator()
+    }
+
+    @Test
+    fun `test 1 - goal reached then stop then new START creates new WearDay`() {
+        val start1 = Instant.parse("2026-08-25T11:00:00Z")
+        val stop1 = Instant.parse("2026-08-26T02:00:00Z") // 15h -> Goal Reached
+        val start2 = Instant.parse("2026-08-26T06:00:00Z") // New START
+        val now = Instant.parse("2026-08-26T07:00:00Z") // 1h in new session
+
+        val goalMillis = 15 * 3600 * 1000L
+        val thresholdMillis = 9 * 3600 * 1000L
+
+        val session1 = SessionWithSegments(
+            session = TrackingSession(id = 10L, startedAt = start1, endedAt = stop1, status = SessionStatus.COMPLETED),
+            segments = listOf(TrackingSegment(id = 1L, sessionId = 10L, startedAt = start1, endedAt = stop1)),
+        )
+
+        val session2 = SessionWithSegments(
+            session = TrackingSession(id = 11L, startedAt = start2, endedAt = null, status = SessionStatus.TRACKING),
+            segments = listOf(TrackingSegment(id = 2L, sessionId = 11L, startedAt = start2, endedAt = null)),
+        )
+
+        val wearDay = calculator.calculateCurrentWearDayFromSessions(listOf(session1, session2), goalMillis, thresholdMillis, now)
+        assertNotNull(wearDay)
+        assertEquals(start2, wearDay!!.startedAt)
+        assertEquals(1 * 3600 * 1000L, wearDay.effectiveWearMillis)
+        assertEquals(1f / 15f, wearDay.progress, 0.001f)
+    }
+
+    @Test
+    fun `test 2 - goal reached then stop then new START after only 30 minutes creates new WearDay`() {
+        val start1 = Instant.parse("2026-08-25T08:00:00Z")
+        val stop1 = Instant.parse("2026-08-25T23:00:00Z") // 15h -> Goal Reached
+        val start2 = Instant.parse("2026-08-25T23:30:00Z") // 30 min pause
+        val now = Instant.parse("2026-08-26T00:30:00Z") // 1h in new session
+
+        val goalMillis = 15 * 3600 * 1000L
+        val thresholdMillis = 9 * 3600 * 1000L
+
+        val session1 = SessionWithSegments(
+            session = TrackingSession(id = 10L, startedAt = start1, endedAt = stop1, status = SessionStatus.COMPLETED),
+            segments = listOf(TrackingSegment(id = 1L, sessionId = 10L, startedAt = start1, endedAt = stop1)),
+        )
+
+        val session2 = SessionWithSegments(
+            session = TrackingSession(id = 11L, startedAt = start2, endedAt = null, status = SessionStatus.TRACKING),
+            segments = listOf(TrackingSegment(id = 2L, sessionId = 11L, startedAt = start2, endedAt = null)),
+        )
+
+        val wearDay = calculator.calculateCurrentWearDayFromSessions(listOf(session1, session2), goalMillis, thresholdMillis, now)
+        assertNotNull(wearDay)
+        assertEquals(start2, wearDay!!.startedAt)
+        assertEquals(1 * 3600 * 1000L, wearDay.effectiveWearMillis)
+    }
+
+    @Test
+    fun `test 3 - goal not reached plus short pause resumes same WearDay`() {
+        val start1 = Instant.parse("2026-08-25T08:00:00Z")
+        val pause1 = Instant.parse("2026-08-25T18:00:00Z") // 10h wear
+        val resume1 = Instant.parse("2026-08-25T22:00:00Z") // 4h pause <= 9h threshold
+        val now = Instant.parse("2026-08-25T23:00:00Z") // 1h in segment 2
+
+        val goalMillis = 15 * 3600 * 1000L
+        val thresholdMillis = 9 * 3600 * 1000L
+
+        val session = SessionWithSegments(
+            session = TrackingSession(id = 10L, startedAt = start1, endedAt = null, status = SessionStatus.TRACKING),
+            segments = listOf(
+                TrackingSegment(id = 1L, sessionId = 10L, startedAt = start1, endedAt = pause1),
+                TrackingSegment(id = 2L, sessionId = 10L, startedAt = resume1, endedAt = null),
+            ),
+        )
+
+        val wearDay = calculator.calculateCurrentWearDayFromSessions(listOf(session), goalMillis, thresholdMillis, now)
+        assertNotNull(wearDay)
+        assertEquals(start1, wearDay!!.startedAt)
+        assertEquals(11 * 3600 * 1000L, wearDay.effectiveWearMillis)
+    }
+
+    @Test
+    fun `test 4 - goal not reached plus pause greater than threshold starts new WearDay`() {
+        val start1 = Instant.parse("2026-08-25T08:00:00Z")
+        val pause1 = Instant.parse("2026-08-25T18:00:00Z") // 10h wear
+        val start2 = Instant.parse("2026-08-26T04:01:00Z") // 10h01m pause > 9h threshold
+        val now = Instant.parse("2026-08-26T05:01:00Z")
+
+        val goalMillis = 15 * 3600 * 1000L
+        val thresholdMillis = 9 * 3600 * 1000L
+
+        val session1 = SessionWithSegments(
+            session = TrackingSession(id = 10L, startedAt = start1, endedAt = pause1, status = SessionStatus.PAUSED),
+            segments = listOf(TrackingSegment(id = 1L, sessionId = 10L, startedAt = start1, endedAt = pause1)),
+        )
+
+        val session2 = SessionWithSegments(
+            session = TrackingSession(id = 11L, startedAt = start2, endedAt = null, status = SessionStatus.TRACKING),
+            segments = listOf(TrackingSegment(id = 2L, sessionId = 11L, startedAt = start2, endedAt = null)),
+        )
+
+        val wearDay = calculator.calculateCurrentWearDayFromSessions(listOf(session1, session2), goalMillis, thresholdMillis, now)
+        assertNotNull(wearDay)
+        assertEquals(start2, wearDay!!.startedAt)
+        assertEquals(1 * 3600 * 1000L, wearDay.effectiveWearMillis)
+    }
+
+    @Test
+    fun `test 5 - goal not reached plus manual STOP closes WearDay and next START opens new WearDay`() {
+        val start1 = Instant.parse("2026-08-25T08:00:00Z")
+        val stop1 = Instant.parse("2026-08-25T18:00:00Z") // 10h / 15h -> Manually COMPLETED
+        val start2 = Instant.parse("2026-08-26T06:00:00Z") // New START
+        val now = Instant.parse("2026-08-26T07:00:00Z")
+
+        val goalMillis = 15 * 3600 * 1000L
+        val thresholdMillis = 9 * 3600 * 1000L
+
+        val session1 = SessionWithSegments(
+            session = TrackingSession(id = 10L, startedAt = start1, endedAt = stop1, status = SessionStatus.COMPLETED),
+            segments = listOf(TrackingSegment(id = 1L, sessionId = 10L, startedAt = start1, endedAt = stop1)),
+        )
+
+        val session2 = SessionWithSegments(
+            session = TrackingSession(id = 11L, startedAt = start2, endedAt = null, status = SessionStatus.TRACKING),
+            segments = listOf(TrackingSegment(id = 2L, sessionId = 11L, startedAt = start2, endedAt = null)),
+        )
+
+        val wearDay = calculator.calculateCurrentWearDayFromSessions(listOf(session1, session2), goalMillis, thresholdMillis, now)
+        assertNotNull(wearDay)
+        assertEquals(start2, wearDay!!.startedAt)
+        assertEquals(1 * 3600 * 1000L, wearDay.effectiveWearMillis)
+    }
+
+    @Test
+    fun `test 6 - goal reached then STOP sets 100 percent reached and estimatedEndAt null`() {
+        val start = Instant.parse("2026-08-25T08:00:00Z")
+        val stop = Instant.parse("2026-08-25T23:00:00Z") // 15h -> Goal reached
+        val goalMillis = 15 * 3600 * 1000L
+        val thresholdMillis = 9 * 3600 * 1000L
+
+        val session = SessionWithSegments(
+            session = TrackingSession(id = 10L, startedAt = start, endedAt = stop, status = SessionStatus.COMPLETED),
+            segments = listOf(TrackingSegment(id = 1L, sessionId = 10L, startedAt = start, endedAt = stop)),
+        )
+
+        val wearDay = calculator.calculateCurrentWearDayFromSessions(listOf(session), goalMillis, thresholdMillis, stop)
+        assertNotNull(wearDay)
+        assertEquals(1.0f, wearDay!!.progress, 0.001f)
+        assertTrue(wearDay.isGoalReached)
+        assertNull(wearDay.estimatedEndAt)
+    }
+
+    @Test
+    fun `test 7 - completed WearDay remains returned as 100 percent reached indefinitely until next START`() {
+        val start = Instant.parse("2026-08-25T08:00:00Z")
+        val stop = Instant.parse("2026-08-25T23:00:00Z") // 15h reached, completed
+        val goalMillis = 15 * 3600 * 1000L
+        val thresholdMillis = 9 * 3600 * 1000L
+
+        val session = SessionWithSegments(
+            session = TrackingSession(id = 10L, startedAt = start, endedAt = stop, status = SessionStatus.COMPLETED),
+            segments = listOf(TrackingSegment(id = 1L, sessionId = 10L, startedAt = start, endedAt = stop)),
+        )
+
+        // 3 days later, no new START yet
+        val threeDaysLater = Instant.parse("2026-08-28T12:00:00Z")
+
+        val wearDay = calculator.calculateCurrentWearDayFromSessions(listOf(session), goalMillis, thresholdMillis, threeDaysLater)
+        assertNotNull(wearDay)
+        assertTrue(wearDay!!.isGoalReached)
+        assertEquals(1.0f, wearDay.progress, 0.001f)
+        assertEquals(15 * 3600 * 1000L, wearDay.effectiveWearMillis)
+    }
+
+    @Test
+    fun `test 8 - midnight crossing 20_00 to 02_00 maintains single WearDay`() {
+        val start = Instant.parse("2026-08-25T20:00:00Z")
+        val midnight = Instant.parse("2026-08-26T00:00:00Z")
+        val end = Instant.parse("2026-08-26T02:00:00Z")
+
+        val goalMillis = 15 * 3600 * 1000L
+        val thresholdMillis = 9 * 3600 * 1000L
+
+        val session = SessionWithSegments(
+            session = TrackingSession(id = 10L, startedAt = start, endedAt = null, status = SessionStatus.TRACKING),
+            segments = listOf(TrackingSegment(id = 1L, sessionId = 10L, startedAt = start, endedAt = null)),
+        )
+
+        val wearDayMidnight = calculator.calculateCurrentWearDayFromSessions(listOf(session), goalMillis, thresholdMillis, midnight)
+        assertNotNull(wearDayMidnight)
+        assertEquals(4 * 3600 * 1000L, wearDayMidnight!!.effectiveWearMillis)
+
+        val wearDayEnd = calculator.calculateCurrentWearDayFromSessions(listOf(session), goalMillis, thresholdMillis, end)
+        assertNotNull(wearDayEnd)
+        assertEquals(6 * 3600 * 1000L, wearDayEnd!!.effectiveWearMillis)
+    }
+
+    @Test
+    fun `test 9 - wear over goal caps effectiveWearMillis at goalDurationMillis and progress at 100 percent`() {
+        val start = Instant.parse("2026-08-25T08:00:00Z")
+        val now = Instant.parse("2026-08-26T00:00:00Z") // 16h wear (> 15h goal)
+        val goalMillis = 15 * 3600 * 1000L
+        val thresholdMillis = 9 * 3600 * 1000L
+
+        val session = SessionWithSegments(
+            session = TrackingSession(id = 10L, startedAt = start, endedAt = null, status = SessionStatus.TRACKING),
+            segments = listOf(TrackingSegment(id = 1L, sessionId = 10L, startedAt = start, endedAt = null)),
+        )
+
+        val wearDay = calculator.calculateCurrentWearDayFromSessions(listOf(session), goalMillis, thresholdMillis, now)
+        assertNotNull(wearDay)
+        assertEquals(1.0f, wearDay!!.progress, 0.001f)
+        assertTrue(wearDay.isGoalReached)
+        assertNull(wearDay.estimatedEndAt)
+        assertEquals(15 * 3600 * 1000L, wearDay.effectiveWearMillis) // Capped at goal
+    }
+}

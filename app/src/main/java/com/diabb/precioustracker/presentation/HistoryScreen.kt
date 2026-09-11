@@ -1,0 +1,366 @@
+package com.diabb.precioustracker.presentation
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.material3.*
+import com.diabb.precioustracker.R
+import com.diabb.precioustracker.data.GoalPreferences
+import com.diabb.precioustracker.domain.DailyTrackingSummary
+import com.diabb.precioustracker.domain.DurationFormatter
+import com.diabb.precioustracker.presentation.theme.AppColors
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * Écran principal de l'historique : Liste des 30 derniers jours.
+ */
+@Composable
+fun HistoryScreen(
+    viewModel: HistoryViewModel,
+    isAmbient: Boolean,
+    onNavigateToDetail: (LocalDate) -> Unit,
+    onAddManual: () -> Unit,
+) {
+    val history by viewModel.historyState.collectAsState()
+    val themeMode by viewModel.themeState.collectAsState()
+    val now by viewModel.now.collectAsState()
+    val goalHours by viewModel.goalHours.collectAsState()
+    val currentStreak by viewModel.currentStreak.collectAsState()
+    val isDark = themeMode == GoalPreferences.THEME_DARK
+    val successColor = if (isDark) AppColors.Success else AppColors.LightSuccess
+    
+    val datePattern = stringResource(R.string.history_date_pattern)
+    val dateFormatter = remember(datePattern) { DateTimeFormatter.ofPattern(datePattern, Locale.getDefault()) }
+
+    HistoryListContent(
+        history = history,
+        dateFormatter = dateFormatter,
+        successColor = successColor,
+        now = now,
+        goalHours = goalHours,
+        currentStreak = currentStreak,
+        isAmbient = isAmbient,
+        onDateSelected = onNavigateToDetail,
+        onAddManual = onAddManual
+    )
+}
+
+/**
+ * Écran de détail d'un jour donné de l'historique.
+ */
+@Composable
+fun HistoryDetailScreen(
+    viewModel: HistoryViewModel,
+    isAmbient: Boolean,
+    dateString: String
+) {
+    val history by viewModel.historyState.collectAsState()
+    val now by viewModel.now.collectAsState()
+    val date = remember(dateString) { LocalDate.parse(dateString) }
+    
+    val datePattern = stringResource(R.string.history_date_pattern)
+    val dateFormatter = remember(datePattern) { DateTimeFormatter.ofPattern(datePattern, Locale.getDefault()) }
+    val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
+
+    val dailySummary = history.find { it.date == date }
+    
+    HistoryDetailContent(
+        dateText = date.format(dateFormatter),
+        summary = dailySummary,
+        now = now,
+        timeFormatter = timeFormatter,
+        isAmbient = isAmbient,
+        onDeleteSession = viewModel::deleteSession,
+    )
+}
+
+@Composable
+private fun HistoryListContent(
+    history: List<DailyTrackingSummary>,
+    dateFormatter: DateTimeFormatter,
+    successColor: Color,
+    now: Instant,
+    goalHours: Int,
+    currentStreak: Int,
+    isAmbient: Boolean,
+    onDateSelected: (LocalDate) -> Unit,
+    onAddManual: () -> Unit,
+) {
+    val scrollState = rememberScalingLazyListState()
+    val focusRequester = remember { FocusRequester() }
+    val today = remember(now) { now.atZone(ZoneId.systemDefault()).toLocalDate() }
+    val yesterday = remember(today) { today.minusDays(1) }
+
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    ScreenScaffold(scrollState = scrollState) { padding ->
+        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            ScalingLazyColumn(
+                state = scrollState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .focusRequester(focusRequester),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                userScrollEnabled = !isAmbient
+            ) {
+                item {
+                    ListHeader {
+                        Text(
+                            text = stringResource(R.string.history_title),
+                            color = if (isAmbient) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                if (currentStreak > 0) {
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                            modifier = Modifier
+                                .fillMaxWidth(0.9f)
+                                .padding(vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.history_streak, currentStreak),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isAmbient) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (history.isEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.history_no_data),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 16.dp)
+                        )
+                    }
+                } else {
+                    items(history, key = { it.date.toString() }) { summary ->
+                        val isGoalReached = summary.totalMillis >= (goalHours * 3600 * 1000L)
+                        val displayDate = when (summary.date) {
+                            today -> stringResource(R.string.history_today)
+                            yesterday -> stringResource(R.string.history_yesterday)
+                            else -> summary.date.format(dateFormatter)
+                        }
+
+                        Button(
+                            onClick = { onDateSelected(summary.date) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isAmbient) {
+                                    MaterialTheme.colorScheme.surfaceContainer
+                                } else if (isGoalReached) {
+                                    successColor.copy(alpha = 0.2f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                }
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth(0.9f)
+                                .padding(vertical = 2.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = displayDate,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = DurationFormatter.formatHoursMinutes(summary.totalMillis),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = if (isAmbient) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else if (isGoalReached) {
+                                        successColor
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (!isAmbient) {
+                    item {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        val a11yAdd = stringResource(R.string.a11y_add_manual)
+                        CompactButton(
+                            onClick = onAddManual,
+                            colors = ButtonDefaults.filledTonalButtonColors(),
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = a11yAdd,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryDetailContent(
+    dateText: String,
+    summary: DailyTrackingSummary?,
+    now: Instant,
+    timeFormatter: DateTimeFormatter,
+    isAmbient: Boolean,
+    onDeleteSession: (Long) -> Unit,
+) {
+    val scrollState = rememberScalingLazyListState()
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    ScreenScaffold(scrollState = scrollState) { padding ->
+        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            ScalingLazyColumn(
+                state = scrollState, 
+                modifier = Modifier.fillMaxSize().padding(padding).focusRequester(focusRequester), 
+                horizontalAlignment = Alignment.CenterHorizontally,
+                userScrollEnabled = !isAmbient
+            ) {
+            item {
+                ListHeader {
+                    Text(
+                        text = dateText, 
+                        color = if (isAmbient) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.secondary, 
+                        textAlign = TextAlign.Center, 
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            val sessions = summary?.sessions ?: emptyList()
+
+            items(sessions, key = { it.sessionId }) { sessionSummary ->
+                val hasActiveSegment = sessionSummary.segments.any { it.endedAt == null }
+                val totalMillis = if (hasActiveSegment) {
+                    sessionSummary.segments.sumOf { seg -> (seg.endedAt ?: now).toEpochMilli() - seg.startedAt.toEpochMilli() }
+                } else sessionSummary.totalMillis
+
+                var showConfirmDelete by remember { mutableStateOf(value = false) }
+
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = DurationFormatter.formatVerbose(totalMillis), 
+                            style = MaterialTheme.typography.labelMedium, 
+                            color = if (isAmbient) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary, 
+                            textAlign = TextAlign.Center
+                        )
+                        
+                        sessionSummary.segments.forEach { segment ->
+                            val start = timeFormatter.format(segment.startedAt.atZone(ZoneId.systemDefault()))
+                            val end = timeFormatter.format((segment.endedAt ?: now).atZone(ZoneId.systemDefault()))
+                            Text(
+                                text = "• $start - $end", 
+                                style = MaterialTheme.typography.labelSmall, 
+                                textAlign = TextAlign.Center,
+                                color = if (isAmbient) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+
+                        if (!isAmbient) {
+                            if (showConfirmDelete) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    CompactButton(
+                                        onClick = { 
+                                            onDeleteSession(sessionSummary.sessionId)
+                                            showConfirmDelete = false 
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.history_confirm_yes), 
+                                            fontSize = 10.sp, 
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+
+                                    CompactButton(
+                                        onClick = { showConfirmDelete = false },
+                                        colors = ButtonDefaults.filledTonalButtonColors()
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.history_confirm_no), 
+                                            fontSize = 10.sp, 
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            } else {
+                                CompactButton(
+                                    onClick = { showConfirmDelete = true },
+                                    colors = ButtonDefaults.filledTonalButtonColors(),
+                                    modifier = Modifier.padding(top = 2.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = stringResource(R.string.history_delete_button),
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        }
+    }
+}
