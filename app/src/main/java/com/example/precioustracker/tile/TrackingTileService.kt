@@ -37,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import javax.inject.Inject
 
 /**
@@ -55,7 +56,7 @@ class TrackingTileService : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
         return CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
-                try {
+                runCatching {
                     val clickableId = requestParams.currentState.lastClickableId
                     if (clickableId == ID_TOGGLE) {
                         toggleTrackingUseCase()
@@ -71,7 +72,6 @@ class TrackingTileService : TileService() {
                     val percentage = (progress * 100).toInt()
                     val isTracking = activeSession?.status == SessionStatus.TRACKING
 
-                    // Palette de couleurs "Precious" servant de repli (fallback)
                     val customColorScheme = ColorScheme(
                         primary = AppColors.Primary.toArgb().argb,
                         onPrimary = AppColors.OnPrimary.toArgb().argb,
@@ -94,7 +94,7 @@ class TrackingTileService : TileService() {
                         outline = AppColors.Outline.toArgb().argb,
                     )
 
-                    val tile = TileBuilders.Tile.Builder()
+                    TileBuilders.Tile.Builder()
                         .setResourcesVersion(RESOURCES_VERSION)
                         .setTileTimeline(
                             TimelineBuilders.Timeline.fromLayoutElement(
@@ -102,7 +102,7 @@ class TrackingTileService : TileService() {
                                     context = this@TrackingTileService,
                                     deviceConfiguration = requestParams.deviceConfiguration,
                                     allowDynamicTheme = true,
-                                    defaultColorScheme = customColorScheme
+                                    defaultColorScheme = customColorScheme,
                                 ) {
                                     LayoutElementBuilders.Box.Builder()
                                         .addContent(circularProgressIndicator(staticProgress = progress))
@@ -112,7 +112,7 @@ class TrackingTileService : TileService() {
                                                     text(
                                                         getString(R.string.tile_title).layoutString,
                                                         typography = Typography.LABEL_SMALL,
-                                                        color = colorScheme.primary
+                                                        color = colorScheme.primary,
                                                     )
                                                 },
                                                 mainSlot = {
@@ -134,17 +134,19 @@ class TrackingTileService : TileService() {
                                                             .build(),
                                                         iconContent = { icon(if (isTracking) ID_PAUSE_ICON else ID_PLAY_ICON) },
                                                         colors = if (isTracking) filledTonalButtonColors() else filledButtonColors(),
-                                                        modifier = LayoutModifier.contentDescription(a11yLabel)
+                                                        modifier = LayoutModifier.contentDescription(a11yLabel),
                                                     )
-                                                }
+                                                },
                                             )
                                         ).build()
                                 }
                             )
                         ).build()
+                }.onSuccess { tile ->
                     completer.set(tile)
-                } catch (e: Exception) {
-                    completer.setException(e)
+                }.onFailure { exception ->
+                    Timber.e(exception, "Error handling Tile request")
+                    completer.setException(exception)
                 }
             }
             "TrackingTileRequest"
