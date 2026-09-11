@@ -1,17 +1,22 @@
 package com.example.precioustracker.export
 
 import com.example.precioustracker.domain.TrackingCalculator
+import com.example.precioustracker.domain.time.FakeTimeProvider
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
 
 class CsvExporterTest {
 
     private lateinit var exporter: CsvExporter
+    private lateinit var fakeTimeProvider: FakeTimeProvider
 
     @Before
     fun setUp() {
-        exporter = CsvExporter(TrackingCalculator())
+        fakeTimeProvider = FakeTimeProvider(Instant.parse("2026-08-25T12:00:00Z"), ZoneId.of("UTC"))
+        exporter = CsvExporter(TrackingCalculator(), fakeTimeProvider)
     }
 
     @Test
@@ -29,9 +34,8 @@ class CsvExporterTest {
     }
 
     @Test
-    fun `escapeCsvField handles normal numbers and strings safely`() {
-        assertEquals("2026-08-25", exporter.escapeCsvField("2026-08-25"))
-        assertEquals("15", exporter.escapeCsvField(15))
-        assertEquals("true", exporter.escapeCsvField(true))
+    fun `exportDailyReport uses ZoneId from TimeProvider by default`() {
+        val csv = exporter.exportDailyReport(emptyList(), 15, fakeTimeProvider.now())
+        assertEquals(true, csv.contains("export_date,2026-08-25"))
     }
 }
