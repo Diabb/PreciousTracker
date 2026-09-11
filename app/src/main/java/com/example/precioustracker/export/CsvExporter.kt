@@ -8,50 +8,75 @@ import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 
+/**
+ * Service d'export de données au format CSV respectant la norme RFC 4180
+ * et incluant une protection contre les injections de formules (CSV/Formula Injection).
+ */
 class CsvExporter @Inject constructor(
-    private val calculator: TrackingCalculator
+    private val calculator: TrackingCalculator,
 ) {
+    companion object {
+        private const val CRLF = "\r\n"
+    }
+
     fun exportDailyReport(
         sessions: List<SessionWithSegments>,
         goalHours: Int,
         now: Instant,
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
     ): String {
         val csv = StringBuilder()
         val gc = GoalCalculator(goalHours)
-        
-        // 1. Découpage par jour calendaire pour cohérence parfaite avec l'UI (Biais Point 1)
+
+        if (sessions.isEmpty()) {
+            csv.append(escapeCsvField("metadata")).append(",").append(escapeCsvField("report_type")).append(",").append(escapeCsvField("daily_summaries")).append(CRLF)
+            csv.append(escapeCsvField("metadata")).append(",").append(escapeCsvField("export_date")).append(",").append(escapeCsvField(DateTimeFormatter.ISO_LOCAL_DATE.withZone(zoneId).format(now))).append(CRLF)
+            csv.append(escapeCsvField("metadata")).append(",").append(escapeCsvField("daily_goal_hours")).append(",").append(escapeCsvField(goalHours)).append(CRLF).append(CRLF)
+            csv.append(escapeCsvField("date")).append(",")
+                .append(escapeCsvField("total_duration_formatted")).append(",")
+                .append(escapeCsvField("total_seconds")).append(",")
+                .append(escapeCsvField("goal_reached_percent")).append(",")
+                .append(escapeCsvField("is_goal_reached")).append(CRLF)
+            return csv.toString()
+        }
+
+        // 1. Découpage par jour calendaire
         val summaries = calculator.calculateDailySummaries(
             sessions = sessions,
             goalCalculator = gc,
             zoneId = zoneId,
             now = now,
-            requestedStartDate = sessions.minOf { it.session.startedAt }.atZone(zoneId).toLocalDate()
+            requestedStartDate = sessions.minOf { it.session.startedAt }.atZone(zoneId).toLocalDate(),
         )
 
         // Metadata
-        csv.append("metadata,report_type,daily_summaries\n")
-        csv.append("metadata,export_date,${DateTimeFormatter.ISO_LOCAL_DATE.withZone(zoneId).format(now)}\n")
-        csv.append("metadata,daily_goal_hours,$goalHours\n\n")
-        
+        csv.append(escapeCsvField("metadata")).append(",").append(escapeCsvField("report_type")).append(",").append(escapeCsvField("daily_summaries")).append(CRLF)
+        csv.append(escapeCsvField("metadata")).append(",").append(escapeCsvField("export_date")).append(",").append(escapeCsvField(DateTimeFormatter.ISO_LOCAL_DATE.withZone(zoneId).format(now))).append(CRLF)
+        csv.append(escapeCsvField("metadata")).append(",").append(escapeCsvField("daily_goal_hours")).append(",").append(escapeCsvField(goalHours)).append(CRLF).append(CRLF)
+
         // Headers
-        csv.append("date,total_duration_formatted,total_seconds,goal_reached_percent,is_goal_reached\n")
-        
+        csv.append(escapeCsvField("date")).append(",")
+            .append(escapeCsvField("total_duration_formatted")).append(",")
+            .append(escapeCsvField("total_seconds")).append(",")
+            .append(escapeCsvField("goal_reached_percent")).append(",")
+            .append(escapeCsvField("is_goal_reached")).append(CRLF)
+
         summaries.forEach { s ->
             val hours = s.totalMillis / 3600000
             val minutes = (s.totalMillis / 60000) % 60
-            val durationFmt = String.format(java.util.Locale.US, "%02dh%02d", hours, minutes)
+            val durationFmt = String.format(Locale.US, "%02dh%02d", hours, minutes)
             val progressPercent = (s.progress * 100).toInt()
-            
-            csv.append("${s.date},")
-            csv.append("$durationFmt,")
-            csv.append("${s.totalMillis / 1000},")
-            csv.append("$progressPercent%,")
-            csv.append("${s.isGoalReached}\n")
+
+            csv.append(escapeCsvField(s.date)).append(",")
+                .append(escapeCsvField(durationFmt)).append(",")
+                .append(escapeCsvField(s.totalMillis / 1000)).append(",")
+                .append(escapeCsvField("$progressPercent%")).append(",")
+                .append(escapeCsvField(s.isGoalReached)).append(CRLF)
         }
-        
+
         return csv.toString()
     }
 
@@ -65,5 +90,24 @@ class CsvExporter @Inject constructor(
         val file = File(exportsDir, "precious_daily_report_$timestamp.csv")
         file.writeText(csv)
         return file
+    }
+
+    /**
+     * Échappe un champ CSV selon la norme RFC 4180 et prévient l'injection de formules (Formula Injection).
+     */
+    fun escapeCsvField(value: Any?): String {
+        val str = value?.toString() ?: ""
+        // Protection contre l'injection de formules (OWASP CSV Injection)
+        val sanitized = if (str.isNotEmpty() && str[0] in charArrayOf('=', '+', '-', '@', '\t', '\r')) {
+            "'$str"
+        } else {
+            str
+        }
+        val escapedQuotes = sanitized.replace("\"", "\"\"")
+        return if (escapedQuotes.contains(",") || escapedQuotes.contains("\"") || escapedQuotes.contains("\n") || escapedQuotes.contains("\r")) {
+            "\"$escapedQuotes\""
+        } else {
+            escapedQuotes
+        }
     }
 }
