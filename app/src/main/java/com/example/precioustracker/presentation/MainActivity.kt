@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
             override fun onExitAmbient() {
                 isAmbientMode.value = false
             }
-            override fun onUpdateAmbient() {}
+            override fun onUpdateAmbient() = Unit
         })
         lifecycle.addObserver(ambientObserver)
         

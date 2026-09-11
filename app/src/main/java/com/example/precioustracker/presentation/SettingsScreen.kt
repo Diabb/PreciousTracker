@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -55,21 +56,19 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TimePicker
 import androidx.wear.compose.material3.TimePickerType
 import com.example.precioustracker.R
+import com.example.precioustracker.data.GoalPreferences
 import com.example.precioustracker.export.CsvShareIntentFactory
 import kotlinx.coroutines.launch
+import java.time.LocalTime
+import java.util.Locale
 
 /**
  * Écran de configuration de l'application.
- * Permet de :
- * - Définir l'objectif de port quotidien (en heures).
- * - Activer/Désactiver les notifications (Objectif et Rappels).
- * - Exporter les données au format CSV.
- * - Réinitialiser l'intégralité des données.
  */
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
-    onNavigateToMedical: () -> Unit
+    onNavigateToMedical: () -> Unit,
 ) {
     val scrollState = rememberScalingLazyListState()
     val scope = rememberCoroutineScope()
@@ -78,27 +77,28 @@ fun SettingsScreen(
     var showPermissionDialog by remember { mutableStateOf(false) }
     var pendingNotifToggle by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var showTimePicker by remember { mutableStateOf(false) }
-    
+
     val settings by viewModel.settingsState.collectAsState()
     val goalValueText = stringResource(R.string.settings_goal_hours_format, settings.goalHours)
     val a11yDecrease = "${stringResource(R.string.a11y_decrease_goal)}. $goalValueText"
     val a11yIncrease = "${stringResource(R.string.a11y_increase_goal)}. $goalValueText"
+    val exportNoAppText = stringResource(R.string.settings_export_no_app)
+    val exportNoDataText = stringResource(R.string.settings_export_no_data)
 
     if (showTimePicker) {
         TimePicker(
-            initialTime = java.time.LocalTime.of(settings.startReminderHour, settings.startReminderMinute),
+            initialTime = LocalTime.of(settings.startReminderHour, settings.startReminderMinute),
             onTimePicked = {
                 viewModel.setStartReminderTime(it.hour, it.minute)
                 showTimePicker = false
             },
-            timePickerType = TimePickerType.HoursMinutes24H
+            timePickerType = TimePickerType.HoursMinutes24H,
         )
         return
     }
 
-    // Launcher pour la permission de notification
     val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
+        ActivityResultContracts.RequestPermission(),
     ) { isGranted ->
         if (isGranted && pendingNotifToggle != null) {
             val (type, value) = pendingNotifToggle!!
@@ -111,7 +111,7 @@ fun SettingsScreen(
     fun handleNotifToggle(type: String, enabled: Boolean) {
         if (enabled) {
             val hasPermission = ContextCompat.checkSelfPermission(
-                context, Manifest.permission.POST_NOTIFICATIONS
+                context, Manifest.permission.POST_NOTIFICATIONS,
             ) == PackageManager.PERMISSION_GRANTED
 
             if (!hasPermission) {
@@ -120,12 +120,11 @@ fun SettingsScreen(
                 return
             }
         }
-        
+
         if (type == "goal") viewModel.setGoalNotifEnabled(enabled)
         else viewModel.setReminderNotifEnabled(enabled)
     }
 
-    // Dialogue d'explication contextuel
     AlertDialog(
         visible = showPermissionDialog,
         onDismissRequest = { showPermissionDialog = false },
@@ -138,24 +137,19 @@ fun SettingsScreen(
             }) { Text(stringResource(R.string.perm_notif_ok)) }
         },
         dismissButton = {
-            FilledTonalButton(onClick = { showPermissionDialog = false }) { 
-                Text(stringResource(R.string.perm_notif_cancel)) 
+            FilledTonalButton(onClick = { showPermissionDialog = false }) {
+                Text(stringResource(R.string.perm_notif_cancel))
             }
-        }
+        },
     )
 
     ScreenScaffold(scrollState = scrollState) { padding ->
         ScalingLazyColumn(
             state = scrollState,
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(
-                top = 40.dp,
-                bottom = 32.dp,
-                start = 8.dp,
-                end = 8.dp
-            ),
+            contentPadding = PaddingValues(top = 40.dp, bottom = 32.dp, start = 8.dp, end = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "header") {
                 ListHeader {
@@ -163,213 +157,44 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "goal_label") {
-                Text(
-                    stringResource(R.string.settings_goal_label), 
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-            }
-            
-            item(key = "goal_picker") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(0.9f),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(
-                        onClick = {
-                            if (settings.goalHours > 1) {
-                                viewModel.setGoalHours(settings.goalHours - 1)
-                            }
-                        },
-                        enabled = !isExporting,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .semantics { contentDescription = a11yDecrease },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Remove,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-
-                    Text(
-                        text = stringResource(R.string.settings_goal_hours_format, settings.goalHours),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(horizontal = 12.dp)
-                    )
-
-                    Button(
-                        onClick = {
-                            if (settings.goalHours < 24) {
-                                viewModel.setGoalHours(settings.goalHours + 1)
-                            }
-                        },
-                        enabled = !isExporting,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .semantics { contentDescription = a11yIncrease },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
-            }
-
-            // --- SECTION NOTIFICATIONS ---
-            item(key = "notif_label") {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.settings_notif_label), 
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-            }
-            item(key = "notif_goal") {
-                SwitchButton(
-                    checked = settings.isGoalNotifEnabled,
-                    onCheckedChange = { checked ->
-                        handleNotifToggle("goal", checked)
-                    },
-                    enabled = !isExporting,
-                    label = { Text(text = stringResource(R.string.settings_notif_goal_reached), style = MaterialTheme.typography.labelSmall) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            item(key = "notif_reminder") {
-                SwitchButton(
-                    checked = settings.isReminderNotifEnabled,
-                    onCheckedChange = { checked ->
-                        handleNotifToggle("reminder", checked)
-                    },
-                    enabled = !isExporting,
-                    label = { Text(text = stringResource(R.string.settings_notif_pause_reminder), style = MaterialTheme.typography.labelSmall) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            item(key = "notif_start") {
-                SwitchButton(
-                    checked = settings.isStartReminderEnabled,
-                    onCheckedChange = { checked ->
-                        viewModel.setStartReminderEnabled(checked)
-                    },
-                    enabled = !isExporting,
-                    label = { Text(text = stringResource(R.string.settings_notif_start_reminder), style = MaterialTheme.typography.labelSmall) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            if (settings.isStartReminderEnabled) {
-                item(key = "notif_start_time") {
-                    val timeText = String.format(java.util.Locale.getDefault(), "%02d:%02d", settings.startReminderHour, settings.startReminderMinute)
-                    val reminderLabel = stringResource(R.string.settings_start_reminder_time)
-                    FilledTonalButton(
-                        onClick = { showTimePicker = true },
-                        enabled = !isExporting,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 2.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.AccessTime,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "$reminderLabel : $timeText",
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                    }
-                }
-            }
-            item(key = "contraception_active") {
-                SwitchButton(
-                    checked = settings.isGoalTrackingActive,
-                    onCheckedChange = { checked ->
-                        viewModel.setGoalTrackingActive(checked)
-                    },
-                    enabled = !isExporting,
-                    label = { Text(text = stringResource(R.string.settings_contraception_active), style = MaterialTheme.typography.labelSmall) },
-                    modifier = Modifier.fillMaxWidth()
+            item(key = "goal_section") {
+                SettingsGoalSection(
+                    goalHours = settings.goalHours,
+                    isExporting = isExporting,
+                    a11yDecrease = a11yDecrease,
+                    a11yIncrease = a11yIncrease,
+                    onDecrease = { if (settings.goalHours > 1) viewModel.setGoalHours(settings.goalHours - 1) },
+                    onIncrease = { if (settings.goalHours < 24) viewModel.setGoalHours(settings.goalHours + 1) },
                 )
             }
 
-            // --- SECTION THÈME ---
-            item(key = "theme_label") {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.settings_appearance_label), 
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
+            item(key = "notif_section") {
+                SettingsNotificationSection(
+                    settings = settings,
+                    isExporting = isExporting,
+                    onNotifToggle = ::handleNotifToggle,
+                    onStartReminderToggle = { viewModel.setStartReminderEnabled(it) },
+                    onShowTimePicker = { showTimePicker = true },
+                    onContraceptionToggle = { viewModel.setGoalTrackingActive(it) },
                 )
             }
-            item(key = "theme_switch") {
+
+            item(key = "theme_section") {
                 val themeMode by viewModel.themeState.collectAsState()
-                val isDark = themeMode == com.example.precioustracker.data.GoalPreferences.THEME_DARK
-                
+                val isDark = themeMode == GoalPreferences.THEME_DARK
                 SwitchButton(
                     checked = isDark,
                     onCheckedChange = { viewModel.toggleTheme() },
                     label = { Text(if (isDark) stringResource(R.string.settings_theme_dark) else stringResource(R.string.settings_theme_light)) },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
 
-            // --- SECTION DONNÉES ---
-            item(key = "data_label") {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.settings_data_label), 
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-            }
-            item(key = "medical_nav") {
-                Button(
-                    onClick = onNavigateToMedical,
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Science,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    )
-                ) {
-                    Text(
-                        text = stringResource(R.string.tracker_nav_medical),
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
-            }
-            item(key = "export_csv") {
-                val exportNoApp = stringResource(R.string.settings_export_no_app)
-                val exportNoData = stringResource(R.string.settings_export_no_data)
-                Button(
-                    onClick = {
+            item(key = "data_section") {
+                SettingsDataSection(
+                    isExporting = isExporting,
+                    onNavigateToMedical = onNavigateToMedical,
+                    onExportCsv = {
                         scope.launch {
                             isExporting = true
                             try {
@@ -379,102 +204,245 @@ fun SettingsScreen(
                                         val intent = CsvShareIntentFactory.createShareIntent(context, file)
                                         context.startActivity(intent)
                                     } catch (_: ActivityNotFoundException) {
-                                        Toast.makeText(context, exportNoApp, Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, exportNoAppText, Toast.LENGTH_SHORT).show()
                                     }
                                 } else {
-                                    Toast.makeText(context, exportNoData, Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, exportNoDataText, Toast.LENGTH_SHORT).show()
                                 }
                             } finally {
                                 isExporting = false
                             }
                         }
                     },
-                    enabled = !isExporting,
-                    icon = {
-                        if (isExporting) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.FileDownload,
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    )
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_export_csv),
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
-            }
-
-            item(key = "delete_all") {
-                var showConfirm by remember { mutableStateOf(false) }
-                if (!showConfirm) {
-                    Button(
-                        onClick = { showConfirm = true },
-                        enabled = !isExporting,
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_delete_all),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Button(
-                            onClick = { viewModel.clearAllData(); showConfirm = false },
-                            enabled = !isExporting,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error,
-                                contentColor = MaterialTheme.colorScheme.onError
-                            )
-                        ) {
-                            Text(
-                                text = stringResource(R.string.history_confirm_yes),
-                                modifier = Modifier.fillMaxWidth(),
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                        Button(
-                            onClick = { showConfirm = false },
-                            enabled = !isExporting,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.history_confirm_no),
-                                modifier = Modifier.fillMaxWidth(),
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
+                    onClearAllData = { viewModel.clearAllData() },
+                )
             }
 
             item(key = "spacer_bottom") {
                 Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsGoalSection(
+    goalHours: Int,
+    isExporting: Boolean,
+    a11yDecrease: String,
+    a11yIncrease: String,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            stringResource(R.string.settings_goal_label),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.secondary,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(0.9f),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = onDecrease,
+                enabled = !isExporting,
+                modifier = Modifier.size(48.dp).semantics { contentDescription = a11yDecrease },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+            ) {
+                Icon(imageVector = Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(24.dp))
+            }
+
+            Text(
+                text = stringResource(R.string.settings_goal_hours_format, goalHours),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
+
+            Button(
+                onClick = onIncrease,
+                enabled = !isExporting,
+                modifier = Modifier.size(48.dp).semantics { contentDescription = a11yIncrease },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+            ) {
+                Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsNotificationSection(
+    settings: SettingsUiState,
+    isExporting: Boolean,
+    onNotifToggle: (String, Boolean) -> Unit,
+    onStartReminderToggle: (Boolean) -> Unit,
+    onShowTimePicker: () -> Unit,
+    onContraceptionToggle: (Boolean) -> Unit,
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            stringResource(R.string.settings_notif_label),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.secondary,
+        )
+        SwitchButton(
+            checked = settings.isGoalNotifEnabled,
+            onCheckedChange = { onNotifToggle("goal", it) },
+            enabled = !isExporting,
+            label = { Text(text = stringResource(R.string.settings_notif_goal_reached), style = MaterialTheme.typography.labelSmall) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        SwitchButton(
+            checked = settings.isReminderNotifEnabled,
+            onCheckedChange = { onNotifToggle("reminder", it) },
+            enabled = !isExporting,
+            label = { Text(text = stringResource(R.string.settings_notif_pause_reminder), style = MaterialTheme.typography.labelSmall) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        SwitchButton(
+            checked = settings.isStartReminderEnabled,
+            onCheckedChange = onStartReminderToggle,
+            enabled = !isExporting,
+            label = { Text(text = stringResource(R.string.settings_notif_start_reminder), style = MaterialTheme.typography.labelSmall) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (settings.isStartReminderEnabled) {
+            val timeText = String.format(Locale.getDefault(), "%02d:%02d", settings.startReminderHour, settings.startReminderMinute)
+            val reminderLabel = stringResource(R.string.settings_start_reminder_time)
+            FilledTonalButton(
+                onClick = onShowTimePicker,
+                enabled = !isExporting,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(imageVector = Icons.Default.AccessTime, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = "$reminderLabel : $timeText", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        SwitchButton(
+            checked = settings.isGoalTrackingActive,
+            onCheckedChange = onContraceptionToggle,
+            enabled = !isExporting,
+            label = { Text(text = stringResource(R.string.settings_contraception_active), style = MaterialTheme.typography.labelSmall) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun SettingsDataSection(
+    isExporting: Boolean,
+    onNavigateToMedical: () -> Unit,
+    onExportCsv: () -> Unit,
+    onClearAllData: () -> Unit,
+) {
+    var showConfirmDeleteAll by remember { mutableStateOf(false) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            stringResource(R.string.settings_data_label),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.secondary,
+        )
+        Button(
+            onClick = onNavigateToMedical,
+            icon = { Icon(imageVector = Icons.Default.Science, contentDescription = null, modifier = Modifier.size(24.dp)) },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+        ) {
+            Text(text = stringResource(R.string.tracker_nav_medical), style = MaterialTheme.typography.labelMedium)
+        }
+
+        Button(
+            onClick = onExportCsv,
+            enabled = !isExporting,
+            icon = {
+                if (isExporting) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                } else {
+                    Icon(imageVector = Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(24.dp))
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+        ) {
+            Text(text = stringResource(R.string.settings_export_csv), style = MaterialTheme.typography.labelMedium)
+        }
+
+        if (!showConfirmDeleteAll) {
+            Button(
+                onClick = { showConfirmDeleteAll = true },
+                enabled = !isExporting,
+                icon = { Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ),
+            ) {
+                Text(text = stringResource(R.string.settings_delete_all), style = MaterialTheme.typography.labelMedium)
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Button(
+                    onClick = {
+                        onClearAllData()
+                        showConfirmDeleteAll = false
+                    },
+                    enabled = !isExporting,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.history_confirm_yes),
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Button(
+                    onClick = { showConfirmDeleteAll = false },
+                    enabled = !isExporting,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = stringResource(R.string.history_confirm_no),
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }

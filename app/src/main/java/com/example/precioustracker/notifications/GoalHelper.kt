@@ -8,6 +8,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.example.precioustracker.R
 import com.example.precioustracker.data.GoalPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
+import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -24,6 +25,10 @@ class GoalHelper @Inject constructor(
         const val GOAL_NOTIFICATION_ID = 1001
         const val REMINDER_NOTIFICATION_ID = 1002
         const val START_REMINDER_NOTIFICATION_ID = 1003
+
+        val VIBRATE_GOAL_PATTERN = longArrayOf(0, 500)
+        val VIBRATE_PAUSE_PATTERN = longArrayOf(0, 200, 100, 200)
+        val VIBRATE_START_PATTERN = longArrayOf(0, 100, 50, 300)
     }
 
     fun createNotificationChannel() {
@@ -59,13 +64,14 @@ class GoalHelper @Inject constructor(
             .setContentTitle(context.getString(R.string.notif_goal_reached_title))
             .setContentText(context.getString(R.string.notif_goal_reached_text, goalHours))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setVibrate(longArrayOf(0, 500))
+            .setVibrate(VIBRATE_GOAL_PATTERN)
             .setAutoCancel(true)
 
         return try {
             NotificationManagerCompat.from(context).notify(GOAL_NOTIFICATION_ID, builder.build())
             true
         } catch (e: SecurityException) {
+            Timber.w(e, "Notification permission denied")
             false
         }
     }
@@ -76,13 +82,14 @@ class GoalHelper @Inject constructor(
             .setContentTitle(context.getString(R.string.notif_reminder_title))
             .setContentText(context.getString(R.string.notif_reminder_text))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setVibrate(longArrayOf(0, 200, 100, 200))
+            .setVibrate(VIBRATE_PAUSE_PATTERN)
             .setAutoCancel(true)
 
         return try {
             NotificationManagerCompat.from(context).notify(REMINDER_NOTIFICATION_ID, builder.build())
             true
         } catch (e: SecurityException) {
+            Timber.w(e, "Notification permission denied")
             false
         }
     }
@@ -93,13 +100,14 @@ class GoalHelper @Inject constructor(
             .setContentTitle(context.getString(R.string.notif_start_reminder_title))
             .setContentText(context.getString(R.string.notif_start_reminder_text))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setVibrate(longArrayOf(0, 100, 50, 300))
+            .setVibrate(VIBRATE_START_PATTERN)
             .setAutoCancel(true)
 
         return try {
             NotificationManagerCompat.from(context).notify(START_REMINDER_NOTIFICATION_ID, builder.build())
             true
         } catch (e: SecurityException) {
+            Timber.w(e, "Notification permission denied")
             false
         }
     }

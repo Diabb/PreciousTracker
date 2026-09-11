@@ -36,9 +36,15 @@ class CsvExporter @Inject constructor(
         val gc = GoalCalculator(goalHours)
 
         if (sessions.isEmpty()) {
-            csv.append(escapeCsvField("metadata")).append(",").append(escapeCsvField("report_type")).append(",").append(escapeCsvField("daily_summaries")).append(CRLF)
-            csv.append(escapeCsvField("metadata")).append(",").append(escapeCsvField("export_date")).append(",").append(escapeCsvField(DateTimeFormatter.ISO_LOCAL_DATE.withZone(zoneId).format(now))).append(CRLF)
-            csv.append(escapeCsvField("metadata")).append(",").append(escapeCsvField("daily_goal_hours")).append(",").append(escapeCsvField(goalHours)).append(CRLF).append(CRLF)
+            csv.append(escapeCsvField("metadata")).append(",")
+                .append(escapeCsvField("report_type")).append(",")
+                .append(escapeCsvField("daily_summaries")).append(CRLF)
+            csv.append(escapeCsvField("metadata")).append(",")
+                .append(escapeCsvField("export_date")).append(",")
+                .append(escapeCsvField(DateTimeFormatter.ISO_LOCAL_DATE.withZone(zoneId).format(now))).append(CRLF)
+            csv.append(escapeCsvField("metadata")).append(",")
+                .append(escapeCsvField("daily_goal_hours")).append(",")
+                .append(escapeCsvField(goalHours)).append(CRLF).append(CRLF)
             csv.append(escapeCsvField("date")).append(",")
                 .append(escapeCsvField("total_duration_formatted")).append(",")
                 .append(escapeCsvField("total_seconds")).append(",")
@@ -57,9 +63,15 @@ class CsvExporter @Inject constructor(
         )
 
         // Metadata
-        csv.append(escapeCsvField("metadata")).append(",").append(escapeCsvField("report_type")).append(",").append(escapeCsvField("daily_summaries")).append(CRLF)
-        csv.append(escapeCsvField("metadata")).append(",").append(escapeCsvField("export_date")).append(",").append(escapeCsvField(DateTimeFormatter.ISO_LOCAL_DATE.withZone(zoneId).format(now))).append(CRLF)
-        csv.append(escapeCsvField("metadata")).append(",").append(escapeCsvField("daily_goal_hours")).append(",").append(escapeCsvField(goalHours)).append(CRLF).append(CRLF)
+        csv.append(escapeCsvField("metadata")).append(",")
+            .append(escapeCsvField("report_type")).append(",")
+            .append(escapeCsvField("daily_summaries")).append(CRLF)
+        csv.append(escapeCsvField("metadata")).append(",")
+            .append(escapeCsvField("export_date")).append(",")
+            .append(escapeCsvField(DateTimeFormatter.ISO_LOCAL_DATE.withZone(zoneId).format(now))).append(CRLF)
+        csv.append(escapeCsvField("metadata")).append(",")
+            .append(escapeCsvField("daily_goal_hours")).append(",")
+            .append(escapeCsvField(goalHours)).append(CRLF).append(CRLF)
 
         // Headers
         csv.append(escapeCsvField("date")).append(",")
@@ -121,7 +133,9 @@ class CsvExporter @Inject constructor(
             str
         }
         val escapedQuotes = sanitized.replace("\"", "\"\"")
-        return if (escapedQuotes.contains(",") || escapedQuotes.contains("\"") || escapedQuotes.contains("\n") || escapedQuotes.contains("\r")) {
+        val needsQuoting = escapedQuotes.contains(",") || escapedQuotes.contains("\n") ||
+            escapedQuotes.contains("\"") || escapedQuotes.contains("\r")
+        return if (needsQuoting) {
             "\"$escapedQuotes\""
         } else {
             escapedQuotes
