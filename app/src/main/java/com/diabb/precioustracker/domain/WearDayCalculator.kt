@@ -153,7 +153,7 @@ class WearDayCalculator @Inject constructor() {
     ): WearDay? {
         val lastSegment = lastCycle.last().segment
         val lastCycleStatus = lastCycle.last().status
-        val lastCycleEffectiveMillis = minOf(rawEffectiveMillis, goalDurationMillis)
+        val lastCycleEffectiveMillis = rawEffectiveMillis
         val lastCycleGoalReached = rawEffectiveMillis >= goalDurationMillis
 
         if (lastCycleStatus == SessionStatus.PAUSED && !lastCycleGoalReached) {

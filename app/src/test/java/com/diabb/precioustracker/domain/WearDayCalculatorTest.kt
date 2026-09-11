@@ -215,7 +215,7 @@ class WearDayCalculatorTest {
     }
 
     @Test
-    fun `test 9 - wear over goal caps effectiveWearMillis at goalDurationMillis and progress at 100 percent`() {
+    fun `test 9 - wear over goal reports real effectiveWearMillis and caps progress at 100 percent`() {
         val start = Instant.parse("2026-08-25T08:00:00Z")
         val now = Instant.parse("2026-08-26T00:00:00Z") // 16h wear (> 15h goal)
         val goalMillis = 15 * 3600 * 1000L
@@ -231,6 +231,6 @@ class WearDayCalculatorTest {
         assertEquals(1.0f, wearDay!!.progress, 0.001f)
         assertTrue(wearDay.isGoalReached)
         assertNull(wearDay.estimatedEndAt)
-        assertEquals(15 * 3600 * 1000L, wearDay.effectiveWearMillis) // Capped at goal
+        assertEquals(16 * 3600 * 1000L, wearDay.effectiveWearMillis) // Real duration, not capped
     }
 }
