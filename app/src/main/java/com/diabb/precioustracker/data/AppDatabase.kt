@@ -1,0 +1,59 @@
+package com.diabb.precioustracker.data
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+/**
+ * Base de données Room principale de l'application.
+ * Gère le stockage persistant des sessions et segments de suivi.
+ */
+@Database(
+    entities = [
+        TrackingSession::class,
+        TrackingSegment::class,
+        SpermTestResult::class,
+    ],
+    version = 1,
+    exportSchema = true,
+)
+@TypeConverters(Converters::class)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun trackingDao(): TrackingDao
+    abstract fun spermTestDao(): SpermTestDao
+
+    companion object {
+        @Volatile
+        private var INSTANCE: AppDatabase? = null
+
+        fun getDatabase(context: Context): AppDatabase {
+            return INSTANCE ?: synchronized(this) {
+                val instance = Room.databaseBuilder(
+                    context.applicationContext,
+                    AppDatabase::class.java,
+                    "tracker_database",
+                )
+                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .addCallback(object : Callback() {
+                        override fun onCreate(db: SupportSQLiteDatabase) {
+                            super.onCreate(db)
+                            // Index unique partiel SQLite garantissant au plus une seule session active (TRACKING ou PAUSED)
+                            db.execSQL(
+                                """
+                                CREATE UNIQUE INDEX IF NOT EXISTS index_single_active_session
+                                ON tracking_sessions ((1))
+                                WHERE status IN ('TRACKING', 'PAUSED')
+                                """.trimIndent(),
+                            )
+                        }
+                    })
+                    .build()
+                INSTANCE = instance
+                instance
+            }
+        }
+    }
+}

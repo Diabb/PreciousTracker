@@ -10,7 +10,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.precioustracker"
+    namespace = "com.diabb.precioustracker"
     compileSdk = 36
 
     defaultConfig {
