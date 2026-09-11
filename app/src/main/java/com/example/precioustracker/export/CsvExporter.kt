@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.precioustracker.data.SessionWithSegments
 import com.example.precioustracker.domain.GoalCalculator
 import com.example.precioustracker.domain.TrackingCalculator
+import com.example.precioustracker.domain.time.TimeProvider
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -17,6 +18,7 @@ import javax.inject.Inject
  */
 class CsvExporter @Inject constructor(
     private val calculator: TrackingCalculator,
+    private val timeProvider: TimeProvider,
 ) {
     companion object {
         private const val CRLF = "\r\n"
@@ -26,7 +28,7 @@ class CsvExporter @Inject constructor(
         sessions: List<SessionWithSegments>,
         goalHours: Int,
         now: Instant,
-        zoneId: ZoneId = ZoneId.systemDefault(),
+        zoneId: ZoneId = timeProvider.zoneId(),
     ): String {
         val csv = StringBuilder()
         val gc = GoalCalculator(goalHours)
@@ -80,13 +82,19 @@ class CsvExporter @Inject constructor(
         return csv.toString()
     }
 
-    fun writeToCache(context: Context, sessions: List<SessionWithSegments>, goalHours: Int, now: Instant): File {
+    fun writeToCache(
+        context: Context,
+        sessions: List<SessionWithSegments>,
+        goalHours: Int,
+        now: Instant,
+        zoneId: ZoneId = timeProvider.zoneId(),
+    ): File {
         val exportsDir = File(context.cacheDir, "exports").apply { mkdirs() }
         val cutoff = now.toEpochMilli() - 24 * 60 * 60 * 1000L
         exportsDir.listFiles()?.forEach { f -> if (f.lastModified() < cutoff) f.delete() }
 
-        val csv = exportDailyReport(sessions, goalHours, now)
-        val timestamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").withZone(ZoneId.systemDefault()).format(now)
+        val csv = exportDailyReport(sessions, goalHours, now, zoneId)
+        val timestamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").withZone(zoneId).format(now)
         val file = File(exportsDir, "precious_daily_report_$timestamp.csv")
         file.writeText(csv)
         return file
