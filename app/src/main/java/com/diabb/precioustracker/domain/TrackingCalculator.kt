@@ -51,8 +51,6 @@ class TrackingCalculator @Inject constructor() {
 
         val summaries = mutableListOf<DailyTrackingSummary>()
         val minSessionDate = sessions.minOf { it.session.startedAt }.atZone(zoneId).toLocalDate()
-        
-        // On commence au maximum de la session la plus ancienne ou de la date demandée
         val startDate = if (requestedStartDate.isAfter(minSessionDate)) requestedStartDate else minSessionDate
         
         val endDate = now.atZone(zoneId).toLocalDate()
