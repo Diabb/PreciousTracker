@@ -29,6 +29,7 @@ junit = "4.13.2"
 work = "2.11.2"
 mockk = "1.14.11"
 turbine = "1.2.0"
+timber = "5.0.1"
 
 [libraries]
 play-services-wearable = { group = "com.google.android.gms", name = "play-services-wearable", version.ref = "playServicesWearable" }
@@ -71,6 +72,7 @@ hilt-work-compiler = { group = "androidx.hilt", name = "hilt-compiler", version.
 compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended", version.ref = "composeIcons" }
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
+timber = { group = "com.jakewharton.timber", name = "timber", version.ref = "timber" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

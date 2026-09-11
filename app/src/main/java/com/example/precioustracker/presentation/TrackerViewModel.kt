@@ -1,7 +1,7 @@
 package com.example.precioustracker.presentation
 
-import android.util.Log
 import androidx.compose.runtime.Immutable
+import timber.log.Timber
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.precioustracker.data.GoalPreferences
@@ -100,7 +100,7 @@ class TrackerViewModel @Inject constructor(
         )
     }
     .catch { e -> 
-        Log.e("TrackerViewModel", "Error in uiState flow", e)
+        Timber.e(e, "Error in uiState flow")
         emit(TrackingUiState())
     }
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TrackingUiState())
