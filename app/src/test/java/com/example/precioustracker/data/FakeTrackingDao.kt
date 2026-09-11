@@ -75,6 +75,12 @@ class FakeTrackingDao : TrackingDao() {
                 .sortedBy { it.startedAt }
         }
 
+    override fun getRecentSessionsWithSegments(since: Instant): Flow<List<SessionWithSegments>> = 
+        getAllSessionsWithSegments().map { list ->
+            list.filter { it.session.endedAt == null || it.session.endedAt!! >= since }
+                .sortedBy { it.session.startedAt }
+        }
+
     override suspend fun insertSegment(segment: TrackingSegment): Long {
         val seg = segment.copy(id = nextId++)
         segments.value = segments.value + seg
