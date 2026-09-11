@@ -66,6 +66,16 @@ abstract class TrackingDao {
     )
     abstract fun getRecentSegmentsChronological(since: Instant): Flow<List<TrackingSegment>>
 
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM tracking_sessions 
+        WHERE endedAt IS NULL OR endedAt >= :since 
+        ORDER BY startedAt ASC
+        """,
+    )
+    abstract fun getRecentSessionsWithSegments(since: Instant): Flow<List<SessionWithSegments>>
+
     @Insert
     abstract suspend fun insertSegment(segment: TrackingSegment): Long
 
