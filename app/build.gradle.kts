@@ -43,6 +43,7 @@ android {
     useLibrary("wear-sdk")
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -114,6 +115,7 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.concurrent.futures.ktx)
+    implementation(libs.timber)
 
     // Hilt
     implementation(libs.hilt.android)
