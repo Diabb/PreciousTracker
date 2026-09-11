@@ -40,11 +40,11 @@ abstract class AppDatabase : RoomDatabase() {
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)
-                            // Index unique partiel SQLite garantissant une seule session active (TRACKING ou PAUSED)
+                            // Index unique partiel SQLite garantissant au plus une seule session active (TRACKING ou PAUSED)
                             db.execSQL(
                                 """
                                 CREATE UNIQUE INDEX IF NOT EXISTS index_single_active_session
-                                ON tracking_sessions (status)
+                                ON tracking_sessions ((1))
                                 WHERE status IN ('TRACKING', 'PAUSED')
                                 """.trimIndent(),
                             )
