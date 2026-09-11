@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.ksp)
     id("com.google.dagger.hilt.android")
     id("io.gitlab.arturbosch.detekt")
+    id("org.jlleitschuh.gradle.ktlint")
 }
 
 android {
@@ -64,6 +65,15 @@ tasks.withType<Detekt>().configureEach {
         html.outputLocation.set(file("$rootDir/config/detekt/report.html"))
         txt.required.set(true)
         txt.outputLocation.set(file("$rootDir/config/detekt/report.txt"))
+    }
+}
+
+ktlint {
+    android.set(true)
+    outputToConsole.set(true)
+    ignoreFailures.set(true)
+    filter {
+        exclude { element -> element.file.path.contains("generated/") }
     }
 }
 
