@@ -11,11 +11,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Singleton gérant l'état partagé du thème (Sombre/Clair) entre les différents ViewModels.
+ * Singleton gérant l'état partagé du thème entre les différents ViewModels.
  */
 @Singleton
 class ThemeStateHolder @Inject constructor(
-    private val goalPreferences: GoalPreferences
+    goalPreferences: GoalPreferences,
 ) {
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
 
@@ -23,15 +23,6 @@ class ThemeStateHolder @Inject constructor(
         .stateIn(
             scope = scope,
             started = SharingStarted.Eagerly,
-            initialValue = GoalPreferences.THEME_DARK
+            initialValue = GoalPreferences.THEME_DARK,
         )
-
-    suspend fun toggleTheme() {
-        val next = if (theme.value == GoalPreferences.THEME_DARK) {
-            GoalPreferences.THEME_LIGHT
-        } else {
-            GoalPreferences.THEME_DARK
-        }
-        goalPreferences.setTheme(next)
-    }
 }
