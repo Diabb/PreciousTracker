@@ -2,7 +2,6 @@
     <string name="app_name">PreciousTracker</string>
 
     <!-- Main Tracker Screen -->
-    <string name="tracker_title">PRECIOUS</string>
     <string name="tracker_status_ready">PRÊT</string>
     <string name="tracker_status_active">SUIVI EN COURS</string>
     <string name="tracker_status_paused">EN PAUSE</string>
@@ -38,7 +37,6 @@
     <string name="settings_notif_start_reminder">Rappel du matin</string>
     <string name="settings_contraception_active">Suivi actif</string>
     <string name="settings_start_reminder_time">Heure du rappel</string>
-    <string name="settings_appearance_label">APPARENCE</string>
     <string name="settings_theme_dark">Mode Sombre</string>
     <string name="settings_theme_light">Mode Clair</string>
     <string name="settings_data_label">DONNÉES</string>
@@ -102,12 +100,9 @@
     <string name="medical_concentration">Concentration (M/mL)</string>
     <string name="medical_mobility">Mobilité (%)</string>
     <string name="medical_date">Date</string>
-    <string name="medical_save">ENREGISTRER</string>
     <string name="medical_delete">Supprimer</string>
     <string name="medical_delete_confirm">Supprimer ce résultat de spermogramme ?</string>
-    <string name="medical_nav">Suivi médical</string>
     <string name="tracker_nav_medical">Médical</string>
-    <string name="a11y_medical_nav">Afficher le suivi médical</string>
     <string name="complication_label">PreciousTracker</string>
     <string name="medical_adjust_title">Ajuster prochain test</string>
     <string name="medical_reset_auto">Réinitialiser (Auto)</string>
