@@ -1,10 +1,28 @@
-# Add project specific ProGuard rules here.
-# By default, the flags in this file are appended to flags specified
-# in the Android SDK's default ProGuard rules.
-# You can edit the include path and order by changing the proguardFiles
-# directive in build.gradle.
+# ProGuard / R8 rules for PreciousTracker
 
-# For more details, see
-# http://developer.android.com/guide/developing/tools-proguard.html
+# --- Hilt (generated code) ---
+-keep class dagger.hilt.** { *; }
+-keep class * extends dagger.hilt.android.Hilt_AndroidApp { *; }
+-keep,allowobfuscation @dagger.hilt.android.HiltAndroidApp class *
+-keep,allowobfuscation @dagger.hilt.android.lifecycle.HiltViewModel class *
 
-# Add any custom keep rules here that your app may need.
+# --- Room (entities, DAOs, database) ---
+-keep class com.example.precioustracker.data.** { *; }
+-keep class androidx.room.** { *; }
+-dontwarn androidx.room.paging.**
+
+# --- Compose ---
+-dontwarn androidx.compose.**
+
+# --- Kotlin metadata ---
+-keep class kotlin.Metadata { *; }
+-keepattributes *Annotation*, InnerClasses, EnclosingMethod, Signature, Exceptions
+
+# --- Timber ---
+-dontwarn org.jetbrains.annotations.**
+
+# --- Keep enum values (used via reflection by Room/Converters) ---
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
