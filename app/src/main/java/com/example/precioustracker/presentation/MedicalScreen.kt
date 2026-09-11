@@ -60,7 +60,7 @@ fun MedicalScreen(
     val nextTestDate by viewModel.nextTestDate.collectAsState()
     val scrollState = rememberScalingLazyListState()
     val focusRequester = remember { FocusRequester() }
-    
+
     var showAdjustDialog by remember { mutableStateOf(false) }
     var testToDelete by remember { mutableStateOf<SpermTestResult?>(null) }
     val dateFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.getDefault()) }
@@ -73,27 +73,27 @@ fun MedicalScreen(
             state = rememberScalingLazyListState(),
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Center,
         ) {
             item {
                 Text(
-                    text = "Supprimer ce test ?",
+                    text = stringResource(R.string.medical_delete_confirm),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.error
+                    color = MaterialTheme.colorScheme.error,
                 )
             }
             item {
                 Text(
                     text = dateFormatter.format(test.date.atZone(ZoneId.systemDefault())),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
+                    color = MaterialTheme.colorScheme.secondary,
                 )
             }
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Button(
                         onClick = {
@@ -102,16 +102,16 @@ fun MedicalScreen(
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError
-                        )
+                            contentColor = MaterialTheme.colorScheme.onError,
+                        ),
                     ) {
-                        Text("Oui")
+                        Text(stringResource(R.string.history_confirm_yes))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
-                        onClick = { testToDelete = null }
+                        onClick = { testToDelete = null },
                     ) {
-                        Text("Non")
+                        Text(stringResource(R.string.history_confirm_no))
                     }
                 }
             }
@@ -125,20 +125,20 @@ fun MedicalScreen(
             state = rememberScalingLazyListState(),
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Center,
         ) {
             item {
                 Text(
-                    text = "Ajuster prochain test",
+                    text = stringResource(R.string.medical_adjust_title),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Button(onClick = {
                         val current = nextTestDate ?: viewModel.getFallbackDate()
@@ -154,14 +154,14 @@ fun MedicalScreen(
             item {
                 Button(
                     onClick = { viewModel.resetNextTestDateToAuto(); showAdjustDialog = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                 ) {
-                    Text("Réinitialiser (Auto)")
+                    Text(stringResource(R.string.medical_reset_auto))
                 }
             }
             item {
                 Button(onClick = { showAdjustDialog = false }) {
-                    Text("Fermer")
+                    Text(stringResource(R.string.medical_close))
                 }
             }
         }
@@ -174,7 +174,7 @@ fun MedicalScreen(
                 state = scrollState,
                 modifier = Modifier.fillMaxSize().padding(padding).focusRequester(focusRequester),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item {
                     ListHeader {
@@ -182,7 +182,7 @@ fun MedicalScreen(
                             stringResource(R.string.medical_title),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
-                            textAlign = TextAlign.Center
+                            textAlign = TextAlign.Center,
                         )
                     }
                 }
@@ -195,18 +195,18 @@ fun MedicalScreen(
                             Icon(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = null,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(24.dp),
                             )
                         },
                         modifier = Modifier.fillMaxWidth(0.9f),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
                     ) {
                         Text(
                             text = stringResource(R.string.medical_add),
-                            style = MaterialTheme.typography.labelMedium
+                            style = MaterialTheme.typography.labelMedium,
                         )
                     }
                 }
@@ -217,33 +217,33 @@ fun MedicalScreen(
                     Card(
                         onClick = { showAdjustDialog = true },
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                     ) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Science,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(24.dp),
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             val text = if (days != null) {
                                 if (days >= 0) {
                                     stringResource(R.string.medical_next_test, days)
                                 } else {
-                                    "Test recommandé dépassé !"
+                                    stringResource(R.string.medical_test_overdue)
                                 }
                             } else {
-                                "Aucun test de référence"
+                                stringResource(R.string.medical_no_reference_test)
                             }
                             Text(
                                 text = text,
                                 style = MaterialTheme.typography.labelSmall,
                                 textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
                     }
@@ -255,7 +255,7 @@ fun MedicalScreen(
                             stringResource(R.string.medical_no_data),
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(top = 20.dp)
+                            modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
                         )
                     }
                 }
@@ -264,31 +264,31 @@ fun MedicalScreen(
                     Card(
                         onClick = { testToDelete = test },
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                     ) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     text = dateFormatter.format(test.date.atZone(ZoneId.systemDefault())),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.secondary
+                                    color = MaterialTheme.colorScheme.secondary,
                                 )
                                 IconButton(
                                     onClick = { testToDelete = test },
-                                    modifier = Modifier.size(28.dp)
+                                    modifier = Modifier.size(28.dp),
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Delete,
-                                        contentDescription = "Supprimer",
+                                        contentDescription = stringResource(R.string.medical_delete),
                                         tint = MaterialTheme.colorScheme.error,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 }
                             }
@@ -302,17 +302,17 @@ fun MedicalScreen(
                                     test.concentrationMillionPerMl.toString()
                                 }
                                 Text(
-                                    text = "Conc: $concStr M/mL",
+                                    text = stringResource(R.string.medical_concentration_format, concStr),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.primary,
-                                    textAlign = TextAlign.Center
+                                    textAlign = TextAlign.Center,
                                 )
                             }
                             if (test.mobilityPercent != null) {
                                 Text(
-                                    text = "Mobilité: ${test.mobilityPercent}%",
+                                    text = stringResource(R.string.medical_mobility_format, test.mobilityPercent),
                                     style = MaterialTheme.typography.labelSmall,
-                                    textAlign = TextAlign.Center
+                                    textAlign = TextAlign.Center,
                                 )
                             }
                         }

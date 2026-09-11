@@ -109,4 +109,11 @@
     <string name="tracker_nav_medical">Médical</string>
     <string name="a11y_medical_nav">Afficher le suivi médical</string>
     <string name="complication_label">PreciousTracker</string>
+    <string name="medical_adjust_title">Ajuster prochain test</string>
+    <string name="medical_reset_auto">Réinitialiser (Auto)</string>
+    <string name="medical_close">Fermer</string>
+    <string name="medical_test_overdue">Test recommandé dépassé !</string>
+    <string name="medical_no_reference_test">Aucun test de référence</string>
+    <string name="medical_concentration_format">Conc. : %1$s M/mL</string>
+    <string name="medical_mobility_format">Mobilité : %1$d%%</string>
 </resources>
