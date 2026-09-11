@@ -56,7 +56,7 @@ detekt {
     allRules = false
     config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
     autoCorrect = true
-    ignoreFailures = true
+    ignoreFailures = false
 }
 
 tasks.withType<Detekt>().configureEach {
@@ -72,7 +72,7 @@ tasks.withType<Detekt>().configureEach {
 ktlint {
     android.set(true)
     outputToConsole.set(true)
-    ignoreFailures.set(true)
+    ignoreFailures.set(false)
     filter {
         exclude { element -> element.file.path.contains("generated/") }
     }
