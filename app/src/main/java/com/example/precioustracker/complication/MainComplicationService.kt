@@ -20,6 +20,7 @@ import com.example.precioustracker.domain.DurationFormatter
 import com.example.precioustracker.domain.time.TimeProvider
 import com.example.precioustracker.domain.usecase.GetActiveWearDayProgressUseCase
 import dagger.hilt.android.AndroidEntryPoint
+import timber.log.Timber
 import javax.inject.Inject
 
 /**
@@ -48,41 +49,46 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
     }
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
-        val now = timeProvider.now()
-        val wearDay = getActiveWearDayProgressUseCase.invokeOnce()
-        val activeSession = repository.getActiveSession()
-        
-        val isTracking = activeSession?.status == SessionStatus.TRACKING
-        val effectiveWear = wearDay?.effectiveWearMillis ?: 0L
-        val progress = wearDay?.progress ?: 0f
-        
-        val complicationText = if (isTracking) {
-            val referenceInstant = now.minusMillis(effectiveWear)
-            TimeDifferenceComplicationText.Builder(
-                TimeDifferenceStyle.STOPWATCH,
-                CountUpTimeReference(referenceInstant)
-            ).build()
-        } else {
-            val text = DurationFormatter.formatHoursMinutes(effectiveWear)
-            PlainComplicationText.Builder(text).build()
-        }
-
-        val contentDescription = PlainComplicationText.Builder(
-            "${DurationFormatter.formatMinutesOnly(effectiveWear)} tracked"
-        ).build()
-
-        return when (request.complicationType) {
-            ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(
-                text = complicationText,
-                contentDescription = contentDescription
-            ).build()
+        return runCatching {
+            val now = timeProvider.now()
+            val wearDay = getActiveWearDayProgressUseCase.invokeOnce()
+            val activeSession = repository.getActiveSession()
             
-            ComplicationType.RANGED_VALUE -> createRangedValueData(
-                value = progress,
-                text = complicationText,
-                contentDescription = contentDescription.getTextAt(resources, now).toString()
-            )
-            else -> null
+            val isTracking = activeSession?.status == SessionStatus.TRACKING
+            val effectiveWear = wearDay?.effectiveWearMillis ?: 0L
+            val progress = wearDay?.progress ?: 0f
+            
+            val complicationText = if (isTracking) {
+                val referenceInstant = now.minusMillis(effectiveWear)
+                TimeDifferenceComplicationText.Builder(
+                    TimeDifferenceStyle.STOPWATCH,
+                    CountUpTimeReference(referenceInstant),
+                ).build()
+            } else {
+                val text = DurationFormatter.formatHoursMinutes(effectiveWear)
+                PlainComplicationText.Builder(text).build()
+            }
+
+            val contentDescription = PlainComplicationText.Builder(
+                "${DurationFormatter.formatMinutesOnly(effectiveWear)} tracked",
+            ).build()
+
+            when (request.complicationType) {
+                ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(
+                    text = complicationText,
+                    contentDescription = contentDescription,
+                ).build()
+                
+                ComplicationType.RANGED_VALUE -> createRangedValueData(
+                    value = progress,
+                    text = complicationText,
+                    contentDescription = contentDescription.getTextAt(resources, now).toString(),
+                )
+                else -> null
+            }
+        }.getOrElse { exception ->
+            Timber.e(exception, "Error handling Complication request")
+            getPreviewData(request.complicationType)
         }
     }
 
@@ -91,13 +97,13 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
             value = value,
             min = 0f,
             max = 1f,
-            contentDescription = PlainComplicationText.Builder(contentDescription).build()
+            contentDescription = PlainComplicationText.Builder(contentDescription).build(),
         )
         .setText(text)
         .setMonochromaticImage(
             MonochromaticImage.Builder(
-                Icon.createWithResource(this, R.drawable.ic_ano_rose)
-            ).build()
+                Icon.createWithResource(this, R.drawable.ic_ano_rose),
+            ).build(),
         )
         .build()
 }
