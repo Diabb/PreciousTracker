@@ -120,7 +120,13 @@ class TrackingTileService : TileService() {
                                                 mainSlot = {
                                                     LayoutElementBuilders.Column.Builder()
                                                         .addContent(text(timeStr.layoutString, typography = Typography.DISPLAY_MEDIUM, color = statusColor))
-                                                        .addContent(text("$percentage %".layoutString, typography = Typography.TITLE_SMALL, color = percentColor))
+                                                        .addContent(
+                                                            text(
+                                                                "$percentage %".layoutString,
+                                                                typography = Typography.TITLE_SMALL,
+                                                                color = percentColor,
+                                                            ),
+                                                        )
                                                         .build()
                                                 },
                                                 bottomSlot = {

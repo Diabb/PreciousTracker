@@ -138,40 +138,10 @@ fun MedicalScreen(
                 }
 
                 item {
-                    val days = daysUntilNext
-                    Card(
-                        onClick = { showAdjustDialog = true },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Science,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.size(24.dp),
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            val text = if (days != null) {
-                                if (days >= 0) {
-                                    stringResource(R.string.medical_next_test, days)
-                                } else {
-                                    stringResource(R.string.medical_test_overdue)
-                                }
-                            } else {
-                                stringResource(R.string.medical_no_reference_test)
-                            }
-                            Text(
-                                text = text,
-                                style = MaterialTheme.typography.labelSmall,
-                                textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
+                    MedicalNextTestCard(
+                        daysUntilNext = daysUntilNext,
+                        onAdjustDate = { showAdjustDialog = true },
+                    )
                 }
 
                 if (results.isEmpty()) {
@@ -245,6 +215,47 @@ fun MedicalScreen(
                 }
                 item { Spacer(modifier = Modifier.height(24.dp)) }
             }
+        }
+    }
+}
+
+@Composable
+private fun MedicalNextTestCard(
+    daysUntilNext: Long?,
+    onAdjustDate: () -> Unit,
+) {
+    val days = daysUntilNext
+    Card(
+        onClick = onAdjustDate,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Science,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            val text = if (days != null) {
+                if (days >= 0) {
+                    stringResource(R.string.medical_next_test, days)
+                } else {
+                    stringResource(R.string.medical_test_overdue)
+                }
+            } else {
+                stringResource(R.string.medical_no_reference_test)
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }
