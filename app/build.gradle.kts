@@ -14,7 +14,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.precioustracker"
+        applicationId = "com.diabb.precioustracker"
         minSdk = 34
         targetSdk = 35
         versionCode = 3
