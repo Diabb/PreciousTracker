@@ -36,9 +36,11 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "tracker_database",
                 )
+                    .fallbackToDestructiveMigration(dropAllTables = true)
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)
+                            // Index unique partiel SQLite garantissant une seule session active (TRACKING ou PAUSED)
                             db.execSQL(
                                 """
                                 CREATE UNIQUE INDEX IF NOT EXISTS index_single_active_session
