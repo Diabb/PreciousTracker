@@ -60,7 +60,7 @@ fun AddSpermTestScreen(
             onDatePicked = { date ->
                 selectedDate = if (date.isAfter(LocalDate.now())) LocalDate.now() else date
                 showDatePicker = false
-            }
+            },
         )
         return
     }
@@ -70,112 +70,145 @@ fun AddSpermTestScreen(
             state = scrollState,
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
                 ListHeader {
                     Text(
                         text = stringResource(R.string.medical_add),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
 
-            // Date du test
             item {
-                val dateText = remember(selectedDate) {
-                    val today = LocalDate.now()
-                    if (selectedDate == today) {
-                        "Aujourd'hui (${dateFormatter.format(selectedDate)})"
-                    } else {
-                        dateFormatter.format(selectedDate)
-                    }
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = stringResource(R.string.medical_date),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Button(
-                        onClick = { showDatePicker = true },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.CalendarToday,
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth(0.9f)
-                    ) {
-                        Text(
-                            text = dateText,
-                            style = MaterialTheme.typography.labelMedium,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            }
-
-            // Concentration (pas de 5, 0-200)
-            item {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = stringResource(R.string.medical_concentration),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(0.9f),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(onClick = { concentration = (concentration - 5.0).coerceAtLeast(0.0) }, modifier = Modifier.size(40.dp)) { Text("−") }
-                        Text("$concentration M/mL", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-                        Button(onClick = { concentration = (concentration + 5.0).coerceAtMost(200.0) }, modifier = Modifier.size(40.dp)) { Text("+") }
-                    }
-                }
-            }
-
-            // Mobilité (pas de 5, 0-100)
-            item {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = stringResource(R.string.medical_mobility),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(0.9f),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(onClick = { mobility = (mobility - 5).coerceAtLeast(0) }, modifier = Modifier.size(40.dp)) { Text("−") }
-                        Text("$mobility %", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-                        Button(onClick = { mobility = (mobility + 5).coerceAtMost(100) }, modifier = Modifier.size(40.dp)) { Text("+") }
-                    }
-                }
+                SpermTestDateSelector(
+                    selectedDate = selectedDate,
+                    onShowDatePicker = { showDatePicker = true },
+                    dateFormatter = dateFormatter,
+                )
             }
 
             item {
-                Button(
+                SpermTestFieldStepper(
+                    label = stringResource(R.string.medical_concentration),
+                    valueText = "$concentration M/mL",
+                    onDecrement = { concentration = (concentration - 5.0).coerceAtLeast(0.0) },
+                    onIncrement = { concentration = (concentration + 5.0).coerceAtMost(200.0) },
+                )
+            }
+
+            item {
+                SpermTestFieldStepper(
+                    label = stringResource(R.string.medical_mobility),
+                    valueText = "$mobility %",
+                    onDecrement = { mobility = (mobility - 5).coerceAtLeast(0) },
+                    onIncrement = { mobility = (mobility + 5).coerceAtMost(100) },
+                )
+            }
+
+            item {
+                SpermTestSaveButton(
                     onClick = {
                         scope.launch {
                             viewModel.addResult(selectedDate, concentration, mobility)
                             onDone()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    modifier = Modifier.fillMaxWidth(0.8f).padding(top = 8.dp)
-                ) {
-                    Text(text = "Enregistrer", style = MaterialTheme.typography.labelMedium)
-                }
+                )
             }
             item { Spacer(modifier = Modifier.height(24.dp)) }
         }
+    }
+}
+
+@Composable
+private fun SpermTestDateSelector(
+    selectedDate: LocalDate,
+    onShowDatePicker: () -> Unit,
+    dateFormatter: DateTimeFormatter,
+    modifier: Modifier = Modifier,
+) {
+    val formattedDate = remember(selectedDate) { dateFormatter.format(selectedDate) }
+    val today = remember { LocalDate.now() }
+    val dateText = if (selectedDate == today) {
+        stringResource(R.string.medical_today_date, formattedDate)
+    } else {
+        formattedDate
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
+        Text(
+            text = stringResource(R.string.medical_date),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.secondary,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Button(
+            onClick = onShowDatePicker,
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.CalendarToday,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                )
+            },
+            modifier = Modifier.fillMaxWidth(0.9f),
+        ) {
+            Text(
+                text = dateText,
+                style = MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpermTestFieldStepper(
+    label: String,
+    valueText: String,
+    onDecrement: () -> Unit,
+    onIncrement: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.secondary,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(0.9f),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(onClick = onDecrement, modifier = Modifier.size(40.dp)) {
+                Text(text = stringResource(R.string.stepper_decrement))
+            }
+            Text(
+                text = valueText,
+                style = MaterialTheme.typography.labelSmall,
+                textAlign = TextAlign.Center,
+            )
+            Button(onClick = onIncrement, modifier = Modifier.size(40.dp)) {
+                Text(text = stringResource(R.string.stepper_increment))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpermTestSaveButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        modifier = modifier.fillMaxWidth(0.8f).padding(top = 8.dp),
+    ) {
+        Text(text = stringResource(R.string.medical_save), style = MaterialTheme.typography.labelMedium)
     }
 }
