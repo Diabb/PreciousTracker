@@ -27,17 +27,28 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file(System.getenv("KEYSTORE_PATH") ?: "debug.keystore")
-            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
-            keyAlias = System.getenv("KEY_ALIAS") ?: ""
-            keyPassword = System.getenv("KEY_PASSWORD") ?: ""
+            // Signature release optionnelle : si KEYSTORE_PATH est défini (build local
+            // pour release GitHub), on signe avec le keystore de production. Sinon
+            // (build F-Droid / CI), l'APK release est généré non signé (reproductible
+            // sans secret). F-Droid signe lui-même l'APK avec sa propre clé.
+            System.getenv("KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let { path ->
+                storeFile = file(path)
+                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("KEY_PASSWORD") ?: ""
+            }
         }
     }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            // Ne signer que si le keystore est configuré (env vars). Sinon APK non signé
+            // (build F-Droid / CI). Évite le fallback silencieux sur debug.keystore.
+            val releaseSigning = signingConfigs.getByName("release")
+            if (releaseSigning.storeFile != null) {
+                signingConfig = releaseSigning
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

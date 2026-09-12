@@ -53,8 +53,45 @@ git clone https://github.com/Diabb/PreciousTracker.git
 
 ---
 
+## 📦 Distribution
+
+### GitHub (APK signé)
+
+Les releases GitHub sont signées avec un keystore de production privé.
+
+**Générer le keystore (une seule fois, à conserver précieusement)** :
+```bash
+keytool -genkeypair -v \
+  -keystore precious-tracker-release.keystore \
+  -alias precious-tracker \
+  -keyalg RSA -keysize 4096 -validity 10000 \
+  -dname "CN=PreciousTracker, OU=Personal, O=Diabb, C=FR"
+```
+
+⚠️ **Sauvegarder ce fichier de manière sécurisée**. Sa perte empêche toute mise à jour de l'application (Android refuse une update signée avec une clé différente).
+
+**Builder l'APK release signé** :
+```bash
+export KEYSTORE_PATH=/chemin/vers/precious-tracker-release.keystore
+export KEYSTORE_PASSWORD=<votre_mot_de_passe>
+export KEY_ALIAS=precious-tracker
+export KEY_PASSWORD=<votre_mot_de_passe>
+
+./gradlew :app:assembleRelease
+```
+L'APK signé est dans `app/build/outputs/apk/release/app-release.apk`.
+
+### F-Droid
+
+F-Droid build et signe lui-même les APK à partir des sources. Aucun keystore n'est requis pour le build F-Droid (signature optionnelle). La commande `./gradlew :app:assembleRelease` sans variables d'environnement produit un APK non signé, reproductible.
+
+⚠️ **Divergence de signature** : un APK F-Droid et un APK GitHub sont signés avec des clés différentes. Android considère ces installations comme des applications distinctes. Désinstaller l'une avant d'installer l'autre. Les mises à jour ne peuvent se faire qu'au sein du même canal (GitHub→GitHub, F-Droid→F-Droid).
+
+---
+
 ## 📜 Licence
 
 Ce projet est sous licence **MIT**. Pour plus de détails, consultez le fichier [LICENSE](LICENSE).
 
 Développé avec ❤️ par **Diabb**.
+
