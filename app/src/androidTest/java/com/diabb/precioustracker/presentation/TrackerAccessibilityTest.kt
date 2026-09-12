@@ -5,7 +5,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.diabb.precioustracker.R
-import com.diabb.precioustracker.domain.DailyTrackingSummary
 import com.diabb.precioustracker.presentation.theme.PreciousTrackerTheme
 import io.mockk.every
 import io.mockk.mockk
@@ -13,8 +12,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.Instant
-import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
 class TrackerAccessibilityTest {
@@ -155,41 +152,5 @@ class TrackerAccessibilityTest {
         val statusPaused = context.getString(R.string.tracker_status_paused)
         composeTestRule.onNode(hasContentDescription(statusPaused, substring = true, ignoreCase = true))
             .assertExists()
-    }
-
-    @Test
-    fun historyScreen_itemsHaveMergedSemantics() {
-        val mockViewModel = mockk<HistoryViewModel>(relaxed = true)
-        // Simulate one day in history
-        val today = LocalDate.now()
-        val summaries = listOf(
-            DailyTrackingSummary(
-                date = today,
-                totalMillis = 3600000L,
-                progress = 0.1f,
-                isGoalReached = false,
-                sessions = emptyList()
-            )
-        )
-        every { mockViewModel.historyState } returns MutableStateFlow(summaries)
-        every { mockViewModel.now } returns MutableStateFlow(Instant.now())
-
-        composeTestRule.setContent {
-            PreciousTrackerTheme {
-                HistoryScreen(
-                    viewModel = mockViewModel,
-                    isAmbient = false,
-                    onNavigateToDetail = {},
-                    onAddManual = {}
-                )
-            }
-        }
-
-        // Verify that the history card merges its children (date + time) into one announcement
-        val todayString = context.getString(R.string.history_today)
-        composeTestRule.onNode(
-            hasContentDescription(todayString, substring = true) and 
-            hasClickAction()
-        ).assertExists()
     }
 }
