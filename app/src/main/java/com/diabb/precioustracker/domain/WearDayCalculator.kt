@@ -114,7 +114,9 @@ class WearDayCalculator @Inject constructor() {
             val segmentDuration = (effectiveEndedAt.toEpochMilli() - segment.startedAt.toEpochMilli()).coerceAtLeast(0L)
 
             val previousItem = if (i > 0) allSegmentsWithStatus[i - 1] else null
-            val previousSessionCompleted = previousItem?.status == SessionStatus.COMPLETED
+            val previousSessionCompleted = previousItem?.let { prev ->
+                prev.segment.sessionId != segment.sessionId && prev.status == SessionStatus.COMPLETED
+            } ?: false
 
             val startsNewCycle = when {
                 cycles.isEmpty() -> true
