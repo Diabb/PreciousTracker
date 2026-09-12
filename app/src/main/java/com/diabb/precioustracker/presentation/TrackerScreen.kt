@@ -1,5 +1,6 @@
 package com.diabb.precioustracker.presentation
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -48,6 +49,7 @@ import androidx.wear.compose.foundation.lazy.AutoCenteringParams
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonColors
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.CardDefaults
@@ -60,6 +62,7 @@ import androidx.wear.compose.material3.Text
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.domain.DurationFormatter
 import com.diabb.precioustracker.presentation.theme.AppColors
+import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
@@ -84,15 +87,7 @@ fun TrackerScreen(
 
     val estimatedEnd = uiState.estimatedEndAt
     val estimatedEndTimeText by remember(estimatedEnd, uiState.now) {
-        derivedStateOf {
-            estimatedEnd?.let { end ->
-                val zone = ZoneId.systemDefault()
-                val endZoned = end.atZone(zone)
-                val nowZoned = uiState.now.atZone(zone)
-                val timeStr = String.format(Locale.getDefault(), "%02d:%02d", endZoned.hour, endZoned.minute)
-                if (endZoned.toLocalDate() != nowZoned.toLocalDate()) "$timeStr (+1j)" else timeStr
-            }
-        }
+        derivedStateOf { estimatedEnd.formatEstimatedEndTime(uiState.now) }
     }
 
     val successColor = AppColors.Success
@@ -116,20 +111,12 @@ fun TrackerScreen(
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.Center,
         ) {
-            CircularProgressIndicator(
-                progress = { animatedProgress },
-                modifier = Modifier.fillMaxSize().padding(all = 2.dp),
-                strokeWidth = if (isAmbient) 2.dp else 4.dp,
-                colors = ProgressIndicatorDefaults.colors(
-                    indicatorColor = if (isAmbient) {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = ringAlpha)
-                    } else if (uiState.isGoalReached) {
-                        successColor
-                    } else {
-                        MaterialTheme.colorScheme.primary.copy(alpha = ringAlpha)
-                    },
-                    trackColor = if (isAmbient) Color.Transparent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
-                ),
+            TrackerProgressRing(
+                progress = animatedProgress,
+                isAmbient = isAmbient,
+                isGoalReached = uiState.isGoalReached,
+                ringAlpha = ringAlpha,
+                successColor = successColor,
             )
 
             ScalingLazyColumn(
@@ -176,6 +163,31 @@ fun TrackerScreen(
             }
         }
     }
+}
+
+@Composable
+private fun TrackerProgressRing(
+    progress: Float,
+    isAmbient: Boolean,
+    isGoalReached: Boolean,
+    ringAlpha: Float,
+    successColor: Color,
+) {
+    CircularProgressIndicator(
+        progress = { progress },
+        modifier = Modifier.fillMaxSize().padding(all = 2.dp),
+        strokeWidth = if (isAmbient) 2.dp else 4.dp,
+        colors = ProgressIndicatorDefaults.colors(
+            indicatorColor = if (isAmbient) {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = ringAlpha)
+            } else if (isGoalReached) {
+                successColor
+            } else {
+                MaterialTheme.colorScheme.primary.copy(alpha = ringAlpha)
+            },
+            trackColor = if (isAmbient) Color.Transparent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+        ),
+    )
 }
 
 @Composable
@@ -304,96 +316,76 @@ private fun TrackerActionButtons(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (uiState.isTracking) {
-            Button(
+            TrackerActionButton(
+                label = stringResource(R.string.tracker_action_pause),
+                iconRes = R.drawable.ic_pause,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     viewModel.pauseTracking()
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics {
-                        role = Role.Button
-                        customActions = listOf(
-                            CustomAccessibilityAction(stopLabel) {
-                                viewModel.stopTracking()
-                                true
-                            },
-                        )
+                customActions = listOf(
+                    CustomAccessibilityAction(stopLabel) {
+                        viewModel.stopTracking()
+                        true
                     },
-                icon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_pause),
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                    )
-                },
-            ) {
-                Text(
-                    text = stringResource(R.string.tracker_action_pause),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
+                ),
+            )
         } else if (uiState.isPaused) {
-            Button(
+            TrackerActionButton(
+                label = stringResource(R.string.tracker_action_resume),
+                iconRes = R.drawable.ic_play,
                 onClick = { viewModel.resumeTracking() },
-                icon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_play),
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                    )
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { role = Role.Button },
-            ) {
-                Text(
-                    text = stringResource(R.string.tracker_action_resume),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-            Button(
+            )
+            TrackerActionButton(
+                label = stringResource(R.string.tracker_action_stop),
+                iconRes = R.drawable.ic_stop,
                 onClick = { viewModel.stopTracking() },
-                icon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_stop),
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                    )
-                },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.errorContainer,
                     contentColor = MaterialTheme.colorScheme.onErrorContainer,
                 ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { role = Role.Button },
-            ) {
-                Text(
-                    text = stringResource(R.string.tracker_action_stop),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
+            )
         } else if (!uiState.isGoalReached) {
-            Button(
+            TrackerActionButton(
+                label = stringResource(R.string.tracker_action_start),
+                iconRes = R.drawable.ic_play,
                 onClick = { viewModel.startTracking() },
-                icon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_play),
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                    )
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { role = Role.Button },
-            ) {
-                Text(
-                    text = stringResource(R.string.tracker_action_start),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
+            )
         }
+    }
+}
+
+@Composable
+private fun TrackerActionButton(
+    label: String,
+    @DrawableRes iconRes: Int,
+    onClick: () -> Unit,
+    colors: ButtonColors = ButtonDefaults.buttonColors(),
+    customActions: List<CustomAccessibilityAction> = emptyList(),
+) {
+    Button(
+        onClick = onClick,
+        icon = {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+        },
+        colors = colors,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                role = Role.Button
+                if (customActions.isNotEmpty()) {
+                    this.customActions = customActions
+                }
+            },
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+        )
     }
 }
 
@@ -443,3 +435,12 @@ private fun TrackerNavigationButtons(
         )
     }
 }
+
+private fun Instant?.formatEstimatedEndTime(now: Instant): String? =
+    this?.let { end ->
+        val zone = ZoneId.systemDefault()
+        val endZoned = end.atZone(zone)
+        val nowZoned = now.atZone(zone)
+        val timeStr = String.format(Locale.getDefault(), "%02d:%02d", endZoned.hour, endZoned.minute)
+        if (endZoned.toLocalDate() != nowZoned.toLocalDate()) "$timeStr (+1j)" else timeStr
+    }
