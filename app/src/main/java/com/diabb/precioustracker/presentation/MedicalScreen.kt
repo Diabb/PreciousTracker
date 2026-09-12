@@ -115,26 +115,7 @@ fun MedicalScreen(
                 }
 
                 item {
-                    Button(
-                        onClick = onAddTest,
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth(0.9f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.medical_add),
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
+                    MedicalAddTestButton(onClick = onAddTest)
                 }
 
                 item {
@@ -165,6 +146,30 @@ fun MedicalScreen(
                 item { Spacer(modifier = Modifier.height(24.dp)) }
             }
         }
+    }
+}
+
+@Composable
+private fun MedicalAddTestButton(onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+        },
+        modifier = Modifier.fillMaxWidth(0.9f),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+    ) {
+        Text(
+            text = stringResource(R.string.medical_add),
+            style = MaterialTheme.typography.labelMedium,
+        )
     }
 }
 
@@ -209,13 +214,11 @@ private fun MedicalResultCard(
             Spacer(modifier = Modifier.height(2.dp))
 
             if (test.concentrationMillionPerMl != null) {
-                val concStr = if (test.concentrationMillionPerMl % 1.0 == 0.0) {
-                    test.concentrationMillionPerMl.toInt().toString()
-                } else {
-                    test.concentrationMillionPerMl.toString()
-                }
                 Text(
-                    text = stringResource(R.string.medical_concentration_format, concStr),
+                    text = stringResource(
+                        R.string.medical_concentration_format,
+                        test.concentrationMillionPerMl.toConcentrationString(),
+                    ),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center,
@@ -233,11 +236,18 @@ private fun MedicalResultCard(
 }
 
 @Composable
+private fun nextTestDisplayText(daysUntilNext: Long?): String =
+    when {
+        daysUntilNext == null -> stringResource(R.string.medical_no_reference_test)
+        daysUntilNext >= 0 -> stringResource(R.string.medical_next_test, daysUntilNext)
+        else -> stringResource(R.string.medical_test_overdue)
+    }
+
+@Composable
 private fun MedicalNextTestCard(
     daysUntilNext: Long?,
     onAdjustDate: () -> Unit,
 ) {
-    val days = daysUntilNext
     Card(
         onClick = onAdjustDate,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -254,17 +264,8 @@ private fun MedicalNextTestCard(
                 modifier = Modifier.size(24.dp),
             )
             Spacer(modifier = Modifier.height(4.dp))
-            val text = if (days != null) {
-                if (days >= 0) {
-                    stringResource(R.string.medical_next_test, days)
-                } else {
-                    stringResource(R.string.medical_test_overdue)
-                }
-            } else {
-                stringResource(R.string.medical_no_reference_test)
-            }
             Text(
-                text = text,
+                text = nextTestDisplayText(daysUntilNext),
                 style = MaterialTheme.typography.labelSmall,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -377,3 +378,6 @@ private fun MedicalAdjustDialog(
         }
     }
 }
+
+private fun Double.toConcentrationString(): String =
+    if (this % 1.0 == 0.0) toInt().toString() else toString()
