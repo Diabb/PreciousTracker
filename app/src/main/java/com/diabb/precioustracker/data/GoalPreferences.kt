@@ -45,7 +45,7 @@ class GoalPreferences @Inject constructor(
         const val DEFAULT_GOAL_HOURS = 15
         const val MIN_GOAL_HOURS = 1
         const val MAX_GOAL_HOURS = 24
-        const val DEFAULT_START_REMINDER_HOUR = 8
+        const val DEFAULT_START_REMINDER_HOUR = 7
         const val DEFAULT_START_REMINDER_MINUTE = 0
     }
 
@@ -79,7 +79,7 @@ class GoalPreferences @Inject constructor(
         dataStore.edit { it[Keys.NOTIF_START_REMINDER] = enabled }
     }
 
-    suspend fun isGoalTrackingActive(): Boolean = data.map { it[Keys.CONTRACEPTION_ACTIVE] ?: true }.first()
+    suspend fun isGoalTrackingActive(): Boolean = data.map { it[Keys.CONTRACEPTION_ACTIVE] ?: false }.first()
 
     suspend fun setGoalTrackingActive(active: Boolean) {
         dataStore.edit { it[Keys.CONTRACEPTION_ACTIVE] = active }
