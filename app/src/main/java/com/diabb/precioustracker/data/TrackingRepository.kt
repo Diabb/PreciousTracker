@@ -18,6 +18,10 @@ class TrackingRepository(private val dao: TrackingDao) {
 
     suspend fun getActiveSession(): TrackingSession? = dao.getActiveSession()
 
+    /**
+     * Démarre une nouvelle session ou retourne l'ID d'une session active existante.
+     * @see TrackingDao.startSessionTransaction — comportement idempotent.
+     */
     suspend fun startNewSession(now: Instant): Long = dao.startSessionTransaction(now)
 
     suspend fun pauseSession(sessionId: Long, now: Instant) = dao.pauseSessionTransaction(sessionId, now)
