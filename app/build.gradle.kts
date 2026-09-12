@@ -134,6 +134,7 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")
     testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("androidx.work:work-testing:2.11.2")
     androidTestImplementation("io.mockk:mockk-android:1.14.11")
     implementation(libs.work.runtime.ktx)
     implementation(libs.datastore.preferences)
