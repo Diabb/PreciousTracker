@@ -5,7 +5,6 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.diabb.precioustracker.data.GoalPreferences
-import com.diabb.precioustracker.domain.theme.ThemeStateHolder
 import com.diabb.precioustracker.domain.usecase.ClearAllDataUseCase
 import com.diabb.precioustracker.domain.usecase.ExportDataUseCase
 import com.diabb.precioustracker.domain.usecase.RefreshSchedulingUseCase
@@ -28,14 +27,11 @@ class SettingsViewModel @Inject constructor(
     private val clearAllDataUseCase: ClearAllDataUseCase,
     private val exportDataUseCase: ExportDataUseCase,
     private val refreshSchedulingUseCase: RefreshSchedulingUseCase,
-    themeStateHolder: ThemeStateHolder,
     private val startReminderScheduler: StartReminderScheduler,
 ) : ViewModel() {
 
     private val _settingsState = MutableStateFlow(SettingsUiState())
     val settingsState: StateFlow<SettingsUiState> = _settingsState.asStateFlow()
-
-    val themeState: StateFlow<Int> = themeStateHolder.theme
 
     init {
         viewModelScope.launch {
