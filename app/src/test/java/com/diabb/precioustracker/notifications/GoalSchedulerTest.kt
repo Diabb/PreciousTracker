@@ -57,7 +57,12 @@ class GoalSchedulerTest {
 
         val workInfos = WorkManager.getInstance(context).getWorkInfosForUniqueWork("maintenance_periodic").get()
         assertEquals(1, workInfos.size)
-        assertTrue(workInfos[0].state == WorkInfo.State.ENQUEUED || workInfos[0].state == WorkInfo.State.RUNNING || workInfos[0].state == WorkInfo.State.SUCCEEDED)
+        val state = workInfos[0].state
+        assertTrue(
+            state == WorkInfo.State.ENQUEUED ||
+                state == WorkInfo.State.RUNNING ||
+                state == WorkInfo.State.SUCCEEDED,
+        )
     }
 
     @Test
