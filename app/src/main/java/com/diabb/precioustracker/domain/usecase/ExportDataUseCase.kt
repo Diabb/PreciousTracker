@@ -24,7 +24,7 @@ class ExportDataUseCase @Inject constructor(
         val sessions = repository.getAllSessionsWithSegments().first()
         val spermTests = spermTestDao.getAll().first()
         if (sessions.isEmpty() && spermTests.isEmpty()) return null
-        return csvExporter.writeToCache(
+        return csvExporter.writeToExternal(
             context, sessions, goalPreferences.getGoalHours(), timeProvider.now(), spermTests,
         )
     }
