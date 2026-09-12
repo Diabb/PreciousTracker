@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -235,17 +236,12 @@ private fun SettingsGoalSection(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Button(
-                onClick = onDecrease,
+            SettingsGoalAdjustButton(
+                iconVector = Icons.Default.Remove,
+                a11yLabel = a11yDecrease,
                 enabled = !isExporting,
-                modifier = Modifier.size(48.dp).semantics { contentDescription = a11yDecrease },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-            ) {
-                Icon(imageVector = Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(24.dp))
-            }
+                onClick = onDecrease,
+            )
 
             Text(
                 text = stringResource(R.string.settings_goal_hours_format, goalHours),
@@ -253,18 +249,33 @@ private fun SettingsGoalSection(
                 modifier = Modifier.padding(horizontal = 12.dp),
             )
 
-            Button(
-                onClick = onIncrease,
+            SettingsGoalAdjustButton(
+                iconVector = Icons.Default.Add,
+                a11yLabel = a11yIncrease,
                 enabled = !isExporting,
-                modifier = Modifier.size(48.dp).semantics { contentDescription = a11yIncrease },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-            ) {
-                Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(24.dp))
-            }
+                onClick = onIncrease,
+            )
         }
+    }
+}
+
+@Composable
+private fun SettingsGoalAdjustButton(
+    iconVector: ImageVector,
+    a11yLabel: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(48.dp).semantics { contentDescription = a11yLabel },
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    ) {
+        Icon(imageVector = iconVector, contentDescription = null, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -342,8 +353,6 @@ private fun SettingsDataSection(
     onExportCsv: () -> Unit,
     onClearAllData: () -> Unit,
 ) {
-    var showConfirmDeleteAll by remember { mutableStateOf(false) }
-
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -365,72 +374,96 @@ private fun SettingsDataSection(
             Text(text = stringResource(R.string.tracker_nav_medical), style = MaterialTheme.typography.labelMedium)
         }
 
+        SettingsExportButton(
+            isExporting = isExporting,
+            onExportCsv = onExportCsv,
+        )
+
+        SettingsDeleteAllButton(
+            isExporting = isExporting,
+            onClearAllData = onClearAllData,
+        )
+    }
+}
+
+@Composable
+private fun SettingsExportButton(
+    isExporting: Boolean,
+    onExportCsv: () -> Unit,
+) {
+    Button(
+        onClick = onExportCsv,
+        enabled = !isExporting,
+        icon = {
+            if (isExporting) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+            } else {
+                Icon(imageVector = Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(24.dp))
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    ) {
+        Text(text = stringResource(R.string.settings_export_csv), style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun SettingsDeleteAllButton(
+    isExporting: Boolean,
+    onClearAllData: () -> Unit,
+) {
+    var showConfirmDeleteAll by remember { mutableStateOf(false) }
+
+    if (!showConfirmDeleteAll) {
         Button(
-            onClick = onExportCsv,
+            onClick = { showConfirmDeleteAll = true },
             enabled = !isExporting,
-            icon = {
-                if (isExporting) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                } else {
-                    Icon(imageVector = Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(24.dp))
-                }
-            },
+            icon = { Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(24.dp)) },
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                contentColor = MaterialTheme.colorScheme.onSurface,
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
             ),
         ) {
-            Text(text = stringResource(R.string.settings_export_csv), style = MaterialTheme.typography.labelMedium)
+            Text(text = stringResource(R.string.settings_delete_all), style = MaterialTheme.typography.labelMedium)
         }
-
-        if (!showConfirmDeleteAll) {
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Button(
-                onClick = { showConfirmDeleteAll = true },
+                onClick = {
+                    onClearAllData()
+                    showConfirmDeleteAll = false
+                },
                 enabled = !isExporting,
-                icon = { Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(24.dp)) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
                 ),
             ) {
-                Text(text = stringResource(R.string.settings_delete_all), style = MaterialTheme.typography.labelMedium)
+                Text(
+                    text = stringResource(R.string.history_confirm_yes),
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
             }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            Button(
+                onClick = { showConfirmDeleteAll = false },
+                enabled = !isExporting,
+                modifier = Modifier.weight(1f),
             ) {
-                Button(
-                    onClick = {
-                        onClearAllData()
-                        showConfirmDeleteAll = false
-                    },
-                    enabled = !isExporting,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                ) {
-                    Text(
-                        text = stringResource(R.string.history_confirm_yes),
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                Button(
-                    onClick = { showConfirmDeleteAll = false },
-                    enabled = !isExporting,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(
-                        text = stringResource(R.string.history_confirm_no),
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center,
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.history_confirm_no),
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
             }
         }
     }
