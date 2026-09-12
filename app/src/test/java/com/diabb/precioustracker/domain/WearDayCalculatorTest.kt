@@ -231,6 +231,6 @@ class WearDayCalculatorTest {
         assertEquals(1.0f, wearDay!!.progress, 0.001f)
         assertTrue(wearDay.isGoalReached)
         assertNull(wearDay.estimatedEndAt)
-        assertEquals(15 * 3600 * 1000L, wearDay.effectiveWearMillis) // Capped at goal
+        assertEquals(16 * 3600 * 1000L, wearDay.effectiveWearMillis) // Uncapped real wear duration
     }
 }
