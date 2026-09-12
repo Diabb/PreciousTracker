@@ -4,7 +4,6 @@ import com.diabb.precioustracker.data.FakeTrackingDao
 import com.diabb.precioustracker.data.GoalPreferences
 import com.diabb.precioustracker.data.SessionStatus
 import com.diabb.precioustracker.data.TrackingRepository
-import com.diabb.precioustracker.domain.GetTodayProgressUseCase
 import com.diabb.precioustracker.domain.UpdateManager
 import com.diabb.precioustracker.domain.WearDayCalculator
 import com.diabb.precioustracker.domain.time.TimeProvider
@@ -39,7 +38,6 @@ class TrackingIntegrationTest {
     private val repository = TrackingRepository(dao)
     
     // Use Cases
-    private lateinit var getTodayProgressUseCase: GetTodayProgressUseCase
     private lateinit var getActiveWearDayProgressUseCase: GetActiveWearDayProgressUseCase
     private lateinit var refreshScheduling: RefreshSchedulingUseCase
     private lateinit var startTracking: StartTrackingUseCase
@@ -50,7 +48,6 @@ class TrackingIntegrationTest {
 
     @Before
     fun setUp() {
-        getTodayProgressUseCase = GetTodayProgressUseCase(repository, goalPreferences)
         getActiveWearDayProgressUseCase = GetActiveWearDayProgressUseCase(repository,
             WearDayCalculator(), goalPreferences, timeProvider)
         refreshScheduling = RefreshSchedulingUseCase(repository, scheduler, getActiveWearDayProgressUseCase, timeProvider)
