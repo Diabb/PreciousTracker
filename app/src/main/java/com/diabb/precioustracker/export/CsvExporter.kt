@@ -2,6 +2,7 @@ package com.diabb.precioustracker.export
 
 import android.content.Context
 import com.diabb.precioustracker.data.SessionWithSegments
+import com.diabb.precioustracker.data.SpermTestResult
 import com.diabb.precioustracker.domain.GoalCalculator
 import com.diabb.precioustracker.domain.TrackingCalculator
 import com.diabb.precioustracker.domain.time.TimeProvider
@@ -30,12 +31,53 @@ class CsvExporter @Inject constructor(
         sessions: List<SessionWithSegments>,
         goalHours: Int,
         now: Instant,
+        spermTests: List<SpermTestResult> = emptyList(),
         zoneId: ZoneId = timeProvider.zoneId(),
     ): String {
         val csv = StringBuilder(UTF8_BOM)
         val gc = GoalCalculator(goalHours)
 
-        if (sessions.isEmpty()) {
+        if (sessions.isNotEmpty()) {
+            // 1. Découpage par jour calendaire
+            val summaries = calculator.calculateDailySummaries(
+                sessions = sessions,
+                goalCalculator = gc,
+                zoneId = zoneId,
+                now = now,
+                requestedStartDate = sessions.minOf { it.session.startedAt }.atZone(zoneId).toLocalDate(),
+            )
+
+            // Metadata
+            csv.append(escapeCsvField("metadata")).append(",")
+                .append(escapeCsvField("report_type")).append(",")
+                .append(escapeCsvField("daily_summaries")).append(CRLF)
+            csv.append(escapeCsvField("metadata")).append(",")
+                .append(escapeCsvField("export_date")).append(",")
+                .append(escapeCsvField(DateTimeFormatter.ISO_LOCAL_DATE.withZone(zoneId).format(now))).append(CRLF)
+            csv.append(escapeCsvField("metadata")).append(",")
+                .append(escapeCsvField("daily_goal_hours")).append(",")
+                .append(escapeCsvField(goalHours)).append(CRLF).append(CRLF)
+
+            // Headers
+            csv.append(escapeCsvField("date")).append(",")
+                .append(escapeCsvField("total_duration_formatted")).append(",")
+                .append(escapeCsvField("total_seconds")).append(",")
+                .append(escapeCsvField("goal_reached_percent")).append(",")
+                .append(escapeCsvField("is_goal_reached")).append(CRLF)
+
+            summaries.forEach { s ->
+                val hours = s.totalMillis / 3600000
+                val minutes = (s.totalMillis / 60000) % 60
+                val durationFmt = String.format(Locale.US, "%02dh%02d", hours, minutes)
+                val progressPercent = (s.progress * 100).toInt()
+
+                csv.append(escapeCsvField(s.date)).append(",")
+                    .append(escapeCsvField(durationFmt)).append(",")
+                    .append(escapeCsvField(s.totalMillis / 1000)).append(",")
+                    .append(escapeCsvField("$progressPercent%")).append(",")
+                    .append(escapeCsvField(s.isGoalReached)).append(CRLF)
+            }
+        } else {
             csv.append(escapeCsvField("metadata")).append(",")
                 .append(escapeCsvField("report_type")).append(",")
                 .append(escapeCsvField("daily_summaries")).append(CRLF)
@@ -50,49 +92,40 @@ class CsvExporter @Inject constructor(
                 .append(escapeCsvField("total_seconds")).append(",")
                 .append(escapeCsvField("goal_reached_percent")).append(",")
                 .append(escapeCsvField("is_goal_reached")).append(CRLF)
-            return csv.toString()
         }
 
-        // 1. Découpage par jour calendaire
-        val summaries = calculator.calculateDailySummaries(
-            sessions = sessions,
-            goalCalculator = gc,
-            zoneId = zoneId,
-            now = now,
-            requestedStartDate = sessions.minOf { it.session.startedAt }.atZone(zoneId).toLocalDate(),
-        )
+        // Section Sperm Tests
+        csv.append(exportSpermTestsSection(spermTests, zoneId))
 
-        // Metadata
+        return csv.toString()
+    }
+
+    private fun exportSpermTestsSection(
+        spermTests: List<SpermTestResult>,
+        zoneId: ZoneId,
+    ): String {
+        val csv = StringBuilder()
+        csv.append(CRLF)
         csv.append(escapeCsvField("metadata")).append(",")
-            .append(escapeCsvField("report_type")).append(",")
-            .append(escapeCsvField("daily_summaries")).append(CRLF)
-        csv.append(escapeCsvField("metadata")).append(",")
-            .append(escapeCsvField("export_date")).append(",")
-            .append(escapeCsvField(DateTimeFormatter.ISO_LOCAL_DATE.withZone(zoneId).format(now))).append(CRLF)
-        csv.append(escapeCsvField("metadata")).append(",")
-            .append(escapeCsvField("daily_goal_hours")).append(",")
-            .append(escapeCsvField(goalHours)).append(CRLF).append(CRLF)
+            .append(escapeCsvField("section")).append(",")
+            .append(escapeCsvField("sperm_tests")).append(CRLF).append(CRLF)
 
-        // Headers
-        csv.append(escapeCsvField("date")).append(",")
-            .append(escapeCsvField("total_duration_formatted")).append(",")
-            .append(escapeCsvField("total_seconds")).append(",")
-            .append(escapeCsvField("goal_reached_percent")).append(",")
-            .append(escapeCsvField("is_goal_reached")).append(CRLF)
+        csv.append(escapeCsvField("test_date")).append(",")
+            .append(escapeCsvField("concentration_million_per_ml")).append(",")
+            .append(escapeCsvField("mobility_percent")).append(",")
+            .append(escapeCsvField("note")).append(",")
+            .append(escapeCsvField("created_at")).append(CRLF)
 
-        summaries.forEach { s ->
-            val hours = s.totalMillis / 3600000
-            val minutes = (s.totalMillis / 60000) % 60
-            val durationFmt = String.format(Locale.US, "%02dh%02d", hours, minutes)
-            val progressPercent = (s.progress * 100).toInt()
+        val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE.withZone(zoneId)
+        val dateTimeFormatter = DateTimeFormatter.ISO_INSTANT.withZone(zoneId)
 
-            csv.append(escapeCsvField(s.date)).append(",")
-                .append(escapeCsvField(durationFmt)).append(",")
-                .append(escapeCsvField(s.totalMillis / 1000)).append(",")
-                .append(escapeCsvField("$progressPercent%")).append(",")
-                .append(escapeCsvField(s.isGoalReached)).append(CRLF)
+        spermTests.sortedBy { it.date }.forEach { test ->
+            csv.append(escapeCsvField(dateFormatter.format(test.date))).append(",")
+                .append(escapeCsvField(test.concentrationMillionPerMl)).append(",")
+                .append(escapeCsvField(test.mobilityPercent)).append(",")
+                .append(escapeCsvField(test.note)).append(",")
+                .append(escapeCsvField(dateTimeFormatter.format(test.createdAt))).append(CRLF)
         }
-
         return csv.toString()
     }
 
@@ -101,6 +134,7 @@ class CsvExporter @Inject constructor(
         sessions: List<SessionWithSegments>,
         goalHours: Int,
         now: Instant,
+        spermTests: List<SpermTestResult> = emptyList(),
         zoneId: ZoneId = timeProvider.zoneId(),
     ): File {
         val exportsDir = File(context.cacheDir, "exports").apply { mkdirs() }
@@ -114,7 +148,7 @@ class CsvExporter @Inject constructor(
             }
         }
 
-        val csv = exportDailyReport(sessions, goalHours, now, zoneId)
+        val csv = exportDailyReport(sessions, goalHours, now, spermTests, zoneId)
         val timestamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").withZone(zoneId).format(now)
         val file = File(exportsDir, "precious_daily_report_$timestamp.csv")
         file.writeText(csv, Charsets.UTF_8)

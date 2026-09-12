@@ -2,6 +2,7 @@ package com.diabb.precioustracker.domain.usecase
 
 import android.content.Context
 import com.diabb.precioustracker.data.GoalPreferences
+import com.diabb.precioustracker.data.SpermTestDao
 import com.diabb.precioustracker.data.TrackingRepository
 import com.diabb.precioustracker.domain.time.TimeProvider
 import com.diabb.precioustracker.export.CsvExporter
@@ -14,13 +15,17 @@ import javax.inject.Inject
  */
 class ExportDataUseCase @Inject constructor(
     private val repository: TrackingRepository,
+    private val spermTestDao: SpermTestDao,
     private val csvExporter: CsvExporter,
     private val goalPreferences: GoalPreferences,
-    private val timeProvider: TimeProvider
+    private val timeProvider: TimeProvider,
 ) {
     suspend operator fun invoke(context: Context): File? {
         val sessions = repository.getAllSessionsWithSegments().first()
-        if (sessions.isEmpty()) return null
-        return csvExporter.writeToCache(context, sessions, goalPreferences.getGoalHours(), timeProvider.now())
+        val spermTests = spermTestDao.getAll().first()
+        if (sessions.isEmpty() && spermTests.isEmpty()) return null
+        return csvExporter.writeToCache(
+            context, sessions, goalPreferences.getGoalHours(), timeProvider.now(), spermTests,
+        )
     }
 }
