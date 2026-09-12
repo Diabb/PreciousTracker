@@ -99,6 +99,10 @@
     <string name="medical_concentration">Concentration (M/mL)</string>
     <string name="medical_mobility">Mobility (%)</string>
     <string name="medical_date">Date</string>
+    <string name="medical_today_date">Today (%1$s)</string>
+    <string name="medical_save">Save</string>
+    <string name="stepper_decrement">−</string>
+    <string name="stepper_increment">+</string>
     <string name="medical_delete">Delete</string>
     <string name="medical_delete_confirm">Delete this spermogram result?</string>
     <string name="tracker_nav_medical">Medical</string>
