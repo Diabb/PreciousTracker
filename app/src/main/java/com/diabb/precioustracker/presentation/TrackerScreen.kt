@@ -152,10 +152,11 @@ fun TrackerScreen(
                     }
 
                     item {
-                        TrackerNavigationButtons(
-                            onNavigateToHistory = onNavigateToHistory,
-                            onNavigateToSettings = onNavigateToSettings,
-                        )
+                        TrackerSettingsButton(onNavigateToSettings = onNavigateToSettings)
+                    }
+
+                    item {
+                        TrackerHistoryButton(onNavigateToHistory = onNavigateToHistory)
                     }
                 }
 
@@ -390,13 +391,8 @@ private fun TrackerActionButton(
 }
 
 @Composable
-private fun TrackerNavigationButtons(
-    onNavigateToHistory: () -> Unit,
-    onNavigateToSettings: () -> Unit,
-) {
-    val a11yNavHistory = stringResource(R.string.a11y_nav_history)
+private fun TrackerSettingsButton(onNavigateToSettings: () -> Unit) {
     val a11yNavSettings = stringResource(R.string.a11y_nav_settings)
-
     Button(
         onClick = onNavigateToSettings,
         icon = {
@@ -417,9 +413,11 @@ private fun TrackerNavigationButtons(
             style = MaterialTheme.typography.labelMedium,
         )
     }
+}
 
-    Spacer(modifier = Modifier.height(2.dp))
-
+@Composable
+private fun TrackerHistoryButton(onNavigateToHistory: () -> Unit) {
+    val a11yNavHistory = stringResource(R.string.a11y_nav_history)
     Button(
         onClick = onNavigateToHistory,
         icon = {
