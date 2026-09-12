@@ -37,7 +37,6 @@
     <string name="settings_notif_start_reminder">Rappel du matin</string>
     <string name="settings_contraception_active">Suivi actif</string>
     <string name="settings_start_reminder_time">Heure du rappel</string>
-    <string name="settings_theme_dark">Mode Sombre</string>
     <string name="settings_data_label">DONNÉES</string>
     <string name="settings_export_no_app">Aucune app de partage</string>
     <string name="settings_export_no_data">Rien à exporter</string>

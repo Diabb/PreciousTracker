@@ -27,7 +27,6 @@ class SettingsAccessibilityTest {
     fun settingsScreen_displaysHeaderAndGoalSection() {
         val mockViewModel = mockk<SettingsViewModel>(relaxed = true)
         every { mockViewModel.settingsState } returns MutableStateFlow(SettingsUiState())
-        every { mockViewModel.themeState } returns MutableStateFlow(0)
 
         composeTestRule.setContent {
             PreciousTrackerTheme {
@@ -48,7 +47,6 @@ class SettingsAccessibilityTest {
     fun settingsScreen_showsGoalHoursValue() {
         val mockViewModel = mockk<SettingsViewModel>(relaxed = true)
         every { mockViewModel.settingsState } returns MutableStateFlow(SettingsUiState(goalHours = 15))
-        every { mockViewModel.themeState } returns MutableStateFlow(0)
 
         composeTestRule.setContent {
             PreciousTrackerTheme {
@@ -67,7 +65,6 @@ class SettingsAccessibilityTest {
     fun settingsScreen_increaseDecreaseButtonsHaveClickActions() {
         val mockViewModel = mockk<SettingsViewModel>(relaxed = true)
         every { mockViewModel.settingsState } returns MutableStateFlow(SettingsUiState(goalHours = 15))
-        every { mockViewModel.themeState } returns MutableStateFlow(0)
 
         composeTestRule.setContent {
             PreciousTrackerTheme {
@@ -94,7 +91,6 @@ class SettingsAccessibilityTest {
         every { mockViewModel.settingsState } returns MutableStateFlow(
             SettingsUiState(isGoalNotifEnabled = true, isReminderNotifEnabled = true),
         )
-        every { mockViewModel.themeState } returns MutableStateFlow(0)
 
         composeTestRule.setContent {
             PreciousTrackerTheme {
@@ -115,7 +111,6 @@ class SettingsAccessibilityTest {
     fun settingsScreen_displaysDataSectionButtons() {
         val mockViewModel = mockk<SettingsViewModel>(relaxed = true)
         every { mockViewModel.settingsState } returns MutableStateFlow(SettingsUiState())
-        every { mockViewModel.themeState } returns MutableStateFlow(0)
 
         composeTestRule.setContent {
             PreciousTrackerTheme {
@@ -141,7 +136,6 @@ class SettingsAccessibilityTest {
     fun settingsScreen_deleteConfirmShowsYesNoButtonsAfterClick() {
         val mockViewModel = mockk<SettingsViewModel>(relaxed = true)
         every { mockViewModel.settingsState } returns MutableStateFlow(SettingsUiState())
-        every { mockViewModel.themeState } returns MutableStateFlow(0)
 
         composeTestRule.setContent {
             PreciousTrackerTheme {
@@ -169,7 +163,6 @@ class SettingsAccessibilityTest {
         every { mockViewModel.settingsState } returns MutableStateFlow(
             SettingsUiState(isStartReminderEnabled = true, startReminderHour = 8, startReminderMinute = 0),
         )
-        every { mockViewModel.themeState } returns MutableStateFlow(0)
 
         composeTestRule.setContent {
             PreciousTrackerTheme {

@@ -8,7 +8,6 @@ import com.diabb.precioustracker.data.TrackingRepository
 import com.diabb.precioustracker.domain.DailyTrackingSummary
 import com.diabb.precioustracker.domain.GoalCalculator
 import com.diabb.precioustracker.domain.TrackingCalculator
-import com.diabb.precioustracker.domain.theme.ThemeStateHolder
 import com.diabb.precioustracker.domain.time.TimeProvider
 import com.diabb.precioustracker.domain.usecase.AddManualSessionUseCase
 import com.diabb.precioustracker.domain.usecase.DeleteSessionUseCase
@@ -50,7 +49,6 @@ class HistoryViewModel @Inject constructor(
     private val addManualSessionUseCase: AddManualSessionUseCase,
     private val deleteSessionUseCase: DeleteSessionUseCase,
     private val timeProvider: TimeProvider,
-    themeStateHolder: ThemeStateHolder,
 ) : ViewModel() {
 
     private val tick = flow {
@@ -61,7 +59,6 @@ class HistoryViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), timeProvider.now())
 
     val now: StateFlow<Instant> = tick
-    val themeState: StateFlow<Int> = themeStateHolder.theme
     val goalHours: StateFlow<Int> = goalPreferences.goalHoursFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), GoalPreferences.DEFAULT_GOAL_HOURS)
 

@@ -37,7 +37,6 @@
     <string name="settings_notif_start_reminder">Morning reminder</string>
     <string name="settings_contraception_active">Active tracking</string>
     <string name="settings_start_reminder_time">Reminder time</string>
-    <string name="settings_theme_dark">Dark Mode</string>
     <string name="settings_data_label">DATA</string>
     <string name="settings_export_no_app">No sharing app found</string>
     <string name="settings_export_no_data">Nothing to export</string>

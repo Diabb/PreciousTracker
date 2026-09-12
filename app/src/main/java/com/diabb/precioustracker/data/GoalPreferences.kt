@@ -33,7 +33,6 @@ class GoalPreferences @Inject constructor(
         val CONTRACEPTION_ACTIVE = booleanPreferencesKey("contraception_active")
         val START_REMINDER_HOUR = intPreferencesKey("start_reminder_hour")
         val START_REMINDER_MINUTE = intPreferencesKey("start_reminder_minute")
-        val THEME = intPreferencesKey("ui_theme")
         val LAST_GOAL_NOTIF_DATE = stringPreferencesKey("last_goal_notified_date")
         val LAST_GOAL_NOTIFIED_WEAR_DAY_START = longPreferencesKey("last_goal_notified_wear_day_start")
         val LAST_PAUSE_NOTIF_TIME = longPreferencesKey("last_pause_notified_time")
@@ -48,8 +47,6 @@ class GoalPreferences @Inject constructor(
         const val MAX_GOAL_HOURS = 24
         const val DEFAULT_START_REMINDER_HOUR = 8
         const val DEFAULT_START_REMINDER_MINUTE = 0
-
-        const val THEME_DARK = 0
     }
 
     private val data: Flow<Preferences> = dataStore.data.catch { e ->
@@ -62,14 +59,6 @@ class GoalPreferences @Inject constructor(
 
     suspend fun setGoalHours(hours: Int) {
         dataStore.edit { it[Keys.GOAL_HOURS] = hours.coerceIn(MIN_GOAL_HOURS, MAX_GOAL_HOURS) }
-    }
-
-    val themeFlow: Flow<Int> = data.map { it[Keys.THEME] ?: THEME_DARK }
-
-    suspend fun getTheme(): Int = themeFlow.first()
-
-    suspend fun setTheme(theme: Int) {
-        dataStore.edit { it[Keys.THEME] = theme }
     }
 
     suspend fun isGoalNotificationEnabled(): Boolean = data.map { it[Keys.NOTIF_GOAL] ?: true }.first()
