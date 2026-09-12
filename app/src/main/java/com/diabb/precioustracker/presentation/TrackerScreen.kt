@@ -398,26 +398,6 @@ private fun TrackerNavigationButtons(
     val a11yNavSettings = stringResource(R.string.a11y_nav_settings)
 
     Button(
-        onClick = onNavigateToHistory,
-        icon = {
-            Icon(
-                imageVector = Icons.Default.History,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-            )
-        },
-        colors = ButtonDefaults.filledTonalButtonColors(),
-        modifier = Modifier.fillMaxWidth(0.9f).padding(top = 8.dp).semantics { contentDescription = a11yNavHistory },
-    ) {
-        Text(
-            text = stringResource(R.string.tracker_nav_history),
-            style = MaterialTheme.typography.labelMedium,
-        )
-    }
-
-    Spacer(modifier = Modifier.height(2.dp))
-
-    Button(
         onClick = onNavigateToSettings,
         icon = {
             Icon(
@@ -427,10 +407,35 @@ private fun TrackerNavigationButtons(
             )
         },
         colors = ButtonDefaults.filledTonalButtonColors(),
-        modifier = Modifier.fillMaxWidth(0.9f).semantics { contentDescription = a11yNavSettings },
+        modifier = Modifier
+            .fillMaxWidth(0.9f)
+            .padding(top = 8.dp)
+            .semantics { contentDescription = a11yNavSettings },
     ) {
         Text(
             text = stringResource(R.string.tracker_nav_settings),
+            style = MaterialTheme.typography.labelMedium,
+        )
+    }
+
+    Spacer(modifier = Modifier.height(2.dp))
+
+    Button(
+        onClick = onNavigateToHistory,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.History,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+        },
+        colors = ButtonDefaults.filledTonalButtonColors(),
+        modifier = Modifier
+            .fillMaxWidth(0.9f)
+            .semantics { contentDescription = a11yNavHistory },
+    ) {
+        Text(
+            text = stringResource(R.string.tracker_nav_history),
             style = MaterialTheme.typography.labelMedium,
         )
     }
