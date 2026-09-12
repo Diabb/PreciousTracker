@@ -1,12 +1,16 @@
 package com.diabb.precioustracker.presentation
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.lifecycleScope
@@ -36,10 +40,14 @@ class MainActivity : ComponentActivity() {
     private lateinit var ambientObserver: AmbientLifecycleObserver
     private val isAmbientMode = mutableStateOf(false)
 
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { /* résultat ignoré : permission optionnelle */ }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        
+
         ambientObserver = AmbientLifecycleObserver(this, object : AmbientLifecycleObserver.AmbientLifecycleCallback {
             override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
                 isAmbientMode.value = true
@@ -50,12 +58,20 @@ class MainActivity : ComponentActivity() {
             override fun onUpdateAmbient() = Unit
         })
         lifecycle.addObserver(ambientObserver)
-        
+
         goalHelper.createNotificationChannel()
+
+        val granted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
         lifecycleScope.launch {
             startReminderScheduler.schedule()
         }
-        
+
         setContent { MainContent() }
     }
 
@@ -78,7 +94,7 @@ class MainActivity : ComponentActivity() {
                             viewModel = trackerViewModel,
                             isAmbient = isAmbient,
                             onNavigateToHistory = { navController.navigate("history") },
-                            onNavigateToSettings = { navController.navigate("settings") }
+                            onNavigateToSettings = { navController.navigate("settings") },
                         )
                     }
                     composable("history") {
@@ -91,47 +107,47 @@ class MainActivity : ComponentActivity() {
                             },
                             onAddManual = {
                                 navController.navigate("add_manual")
-                            }
+                            },
                         )
                     }
                     composable("add_manual") {
                         val historyViewModel: HistoryViewModel = hiltViewModel()
                         AddManualSessionScreen(
                             viewModel = historyViewModel,
-                            onDone = { navController.popBackStack() }
+                            onDone = { navController.popBackStack() },
                         )
                     }
                     composable(
                         route = "history_detail/{date}",
-                        arguments = listOf(navArgument("date") { type = NavType.StringType })
+                        arguments = listOf(navArgument("date") { type = NavType.StringType }),
                     ) { backStackEntry ->
                         val historyViewModel: HistoryViewModel = hiltViewModel()
                         val date = backStackEntry.arguments?.getString("date") ?: ""
                         HistoryDetailScreen(
                             viewModel = historyViewModel, 
                             isAmbient = isAmbient,
-                            dateString = date
+                            dateString = date,
                         )
                     }
                     composable("settings") {
                         val settingsViewModel: SettingsViewModel = hiltViewModel()
                         SettingsScreen(
                             viewModel = settingsViewModel,
-                            onNavigateToMedical = { navController.navigate("medical") }
+                            onNavigateToMedical = { navController.navigate("medical") },
                         )
                     }
                     composable("medical") {
                         val medicalViewModel: MedicalViewModel = hiltViewModel()
                         MedicalScreen(
                             viewModel = medicalViewModel,
-                            onAddTest = { navController.navigate("add_medical") }
+                            onAddTest = { navController.navigate("add_medical") },
                         )
                     }
                     composable("add_medical") {
                         val medicalViewModel: MedicalViewModel = hiltViewModel()
                         AddSpermTestScreen(
                             viewModel = medicalViewModel,
-                            onDone = { navController.popBackStack() }
+                            onDone = { navController.popBackStack() },
                         )
                     }
                 }
