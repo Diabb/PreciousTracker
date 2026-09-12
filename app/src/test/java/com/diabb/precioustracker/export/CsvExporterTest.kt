@@ -1,5 +1,6 @@
 package com.diabb.precioustracker.export
 
+import com.diabb.precioustracker.data.SpermTestResult
 import com.diabb.precioustracker.domain.TrackingCalculator
 import com.diabb.precioustracker.domain.time.FakeTimeProvider
 import org.junit.Assert.assertEquals
@@ -44,5 +45,30 @@ class CsvExporterTest {
     fun `exportDailyReport uses ZoneId from TimeProvider by default`() {
         val csv = exporter.exportDailyReport(emptyList(), 15, fakeTimeProvider.now())
         assertTrue(csv.contains("export_date,2026-08-25"))
+    }
+
+    @Test
+    fun `exportDailyReport includes sperm tests section when tests are provided`() {
+        val test = SpermTestResult(
+            id = 1,
+            date = Instant.parse("2026-08-20T00:00:00Z"),
+            concentrationMillionPerMl = 25.0,
+            mobilityPercent = 60,
+            note = "",
+            createdAt = Instant.parse("2026-08-20T08:00:00Z"),
+        )
+        val csv = exporter.exportDailyReport(emptyList(), 15, fakeTimeProvider.now(), listOf(test))
+        assertTrue(csv.contains("sperm_tests"))
+        assertTrue(csv.contains("test_date"))
+        assertTrue(csv.contains("concentration_million_per_ml"))
+        assertTrue(csv.contains("25.0"))
+        assertTrue(csv.contains("60"))
+    }
+
+    @Test
+    fun `exportDailyReport includes empty sperm tests section when no tests provided`() {
+        val csv = exporter.exportDailyReport(emptyList(), 15, fakeTimeProvider.now(), emptyList())
+        assertTrue(csv.contains("sperm_tests"))
+        assertTrue(csv.contains("test_date"))
     }
 }
