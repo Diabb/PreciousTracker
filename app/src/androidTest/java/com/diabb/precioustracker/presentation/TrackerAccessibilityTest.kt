@@ -3,7 +3,9 @@ package com.diabb.precioustracker.presentation
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.diabb.precioustracker.R
+import com.diabb.precioustracker.domain.DailyTrackingSummary
 import com.diabb.precioustracker.presentation.theme.PreciousTrackerTheme
 import io.mockk.every
 import io.mockk.mockk
@@ -11,6 +13,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
+import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
 class TrackerAccessibilityTest {
@@ -18,14 +22,14 @@ class TrackerAccessibilityTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
     fun trackerScreen_hasProperAccessibilitySemantics() {
         // Setup mock ViewModel and UI State
         val mockViewModel = mockk<TrackerViewModel>(relaxed = true)
         val uiState = TrackingUiState(
-            totalDurationMillis = (8 * 3600 + 32 * 60) * 1000L, // 8h 32m
+            sessionWearDurationMillis = (8 * 3600 + 32 * 60) * 1000L, // 8h 32m
             progress = 0.57f,
             isTracking = true,
             isGoalReached = false
@@ -48,12 +52,12 @@ class TrackerAccessibilityTest {
             .assertExists()
 
         // Verify Status
-        val statusActive = context.getString(com.diabb.precioustracker.R.string.tracker_status_active)
+        val statusActive = context.getString(R.string.tracker_status_active)
         composeTestRule.onNodeWithText(statusActive, substring = true, ignoreCase = true)
             .assertExists()
 
         // Verify Buttons have click actions and clear labels
-        val pauseLabel = context.getString(com.diabb.precioustracker.R.string.tracker_action_pause)
+        val pauseLabel = context.getString(R.string.tracker_action_pause)
         composeTestRule.onNodeWithText(pauseLabel, ignoreCase = true)
             .assertHasClickAction()
             .assertIsDisplayed()
@@ -78,22 +82,22 @@ class TrackerAccessibilityTest {
 
         // 1. IDLE State -> Start Button
         uiStateFlow.value = TrackingUiState(isTracking = false, isPaused = false, activeSession = null)
-        val startLabel = context.getString(com.diabb.precioustracker.R.string.tracker_action_start)
+        val startLabel = context.getString(R.string.tracker_action_start)
         composeTestRule.onNodeWithText(startLabel, ignoreCase = true)
             .assertExists()
             .assertHasClickAction()
 
         // 2. TRACKING State -> Pause Button
         uiStateFlow.value = TrackingUiState(isTracking = true, isPaused = false)
-        val pauseLabel = context.getString(com.diabb.precioustracker.R.string.tracker_action_pause)
+        val pauseLabel = context.getString(R.string.tracker_action_pause)
         composeTestRule.onNodeWithText(pauseLabel, ignoreCase = true)
             .assertExists()
             .assertHasClickAction()
 
         // 3. PAUSED State -> Resume & Stop Buttons
         uiStateFlow.value = TrackingUiState(isTracking = false, isPaused = true)
-        val resumeLabel = context.getString(com.diabb.precioustracker.R.string.tracker_action_resume)
-        val stopLabel = context.getString(com.diabb.precioustracker.R.string.tracker_action_stop)
+        val resumeLabel = context.getString(R.string.tracker_action_resume)
+        val stopLabel = context.getString(R.string.tracker_action_stop)
         composeTestRule.onNodeWithText(resumeLabel, ignoreCase = true)
             .assertExists()
             .assertHasClickAction()
@@ -121,34 +125,34 @@ class TrackerAccessibilityTest {
 
         // 1. Ready State
         uiStateFlow.value = TrackingUiState(
-            totalDurationMillis = 0L,
+            sessionWearDurationMillis = 0L,
             progress = 0f,
             isTracking = false,
             isPaused = false
         )
-        val statusReady = context.getString(com.diabb.precioustracker.R.string.tracker_status_ready)
+        val statusReady = context.getString(R.string.tracker_status_ready)
         composeTestRule.onNode(hasContentDescription(statusReady, substring = true, ignoreCase = true))
             .assertExists()
 
         // 2. Active State
         uiStateFlow.value = TrackingUiState(
-            totalDurationMillis = 3600000L,
+            sessionWearDurationMillis = 3600000L,
             progress = 0.1f,
             isTracking = true,
             isPaused = false
         )
-        val statusActive = context.getString(com.diabb.precioustracker.R.string.tracker_status_active)
+        val statusActive = context.getString(R.string.tracker_status_active)
         composeTestRule.onNode(hasContentDescription(Regex(".*10.*$statusActive.*").pattern, substring = true, ignoreCase = true))
             .assertExists()
 
         // 3. Paused State
         uiStateFlow.value = TrackingUiState(
-            totalDurationMillis = 3600000L,
+            sessionWearDurationMillis = 3600000L,
             progress = 0.1f,
             isTracking = false,
             isPaused = true
         )
-        val statusPaused = context.getString(com.diabb.precioustracker.R.string.tracker_status_paused)
+        val statusPaused = context.getString(R.string.tracker_status_paused)
         composeTestRule.onNode(hasContentDescription(statusPaused, substring = true, ignoreCase = true))
             .assertExists()
     }
@@ -157,9 +161,9 @@ class TrackerAccessibilityTest {
     fun historyScreen_itemsHaveMergedSemantics() {
         val mockViewModel = mockk<HistoryViewModel>(relaxed = true)
         // Simulate one day in history
-        val today = java.time.LocalDate.now()
+        val today = LocalDate.now()
         val summaries = listOf(
-            com.diabb.precioustracker.domain.DailyTrackingSummary(
+            DailyTrackingSummary(
                 date = today,
                 totalMillis = 3600000L,
                 progress = 0.1f,
@@ -168,13 +172,13 @@ class TrackerAccessibilityTest {
             )
         )
         every { mockViewModel.historyState } returns MutableStateFlow(summaries)
-        every { mockViewModel.themeState } returns MutableStateFlow(0)
-        every { mockViewModel.now } returns MutableStateFlow(java.time.Instant.now())
+        every { mockViewModel.now } returns MutableStateFlow(Instant.now())
 
         composeTestRule.setContent {
             PreciousTrackerTheme {
                 HistoryScreen(
                     viewModel = mockViewModel,
+                    isAmbient = false,
                     onNavigateToDetail = {},
                     onAddManual = {}
                 )

@@ -12,7 +12,6 @@ import com.diabb.precioustracker.domain.usecase.GetActiveWearDayProgressUseCase
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
@@ -53,7 +52,6 @@ class TrackerViewModelTest {
             resumeTrackingUseCase = mockk(relaxed = true),
             stopTrackingUseCase = mockk(relaxed = true),
             getActiveWearDayProgressUseCase = getActiveWearDayProgressUseCase,
-            themeStateHolder = mockk(relaxed = true) { every { theme } returns MutableStateFlow(GoalPreferences.THEME_DARK) },
             timeProvider = timeProvider,
         )
     }

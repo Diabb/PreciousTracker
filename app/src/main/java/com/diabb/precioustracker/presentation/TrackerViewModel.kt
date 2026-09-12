@@ -3,11 +3,9 @@ package com.diabb.precioustracker.presentation
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.diabb.precioustracker.data.GoalPreferences
 import com.diabb.precioustracker.data.SessionStatus
 import com.diabb.precioustracker.data.TrackingRepository
 import com.diabb.precioustracker.data.TrackingSession
-import com.diabb.precioustracker.domain.theme.ThemeStateHolder
 import com.diabb.precioustracker.domain.time.TimeProvider
 import com.diabb.precioustracker.domain.usecase.GetActiveWearDayProgressUseCase
 import com.diabb.precioustracker.domain.usecase.PauseTrackingUseCase
@@ -52,7 +50,6 @@ class TrackerViewModel @Inject constructor(
     private val resumeTrackingUseCase: ResumeTrackingUseCase,
     private val stopTrackingUseCase: StopTrackingUseCase,
     getActiveWearDayProgressUseCase: GetActiveWearDayProgressUseCase,
-    themeStateHolder: ThemeStateHolder,
     private val timeProvider: TimeProvider,
 ) : ViewModel() {
 
@@ -81,8 +78,7 @@ class TrackerViewModel @Inject constructor(
     val uiState: StateFlow<TrackingUiState> = combine(
         getActiveWearDayProgressUseCase.observe(tick),
         repository.getActiveSessionFlow(),
-        themeStateHolder.theme,
-    ) { wearDay, activeSession, theme ->
+    ) { wearDay, activeSession ->
         val isTracking = activeSession?.status == SessionStatus.TRACKING
         val isPaused = activeSession?.status == SessionStatus.PAUSED
         val effectiveWear = wearDay?.effectiveWearMillis ?: 0L
@@ -101,7 +97,6 @@ class TrackerViewModel @Inject constructor(
             progress = progress,
             isSessionTooLong = isSessionTooLong,
             isGoalReached = isGoalReached,
-            theme = theme,
             now = timeProvider.now(),
             estimatedEndAt = estimatedEndAt,
             wearDayStartedAt = wearDay?.startedAt,
@@ -146,7 +141,6 @@ data class TrackingUiState(
     val progress: Float = 0f,
     val isSessionTooLong: Boolean = false,
     val isGoalReached: Boolean = false,
-    val theme: Int = GoalPreferences.THEME_DARK,
     val now: Instant = Instant.now(),
     val estimatedEndAt: Instant? = null,
     val wearDayStartedAt: Instant? = null,
