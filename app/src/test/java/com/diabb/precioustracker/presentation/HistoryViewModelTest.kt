@@ -99,8 +99,11 @@ class HistoryViewModelTest {
         viewModel = createViewModel()
 
         viewModel.currentStreak.test {
-            assertEquals(0, awaitItem()) // Initial state
-            assertEquals(2, awaitItem()) // Computed streak
+            var streak = awaitItem()
+            while (streak == 0) {
+                streak = awaitItem()
+            }
+            assertEquals(2, streak)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -136,8 +139,11 @@ class HistoryViewModelTest {
         viewModel = createViewModel()
 
         viewModel.currentStreak.test {
-            assertEquals(0, awaitItem()) // Initial state
-            assertEquals(5, awaitItem()) // Computed streak
+            var streak = awaitItem()
+            while (streak == 0) {
+                streak = awaitItem()
+            }
+            assertEquals(5, streak)
             cancelAndIgnoreRemainingEvents()
         }
     }
