@@ -38,8 +38,8 @@
     <string name="settings_contraception_active">Suivi actif</string>
     <string name="settings_start_reminder_time">Heure du rappel</string>
     <string name="settings_data_label">DONNÉES</string>
-    <string name="settings_export_no_app">Aucune app de partage</string>
     <string name="settings_export_no_data">Rien à exporter</string>
+    <string name="settings_export_saved">CSV sauvegardé dans le stockage</string>
     <string name="settings_export_csv">Exporter CSV</string>
     <string name="settings_delete_all">Supprimer tout</string>
 
@@ -58,7 +58,6 @@
     <string name="notif_start_reminder_text">C\'est le moment de mettre votre anneau pour le suivi d\'aujourd\'hui.</string>
 
     <!-- Export -->
-    <string name="export_chooser_title">Exporter PreciousTracker</string>
     <string name="a11y_wear_time">Temps de port : %1$d heures %2$d minutes</string>
     <string name="a11y_progress_percentage">Progression : %1$d pour cent</string>
     <string name="a11y_nav_history">Afficher l\'historique</string>

@@ -1,7 +1,6 @@
 package com.diabb.precioustracker.presentation
 
 import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -57,7 +56,6 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TimePicker
 import androidx.wear.compose.material3.TimePickerType
 import com.diabb.precioustracker.R
-import com.diabb.precioustracker.export.CsvShareIntentFactory
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 import java.util.Locale
@@ -82,8 +80,8 @@ fun SettingsScreen(
     val goalValueText = stringResource(R.string.settings_goal_hours_format, settings.goalHours)
     val a11yDecrease = "${stringResource(R.string.a11y_decrease_goal)}. $goalValueText"
     val a11yIncrease = "${stringResource(R.string.a11y_increase_goal)}. $goalValueText"
-    val exportNoAppText = stringResource(R.string.settings_export_no_app)
     val exportNoDataText = stringResource(R.string.settings_export_no_data)
+    val exportSavedText = stringResource(R.string.settings_export_saved)
 
     if (showTimePicker) {
         TimePicker(
@@ -189,12 +187,7 @@ fun SettingsScreen(
                             try {
                                 val file = viewModel.exportDataToFile(context)
                                 if (file != null) {
-                                    try {
-                                        val intent = CsvShareIntentFactory.createShareIntent(context, file)
-                                        context.startActivity(intent)
-                                    } catch (_: ActivityNotFoundException) {
-                                        Toast.makeText(context, exportNoAppText, Toast.LENGTH_SHORT).show()
-                                    }
+                                    Toast.makeText(context, exportSavedText, Toast.LENGTH_LONG).show()
                                 } else {
                                     Toast.makeText(context, exportNoDataText, Toast.LENGTH_SHORT).show()
                                 }

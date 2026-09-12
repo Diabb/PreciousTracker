@@ -155,6 +155,22 @@ class CsvExporter @Inject constructor(
         return file
     }
 
+    fun writeToExternal(
+        context: Context,
+        sessions: List<SessionWithSegments>,
+        goalHours: Int,
+        now: Instant,
+        spermTests: List<SpermTestResult> = emptyList(),
+        zoneId: ZoneId = timeProvider.zoneId(),
+    ): File {
+        val exportsDir = File(context.getExternalFilesDir(null), "exports").apply { mkdirs() }
+        val csv = exportDailyReport(sessions, goalHours, now, spermTests, zoneId)
+        val timestamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").withZone(zoneId).format(now)
+        val file = File(exportsDir, "precious_daily_report_$timestamp.csv")
+        file.writeText(csv, Charsets.UTF_8)
+        return file
+    }
+
     /**
      * Échappe un champ CSV selon la norme RFC 4180 et prévient l'injection de formules (Formula Injection).
      */
