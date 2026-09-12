@@ -19,6 +19,9 @@ android {
         targetSdk = 35
         versionCode = 3
         versionName = "0.3.0"
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+        }
     }
 
     androidResources {
@@ -43,12 +46,14 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            // Ne signer que si le keystore est configuré (env vars). Sinon APK non signé
-            // (build F-Droid / CI). Évite le fallback silencieux sur debug.keystore.
+            // Signer avec le keystore release si configuré (env vars), sinon debug.keystore pour test local
             val releaseSigning = signingConfigs.getByName("release")
-            if (releaseSigning.storeFile != null) {
-                signingConfig = releaseSigning
-            }
+            signingConfig =
+                if (releaseSigning.storeFile != null) {
+                    releaseSigning
+                } else {
+                    signingConfigs.getByName("debug")
+                }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -58,6 +63,11 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
     useLibrary("wear-sdk")
     buildFeatures {
