@@ -122,8 +122,7 @@ class WearDayCalculator @Inject constructor() {
                 cycleGoalReached -> true
                 else -> {
                     val lastSegmentInCycle = cycles.last().last().segment
-                    val lastIndexInAll = allSegmentsWithStatus.indexOfFirst { it.segment == lastSegmentInCycle }
-                    val lastIsLatest = (lastIndexInAll == lastIndex)
+                    val lastIsLatest = (i - 1 == lastIndex)
                     val lastSegmentEffectiveEnd = lastSegmentInCycle.endedAt ?: if (lastIsLatest) now else lastSegmentInCycle.startedAt
                     val pauseMillis = (segment.startedAt.toEpochMilli() - lastSegmentEffectiveEnd.toEpochMilli())
                         .coerceAtLeast(0L)
