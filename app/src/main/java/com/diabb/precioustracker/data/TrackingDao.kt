@@ -110,6 +110,20 @@ abstract class TrackingDao {
     abstract suspend fun getAllActiveSessions(): List<TrackingSession>
 
     // Transactional Operations
+
+    /**
+     * Démarre une nouvelle session, ou retourne l'ID d'une session active existante.
+     *
+     * Comportement idempotent (garde-fou contre les doubles sessions actives, renforcé
+     * par l'index unique `ON tracking_sessions ((1))`) :
+     * - Si une session TRACKING existe → retourne son ID sans rien faire.
+     * - Si une session PAUSED existe → la reprend automatiquement et retourne son ID.
+     *   (Branche défensive, jamais atteinte via ToggleTrackingUseCase qui route
+     *   PAUSED vers resumeSessionTransaction ; conservée comme filet de sécurité.)
+     * - Sinon → crée une nouvelle session TRACKING avec un premier segment.
+     *
+     * Pour reprendre explicitement une session PAUSED, préférer [resumeSessionTransaction].
+     */
     @Transaction
     open suspend fun startSessionTransaction(now: Instant): Long {
         val activeSessions = getAllActiveSessions()
