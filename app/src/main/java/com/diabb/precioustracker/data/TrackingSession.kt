@@ -35,6 +35,7 @@ data class TrackingSession(
     val status: SessionStatus = SessionStatus.TRACKING,
     val createdAt: Instant = Instant.now(),
     val updatedAt: Instant = Instant.now(),
+    val isManual: Boolean = false,
 )
 
 /**

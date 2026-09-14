@@ -86,9 +86,10 @@ class WearDayCalculator @Inject constructor() {
         val list = mutableListOf<SegmentWithStatus>()
         for (sessionWithSegs in sessions) {
             val status = sessionWithSegs.session.status
+            val isManual = sessionWithSegs.session.isManual
             val sortedSegments = sessionWithSegs.segments.sortedBy { it.startedAt }
             for (seg in sortedSegments) {
-                list.add(SegmentWithStatus(seg, status))
+                list.add(SegmentWithStatus(seg, status, isManual))
             }
         }
         return list
@@ -114,8 +115,10 @@ class WearDayCalculator @Inject constructor() {
             val segmentDuration = (effectiveEndedAt.toEpochMilli() - segment.startedAt.toEpochMilli()).coerceAtLeast(0L)
 
             val previousItem = if (i > 0) allSegmentsWithStatus[i - 1] else null
+            // Seul un vrai STOP explicite clôture un cycle. Une session saisie manuellement
+            // (backfill) s'accumule avec le suivi en cours dans le même WearDay.
             val previousSessionCompleted = previousItem?.let { prev ->
-                prev.segment.sessionId != segment.sessionId && prev.status == SessionStatus.COMPLETED
+                prev.segment.sessionId != segment.sessionId && prev.status == SessionStatus.COMPLETED && prev.isManual.not()
             } ?: false
 
             val startsNewCycle = when {
@@ -183,5 +186,6 @@ class WearDayCalculator @Inject constructor() {
     private data class SegmentWithStatus(
         val segment: TrackingSegment,
         val status: SessionStatus,
+        val isManual: Boolean,
     )
 }
