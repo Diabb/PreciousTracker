@@ -25,7 +25,7 @@ class ExportDataUseCase @Inject constructor(
         val spermTests = spermTestDao.getAll().first()
         if (sessions.isEmpty() && spermTests.isEmpty()) return null
         return csvExporter.writeToExternal(
-            context, sessions, goalPreferences.getGoalHours(), timeProvider.now(), spermTests,
+            context, sessions, goalPreferences.getGoalHours(), timeProvider.now(), spermTests, timeProvider.zoneId(),
         )
     }
 }
