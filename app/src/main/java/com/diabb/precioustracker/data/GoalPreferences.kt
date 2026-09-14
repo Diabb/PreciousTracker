@@ -122,6 +122,9 @@ class GoalPreferences @Inject constructor(
         dataStore.edit { it[Keys.LAST_MAINTENANCE_DATE] = date }
     }
 
+    val nextTestDateOverrideFlow: Flow<Instant?> = data.map { it[Keys.NEXT_TEST_OVERRIDE] }
+        .map { raw -> raw?.let { Instant.ofEpochMilli(it) } }
+
     suspend fun getNextTestDateOverride(): Instant? =
         data.map { it[Keys.NEXT_TEST_OVERRIDE] }.first()?.let { Instant.ofEpochMilli(it) }
 
