@@ -346,7 +346,7 @@ private fun TrackerActionButtons(
                     contentColor = MaterialTheme.colorScheme.onErrorContainer,
                 ),
             )
-        } else if (!uiState.isGoalReached) {
+        } else if (uiState.activeSession == null) {
             TrackerActionButton(
                 label = stringResource(R.string.tracker_action_start),
                 iconRes = R.drawable.ic_play,

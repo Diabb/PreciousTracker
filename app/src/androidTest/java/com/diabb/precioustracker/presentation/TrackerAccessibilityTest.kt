@@ -150,7 +150,37 @@ class TrackerAccessibilityTest {
             isPaused = true
         )
         val statusPaused = context.getString(R.string.tracker_status_paused)
-        composeTestRule.onNode(hasContentDescription(statusPaused, substring = true, ignoreCase = true))
+        composeTestRule.onNodeWithText(statusPaused, substring = true, ignoreCase = true)
             .assertExists()
+    }
+
+    @Test
+    fun trackerScreen_goalReachedAndNoActiveSession_showsStartButton() {
+        val mockViewModel = mockk<TrackerViewModel>(relaxed = true)
+        val uiState = TrackingUiState(
+            sessionWearDurationMillis = 15 * 3600 * 1000L,
+            progress = 1.0f,
+            isTracking = false,
+            isPaused = false,
+            isGoalReached = true,
+            activeSession = null,
+        )
+        every { mockViewModel.uiState } returns MutableStateFlow(uiState)
+
+        composeTestRule.setContent {
+            PreciousTrackerTheme {
+                TrackerScreen(
+                    viewModel = mockViewModel,
+                    isAmbient = false,
+                    onNavigateToHistory = {},
+                    onNavigateToSettings = {},
+                )
+            }
+        }
+
+        val startLabel = context.getString(R.string.tracker_action_start)
+        composeTestRule.onNodeWithText(startLabel, ignoreCase = true)
+            .assertExists()
+            .assertHasClickAction()
     }
 }
