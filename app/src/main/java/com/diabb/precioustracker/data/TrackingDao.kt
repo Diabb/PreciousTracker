@@ -197,6 +197,7 @@ abstract class TrackingDao {
                 status = SessionStatus.COMPLETED,
                 createdAt = now,
                 updatedAt = now,
+                isManual = true,
             ),
         )
         insertSegment(TrackingSegment(sessionId = sessionId, startedAt = start, endedAt = end))
