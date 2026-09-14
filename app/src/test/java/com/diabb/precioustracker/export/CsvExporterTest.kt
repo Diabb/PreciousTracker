@@ -3,6 +3,7 @@ package com.diabb.precioustracker.export
 import com.diabb.precioustracker.data.SpermTestResult
 import com.diabb.precioustracker.domain.TrackingCalculator
 import com.diabb.precioustracker.domain.time.FakeTimeProvider
+import org.junit.Assert
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -66,9 +67,8 @@ class CsvExporterTest {
     }
 
     @Test
-    fun `exportDailyReport includes empty sperm tests section when no tests provided`() {
+    fun `exportDailyReport omits sperm tests section when no tests provided`() {
         val csv = exporter.exportDailyReport(emptyList(), 15, fakeTimeProvider.now(), emptyList())
-        assertTrue(csv.contains("sperm_tests"))
-        assertTrue(csv.contains("test_date"))
+        Assert.assertFalse(csv.contains("sperm_tests"))
     }
 }
