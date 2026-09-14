@@ -2,6 +2,7 @@ package com.diabb.precioustracker.data
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.time.Instant
 
@@ -14,9 +15,9 @@ class FakeTrackingDao : TrackingDao() {
     private var nextId = 1L
 
     override fun getAllSessionsWithSegments(): Flow<List<SessionWithSegments>> = 
-        sessions.map { sessionList ->
+        combine(sessions, segments) { sessionList, segmentList ->
             sessionList.map { s -> 
-                SessionWithSegments(s, segments.value.filter { it.sessionId == s.id }) 
+                SessionWithSegments(s, segmentList.filter { it.sessionId == s.id }) 
             }
         }
 
@@ -37,10 +38,10 @@ class FakeTrackingDao : TrackingDao() {
         sessions.map { list -> list.find { it.status == SessionStatus.TRACKING || it.status == SessionStatus.PAUSED } }
 
     override fun getActiveSessionWithSegmentsFlow(): Flow<SessionWithSegments?> = 
-        sessions.map { list ->
+        combine(sessions, segments) { list, segmentList ->
             val active = list.find { it.status == SessionStatus.TRACKING || it.status == SessionStatus.PAUSED }
             active?.let { s ->
-                SessionWithSegments(s, segments.value.filter { it.sessionId == s.id })
+                SessionWithSegments(s, segmentList.filter { it.sessionId == s.id })
             }
         }
 
