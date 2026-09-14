@@ -2,6 +2,7 @@ package com.diabb.precioustracker.domain.usecase
 
 import com.diabb.precioustracker.data.SessionStatus
 import com.diabb.precioustracker.data.TrackingRepository
+import com.diabb.precioustracker.domain.PAUSE_WINDOW_HOURS
 import com.diabb.precioustracker.domain.time.TimeProvider
 import com.diabb.precioustracker.notifications.GoalScheduler
 import java.time.Duration
@@ -44,7 +45,7 @@ class RefreshSchedulingUseCase @Inject constructor(
             scheduler.cancelGoalCheck()
         }
 
-        val pauseWindowMillis = 2 * 60 * 60 * 1000L
+        val pauseWindowMillis = PAUSE_WINDOW_HOURS * 60 * 60 * 1000L
         if (activeSession != null && activeSession.status == SessionStatus.PAUSED) {
             val elapsedMillis = Duration.between(activeSession.updatedAt, now).toMillis()
             val remainingMillis = (pauseWindowMillis - elapsedMillis).coerceAtLeast(0L)

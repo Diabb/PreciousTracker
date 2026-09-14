@@ -1,5 +1,7 @@
 package com.diabb.precioustracker.domain
 
+const val PAUSE_WINDOW_HOURS = 2L
+
 /**
  * Utilitaire de calcul pour transformer les durées de port en progression d'objectif.
  */
