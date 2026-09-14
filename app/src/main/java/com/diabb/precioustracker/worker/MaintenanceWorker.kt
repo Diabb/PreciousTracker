@@ -7,6 +7,7 @@ import androidx.work.WorkerParameters
 import com.diabb.precioustracker.data.GoalPreferences
 import com.diabb.precioustracker.data.SessionStatus
 import com.diabb.precioustracker.data.TrackingRepository
+import com.diabb.precioustracker.domain.PAUSE_WINDOW_HOURS
 import com.diabb.precioustracker.domain.UpdateManager
 import com.diabb.precioustracker.domain.time.TimeProvider
 import com.diabb.precioustracker.domain.usecase.GetActiveWearDayProgressUseCase
@@ -64,12 +65,12 @@ class MaintenanceWorker @AssistedInject constructor(
                 val activeSession = repository.getActiveSession()
                 if (activeSession?.status == SessionStatus.PAUSED) {
                     val pausedDuration = Duration.between(activeSession.updatedAt, now)
-                    
-                    if (pausedDuration.toHours() >= 2) {
+
+                    if (pausedDuration.toHours() >= PAUSE_WINDOW_HOURS) {
                         val lastNotifiedSessionId = goalPreferences.getLastPauseNotifiedSessionId()
                         val lastNotifiedTime = goalPreferences.getLastPauseNotifiedTime()
                         val pauseStartedAt = activeSession.updatedAt.toEpochMilli()
-                        
+
                         if (lastNotifiedSessionId != activeSession.id || lastNotifiedTime < pauseStartedAt) {
                             if (goalHelper.showPauseReminderNotification()) {
                                 goalPreferences.setLastPauseNotifiedSessionId(activeSession.id)
