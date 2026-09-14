@@ -2,6 +2,7 @@ package com.diabb.precioustracker.presentation
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -81,7 +82,6 @@ fun SettingsScreen(
     val a11yDecrease = "${stringResource(R.string.a11y_decrease_goal)}. $goalValueText"
     val a11yIncrease = "${stringResource(R.string.a11y_increase_goal)}. $goalValueText"
     val exportNoDataText = stringResource(R.string.settings_export_no_data)
-    val exportSavedText = stringResource(R.string.settings_export_saved)
 
     if (showTimePicker) {
         TimePicker(
@@ -187,7 +187,8 @@ fun SettingsScreen(
                             try {
                                 val file = viewModel.exportDataToFile(context)
                                 if (file != null) {
-                                    Toast.makeText(context, exportSavedText, Toast.LENGTH_LONG).show()
+                                    Log.i("PreciousTracker", "Export CSV: ${file.absolutePath}")
+                                    Toast.makeText(context, file.name, Toast.LENGTH_LONG).show()
                                 } else {
                                     Toast.makeText(context, exportNoDataText, Toast.LENGTH_SHORT).show()
                                 }

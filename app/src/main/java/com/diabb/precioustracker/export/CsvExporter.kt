@@ -129,32 +129,6 @@ class CsvExporter @Inject constructor(
         return csv.toString()
     }
 
-    fun writeToCache(
-        context: Context,
-        sessions: List<SessionWithSegments>,
-        goalHours: Int,
-        now: Instant,
-        spermTests: List<SpermTestResult> = emptyList(),
-        zoneId: ZoneId = timeProvider.zoneId(),
-    ): File {
-        val exportsDir = File(context.cacheDir, "exports").apply { mkdirs() }
-        val cutoff = now.toEpochMilli() - 24 * 60 * 60 * 1000L
-
-        // Limite du cache : suppression des fichiers de plus de 24h ou au-delà des MAX_CACHE_FILES
-        val existingFiles = exportsDir.listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()
-        existingFiles.forEachIndexed { index, f ->
-            if (f.lastModified() < cutoff || index >= MAX_CACHE_FILES) {
-                f.delete()
-            }
-        }
-
-        val csv = exportDailyReport(sessions, goalHours, now, spermTests, zoneId)
-        val timestamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").withZone(zoneId).format(now)
-        val file = File(exportsDir, "precious_daily_report_$timestamp.csv")
-        file.writeText(csv, Charsets.UTF_8)
-        return file
-    }
-
     fun writeToExternal(
         context: Context,
         sessions: List<SessionWithSegments>,
@@ -164,6 +138,16 @@ class CsvExporter @Inject constructor(
         zoneId: ZoneId = timeProvider.zoneId(),
     ): File {
         val exportsDir = File(context.getExternalFilesDir(null), "exports").apply { mkdirs() }
+        val cutoff = now.toEpochMilli() - 24 * 60 * 60 * 1000L
+
+        // Limite du stockage externe : suppression des fichiers de plus de 24h ou au-delà des MAX_CACHE_FILES
+        val existingFiles = exportsDir.listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()
+        existingFiles.forEachIndexed { index, f ->
+            if (f.lastModified() < cutoff || index >= MAX_CACHE_FILES) {
+                f.delete()
+            }
+        }
+
         val csv = exportDailyReport(sessions, goalHours, now, spermTests, zoneId)
         val timestamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").withZone(zoneId).format(now)
         val file = File(exportsDir, "precious_daily_report_$timestamp.csv")
