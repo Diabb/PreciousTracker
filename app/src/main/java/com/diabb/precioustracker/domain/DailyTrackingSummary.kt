@@ -17,6 +17,10 @@ data class DailyTrackingSummary(
     val sessions: List<SessionDaySummary> = emptyList(),
 )
 
+/**
+ * Résumé agrégé d'une session sur une journée calendaire précise.
+ * Les segments sont tronqués aux bornes du jour si nécessaire.
+ */
 @Immutable
 data class SessionDaySummary(
     val sessionId: Long,
@@ -24,8 +28,12 @@ data class SessionDaySummary(
     val segments: List<SegmentDaySummary>
 )
 
+/**
+ * Segment temporel borné à une journée, exposé dans l'historique.
+ * `endedAt` est `null` pour le segment actuellement en cours (ticker temps réel).
+ */
 @Immutable
 data class SegmentDaySummary(
     val startedAt: Instant,
-    val endedAt: Instant? = null
+    val endedAt: Instant? = null,
 )
