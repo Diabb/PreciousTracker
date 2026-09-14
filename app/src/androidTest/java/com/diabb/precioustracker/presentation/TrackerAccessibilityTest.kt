@@ -104,6 +104,38 @@ class TrackerAccessibilityTest {
     }
 
     @Test
+    fun trackerScreen_goalReachedAndNoActiveSession_showsStartButton() {
+        val mockViewModel = mockk<TrackerViewModel>(relaxed = true)
+        val uiStateFlow = MutableStateFlow(TrackingUiState())
+        every { mockViewModel.uiState } returns uiStateFlow
+
+        composeTestRule.setContent {
+            PreciousTrackerTheme {
+                TrackerScreen(
+                    viewModel = mockViewModel,
+                    isAmbient = false,
+                    onNavigateToHistory = {},
+                    onNavigateToSettings = {}
+                )
+            }
+        }
+
+        // Goal reached from a previous completed WearDay, no active session -> START must be available
+        uiStateFlow.value = TrackingUiState(
+            sessionWearDurationMillis = 15 * 3600 * 1000L,
+            progress = 1.0f,
+            isTracking = false,
+            isPaused = false,
+            isGoalReached = true,
+            activeSession = null,
+        )
+        val startLabel = context.getString(R.string.tracker_action_start)
+        composeTestRule.onNodeWithText(startLabel, ignoreCase = true)
+            .assertExists()
+            .assertHasClickAction()
+    }
+
+    @Test
     fun trackerScreen_heroContentDescriptionChangesWithState() {
         val mockViewModel = mockk<TrackerViewModel>(relaxed = true)
         val uiStateFlow = MutableStateFlow(TrackingUiState())
