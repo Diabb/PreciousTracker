@@ -37,7 +37,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "tracker_database",
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(migration1To2)
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)
@@ -63,7 +63,7 @@ abstract class AppDatabase : RoomDatabase() {
      * manuellement, afin que le calculateur de WearDay ne les traite pas comme une fin
      * de journée. Préserve l'historique existant (valeur par défaut `false`).
      */
-    private val MIGRATION_1_2 = object : Migration(1, 2) {
+    private val migration1To2 = object : Migration(1, 2) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE tracking_sessions ADD COLUMN isManual INTEGER NOT NULL DEFAULT 0")
         }
