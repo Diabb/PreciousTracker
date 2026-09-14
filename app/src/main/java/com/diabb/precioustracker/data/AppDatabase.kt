@@ -56,16 +56,16 @@ abstract class AppDatabase : RoomDatabase() {
                 instance
             }
         }
-    }
 
-    /**
-     * Migration v1 -> v2 : ajout de la colonne `isManual` marquant les sessions saisies
-     * manuellement, afin que le calculateur de WearDay ne les traite pas comme une fin
-     * de journée. Préserve l'historique existant (valeur par défaut `false`).
-     */
-    private val migration1To2 = object : Migration(1, 2) {
-        override fun migrate(db: SupportSQLiteDatabase) {
-            db.execSQL("ALTER TABLE tracking_sessions ADD COLUMN isManual INTEGER NOT NULL DEFAULT 0")
+        /**
+         * Migration v1 -> v2 : ajout de la colonne `isManual` marquant les sessions saisies
+         * manuellement, afin que le calculateur de WearDay ne les traite pas comme une fin
+         * de journée. Préserve l'historique existant (valeur par défaut `false`).
+         */
+        private val migration1To2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tracking_sessions ADD COLUMN isManual INTEGER NOT NULL DEFAULT 0")
+            }
         }
     }
 }
