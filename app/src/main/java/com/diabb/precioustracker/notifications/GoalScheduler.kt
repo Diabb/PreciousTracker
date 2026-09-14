@@ -89,7 +89,7 @@ class GoalScheduler @Inject constructor(
         val workRequest = OneTimeWorkRequestBuilder<MaintenanceWorker>()
             .setConstraints(criticalConstraints)
             .build()
-        workManager.enqueueUniqueWork("immediate_check", ExistingWorkPolicy.REPLACE, workRequest)
+        workManager.enqueueUniqueWork(WORK_IMMEDIATE_CHECK, ExistingWorkPolicy.REPLACE, workRequest)
     }
 
     companion object {
@@ -97,5 +97,6 @@ class GoalScheduler @Inject constructor(
         private const val WORK_MAINTENANCE_PERIODIC = "maintenance_periodic"
         private const val WORK_GOAL_CHECK = "goal_check"
         private const val WORK_PAUSE_REMINDER = "pause_reminder"
+        private const val WORK_IMMEDIATE_CHECK = "immediate_check"
     }
 }
