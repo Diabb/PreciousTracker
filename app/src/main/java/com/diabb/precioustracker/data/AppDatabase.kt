@@ -5,6 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
@@ -17,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TrackingSegment::class,
         SpermTestResult::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -36,7 +37,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "tracker_database",
                 )
-                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .addMigrations(MIGRATION_1_2)
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)
@@ -54,6 +55,17 @@ abstract class AppDatabase : RoomDatabase() {
                 INSTANCE = instance
                 instance
             }
+        }
+    }
+
+    /**
+     * Migration v1 -> v2 : ajout de la colonne `isManual` marquant les sessions saisies
+     * manuellement, afin que le calculateur de WearDay ne les traite pas comme une fin
+     * de journée. Préserve l'historique existant (valeur par défaut `false`).
+     */
+    private val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE tracking_sessions ADD COLUMN isManual INTEGER NOT NULL DEFAULT 0")
         }
     }
 }

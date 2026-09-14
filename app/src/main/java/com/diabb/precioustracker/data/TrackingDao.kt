@@ -187,6 +187,8 @@ abstract class TrackingDao {
 
     /**
      * Insère une session manuelle complète avec son segment unique.
+     * La session est marquée `isManual = true` afin que le calculateur de WearDay ne
+     * la traite pas comme une fin de journée (seul un vrai STOP explicite clôture un cycle).
      */
     @Transaction
     open suspend fun insertManualSessionTransaction(start: Instant, end: Instant, now: Instant): Long {
@@ -197,6 +199,7 @@ abstract class TrackingDao {
                 status = SessionStatus.COMPLETED,
                 createdAt = now,
                 updatedAt = now,
+                isManual = true,
             ),
         )
         insertSegment(TrackingSegment(sessionId = sessionId, startedAt = start, endedAt = end))
