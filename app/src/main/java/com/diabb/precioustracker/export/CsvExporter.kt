@@ -95,7 +95,9 @@ class CsvExporter @Inject constructor(
         }
 
         // Section Sperm Tests
-        csv.append(exportSpermTestsSection(spermTests, zoneId))
+        if (spermTests.isNotEmpty()) {
+            csv.append(exportSpermTestsSection(spermTests, zoneId))
+        }
 
         return csv.toString()
     }
