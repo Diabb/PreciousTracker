@@ -9,6 +9,7 @@ import com.diabb.precioustracker.domain.time.TimeProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -31,12 +32,12 @@ class MedicalViewModel @Inject constructor(
     val results: StateFlow<List<SpermTestResult>> = dao.getAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), emptyList())
 
-    val nextTestDate: StateFlow<Instant?> = results
-        .map { list ->
-            goalPreferences.getNextTestDateOverride()
-                ?: list.firstOrNull()?.date?.plus(DAYS_BETWEEN_SPERM_TESTS, ChronoUnit.DAYS)
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), null)
+    val nextTestDate: StateFlow<Instant?> = combine(
+        results,
+        goalPreferences.nextTestDateOverrideFlow,
+    ) { list, override ->
+        override ?: list.firstOrNull()?.date?.plus(DAYS_BETWEEN_SPERM_TESTS, ChronoUnit.DAYS)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), null)
 
     val daysUntilNextTest: StateFlow<Long?> = nextTestDate
         .map { date -> date?.let { ChronoUnit.DAYS.between(timeProvider.now(), it) } }
