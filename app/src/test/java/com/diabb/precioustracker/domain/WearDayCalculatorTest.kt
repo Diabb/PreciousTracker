@@ -283,4 +283,40 @@ class WearDayCalculatorTest {
         assertEquals(1.0f, wearDay.progress, 0.001f)
         assertTrue(wearDay.isGoalReached)
     }
+
+    @Test
+    fun `test 12 - backfill manuel puis chrono actif s accumulent dans le meme WearDay`() {
+        val manualStart = Instant.parse("2026-08-25T07:00:00Z")
+        val manualEnd = Instant.parse("2026-08-25T20:47:00Z") // 13h47m backfill
+        val chronoStart = Instant.parse("2026-08-25T21:00:00Z") // chrono actif apres
+        val now = Instant.parse("2026-08-25T21:30:00Z") // 30m de chrono en cours
+
+        val goalMillis = 15 * 3600 * 1000L
+        val thresholdMillis = 9 * 3600 * 1000L
+
+        val manualSession = SessionWithSegments(
+            session = TrackingSession(
+                id = 10L,
+                startedAt = manualStart,
+                endedAt = manualEnd,
+                status = SessionStatus.COMPLETED,
+                isManual = true,
+            ),
+            segments = listOf(TrackingSegment(id = 1L, sessionId = 10L, startedAt = manualStart, endedAt = manualEnd)),
+        )
+
+        val chronoSession = SessionWithSegments(
+            session = TrackingSession(id = 11L, startedAt = chronoStart, endedAt = null, status = SessionStatus.TRACKING),
+            segments = listOf(TrackingSegment(id = 2L, sessionId = 11L, startedAt = chronoStart, endedAt = null)),
+        )
+
+        val wearDay = calculator.calculateCurrentWearDayFromSessions(
+            listOf(manualSession, chronoSession), goalMillis, thresholdMillis, now,
+        )
+        assertNotNull(wearDay)
+        assertEquals(manualStart, wearDay!!.startedAt) // meme WearDay : demarrage du backfill
+        val expectedEffective = (13 * 3600 + 47 * 60) * 1000L + 30 * 60 * 1000L
+        assertEquals(expectedEffective, wearDay.effectiveWearMillis)
+        assertTrue(wearDay.isOngoing)
+    }
 }
