@@ -36,7 +36,6 @@ private const val SUBSCRIPTION_TIMEOUT_MS = 5000L
 private const val DEFAULT_GOAL_HOURS = 15L
 private const val SESSION_TOO_LONG_HOURS = 24L
 private const val MILLIS_PER_SECOND = 1000L
-private const val SECONDS_PER_MINUTE = 60L
 private const val SECONDS_PER_HOUR = 3600L
 
 /**
@@ -85,7 +84,7 @@ class TrackerViewModel @Inject constructor(
         val goalDuration = wearDay?.goalDurationMillis ?: (DEFAULT_GOAL_HOURS * SECONDS_PER_HOUR * MILLIS_PER_SECOND)
         val progress = wearDay?.progress ?: 0f
         val isGoalReached = wearDay?.isGoalReached ?: false
-        val isSessionTooLong = effectiveWear >= (SESSION_TOO_LONG_HOURS * SECONDS_PER_MINUTE * SECONDS_PER_HOUR * MILLIS_PER_SECOND)
+        val isSessionTooLong = effectiveWear >= (SESSION_TOO_LONG_HOURS * SECONDS_PER_HOUR * MILLIS_PER_SECOND)
         val estimatedEndAt = wearDay?.estimatedEndAt
 
         TrackingUiState(
