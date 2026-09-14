@@ -39,7 +39,6 @@
     <string name="settings_start_reminder_time">Heure du rappel</string>
     <string name="settings_data_label">DONNÉES</string>
     <string name="settings_export_no_data">Rien à exporter</string>
-    <string name="settings_export_saved">CSV sauvegardé dans le stockage</string>
     <string name="settings_export_csv">Exporter CSV</string>
     <string name="settings_delete_all">Supprimer tout</string>
 

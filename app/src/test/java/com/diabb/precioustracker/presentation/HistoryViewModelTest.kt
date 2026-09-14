@@ -9,7 +9,6 @@ import com.diabb.precioustracker.domain.TrackingCalculator
 import com.diabb.precioustracker.domain.time.FakeTimeProvider
 import com.diabb.precioustracker.domain.usecase.AddManualSessionUseCase
 import com.diabb.precioustracker.domain.usecase.DeleteSessionUseCase
-import com.diabb.precioustracker.export.CsvExporter
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -40,7 +39,6 @@ class HistoryViewModelTest {
     private lateinit var repository: TrackingRepository
     private val calculator = TrackingCalculator()
     private val goalPreferences = mockk<GoalPreferences>(relaxed = true)
-    private val csvExporter = mockk<CsvExporter>(relaxed = true)
     private val addManualSessionUseCase = mockk<AddManualSessionUseCase>(relaxed = true)
     private val deleteSessionUseCase = mockk<DeleteSessionUseCase>(relaxed = true)
 
@@ -64,7 +62,6 @@ class HistoryViewModelTest {
             repository = repository,
             calculator = calculator,
             goalPreferences = goalPreferences,
-            csvExporter = csvExporter,
             addManualSessionUseCase = addManualSessionUseCase,
             deleteSessionUseCase = deleteSessionUseCase,
             timeProvider = timeProvider,

@@ -1,6 +1,5 @@
 package com.diabb.precioustracker.presentation
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.diabb.precioustracker.data.GoalPreferences
@@ -11,7 +10,6 @@ import com.diabb.precioustracker.domain.TrackingCalculator
 import com.diabb.precioustracker.domain.time.TimeProvider
 import com.diabb.precioustracker.domain.usecase.AddManualSessionUseCase
 import com.diabb.precioustracker.domain.usecase.DeleteSessionUseCase
-import com.diabb.precioustracker.export.CsvExporter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,14 +18,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
@@ -45,7 +41,6 @@ class HistoryViewModel @Inject constructor(
     private val repository: TrackingRepository,
     private val calculator: TrackingCalculator,
     private val goalPreferences: GoalPreferences,
-    private val csvExporter: CsvExporter,
     private val addManualSessionUseCase: AddManualSessionUseCase,
     private val deleteSessionUseCase: DeleteSessionUseCase,
     private val timeProvider: TimeProvider,
@@ -99,10 +94,4 @@ class HistoryViewModel @Inject constructor(
 
     suspend fun addManualSession(start: Instant, end: Instant): AddManualSessionUseCase.Result =
         addManualSessionUseCase(start, end)
-
-    suspend fun exportDataToFile(context: Context): File? {
-        val sessions = repository.getAllSessionsWithSegments().first()
-        if (sessions.isEmpty()) return null
-        return csvExporter.writeToCache(context, sessions, goalPreferences.getGoalHours(), timeProvider.now())
-    }
 }
