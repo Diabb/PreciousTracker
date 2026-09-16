@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -46,6 +47,8 @@ import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.Card
+import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
@@ -156,49 +159,64 @@ fun SettingsScreen(
             }
 
             item(key = "goal_section") {
-                SettingsGoalSection(
-                    goalHours = settings.goalHours,
-                    isExporting = isExporting,
-                    a11yDecrease = a11yDecrease,
-                    a11yIncrease = a11yIncrease,
-                    onDecrease = { if (settings.goalHours > 1) viewModel.setGoalHours(settings.goalHours - 1) },
-                    onIncrease = { if (settings.goalHours < 24) viewModel.setGoalHours(settings.goalHours + 1) },
-                )
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    modifier = Modifier.fillMaxWidth(0.95f),
+                ) {
+                    SettingsGoalSection(
+                        goalHours = settings.goalHours,
+                        isExporting = isExporting,
+                        a11yDecrease = a11yDecrease,
+                        a11yIncrease = a11yIncrease,
+                        onDecrease = { if (settings.goalHours > 1) viewModel.setGoalHours(settings.goalHours - 1) },
+                        onIncrease = { if (settings.goalHours < 24) viewModel.setGoalHours(settings.goalHours + 1) },
+                    )
+                }
             }
 
             item(key = "notif_section") {
-                SettingsNotificationSection(
-                    settings = settings,
-                    isExporting = isExporting,
-                    onNotifToggle = ::handleNotifToggle,
-                    onStartReminderToggle = { viewModel.setStartReminderEnabled(it) },
-                    onShowTimePicker = { showTimePicker = true },
-                    onContraceptionToggle = { viewModel.setGoalTrackingActive(it) },
-                )
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    modifier = Modifier.fillMaxWidth(0.95f),
+                ) {
+                    SettingsNotificationSection(
+                        settings = settings,
+                        isExporting = isExporting,
+                        onNotifToggle = ::handleNotifToggle,
+                        onStartReminderToggle = { viewModel.setStartReminderEnabled(it) },
+                        onShowTimePicker = { showTimePicker = true },
+                        onContraceptionToggle = { viewModel.setGoalTrackingActive(it) },
+                    )
+                }
             }
 
             item(key = "data_section") {
-                SettingsDataSection(
-                    isExporting = isExporting,
-                    onNavigateToMedical = onNavigateToMedical,
-                    onExportCsv = {
-                        scope.launch {
-                            isExporting = true
-                            try {
-                                val file = viewModel.exportDataToFile(context)
-                                if (file != null) {
-                                    Log.i("PreciousTracker", "Export CSV: ${file.absolutePath}")
-                                    Toast.makeText(context, file.name, Toast.LENGTH_LONG).show()
-                                } else {
-                                    Toast.makeText(context, exportNoDataText, Toast.LENGTH_SHORT).show()
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    modifier = Modifier.fillMaxWidth(0.95f),
+                ) {
+                    SettingsDataSection(
+                        isExporting = isExporting,
+                        onNavigateToMedical = onNavigateToMedical,
+                        onExportCsv = {
+                            scope.launch {
+                                isExporting = true
+                                try {
+                                    val file = viewModel.exportDataToFile(context)
+                                    if (file != null) {
+                                        Log.i("PreciousTracker", "Export CSV: ${file.absolutePath}")
+                                        Toast.makeText(context, file.name, Toast.LENGTH_LONG).show()
+                                    } else {
+                                        Toast.makeText(context, exportNoDataText, Toast.LENGTH_SHORT).show()
+                                    }
+                                } finally {
+                                    isExporting = false
                                 }
-                            } finally {
-                                isExporting = false
                             }
-                        }
-                    },
-                    onClearAllData = { viewModel.clearAllData() },
-                )
+                        },
+                        onClearAllData = { viewModel.clearAllData() },
+                    )
+                }
             }
 
             item(key = "spacer_bottom") {
@@ -217,16 +235,19 @@ private fun SettingsGoalSection(
     onDecrease: () -> Unit,
     onIncrease: () -> Unit,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth().padding(8.dp),
+    ) {
         Text(
             stringResource(R.string.settings_goal_label),
             style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.padding(top = 8.dp),
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Row(
-            modifier = Modifier.fillMaxWidth(0.9f),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -263,13 +284,10 @@ private fun SettingsGoalAdjustButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(48.dp).semantics { contentDescription = a11yLabel },
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
+        modifier = Modifier.size(44.dp).semantics { contentDescription = a11yLabel },
+        colors = ButtonDefaults.filledTonalButtonColors(),
     ) {
-        Icon(imageVector = iconVector, contentDescription = null, modifier = Modifier.size(24.dp))
+        Icon(imageVector = iconVector, contentDescription = null, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -285,10 +303,12 @@ private fun SettingsNotificationSection(
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth().padding(8.dp),
     ) {
         Text(
             stringResource(R.string.settings_notif_label),
             style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.secondary,
         )
         SwitchButton(
@@ -350,20 +370,19 @@ private fun SettingsDataSection(
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth().padding(8.dp),
     ) {
         Text(
             stringResource(R.string.settings_data_label),
             style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.secondary,
         )
         Button(
             onClick = onNavigateToMedical,
-            icon = { Icon(imageVector = Icons.Default.Science, contentDescription = null, modifier = Modifier.size(24.dp)) },
+            icon = { Icon(imageVector = Icons.Default.Science, contentDescription = null, modifier = Modifier.size(22.dp)) },
             modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
+            colors = ButtonDefaults.filledTonalButtonColors(),
         ) {
             Text(text = stringResource(R.string.tracker_nav_medical), style = MaterialTheme.typography.labelMedium)
         }
@@ -390,16 +409,13 @@ private fun SettingsExportButton(
         enabled = !isExporting,
         icon = {
             if (isExporting) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                CircularProgressIndicator(modifier = Modifier.size(22.dp))
             } else {
-                Icon(imageVector = Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(24.dp))
+                Icon(imageVector = Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(22.dp))
             }
         },
         modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
+        colors = ButtonDefaults.filledTonalButtonColors(),
     ) {
         Text(text = stringResource(R.string.settings_export_csv), style = MaterialTheme.typography.labelMedium)
     }
@@ -416,7 +432,7 @@ private fun SettingsDeleteAllButton(
         Button(
             onClick = { showConfirmDeleteAll = true },
             enabled = !isExporting,
-            icon = { Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(24.dp)) },
+            icon = { Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(22.dp)) },
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -444,6 +460,7 @@ private fun SettingsDeleteAllButton(
             ) {
                 Text(
                     text = stringResource(R.string.history_confirm_yes),
+                    style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
                 )
@@ -452,9 +469,11 @@ private fun SettingsDeleteAllButton(
                 onClick = { showConfirmDeleteAll = false },
                 enabled = !isExporting,
                 modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.filledTonalButtonColors(),
             ) {
                 Text(
                     text = stringResource(R.string.history_confirm_no),
+                    style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
                 )
