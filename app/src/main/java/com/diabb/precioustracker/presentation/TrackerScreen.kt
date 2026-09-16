@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,7 +45,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.AutoCenteringParams
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -54,6 +54,7 @@ import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
+import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ProgressIndicatorDefaults
@@ -152,11 +153,10 @@ fun TrackerScreen(
                     }
 
                     item {
-                        TrackerSettingsButton(onNavigateToSettings = onNavigateToSettings)
-                    }
-
-                    item {
-                        TrackerHistoryButton(onNavigateToHistory = onNavigateToHistory)
+                        TrackerNavigationRow(
+                            onNavigateToHistory = onNavigateToHistory,
+                            onNavigateToSettings = onNavigateToSettings,
+                        )
                     }
                 }
 
@@ -221,26 +221,10 @@ private fun TrackerHeroHeader(
                 contentDescription = "$a11yProgress. $a11yWearTime. $statusText"
             },
     ) {
-        Text(
-            text = "$progressPercentage %",
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            color = if (isAmbient) {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            } else if (isGoalReached) {
-                successColor
-            } else {
-                MaterialTheme.colorScheme.secondary
-            },
-        )
-
         AnimatedContent(targetState = durationText, label = "time_anim") { targetTime ->
             Text(
                 text = targetTime,
-                style = MaterialTheme.typography.displayLarge.copy(
-                    fontSize = 52.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = (-1).sp,
-                ),
+                style = MaterialTheme.typography.displayLarge,
                 color = if (isAmbient) {
                     MaterialTheme.colorScheme.onSurface
                 } else if (isGoalReached) {
@@ -263,7 +247,7 @@ private fun TrackerHeroHeader(
                 Text(
                     text = stringResource(R.string.tracker_estimated_end, endText),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Medium,
                 )
             }
@@ -311,47 +295,60 @@ private fun TrackerActionButtons(
     val haptic = LocalHapticFeedback.current
     val stopLabel = stringResource(R.string.tracker_action_stop)
 
-    Column(
-        modifier = Modifier.fillMaxWidth(0.9f).padding(top = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (uiState.isTracking) {
-            TrackerActionButton(
-                label = stringResource(R.string.tracker_action_pause),
-                iconRes = R.drawable.ic_pause,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    viewModel.pauseTracking()
-                },
-                customActions = listOf(
-                    CustomAccessibilityAction(stopLabel) {
-                        viewModel.stopTracking()
-                        true
-                    },
-                ),
-            )
-        } else if (uiState.isPaused) {
-            TrackerActionButton(
-                label = stringResource(R.string.tracker_action_resume),
-                iconRes = R.drawable.ic_play,
-                onClick = { viewModel.resumeTracking() },
-            )
-            TrackerActionButton(
-                label = stringResource(R.string.tracker_action_stop),
-                iconRes = R.drawable.ic_stop,
-                onClick = { viewModel.stopTracking() },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                ),
-            )
-        } else if (uiState.activeSession == null) {
-            TrackerActionButton(
-                label = stringResource(R.string.tracker_action_start),
-                iconRes = R.drawable.ic_play,
-                onClick = { viewModel.startTracking() },
-            )
+    val actionState = when {
+        uiState.isTracking -> "tracking"
+        uiState.isPaused -> "paused"
+        else -> "idle"
+    }
+
+    AnimatedContent(targetState = actionState, label = "action_buttons_anim") { state ->
+        Column(
+            modifier = Modifier.fillMaxWidth(0.9f).padding(top = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            when (state) {
+                "tracking" -> {
+                    TrackerActionButton(
+                        label = stringResource(R.string.tracker_action_pause),
+                        iconRes = R.drawable.ic_pause,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            viewModel.pauseTracking()
+                        },
+                        colors = ButtonDefaults.filledTonalButtonColors(),
+                        customActions = listOf(
+                            CustomAccessibilityAction(stopLabel) {
+                                viewModel.stopTracking()
+                                true
+                            },
+                        ),
+                    )
+                }
+                "paused" -> {
+                    TrackerActionButton(
+                        label = stringResource(R.string.tracker_action_resume),
+                        iconRes = R.drawable.ic_play,
+                        onClick = { viewModel.resumeTracking() },
+                    )
+                    TrackerActionButton(
+                        label = stringResource(R.string.tracker_action_stop),
+                        iconRes = R.drawable.ic_stop,
+                        onClick = { viewModel.stopTracking() },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        ),
+                    )
+                }
+                else -> {
+                    TrackerActionButton(
+                        label = stringResource(R.string.tracker_action_start),
+                        iconRes = R.drawable.ic_play,
+                        onClick = { viewModel.startTracking() },
+                    )
+                }
+            }
         }
     }
 }
@@ -391,51 +388,38 @@ private fun TrackerActionButton(
 }
 
 @Composable
-private fun TrackerSettingsButton(onNavigateToSettings: () -> Unit) {
-    val a11yNavSettings = stringResource(R.string.a11y_nav_settings)
-    Button(
-        onClick = onNavigateToSettings,
-        icon = {
-            Icon(
-                imageVector = Icons.Default.Settings,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-            )
-        },
-        colors = ButtonDefaults.filledTonalButtonColors(),
-        modifier = Modifier
-            .fillMaxWidth(0.9f)
-            .padding(top = 8.dp)
-            .semantics { contentDescription = a11yNavSettings },
-    ) {
-        Text(
-            text = stringResource(R.string.tracker_nav_settings),
-            style = MaterialTheme.typography.labelMedium,
-        )
-    }
-}
-
-@Composable
-private fun TrackerHistoryButton(onNavigateToHistory: () -> Unit) {
+private fun TrackerNavigationRow(
+    onNavigateToHistory: () -> Unit,
+    onNavigateToSettings: () -> Unit,
+) {
     val a11yNavHistory = stringResource(R.string.a11y_nav_history)
-    Button(
-        onClick = onNavigateToHistory,
-        icon = {
+    val a11yNavSettings = stringResource(R.string.a11y_nav_settings)
+
+    Row(
+        modifier = Modifier.fillMaxWidth(0.9f).padding(top = 4.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompactButton(
+            onClick = onNavigateToHistory,
+            modifier = Modifier.padding(end = 4.dp).semantics { contentDescription = a11yNavHistory },
+        ) {
             Icon(
                 imageVector = Icons.Default.History,
                 contentDescription = null,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(20.dp),
             )
-        },
-        colors = ButtonDefaults.filledTonalButtonColors(),
-        modifier = Modifier
-            .fillMaxWidth(0.9f)
-            .semantics { contentDescription = a11yNavHistory },
-    ) {
-        Text(
-            text = stringResource(R.string.tracker_nav_history),
-            style = MaterialTheme.typography.labelMedium,
-        )
+        }
+        CompactButton(
+            onClick = onNavigateToSettings,
+            modifier = Modifier.padding(start = 4.dp).semantics { contentDescription = a11yNavSettings },
+        ) {
+            Icon(
+                imageVector = Icons.Default.Settings,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 
