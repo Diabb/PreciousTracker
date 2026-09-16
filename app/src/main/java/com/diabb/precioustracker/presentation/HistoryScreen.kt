@@ -48,7 +48,7 @@ import com.diabb.precioustracker.R
 import com.diabb.precioustracker.domain.DailyTrackingSummary
 import com.diabb.precioustracker.domain.DurationFormatter
 import com.diabb.precioustracker.domain.SessionDaySummary
-import com.diabb.precioustracker.presentation.theme.AppColors
+import com.diabb.precioustracker.presentation.theme.LocalSuccessColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -69,7 +69,7 @@ fun HistoryScreen(
     val now by viewModel.now.collectAsState()
     val goalHours by viewModel.goalHours.collectAsState()
     val currentStreak by viewModel.currentStreak.collectAsState()
-    val successColor = AppColors.Success
+    val successColor = LocalSuccessColors.current.success
 
     val datePattern = stringResource(R.string.history_date_pattern)
     val dateFormatter = remember(datePattern) { DateTimeFormatter.ofPattern(datePattern, Locale.getDefault()) }

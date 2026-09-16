@@ -1,11 +1,22 @@
 package com.diabb.precioustracker.presentation.theme
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.dynamicColorScheme
+
+data class SuccessColors(
+    val success: Color,
+    val onSuccess: Color,
+)
+
+val LocalSuccessColors = staticCompositionLocalOf {
+    SuccessColors(AppColors.Success, AppColors.OnSuccess)
+}
 
 private val DarkColorScheme = ColorScheme(
     primary = AppColors.Primary,
@@ -45,10 +56,27 @@ fun PreciousTrackerTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val colors = dynamicColorScheme(context) ?: DarkColorScheme
+    val dynamicColors = dynamicColorScheme(context)
+    val colors = dynamicColors ?: DarkColorScheme
 
-    MaterialTheme(
-        colorScheme = colors,
-        content = content,
-    )
+    val successColors = if (dynamicColors != null) {
+        SuccessColors(
+            success = dynamicColors.primary,
+            onSuccess = dynamicColors.onPrimary,
+        )
+    } else {
+        SuccessColors(
+            success = AppColors.Success,
+            onSuccess = AppColors.OnSuccess,
+        )
+    }
+
+    CompositionLocalProvider(LocalSuccessColors provides successColors) {
+        MaterialTheme(
+            colorScheme = colors,
+            typography = AppTypography,
+            shapes = AppShapes,
+            content = content,
+        )
+    }
 }
