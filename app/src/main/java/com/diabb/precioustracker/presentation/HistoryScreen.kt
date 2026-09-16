@@ -3,17 +3,24 @@ package com.diabb.precioustracker.presentation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -23,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -30,7 +38,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -47,6 +54,7 @@ import androidx.wear.compose.material3.Text
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.domain.DailyTrackingSummary
 import com.diabb.precioustracker.domain.DurationFormatter
+import com.diabb.precioustracker.domain.SegmentDaySummary
 import com.diabb.precioustracker.domain.SessionDaySummary
 import com.diabb.precioustracker.presentation.theme.LocalSuccessColors
 import java.time.Instant
@@ -165,16 +173,28 @@ private fun HistoryListContent(
                                 .fillMaxWidth(0.9f)
                                 .padding(vertical = 2.dp),
                         ) {
-                            Text(
-                                text = stringResource(R.string.history_streak, currentStreak),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isAmbient) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
-                                textAlign = TextAlign.Center,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 4.dp),
-                            )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.LocalFireDepartment,
+                                    contentDescription = null,
+                                    tint = if (isAmbient) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.history_streak, currentStreak),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isAmbient) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
                         }
                     }
                 }
@@ -265,12 +285,29 @@ private fun HistoryDayRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = displayDate,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Medium,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isGoalReached) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        tint = if (isAmbient) MaterialTheme.colorScheme.onSurface else successColor,
+                        modifier = Modifier.size(16.dp).padding(end = 4.dp),
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.RadioButtonUnchecked,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp).padding(end = 4.dp),
+                    )
+                }
+                Text(
+                    text = displayDate,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
             Text(
                 text = DurationFormatter.formatHoursMinutes(summary.totalMillis),
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
@@ -336,6 +373,41 @@ private fun HistoryDetailContent(
 }
 
 @Composable
+private fun SessionDayTimeline(
+    segments: List<SegmentDaySummary>,
+    now: Instant,
+) {
+    val zone = ZoneId.systemDefault()
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth(0.85f)
+            .height(4.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)),
+    ) {
+        val totalWidth = maxWidth
+        segments.forEach { seg ->
+            val segStart = seg.startedAt.atZone(zone)
+            val segEnd = (seg.endedAt ?: now).atZone(zone)
+            val startFrac = ((segStart.hour * 3600 + segStart.minute * 60 + segStart.second) / 86400f).coerceIn(0f, 1f)
+            val endFrac = ((segEnd.hour * 3600 + segEnd.minute * 60 + segEnd.second) / 86400f).coerceIn(0f, 1f)
+            val widthFrac = (endFrac - startFrac).coerceAtLeast(0.02f)
+
+            val leftPadding = totalWidth * startFrac
+            val barWidth = totalWidth * widthFrac
+
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .padding(start = leftPadding)
+                    .width(barWidth)
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)),
+            )
+        }
+    }
+}
+
+@Composable
 private fun HistorySessionCard(
     sessionSummary: SessionDaySummary,
     now: Instant,
@@ -356,7 +428,7 @@ private fun HistorySessionCard(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(2.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
@@ -365,6 +437,10 @@ private fun HistorySessionCard(
                 color = if (isAmbient) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center,
             )
+
+            Spacer(modifier = Modifier.height(4.dp))
+            SessionDayTimeline(segments = sessionSummary.segments, now = now)
+            Spacer(modifier = Modifier.height(4.dp))
 
             sessionSummary.segments.forEach { segment ->
                 val start = timeFormatter.format(segment.startedAt.atZone(ZoneId.systemDefault()))
@@ -392,8 +468,8 @@ private fun HistorySessionCard(
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                         ) {
                             Text(
-                                stringResource(R.string.history_confirm_yes),
-                                fontSize = 10.sp,
+                                text = stringResource(R.string.history_confirm_yes),
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                             )
                         }
@@ -402,8 +478,8 @@ private fun HistorySessionCard(
                             colors = ButtonDefaults.filledTonalButtonColors(),
                         ) {
                             Text(
-                                stringResource(R.string.history_confirm_no),
-                                fontSize = 10.sp,
+                                text = stringResource(R.string.history_confirm_no),
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                             )
                         }
