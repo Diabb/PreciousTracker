@@ -61,7 +61,7 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.domain.DurationFormatter
-import com.diabb.precioustracker.presentation.theme.AppColors
+import com.diabb.precioustracker.presentation.theme.LocalSuccessColors
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -90,7 +90,7 @@ fun TrackerScreen(
         derivedStateOf { estimatedEnd.formatEstimatedEndTime(uiState.now) }
     }
 
-    val successColor = AppColors.Success
+    val successColor = LocalSuccessColors.current.success
 
     val animatedProgress by animateFloatAsState(
         targetValue = uiState.progress,
