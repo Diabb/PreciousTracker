@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
@@ -127,12 +130,29 @@ fun MedicalScreen(
 
                 if (results.isEmpty()) {
                     item {
-                        Text(
-                            stringResource(R.string.medical_no_data),
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
-                        )
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                            modifier = Modifier.fillMaxWidth(0.9f).padding(vertical = 4.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Science,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                    modifier = Modifier.size(32.dp),
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = stringResource(R.string.medical_no_data),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -181,7 +201,7 @@ private fun MedicalResultCard(
 ) {
     Card(
         onClick = { onSelect(test) },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
     ) {
         Column(
@@ -195,8 +215,9 @@ private fun MedicalResultCard(
             ) {
                 Text(
                     text = dateFormatter.format(test.date.atZone(ZoneId.systemDefault())),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
                 )
                 IconButton(
                     onClick = { onSelect(test) },
@@ -219,8 +240,8 @@ private fun MedicalResultCard(
                         R.string.medical_concentration_format,
                         test.concentrationMillionPerMl.toConcentrationString(),
                     ),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -228,6 +249,7 @@ private fun MedicalResultCard(
                 Text(
                     text = stringResource(R.string.medical_mobility_format, test.mobilityPercent),
                     style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -248,6 +270,7 @@ private fun MedicalNextTestCard(
     daysUntilNext: Long?,
     onAdjustDate: () -> Unit,
 ) {
+    val isUrgent = daysUntilNext != null && daysUntilNext <= 7
     Card(
         onClick = onAdjustDate,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -258,17 +281,18 @@ private fun MedicalNextTestCard(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
-                imageVector = Icons.Default.Science,
+                imageVector = if (isUrgent) Icons.Default.Notifications else Icons.Default.Schedule,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.secondary,
+                tint = if (isUrgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.size(24.dp),
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = nextTestDisplayText(daysUntilNext),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = if (isUrgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             )
         }
     }
@@ -314,11 +338,17 @@ private fun MedicalDeleteDialog(
                         contentColor = MaterialTheme.colorScheme.onError,
                     ),
                 ) {
-                    Text(stringResource(R.string.history_confirm_yes))
+                    Text(
+                        text = stringResource(R.string.history_confirm_yes),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(onClick = onDismiss) {
-                    Text(stringResource(R.string.history_confirm_no))
+                    Text(
+                        text = stringResource(R.string.history_confirm_no),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
                 }
             }
         }
@@ -355,12 +385,16 @@ private fun MedicalAdjustDialog(
                 Button(onClick = {
                     val current = nextTestDate ?: fallbackDate
                     onAdjustDate(current.minus(7, ChronoUnit.DAYS))
-                }) { Text("-7j") }
+                }) {
+                    Text(text = "-7j", style = MaterialTheme.typography.labelSmall)
+                }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(onClick = {
                     val current = nextTestDate ?: fallbackDate
                     onAdjustDate(current.plus(7, ChronoUnit.DAYS))
-                }) { Text("+7j") }
+                }) {
+                    Text(text = "+7j", style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
         item {
@@ -368,12 +402,18 @@ private fun MedicalAdjustDialog(
                 onClick = onResetAuto,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
             ) {
-                Text(stringResource(R.string.medical_reset_auto))
+                Text(
+                    text = stringResource(R.string.medical_reset_auto),
+                    style = MaterialTheme.typography.labelSmall,
+                )
             }
         }
         item {
             Button(onClick = onClose) {
-                Text(stringResource(R.string.medical_close))
+                Text(
+                    text = stringResource(R.string.medical_close),
+                    style = MaterialTheme.typography.labelSmall,
+                )
             }
         }
     }
