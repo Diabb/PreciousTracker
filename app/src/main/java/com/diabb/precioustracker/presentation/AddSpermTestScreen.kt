@@ -159,12 +159,12 @@ private fun SpermTestDateSelector(
                     modifier = Modifier.size(20.dp),
                 )
             },
-            modifier = Modifier.fillMaxWidth(0.9f),
+            modifier = Modifier.fillMaxWidth(0.85f),
         ) {
             Text(
                 text = dateText,
                 style = MaterialTheme.typography.labelMedium,
-                textAlign = TextAlign.Center,
+                fontWeight = FontWeight.Bold,
             )
         }
     }
@@ -186,7 +186,7 @@ private fun SpermTestFieldStepper(
         )
         Spacer(modifier = Modifier.height(2.dp))
         Row(
-            modifier = Modifier.fillMaxWidth(0.9f),
+            modifier = Modifier.fillMaxWidth(0.85f),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -198,6 +198,7 @@ private fun SpermTestFieldStepper(
                 Text(
                     text = stringResource(R.string.stepper_decrement),
                     style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
                 )
             }
             Text(
@@ -214,6 +215,7 @@ private fun SpermTestFieldStepper(
                 Text(
                     text = stringResource(R.string.stepper_increment),
                     style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
                 )
             }
         }
@@ -236,6 +238,7 @@ private fun SpermTestSaveButton(
         Text(
             text = stringResource(R.string.medical_save),
             style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
         )
     }
 }

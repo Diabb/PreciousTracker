@@ -371,11 +371,21 @@ private fun SettingsDataSection(
         )
         Button(
             onClick = onNavigateToMedical,
-            icon = { Icon(imageVector = Icons.Default.Science, contentDescription = null, modifier = Modifier.size(22.dp)) },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Science,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+            },
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.filledTonalButtonColors(),
         ) {
-            Text(text = stringResource(R.string.tracker_nav_medical), style = MaterialTheme.typography.labelMedium)
+            Text(
+                text = stringResource(R.string.tracker_nav_medical),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+            )
         }
 
         SettingsExportButton(
@@ -400,15 +410,23 @@ private fun SettingsExportButton(
         enabled = !isExporting,
         icon = {
             if (isExporting) {
-                CircularProgressIndicator(modifier = Modifier.size(22.dp))
+                CircularProgressIndicator(modifier = Modifier.size(20.dp))
             } else {
-                Icon(imageVector = Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(22.dp))
+                Icon(
+                    imageVector = Icons.Default.FileDownload,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         },
         modifier = Modifier.fillMaxWidth(),
         colors = ButtonDefaults.filledTonalButtonColors(),
     ) {
-        Text(text = stringResource(R.string.settings_export_csv), style = MaterialTheme.typography.labelMedium)
+        Text(
+            text = stringResource(R.string.settings_export_csv),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 
@@ -423,14 +441,24 @@ private fun SettingsDeleteAllButton(
         Button(
             onClick = { showConfirmDeleteAll = true },
             enabled = !isExporting,
-            icon = { Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(22.dp)) },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+            },
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
             ),
         ) {
-            Text(text = stringResource(R.string.settings_delete_all), style = MaterialTheme.typography.labelMedium)
+            Text(
+                text = stringResource(R.string.settings_delete_all),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+            )
         }
     } else {
         Row(
@@ -452,8 +480,7 @@ private fun SettingsDeleteAllButton(
                 Text(
                     text = stringResource(R.string.history_confirm_yes),
                     style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
+                    fontWeight = FontWeight.Bold,
                 )
             }
             Button(
@@ -465,8 +492,7 @@ private fun SettingsDeleteAllButton(
                 Text(
                     text = stringResource(R.string.history_confirm_no),
                     style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
+                    fontWeight = FontWeight.Bold,
                 )
             }
         }

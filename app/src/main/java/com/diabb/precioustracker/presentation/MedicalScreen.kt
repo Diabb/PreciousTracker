@@ -177,10 +177,10 @@ private fun MedicalAddTestButton(onClick: () -> Unit) {
             Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = null,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(20.dp),
             )
         },
-        modifier = Modifier.fillMaxWidth(0.9f),
+        modifier = Modifier.fillMaxWidth(0.85f),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -189,6 +189,7 @@ private fun MedicalAddTestButton(onClick: () -> Unit) {
         Text(
             text = stringResource(R.string.medical_add),
             style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
         )
     }
 }
@@ -386,14 +387,14 @@ private fun MedicalAdjustDialog(
                     val current = nextTestDate ?: fallbackDate
                     onAdjustDate(current.minus(7, ChronoUnit.DAYS))
                 }) {
-                    Text(text = "-7j", style = MaterialTheme.typography.labelSmall)
+                    Text(text = "-7j", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(onClick = {
                     val current = nextTestDate ?: fallbackDate
                     onAdjustDate(current.plus(7, ChronoUnit.DAYS))
                 }) {
-                    Text(text = "+7j", style = MaterialTheme.typography.labelSmall)
+                    Text(text = "+7j", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -404,7 +405,8 @@ private fun MedicalAdjustDialog(
             ) {
                 Text(
                     text = stringResource(R.string.medical_reset_auto),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
                 )
             }
         }
@@ -412,7 +414,8 @@ private fun MedicalAdjustDialog(
             Button(onClick = onClose) {
                 Text(
                     text = stringResource(R.string.medical_close),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
                 )
             }
         }
