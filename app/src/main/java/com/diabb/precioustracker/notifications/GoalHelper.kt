@@ -2,11 +2,14 @@ package com.diabb.precioustracker.notifications
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.data.GoalPreferences
+import com.diabb.precioustracker.presentation.MainActivity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import timber.log.Timber
 import javax.inject.Inject
@@ -57,6 +60,18 @@ class GoalHelper @Inject constructor(
         notificationManager.createNotificationChannel(startReminderChannel)
     }
 
+    private fun buildOpenAppPendingIntent(): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        return PendingIntent.getActivity(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
     suspend fun showGoalReachedNotification(): Boolean {
         val goalHours = goalPreferences.getGoalHours()
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -66,6 +81,7 @@ class GoalHelper @Inject constructor(
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setVibrate(VIBRATE_GOAL_PATTERN)
             .setAutoCancel(true)
+            .setContentIntent(buildOpenAppPendingIntent())
 
         return try {
             NotificationManagerCompat.from(context).notify(GOAL_NOTIFICATION_ID, builder.build())
@@ -84,6 +100,7 @@ class GoalHelper @Inject constructor(
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setVibrate(VIBRATE_PAUSE_PATTERN)
             .setAutoCancel(true)
+            .setContentIntent(buildOpenAppPendingIntent())
 
         return try {
             NotificationManagerCompat.from(context).notify(REMINDER_NOTIFICATION_ID, builder.build())
@@ -102,6 +119,7 @@ class GoalHelper @Inject constructor(
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setVibrate(VIBRATE_START_PATTERN)
             .setAutoCancel(true)
+            .setContentIntent(buildOpenAppPendingIntent())
 
         return try {
             NotificationManagerCompat.from(context).notify(START_REMINDER_NOTIFICATION_ID, builder.build())
