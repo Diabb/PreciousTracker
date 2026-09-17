@@ -80,6 +80,7 @@
     <string name="manual_title">AJOUT MANUEL</string>
     <string name="manual_step_day">1. Choisir le jour</string>
     <string name="manual_day_before_yesterday">Avant-hier</string>
+    <string name="manual_other_day">Autre jour</string>
     <string name="manual_step_start">2. Heure de début</string>
     <string name="manual_step_end">3. Heure de fin</string>
     <string name="manual_error_range">L\'heure de fin doit être après le début.</string>
