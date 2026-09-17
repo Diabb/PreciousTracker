@@ -185,7 +185,6 @@ fun SettingsScreen(
                         onNotifToggle = ::handleNotifToggle,
                         onStartReminderToggle = { viewModel.setStartReminderEnabled(it) },
                         onShowTimePicker = { showTimePicker = true },
-                        onContraceptionToggle = { viewModel.setGoalTrackingActive(it) },
                     )
                 }
             }
@@ -298,7 +297,6 @@ private fun SettingsNotificationSection(
     onNotifToggle: (String, Boolean) -> Unit,
     onStartReminderToggle: (Boolean) -> Unit,
     onShowTimePicker: () -> Unit,
-    onContraceptionToggle: (Boolean) -> Unit,
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -350,13 +348,6 @@ private fun SettingsNotificationSection(
                 }
             }
         }
-        SwitchButton(
-            checked = settings.isGoalTrackingActive,
-            onCheckedChange = onContraceptionToggle,
-            enabled = !isExporting,
-            label = { Text(text = stringResource(R.string.settings_contraception_active), style = MaterialTheme.typography.labelSmall) },
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 

@@ -30,7 +30,6 @@ class GoalPreferences @Inject constructor(
         val NOTIF_GOAL = booleanPreferencesKey("notif_goal_reached")
         val NOTIF_REMINDER = booleanPreferencesKey("notif_pause_reminder")
         val NOTIF_START_REMINDER = booleanPreferencesKey("notif_start_reminder")
-        val CONTRACEPTION_ACTIVE = booleanPreferencesKey("contraception_active")
         val START_REMINDER_HOUR = intPreferencesKey("start_reminder_hour")
         val START_REMINDER_MINUTE = intPreferencesKey("start_reminder_minute")
         val LAST_GOAL_NOTIF_DATE = stringPreferencesKey("last_goal_notified_date")
@@ -77,13 +76,6 @@ class GoalPreferences @Inject constructor(
 
     suspend fun setStartReminderEnabled(enabled: Boolean) {
         dataStore.edit { it[Keys.NOTIF_START_REMINDER] = enabled }
-    }
-
-    /** Indique si le suivi contraceptif est actif. Prise en compte dans l'UI des réglages (défaut true). */
-    suspend fun isGoalTrackingActive(): Boolean = data.map { it[Keys.CONTRACEPTION_ACTIVE] ?: true }.first()
-
-    suspend fun setGoalTrackingActive(active: Boolean) {
-        dataStore.edit { it[Keys.CONTRACEPTION_ACTIVE] = active }
     }
 
     /** Récupère l'heure programmée pour le rappel du matin (0-23). */
