@@ -60,7 +60,7 @@ class GoalHelper @Inject constructor(
     suspend fun showGoalReachedNotification(): Boolean {
         val goalHours = goalPreferences.getGoalHours()
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_ano_rose)
+            .setSmallIcon(R.drawable.ic_precious)
             .setContentTitle(context.getString(R.string.notif_goal_reached_title))
             .setContentText(context.getString(R.string.notif_goal_reached_text, goalHours))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -78,7 +78,7 @@ class GoalHelper @Inject constructor(
 
     fun showPauseReminderNotification(): Boolean {
         val builder = NotificationCompat.Builder(context, REMINDER_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_ano_rose)
+            .setSmallIcon(R.drawable.ic_precious)
             .setContentTitle(context.getString(R.string.notif_reminder_title))
             .setContentText(context.getString(R.string.notif_reminder_text))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -96,7 +96,7 @@ class GoalHelper @Inject constructor(
 
     fun showStartReminderNotification(): Boolean {
         val builder = NotificationCompat.Builder(context, START_REMINDER_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_ano_rose)
+            .setSmallIcon(R.drawable.ic_precious)
             .setContentTitle(context.getString(R.string.notif_start_reminder_title))
             .setContentText(context.getString(R.string.notif_start_reminder_text))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

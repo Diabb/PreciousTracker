@@ -17,7 +17,6 @@ import java.time.Instant
  */
 @Dao
 abstract class TrackingDao {
-    // Sessions
     @Transaction
     @Query("SELECT * FROM tracking_sessions ORDER BY startedAt DESC")
     abstract fun getAllSessionsWithSegments(): Flow<List<SessionWithSegments>>
@@ -53,7 +52,6 @@ abstract class TrackingDao {
     @Delete
     abstract suspend fun deleteSession(session: TrackingSession)
 
-    // Segments
     @Query("SELECT * FROM tracking_segments WHERE sessionId = :sessionId ORDER BY startedAt ASC")
     abstract fun getSegmentsForSession(sessionId: Long): Flow<List<TrackingSegment>>
 
@@ -109,8 +107,6 @@ abstract class TrackingDao {
     @Query("SELECT * FROM tracking_sessions WHERE status IN ('TRACKING', 'PAUSED')")
     abstract suspend fun getAllActiveSessions(): List<TrackingSession>
 
-    // Transactional Operations
-
     /**
      * Démarre une nouvelle session, ou retourne l'ID d'une session active existante.
      *
@@ -127,21 +123,19 @@ abstract class TrackingDao {
     @Transaction
     open suspend fun startSessionTransaction(now: Instant): Long {
         val activeSessions = getAllActiveSessions()
-        
+
         if (activeSessions.size == 1) {
             val session = activeSessions[0]
             if (session.status == SessionStatus.PAUSED) {
-                // Si la session est en pause, on la reprend automatiquement
                 resumeSessionTransaction(session.id, now)
             }
             return session.id
         }
-        
-        // Clôture défensive de toute autre session active résiduelle
+
         for (session in activeSessions) {
             stopSessionTransaction(session.id, now)
         }
-        
+
         val sessionId = insertSession(
             TrackingSession(
                 startedAt = now,

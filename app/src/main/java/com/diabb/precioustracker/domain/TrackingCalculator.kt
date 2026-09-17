@@ -78,7 +78,6 @@ class TrackingCalculator @Inject constructor() {
                         val duration = effectiveEnd.toEpochMilli() - effectiveStart.toEpochMilli()
                         sessionTotalMillis += duration
                         
-                        // Si le segment original est en cours, on préserve cet état pour le ticker UI
                         val isOngoing = segment.endedAt == null && segmentEnd == now
                         sessionSegments.add(SegmentDaySummary(effectiveStart, if (isOngoing) null else effectiveEnd))
                     }

@@ -102,7 +102,7 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
         .setText(text)
         .setMonochromaticImage(
             MonochromaticImage.Builder(
-                Icon.createWithResource(this, R.drawable.ic_ano_rose),
+                Icon.createWithResource(this, R.drawable.ic_precious),
             ).build(),
         )
         .build()

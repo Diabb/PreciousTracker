@@ -95,6 +95,11 @@ class WearDayCalculator @Inject constructor() {
         return list
     }
 
+    /**
+     * Partitionne la liste chronologique des segments en cycles de port (WearDay).
+     * Seul un vrai STOP explicite clôture un cycle. Une session saisie manuellement
+     * (backfill) s'accumule avec le suivi en cours dans le même WearDay.
+     */
     private fun partitionIntoCycles(
         allSegmentsWithStatus: List<SegmentWithStatus>,
         goalDurationMillis: Long,
@@ -115,8 +120,6 @@ class WearDayCalculator @Inject constructor() {
             val segmentDuration = (effectiveEndedAt.toEpochMilli() - segment.startedAt.toEpochMilli()).coerceAtLeast(0L)
 
             val previousItem = if (i > 0) allSegmentsWithStatus[i - 1] else null
-            // Seul un vrai STOP explicite clôture un cycle. Une session saisie manuellement
-            // (backfill) s'accumule avec le suivi en cours dans le même WearDay.
             val previousSessionCompleted = previousItem?.let { prev ->
                 prev.segment.sessionId != segment.sessionId && prev.status == SessionStatus.COMPLETED && prev.isManual.not()
             } ?: false
