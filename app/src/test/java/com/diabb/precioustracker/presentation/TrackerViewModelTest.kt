@@ -207,7 +207,7 @@ class TrackerViewModelTest {
     @Test
     fun uiStateCatchesFlowExceptionAndEmitsDefaultState() = runTest(timeout = 5.seconds) {
         val errorRepository = mockk<TrackingRepository>(relaxed = true) {
-            every { getActiveSessionFlow() } returns flow { throw RuntimeException("Flow failure") }
+            every { getActiveSessionFlow() } returns flow { throw IllegalStateException("Flow failure") }
         }
         val timeProvider = FakeTimeProvider(Instant.now())
         val goalPreferencesMock = mockk<GoalPreferences> {

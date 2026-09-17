@@ -2,21 +2,11 @@ package com.diabb.precioustracker.presentation.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.dynamicColorScheme
-
-data class SuccessColors(
-    val success: Color,
-    val onSuccess: Color,
-)
-
-val LocalSuccessColors = staticCompositionLocalOf {
-    SuccessColors(AppColors.Success, AppColors.OnSuccess)
-}
 
 private val DarkColorScheme = ColorScheme(
     primary = AppColors.Primary,
