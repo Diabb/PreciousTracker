@@ -42,7 +42,6 @@ class SettingsViewModel @Inject constructor(
                 isStartReminderEnabled = goalPreferences.isStartReminderEnabled(),
                 startReminderHour = goalPreferences.getStartReminderHour(),
                 startReminderMinute = goalPreferences.getStartReminderMinute(),
-                isGoalTrackingActive = goalPreferences.isGoalTrackingActive(),
             )
         }
     }
@@ -87,15 +86,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setGoalTrackingActive(active: Boolean) {
-        _settingsState.update { it.copy(isGoalTrackingActive = active) }
-        viewModelScope.launch {
-            goalPreferences.setGoalTrackingActive(active)
-            startReminderScheduler.schedule()
-            refreshSchedulingUseCase()
-        }
-    }
-
     suspend fun exportDataToFile(context: Context): File? {
         return exportDataUseCase(context)
     }
@@ -113,5 +103,4 @@ data class SettingsUiState(
     val isStartReminderEnabled: Boolean = false,
     val startReminderHour: Int = 8,
     val startReminderMinute: Int = 0,
-    val isGoalTrackingActive: Boolean = true,
 )

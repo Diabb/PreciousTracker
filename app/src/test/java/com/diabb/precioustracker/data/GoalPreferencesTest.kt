@@ -54,11 +54,4 @@ class GoalPreferencesTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
-
-    @Test
-    fun `isGoalTrackingActive returns true by default on fresh DataStore`() = runTest {
-        assertTrue(goalPreferences.isGoalTrackingActive())
-        goalPreferences.setGoalTrackingActive(false)
-        assertFalse(goalPreferences.isGoalTrackingActive())
-    }
 }

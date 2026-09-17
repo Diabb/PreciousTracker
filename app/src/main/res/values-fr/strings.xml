@@ -35,7 +35,6 @@
     <string name="settings_notif_goal_reached">Objectif atteint</string>
     <string name="settings_notif_pause_reminder">Rappel de pause</string>
     <string name="settings_notif_start_reminder">Rappel du matin</string>
-    <string name="settings_contraception_active">Suivi actif</string>
     <string name="settings_start_reminder_time">Heure du rappel</string>
     <string name="settings_data_label">DONNÉES</string>
     <string name="settings_export_no_data">Rien à exporter</string>
