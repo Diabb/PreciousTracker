@@ -79,7 +79,8 @@ class GoalPreferences @Inject constructor(
         dataStore.edit { it[Keys.NOTIF_START_REMINDER] = enabled }
     }
 
-    suspend fun isGoalTrackingActive(): Boolean = data.map { it[Keys.CONTRACEPTION_ACTIVE] ?: false }.first()
+    /** Indique si le suivi contraceptif est actif. Prise en compte dans l'UI des réglages (défaut true). */
+    suspend fun isGoalTrackingActive(): Boolean = data.map { it[Keys.CONTRACEPTION_ACTIVE] ?: true }.first()
 
     suspend fun setGoalTrackingActive(active: Boolean) {
         dataStore.edit { it[Keys.CONTRACEPTION_ACTIVE] = active }
