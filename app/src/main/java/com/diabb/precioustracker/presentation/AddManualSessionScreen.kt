@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Today
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.DatePicker
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeader
@@ -64,10 +66,24 @@ fun AddManualSessionScreen(
 
     var day by remember { mutableStateOf(value = today) }
     var step by remember { mutableIntStateOf(value = 0) } // 0: Jour, 1: Début, 2: Fin, 3: Erreur
+    var showDatePicker by remember { mutableStateOf(false) }
     var startTime by remember { mutableStateOf(value = LocalTime.of(8, 0)) }
     var endTime by remember { mutableStateOf(value = LocalTime.of(9, 0)) }
     var errorType by remember { mutableStateOf<AddManualSessionUseCase.Result?>(value = null) }
     val scope = rememberCoroutineScope()
+
+    if (showDatePicker) {
+        DatePicker(
+            initialDate = today,
+            onDatePicked = { date ->
+                val safeDate = if (date.isAfter(today)) today else date
+                day = safeDate
+                showDatePicker = false
+                step = 1
+            },
+        )
+        return
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         when (step) {
@@ -77,6 +93,7 @@ fun AddManualSessionScreen(
                     day = it
                     step = 1
                 },
+                onShowDatePicker = { showDatePicker = true },
             )
             1 -> StepSelectTime(
                 title = stringResource(R.string.manual_step_start),
@@ -152,6 +169,7 @@ private fun WizardStepIndicator(
 private fun StepSelectDay(
     today: LocalDate,
     onDaySelected: (LocalDate) -> Unit,
+    onShowDatePicker: () -> Unit,
 ) {
     val scrollState = rememberScalingLazyListState()
     ScalingLazyColumn(
@@ -230,6 +248,24 @@ private fun StepSelectDay(
             ) {
                 Text(
                     text = stringResource(R.string.manual_day_before_yesterday),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+        item {
+            FilledTonalButton(
+                onClick = onShowDatePicker,
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.CalendarToday,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(0.85f),
+            ) {
+                Text(
+                    text = stringResource(R.string.manual_other_day),
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
