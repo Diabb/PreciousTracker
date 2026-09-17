@@ -2,10 +2,16 @@ package com.diabb.precioustracker.presentation
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -142,7 +148,15 @@ fun TrackerScreen(
 
                 if (!isAmbient) {
                     if (uiState.isSessionTooLong) {
-                        item { TrackerSessionTooLongCard() }
+                        item {
+                            AnimatedVisibility(
+                                visible = uiState.isSessionTooLong,
+                                enter = fadeIn(animationSpec = tween(300)) + expandVertically(animationSpec = tween(300)),
+                                exit = fadeOut(animationSpec = tween(300)) + shrinkVertically(animationSpec = tween(300)),
+                            ) {
+                                TrackerSessionTooLongCard()
+                            }
+                        }
                     }
 
                     item {
@@ -237,12 +251,24 @@ private fun TrackerHeroHeader(
         }
 
         if (!isAmbient) {
-            Text(
-                text = statusText,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (isGoalReached) successColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Bold,
-            )
+            AnimatedContent(
+                targetState = statusText,
+                transitionSpec = {
+                    if (isAmbient) {
+                        fadeIn(snap()) togetherWith fadeOut(snap())
+                    } else {
+                        fadeIn(tween(300)) togetherWith fadeOut(tween(300))
+                    }
+                },
+                label = "status_anim",
+            ) { targetStatus ->
+                Text(
+                    text = targetStatus,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isGoalReached) successColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
             estimatedEndTimeText?.let { endText ->
                 Text(
                     text = stringResource(R.string.tracker_estimated_end, endText),
