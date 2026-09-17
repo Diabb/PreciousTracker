@@ -24,7 +24,7 @@ class CsvExporter @Inject constructor(
     companion object {
         private const val CRLF = "\r\n"
         private const val UTF8_BOM = "\uFEFF"
-        private const val MAX_CACHE_FILES = 4 // Limite à 4 anciens + 1 nouveau = 5 fichiers max
+        private const val MAX_CACHE_FILES = 4
     }
 
     fun exportDailyReport(
@@ -38,7 +38,6 @@ class CsvExporter @Inject constructor(
         val gc = GoalCalculator(goalHours)
 
         if (sessions.isNotEmpty()) {
-            // 1. Découpage par jour calendaire
             val summaries = calculator.calculateDailySummaries(
                 sessions = sessions,
                 goalCalculator = gc,
@@ -47,7 +46,6 @@ class CsvExporter @Inject constructor(
                 requestedStartDate = sessions.minOf { it.session.startedAt }.atZone(zoneId).toLocalDate(),
             )
 
-            // Metadata
             csv.append(escapeCsvField("metadata")).append(",")
                 .append(escapeCsvField("report_type")).append(",")
                 .append(escapeCsvField("daily_summaries")).append(CRLF)
@@ -58,7 +56,6 @@ class CsvExporter @Inject constructor(
                 .append(escapeCsvField("daily_goal_hours")).append(",")
                 .append(escapeCsvField(goalHours)).append(CRLF).append(CRLF)
 
-            // Headers
             csv.append(escapeCsvField("date")).append(",")
                 .append(escapeCsvField("total_duration_formatted")).append(",")
                 .append(escapeCsvField("total_seconds")).append(",")
@@ -94,7 +91,6 @@ class CsvExporter @Inject constructor(
                 .append(escapeCsvField("is_goal_reached")).append(CRLF)
         }
 
-        // Section Sperm Tests
         if (spermTests.isNotEmpty()) {
             csv.append(exportSpermTestsSection(spermTests, zoneId))
         }
@@ -142,7 +138,6 @@ class CsvExporter @Inject constructor(
         val exportsDir = File(context.getExternalFilesDir(null), "exports").apply { mkdirs() }
         val cutoff = now.toEpochMilli() - 24 * 60 * 60 * 1000L
 
-        // Limite du stockage externe : suppression des fichiers de plus de 24h ou au-delà des MAX_CACHE_FILES
         val existingFiles = exportsDir.listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()
         existingFiles.forEachIndexed { index, f ->
             if (f.lastModified() < cutoff || index >= MAX_CACHE_FILES) {
@@ -162,7 +157,6 @@ class CsvExporter @Inject constructor(
      */
     fun escapeCsvField(value: Any?): String {
         val str = value?.toString() ?: ""
-        // Protection contre l'injection de formules (OWASP CSV Injection)
         val sanitized = if (str.isNotEmpty() && str[0] in charArrayOf('=', '+', '-', '@', '\t', '\r')) {
             "'$str"
         } else {

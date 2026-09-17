@@ -23,10 +23,10 @@ class GetActiveWearDayProgressUseCase @Inject constructor(
     private val timeProvider: TimeProvider,
 ) {
     companion object {
-        // Fenêtre de reconstruction technique — NE PAS RÉDUIRE sans certitude que ça ne peut pas
-        // tronquer la frontière d'un WearDay antérieur. Le calculateur reconstruit les cycles à
-        // partir de TOUS les segments fournis ; une fenêtre trop courte pourrait faire disparaître
-        // le début d'un cycle encore pertinent et fausser la reconstruction.
+        /**
+         * Fenêtre de reconstruction technique (30 jours).
+         * Le calculateur reconstruit les cycles à partir de tous les segments fournis.
+         */
         private const val LOOKBACK_DAYS = 30L
     }
 

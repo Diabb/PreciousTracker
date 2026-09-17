@@ -26,10 +26,8 @@ class AddManualSessionUseCase @Inject constructor(
 
     suspend operator fun invoke(start: Instant, end: Instant): Result {
         val now = timeProvider.now()
-        
-        // 1. Détection automatique du passage à minuit (Point 19 Audit)
+
         val effectiveEnd = if (end.isBefore(start)) {
-            // Si la fin est avant le début, on considère que c'est le lendemain
             end.plus(Duration.ofDays(1))
         } else {
             end
@@ -37,15 +35,13 @@ class AddManualSessionUseCase @Inject constructor(
 
         if (!effectiveEnd.isAfter(start)) return Result.InvalidRange
 
-        // 2. Vérification des chevauchements
         val overlapping = repository.getSessionsOverlapping(start, effectiveEnd).first()
         if (overlapping.isNotEmpty()) return Result.Overlap
 
-        // 3. Insertion et mise à jour
         repository.insertManualSession(start, effectiveEnd, now)
         refreshScheduling()
         updateManager.requestAllUpdates()
-        
+
         return Result.Success
     }
 }

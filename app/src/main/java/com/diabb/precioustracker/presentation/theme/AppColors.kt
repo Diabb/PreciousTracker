@@ -7,7 +7,6 @@ import androidx.compose.ui.graphics.Color
  * Cette palette sert de repli (fallback) si la couleur dynamique du système est indisponible.
  */
 object AppColors {
-    // --- DARK THEME (AMOLED) ---
     val Primary = Color(0xFFF0997B)
     val OnPrimary = Color(0xFF4A1B0C)
     val PrimaryContainer = Color(0xFF712B13)

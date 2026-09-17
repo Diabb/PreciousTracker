@@ -85,7 +85,6 @@ class MainActivity : ComponentActivity() {
                 SwipeDismissableNavHost(navController = navController, startDestination = "tracker") {
                     composable("tracker") {
                         val trackerViewModel: TrackerViewModel = hiltViewModel()
-                        // Optimisation batterie : désactive le ticker UI en mode Ambiant
                         DisposableEffect(isAmbient) {
                             trackerViewModel.setScreenVisible(!isAmbient)
                             onDispose { trackerViewModel.setScreenVisible(false) }
