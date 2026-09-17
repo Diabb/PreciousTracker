@@ -393,7 +393,7 @@ private fun TrackerActionButton(
             Icon(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(20.dp),
             )
         },
         colors = colors,
@@ -409,6 +409,7 @@ private fun TrackerActionButton(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
         )
     }
 }
