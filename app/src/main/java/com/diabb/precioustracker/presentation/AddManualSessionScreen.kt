@@ -4,25 +4,33 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -53,9 +61,9 @@ fun AddManualSessionScreen(
 ) {
     val nowInstant by viewModel.now.collectAsState()
     val today = nowInstant.atZone(ZoneId.systemDefault()).toLocalDate()
-    
+
     var day by remember { mutableStateOf(value = today) }
-    var step by remember { mutableStateOf(value = 0) } // 0: Jour, 1: Début, 2: Fin, 3: Erreur
+    var step by remember { mutableIntStateOf(value = 0) } // 0: Jour, 1: Début, 2: Fin, 3: Erreur
     var startTime by remember { mutableStateOf(value = LocalTime.of(8, 0)) }
     var endTime by remember { mutableStateOf(value = LocalTime.of(9, 0)) }
     var errorType by remember { mutableStateOf<AddManualSessionUseCase.Result?>(value = null) }
@@ -65,29 +73,31 @@ fun AddManualSessionScreen(
         when (step) {
             0 -> StepSelectDay(
                 today = today,
-                onDaySelected = { 
+                onDaySelected = {
                     day = it
-                    step = 1 
-                }
+                    step = 1
+                },
             )
             1 -> StepSelectTime(
                 title = stringResource(R.string.manual_step_start),
+                currentStep = 1,
                 initialTime = startTime,
-                onTimePicked = { 
+                onTimePicked = {
                     startTime = it
                     endTime = it.plusHours(1)
-                    step = 2 
-                }
+                    step = 2
+                },
             )
             2 -> StepSelectTime(
                 title = stringResource(R.string.manual_step_end),
+                currentStep = 2,
                 initialTime = endTime,
                 onTimePicked = { pickedEndTime ->
                     endTime = pickedEndTime
                     val zone = ZoneId.systemDefault()
                     val startInstant = day.atTime(startTime).atZone(zone).toInstant()
                     val endInstant = day.atTime(endTime).atZone(zone).toInstant()
-                    
+
                     scope.launch {
                         val result = viewModel.addManualSession(startInstant, endInstant)
                         if (result is AddManualSessionUseCase.Result.Success) {
@@ -97,40 +107,77 @@ fun AddManualSessionScreen(
                             step = 3
                         }
                     }
-                }
+                },
             )
             3 -> StepError(
                 errorType = errorType,
-                onRetry = { step = 0 }
+                onRetry = { step = 0 },
             )
         }
     }
 }
 
 @Composable
-private fun StepSelectDay(today: LocalDate, onDaySelected: (LocalDate) -> Unit) {
+private fun WizardStepIndicator(
+    currentStep: Int,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (i in 0..2) {
+            val isActive = i == currentStep
+            Box(
+                modifier = Modifier
+                    .size(width = if (isActive) 16.dp else 8.dp, height = 4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(
+                        if (isActive) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                        },
+                    ),
+            )
+            if (i < 2) {
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepSelectDay(
+    today: LocalDate,
+    onDaySelected: (LocalDate) -> Unit,
+) {
     val scrollState = rememberScalingLazyListState()
     ScalingLazyColumn(
         state = scrollState,
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         item {
             ListHeader {
                 Text(
                     text = stringResource(R.string.manual_title),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
+        }
+        item {
+            WizardStepIndicator(currentStep = 0)
         }
         item {
             Text(
                 text = stringResource(R.string.manual_step_day),
                 style = MaterialTheme.typography.labelSmall,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier.padding(bottom = 4.dp),
             )
         }
         item {
@@ -140,14 +187,14 @@ private fun StepSelectDay(today: LocalDate, onDaySelected: (LocalDate) -> Unit) 
                     Icon(
                         imageVector = Icons.Default.Today,
                         contentDescription = null,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp),
                     )
                 },
-                modifier = Modifier.fillMaxWidth(0.8f)
+                modifier = Modifier.fillMaxWidth(0.85f),
             ) {
                 Text(
                     text = stringResource(R.string.history_today),
-                    style = MaterialTheme.typography.labelSmall
+                    style = MaterialTheme.typography.labelSmall,
                 )
             }
         }
@@ -158,14 +205,32 @@ private fun StepSelectDay(today: LocalDate, onDaySelected: (LocalDate) -> Unit) 
                     Icon(
                         imageVector = Icons.Default.History,
                         contentDescription = null,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp),
                     )
                 },
-                modifier = Modifier.fillMaxWidth(0.8f)
+                modifier = Modifier.fillMaxWidth(0.85f),
             ) {
                 Text(
                     text = stringResource(R.string.history_yesterday),
-                    style = MaterialTheme.typography.labelSmall
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+        item {
+            FilledTonalButton(
+                onClick = { onDaySelected(today.minusDays(2)) },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.History,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(0.85f),
+            ) {
+                Text(
+                    text = stringResource(R.string.manual_day_before_yesterday),
+                    style = MaterialTheme.typography.labelSmall,
                 )
             }
         }
@@ -175,24 +240,26 @@ private fun StepSelectDay(today: LocalDate, onDaySelected: (LocalDate) -> Unit) 
 @Composable
 private fun StepSelectTime(
     title: String,
+    currentStep: Int,
     initialTime: LocalTime,
     onTimePicked: (LocalTime) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(8.dp))
+        WizardStepIndicator(currentStep = currentStep)
         Text(
             text = title,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.secondary
+            color = MaterialTheme.colorScheme.secondary,
         )
         TimePicker(
             initialTime = initialTime,
             onTimePicked = onTimePicked,
             timePickerType = TimePickerType.HoursMinutes24H,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
         )
     }
 }
@@ -202,16 +269,21 @@ private fun StepError(
     errorType: AddManualSessionUseCase.Result?,
     onRetry: () -> Unit,
 ) {
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(errorType) {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Center,
     ) {
         Icon(
             imageVector = Icons.Default.Error,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.error,
-            modifier = Modifier.size(32.dp)
+            modifier = Modifier.size(32.dp),
         )
         Spacer(modifier = Modifier.height(8.dp))
         val errorMsg = when (errorType) {
@@ -223,18 +295,18 @@ private fun StepError(
             text = errorMsg,
             style = MaterialTheme.typography.labelSmall,
             textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.error
+            color = MaterialTheme.colorScheme.error,
         )
         Spacer(modifier = Modifier.height(12.dp))
         Button(
             onClick = onRetry,
-            modifier = Modifier.fillMaxWidth(0.6f)
+            modifier = Modifier.fillMaxWidth(0.6f),
         ) {
             Text(
-                text = stringResource(R.string.manual_retry), 
+                text = stringResource(R.string.manual_retry),
                 style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
             )
         }
     }
