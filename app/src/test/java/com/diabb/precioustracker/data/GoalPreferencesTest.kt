@@ -7,6 +7,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -51,5 +53,12 @@ class GoalPreferencesTest {
             assertEquals(GoalPreferences.MAX_GOAL_HOURS, awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `isGoalTrackingActive returns true by default on fresh DataStore`() = runTest {
+        assertTrue(goalPreferences.isGoalTrackingActive())
+        goalPreferences.setGoalTrackingActive(false)
+        assertFalse(goalPreferences.isGoalTrackingActive())
     }
 }
