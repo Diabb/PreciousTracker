@@ -23,7 +23,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
@@ -31,6 +34,7 @@ import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.DatePicker
+import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
@@ -53,6 +57,7 @@ fun AddSpermTestScreen(
     var mobility by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val dateFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.getDefault()) }
+    val haptic = LocalHapticFeedback.current
 
     if (showDatePicker) {
         DatePicker(
@@ -111,6 +116,7 @@ fun AddSpermTestScreen(
             item {
                 SpermTestSaveButton(
                     onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         scope.launch {
                             viewModel.addResult(selectedDate, concentration, mobility)
                             onDone()
@@ -144,13 +150,13 @@ private fun SpermTestDateSelector(
             color = MaterialTheme.colorScheme.secondary,
         )
         Spacer(modifier = Modifier.height(2.dp))
-        Button(
+        FilledTonalButton(
             onClick = onShowDatePicker,
             icon = {
                 Icon(
                     imageVector = Icons.Default.CalendarToday,
                     contentDescription = null,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             },
             modifier = Modifier.fillMaxWidth(0.9f),
@@ -184,16 +190,31 @@ private fun SpermTestFieldStepper(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Button(onClick = onDecrement, modifier = Modifier.size(40.dp)) {
-                Text(text = stringResource(R.string.stepper_decrement))
+            Button(
+                onClick = onDecrement,
+                colors = ButtonDefaults.filledTonalButtonColors(),
+                modifier = Modifier.size(44.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.stepper_decrement),
+                    style = MaterialTheme.typography.labelMedium,
+                )
             }
             Text(
                 text = valueText,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             )
-            Button(onClick = onIncrement, modifier = Modifier.size(40.dp)) {
-                Text(text = stringResource(R.string.stepper_increment))
+            Button(
+                onClick = onIncrement,
+                colors = ButtonDefaults.filledTonalButtonColors(),
+                modifier = Modifier.size(44.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.stepper_increment),
+                    style = MaterialTheme.typography.labelMedium,
+                )
             }
         }
     }
@@ -206,9 +227,15 @@ private fun SpermTestSaveButton(
 ) {
     Button(
         onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        modifier = modifier.fillMaxWidth(0.8f).padding(top = 8.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+        modifier = modifier.fillMaxWidth(0.85f).padding(top = 8.dp),
     ) {
-        Text(text = stringResource(R.string.medical_save), style = MaterialTheme.typography.labelMedium)
+        Text(
+            text = stringResource(R.string.medical_save),
+            style = MaterialTheme.typography.labelMedium,
+        )
     }
 }
