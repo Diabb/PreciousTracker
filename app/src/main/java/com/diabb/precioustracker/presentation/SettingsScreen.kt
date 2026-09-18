@@ -20,8 +20,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.runtime.Composable
@@ -213,15 +216,47 @@ fun SettingsScreen(
                                 }
                             }
                         },
-                        onClearAllData = { viewModel.clearAllData() },
                     )
                 }
+            }
+
+            item(key = "danger_section") {
+                SettingsDeleteAllButton(
+                    isExporting = isExporting,
+                    onClearAllData = { viewModel.clearAllData() },
+                )
             }
 
             item(key = "spacer_bottom") {
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsSectionHeader(
+    title: String,
+    icon: ImageVector,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = Modifier.padding(bottom = 4.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+        )
     }
 }
 
@@ -238,13 +273,11 @@ private fun SettingsGoalSection(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth().padding(8.dp),
     ) {
-        Text(
-            stringResource(R.string.settings_goal_label),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.secondary,
+        SettingsSectionHeader(
+            title = stringResource(R.string.settings_goal_label),
+            icon = Icons.Default.Adjust,
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
@@ -303,11 +336,9 @@ private fun SettingsNotificationSection(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth().padding(8.dp),
     ) {
-        Text(
-            stringResource(R.string.settings_notif_label),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.secondary,
+        SettingsSectionHeader(
+            title = stringResource(R.string.settings_notif_label),
+            icon = Icons.Default.Notifications,
         )
         SwitchButton(
             checked = settings.isGoalNotifEnabled,
@@ -356,18 +387,15 @@ private fun SettingsDataSection(
     isExporting: Boolean,
     onNavigateToMedical: () -> Unit,
     onExportCsv: () -> Unit,
-    onClearAllData: () -> Unit,
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth().padding(8.dp),
     ) {
-        Text(
-            stringResource(R.string.settings_data_label),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.secondary,
+        SettingsSectionHeader(
+            title = stringResource(R.string.settings_data_label),
+            icon = Icons.Default.Folder,
         )
         Button(
             onClick = onNavigateToMedical,
@@ -391,11 +419,6 @@ private fun SettingsDataSection(
         SettingsExportButton(
             isExporting = isExporting,
             onExportCsv = onExportCsv,
-        )
-
-        SettingsDeleteAllButton(
-            isExporting = isExporting,
-            onClearAllData = onClearAllData,
         )
     }
 }
@@ -448,7 +471,7 @@ private fun SettingsDeleteAllButton(
                     modifier = Modifier.size(20.dp),
                 )
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(0.95f),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -462,7 +485,7 @@ private fun SettingsDeleteAllButton(
         }
     } else {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(0.95f),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Button(
