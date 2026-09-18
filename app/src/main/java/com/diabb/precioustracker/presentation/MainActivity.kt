@@ -1,6 +1,7 @@
 package com.diabb.precioustracker.presentation
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -8,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
@@ -39,6 +41,7 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var ambientObserver: AmbientLifecycleObserver
     private val isAmbientMode = mutableStateOf(false)
+    private val currentIntent = mutableStateOf<Intent?>(null)
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -47,6 +50,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        currentIntent.value = intent
 
         ambientObserver = AmbientLifecycleObserver(this, object : AmbientLifecycleObserver.AmbientLifecycleCallback {
             override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
@@ -75,10 +79,17 @@ class MainActivity : ComponentActivity() {
         setContent { MainContent() }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        currentIntent.value = intent
+    }
+
     @Composable
     private fun MainContent() {
         val navController = rememberSwipeDismissableNavController()
         val isAmbient by isAmbientMode
+        val activeIntent by currentIntent
 
         PreciousTrackerTheme {
             AppScaffold {
@@ -89,6 +100,19 @@ class MainActivity : ComponentActivity() {
                             trackerViewModel.setScreenVisible(!isAmbient)
                             onDispose { trackerViewModel.setScreenVisible(false) }
                         }
+
+                        LaunchedEffect(activeIntent) {
+                            val action = activeIntent?.getStringExtra("notification_action")
+                            if (action != null) {
+                                when (action) {
+                                    "start_tracking" -> trackerViewModel.startTracking()
+                                    "resume_tracking" -> trackerViewModel.resumeTracking()
+                                    "view_history" -> navController.navigate("history")
+                                }
+                                activeIntent?.removeExtra("notification_action")
+                            }
+                        }
+
                         TrackerScreen(
                             viewModel = trackerViewModel,
                             isAmbient = isAmbient,
@@ -99,10 +123,10 @@ class MainActivity : ComponentActivity() {
                     composable("history") {
                         val historyViewModel: HistoryViewModel = hiltViewModel()
                         HistoryScreen(
-                            viewModel = historyViewModel, 
+                            viewModel = historyViewModel,
                             isAmbient = isAmbient,
-                            onNavigateToDetail = { date -> 
-                                navController.navigate("history_detail/${date}")
+                            onNavigateToDetail = { date ->
+                                navController.navigate("history_detail/$date")
                             },
                             onAddManual = {
                                 navController.navigate("add_manual")
@@ -123,7 +147,7 @@ class MainActivity : ComponentActivity() {
                         val historyViewModel: HistoryViewModel = hiltViewModel()
                         val date = backStackEntry.arguments?.getString("date") ?: ""
                         HistoryDetailScreen(
-                            viewModel = historyViewModel, 
+                            viewModel = historyViewModel,
                             isAmbient = isAmbient,
                             dateString = date,
                         )

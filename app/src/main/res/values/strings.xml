@@ -54,6 +54,9 @@
     <string name="notif_reminder_text">Your Precious has been paused for over 2 hours. Remember to put it back on!</string>
     <string name="notif_start_reminder_title">Good morning! ✨</string>
     <string name="notif_start_reminder_text">It\'s time to put on your ring for today\'s tracking.</string>
+    <string name="notif_action_start">Start tracking</string>
+    <string name="notif_action_resume">Resume</string>
+    <string name="notif_action_view_history">View history</string>
 
     <!-- Export -->
     <string name="a11y_wear_time">Wear time: %1$d hours %2$d minutes</string>

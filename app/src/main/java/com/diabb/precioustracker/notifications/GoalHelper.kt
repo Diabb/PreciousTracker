@@ -72,6 +72,19 @@ class GoalHelper @Inject constructor(
         )
     }
 
+    private fun buildActionPendingIntent(actionExtra: String): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("notification_action", actionExtra)
+        }
+        return PendingIntent.getActivity(
+            context,
+            actionExtra.hashCode(),
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
     suspend fun showGoalReachedNotification(): Boolean {
         val goalHours = goalPreferences.getGoalHours()
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -82,6 +95,13 @@ class GoalHelper @Inject constructor(
             .setVibrate(VIBRATE_GOAL_PATTERN)
             .setAutoCancel(true)
             .setContentIntent(buildOpenAppPendingIntent())
+            .addAction(
+                NotificationCompat.Action.Builder(
+                    R.drawable.ic_precious,
+                    context.getString(R.string.notif_action_view_history),
+                    buildActionPendingIntent("view_history"),
+                ).build(),
+            )
 
         return try {
             NotificationManagerCompat.from(context).notify(GOAL_NOTIFICATION_ID, builder.build())
@@ -101,6 +121,13 @@ class GoalHelper @Inject constructor(
             .setVibrate(VIBRATE_PAUSE_PATTERN)
             .setAutoCancel(true)
             .setContentIntent(buildOpenAppPendingIntent())
+            .addAction(
+                NotificationCompat.Action.Builder(
+                    R.drawable.ic_play,
+                    context.getString(R.string.notif_action_resume),
+                    buildActionPendingIntent("resume_tracking"),
+                ).build(),
+            )
 
         return try {
             NotificationManagerCompat.from(context).notify(REMINDER_NOTIFICATION_ID, builder.build())
@@ -120,6 +147,13 @@ class GoalHelper @Inject constructor(
             .setVibrate(VIBRATE_START_PATTERN)
             .setAutoCancel(true)
             .setContentIntent(buildOpenAppPendingIntent())
+            .addAction(
+                NotificationCompat.Action.Builder(
+                    R.drawable.ic_play,
+                    context.getString(R.string.notif_action_start),
+                    buildActionPendingIntent("start_tracking"),
+                ).build(),
+            )
 
         return try {
             NotificationManagerCompat.from(context).notify(START_REMINDER_NOTIFICATION_ID, builder.build())

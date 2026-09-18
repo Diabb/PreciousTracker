@@ -54,6 +54,9 @@
     <string name="notif_reminder_text">Votre Précieux est en pause depuis plus de 2 heures. Pensez à le remettre !</string>
     <string name="notif_start_reminder_title">Bonjour ! ✨</string>
     <string name="notif_start_reminder_text">C\'est le moment de mettre votre anneau pour le suivi d\'aujourd\'hui.</string>
+    <string name="notif_action_start">Démarrer le suivi</string>
+    <string name="notif_action_resume">Reprendre</string>
+    <string name="notif_action_view_history">Voir l\'historique</string>
 
     <!-- Export -->
     <string name="a11y_wear_time">Temps de port : %1$d heures %2$d minutes</string>
