@@ -1,5 +1,8 @@
 package com.diabb.precioustracker.presentation
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -201,15 +204,23 @@ private fun HistoryListContent(
 
                 if (history.isEmpty()) {
                     item {
-                        Text(
-                            text = stringResource(R.string.history_no_data),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 16.dp),
-                        )
+                        Crossfade(
+                            targetState = history.isEmpty(),
+                            animationSpec = if (isAmbient) snap() else tween(durationMillis = 300),
+                            label = "history_empty_crossfade",
+                        ) { isEmpty ->
+                            if (isEmpty) {
+                                Text(
+                                    text = stringResource(R.string.history_no_data),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 16.dp),
+                                )
+                            }
+                        }
                     }
                 } else {
                     items(history, key = { it.date.toString() }) { summary ->
