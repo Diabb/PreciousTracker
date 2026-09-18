@@ -11,7 +11,7 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ### 🚀 Nouveautés & Évolutions Majeures
 - **Refonte de l'algorithme `WearDay`** : Clôture définitive du cycle à l'atteinte de l'objectif, distinction nette entre Pause et Arrêt volontaire, continuité minuit sans réinitialisation à 00:00.
-- **Réinitialisation propre du schéma Room en v1** : Schéma Room épuré (v1), suppression des migrations obsolètes, et ajout de `fallbackToDestructiveMigration(dropAllTables = true)`.
+- **Migration Room v1 → v2** : ajout de la colonne `isManual` (sessions saisies manuellement), migration réelle préservant l'historique, index unique `index_single_active_session` sur les sessions actives (créé dans `onCreate` et dans la migration).
 - **Intégration de Jetpack DataStore Preferences** : Stockage asynchrone sécurisé des préférences utilisateur (`GoalPreferences`).
 - **Tuile Interactive Wear OS (ProtoLayout Material 3)** : Visualisation du temps de port et contrôle rapide (Démarrer / Pause).
 - **Complication Dynamique** : Support `RANGED_VALUE` et `SHORT_TEXT` avec chronomètre dynamique (`CountUpTimeReference`).
