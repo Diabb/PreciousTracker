@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -71,6 +72,35 @@ class GetActiveWearDayProgressUseCaseTest {
             val updated = awaitItem()
             assertEquals(12L, updated?.goalDurationMillis?.div(3_600_000L))
 
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `observe excludes sessions older than 30 days lookback window`() = runTest {
+        val thirtyFiveDaysAgo = timeProvider.now().minusSeconds(35 * 86400L)
+        val oldSessionId = dao.insertSession(
+            TrackingSession(
+                startedAt = thirtyFiveDaysAgo,
+                endedAt = thirtyFiveDaysAgo.plusSeconds(3600L),
+                status = SessionStatus.COMPLETED,
+                createdAt = thirtyFiveDaysAgo,
+                updatedAt = thirtyFiveDaysAgo,
+            ),
+        )
+        dao.insertSegment(
+            TrackingSegment(
+                sessionId = oldSessionId,
+                startedAt = thirtyFiveDaysAgo,
+                endedAt = thirtyFiveDaysAgo.plusSeconds(3600L),
+            ),
+        )
+
+        val tick = flowOf(timeProvider.now())
+
+        useCase.observe(tick).test {
+            val item = awaitItem()
+            assertNull(item)
             cancelAndIgnoreRemainingEvents()
         }
     }
