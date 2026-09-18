@@ -30,6 +30,13 @@ data class WearDay(
 
 /**
  * Source de vérité unique pour le calcul de la "Journée de port" (WearDay).
+ *
+ * Comportement d'objectif atteint :
+ * - Le WearDay est clôturé **logiquement** (le prochain segment ouvre un nouveau cycle).
+ * - La session Room **reste TRACKING** (ne passe pas à COMPLETED) pour permettre
+ *   la conservation de la durée réelle au-delà de l'objectif (ex. 16h portés pour 15h d'objectif).
+ * - Un STOP explicite clôture le WearDay ET la session.
+ * - Ce comportement (option A) est intentionnel et testé.
  */
 class WearDayCalculator @Inject constructor() {
 
