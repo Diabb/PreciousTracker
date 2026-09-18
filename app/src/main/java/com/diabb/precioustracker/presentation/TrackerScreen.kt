@@ -355,12 +355,18 @@ private fun TrackerActionButtons(
                     TrackerActionButton(
                         label = stringResource(R.string.tracker_action_resume),
                         iconRes = R.drawable.ic_play,
-                        onClick = { viewModel.resumeTracking() },
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            viewModel.resumeTracking()
+                        },
                     )
                     TrackerActionButton(
                         label = stringResource(R.string.tracker_action_stop),
                         iconRes = R.drawable.ic_stop,
-                        onClick = { viewModel.stopTracking() },
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            viewModel.stopTracking()
+                        },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                             contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -371,7 +377,10 @@ private fun TrackerActionButtons(
                     TrackerActionButton(
                         label = stringResource(R.string.tracker_action_start),
                         iconRes = R.drawable.ic_play,
-                        onClick = { viewModel.startTracking() },
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            viewModel.startTracking()
+                        },
                     )
                 }
             }
