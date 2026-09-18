@@ -92,7 +92,10 @@ class WearDayCalculator @Inject constructor() {
                 list.add(SegmentWithStatus(seg, status, isManual))
             }
         }
-        return list
+        return list.sortedWith(
+            compareBy<SegmentWithStatus> { it.segment.startedAt }
+                .thenBy { it.segment.id },
+        )
     }
 
     /**
