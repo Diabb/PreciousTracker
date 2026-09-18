@@ -319,4 +319,52 @@ class WearDayCalculatorTest {
         assertEquals(expectedEffective, wearDay.effectiveWearMillis)
         assertTrue(wearDay.isOngoing)
     }
+
+    @Test
+    fun `test 13 - sessions in random order produce same result as sorted`() {
+        val start1 = Instant.parse("2026-08-25T08:00:00Z")
+        val end1 = Instant.parse("2026-08-25T12:00:00Z")
+        val start2 = Instant.parse("2026-08-25T14:00:00Z")
+        val now = Instant.parse("2026-08-25T16:00:00Z")
+
+        val goalMillis = 15 * 3600 * 1000L
+        val thresholdMillis = 9 * 3600 * 1000L
+
+        val session1 = SessionWithSegments(
+            session = TrackingSession(id = 10L, startedAt = start1, endedAt = end1, status = SessionStatus.COMPLETED),
+            segments = listOf(TrackingSegment(id = 1L, sessionId = 10L, startedAt = start1, endedAt = end1)),
+        )
+
+        val session2 = SessionWithSegments(
+            session = TrackingSession(id = 11L, startedAt = start2, endedAt = null, status = SessionStatus.TRACKING),
+            segments = listOf(TrackingSegment(id = 2L, sessionId = 11L, startedAt = start2, endedAt = null)),
+        )
+
+        val wearDaySorted = calculator.calculateCurrentWearDayFromSessions(listOf(session1, session2), goalMillis, thresholdMillis, now)
+        val wearDayRandom = calculator.calculateCurrentWearDayFromSessions(listOf(session2, session1), goalMillis, thresholdMillis, now)
+
+        assertNotNull(wearDaySorted)
+        assertNotNull(wearDayRandom)
+        assertEquals(wearDaySorted!!.startedAt, wearDayRandom!!.startedAt)
+        assertEquals(wearDaySorted.effectiveWearMillis, wearDayRandom.effectiveWearMillis)
+    }
+
+    @Test
+    fun `test 14 - goal reached but session stays tracking and duration exceeds goal`() {
+        val start = Instant.parse("2026-08-25T08:00:00Z")
+        val now = Instant.parse("2026-08-26T01:00:00Z") // 17 hours wear
+        val goalMillis = 15 * 3600 * 1000L
+        val thresholdMillis = 9 * 3600 * 1000L
+
+        val session = SessionWithSegments(
+            session = TrackingSession(id = 10L, startedAt = start, endedAt = null, status = SessionStatus.TRACKING),
+            segments = listOf(TrackingSegment(id = 1L, sessionId = 10L, startedAt = start, endedAt = null)),
+        )
+
+        val wearDay = calculator.calculateCurrentWearDayFromSessions(listOf(session), goalMillis, thresholdMillis, now)
+        assertNotNull(wearDay)
+        assertTrue(wearDay!!.isGoalReached)
+        assertTrue(wearDay.isOngoing)
+        assertEquals(17 * 3600 * 1000L, wearDay.effectiveWearMillis)
+    }
 }
