@@ -64,6 +64,13 @@ abstract class AppDatabase : RoomDatabase() {
         private val migration1To2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE tracking_sessions ADD COLUMN isManual INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    CREATE UNIQUE INDEX IF NOT EXISTS index_single_active_session
+                    ON tracking_sessions ((1))
+                    WHERE status IN ('TRACKING', 'PAUSED')
+                    """.trimIndent(),
+                )
             }
         }
     }
