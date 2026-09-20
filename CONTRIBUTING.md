@@ -26,6 +26,18 @@ Nous suivons la convention **Conventional Commits** :
 
 ---
 
+## 🔒 Confidentialité des métadonnées git
+
+Aucune adresse email personnelle ne doit figurer dans les métadonnées des commits (moissonnable par des bots si le dépôt devient public). Configurez votre identité git avec l'adresse noreply GitHub :
+
+```bash
+git config user.email "5625277+Diabb@users.noreply.github.com"
+```
+
+La CI rejette tout commit signé avec une adresse autre que `@users.noreply.github.com` ou `@mistral.ai`.
+
+---
+
 ## 🧪 Tests & Validation
 
 Avant de soumettre une Pull Request, assurez-vous que toutes les commandes suivantes s'exécutent avec succès :
