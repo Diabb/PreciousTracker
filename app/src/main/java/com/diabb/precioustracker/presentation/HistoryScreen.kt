@@ -168,6 +168,23 @@ private fun HistoryListContent(
                     }
                 }
 
+                if (!isAmbient) {
+                    item {
+                        val a11yAdd = stringResource(R.string.a11y_add_manual)
+                        CompactButton(
+                            onClick = onAddManual,
+                            colors = ButtonDefaults.filledTonalButtonColors(),
+                            modifier = Modifier.padding(vertical = 2.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = a11yAdd,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+
                 if (currentStreak > 0) {
                     item {
                         Card(
@@ -234,24 +251,6 @@ private fun HistoryListContent(
                             isAmbient = isAmbient,
                             onClick = { onDateSelected(summary.date) },
                         )
-                    }
-                }
-
-                if (!isAmbient) {
-                    item {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        val a11yAdd = stringResource(R.string.a11y_add_manual)
-                        CompactButton(
-                            onClick = onAddManual,
-                            colors = ButtonDefaults.filledTonalButtonColors(),
-                            modifier = Modifier.padding(bottom = 8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = a11yAdd,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
                     }
                 }
             }
