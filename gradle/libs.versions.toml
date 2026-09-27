@@ -1,5 +1,5 @@
 [versions]
-agp = "9.4.0"
+agp = "9.4.1"
 composeIcons = "1.7.6"
 playServicesWearable = "20.0.1"
 kotlin = "2.2.10"

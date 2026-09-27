@@ -22,9 +22,9 @@ class GoalHelper @Inject constructor(
 ) {
 
     companion object {
-        const val CHANNEL_ID = "tracker_goal_channel"
-        const val REMINDER_CHANNEL_ID = "tracker_reminder_channel_v2"
-        const val START_REMINDER_CHANNEL_ID = "tracker_start_reminder_channel"
+        const val CHANNEL_ID = "tracker_goal_channel_v3"
+        const val REMINDER_CHANNEL_ID = "tracker_reminder_channel_v3"
+        const val START_REMINDER_CHANNEL_ID = "tracker_start_reminder_channel_v2"
         const val GOAL_NOTIFICATION_ID = 1001
         const val REMINDER_NOTIFICATION_ID = 1002
         const val START_REMINDER_NOTIFICATION_ID = 1003
@@ -38,10 +38,18 @@ class GoalHelper @Inject constructor(
         val notificationManager: NotificationManager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
+        notificationManager.deleteNotificationChannel("tracker_goal_channel")
+        notificationManager.deleteNotificationChannel("tracker_goal_channel_v2")
+        notificationManager.deleteNotificationChannel("tracker_reminder_channel")
+        notificationManager.deleteNotificationChannel("tracker_reminder_channel_v2")
+        notificationManager.deleteNotificationChannel("tracker_start_reminder_channel")
+
         val name = context.getString(R.string.notif_channel_goal_name)
         val descriptionText = context.getString(R.string.notif_channel_goal_desc)
         val channel = NotificationChannel(CHANNEL_ID, name, NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = descriptionText
+            enableVibration(true)
+            vibrationPattern = VIBRATE_GOAL_PATTERN
         }
         notificationManager.createNotificationChannel(channel)
 
@@ -49,6 +57,8 @@ class GoalHelper @Inject constructor(
         val reminderDesc = context.getString(R.string.notif_channel_reminder_desc)
         val reminderChannel = NotificationChannel(REMINDER_CHANNEL_ID, reminderName, NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = reminderDesc
+            enableVibration(true)
+            vibrationPattern = VIBRATE_PAUSE_PATTERN
         }
         notificationManager.createNotificationChannel(reminderChannel)
 
@@ -56,6 +66,8 @@ class GoalHelper @Inject constructor(
         val startReminderDesc = context.getString(R.string.notif_channel_start_desc)
         val startReminderChannel = NotificationChannel(START_REMINDER_CHANNEL_ID, startReminderName, NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = startReminderDesc
+            enableVibration(true)
+            vibrationPattern = VIBRATE_START_PATTERN
         }
         notificationManager.createNotificationChannel(startReminderChannel)
     }

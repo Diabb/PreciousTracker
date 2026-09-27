@@ -34,7 +34,7 @@ class GoalHelperTest {
     }
 
     @Test
-    fun createNotificationChannel_registersThreeChannelsWithExpectedIds() {
+    fun createNotificationChannel_registersThreeChannelsWithExpectedIdsAndVibration() {
         goalHelper.createNotificationChannel()
 
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -46,14 +46,17 @@ class GoalHelperTest {
         val goalChannel = channels.first { it.id == GoalHelper.CHANNEL_ID }
         assertEquals(context.getString(R.string.notif_channel_goal_name), goalChannel.name.toString())
         assertEquals(context.getString(R.string.notif_channel_goal_desc), goalChannel.description)
+        assertTrue(goalChannel.shouldVibrate())
 
         val reminderChannel = channels.first { it.id == GoalHelper.REMINDER_CHANNEL_ID }
         assertEquals(context.getString(R.string.notif_channel_reminder_name), reminderChannel.name.toString())
         assertEquals(context.getString(R.string.notif_channel_reminder_desc), reminderChannel.description)
+        assertTrue(reminderChannel.shouldVibrate())
 
         val startChannel = channels.first { it.id == GoalHelper.START_REMINDER_CHANNEL_ID }
         assertEquals(context.getString(R.string.notif_channel_start_name), startChannel.name.toString())
         assertEquals(context.getString(R.string.notif_channel_start_desc), startChannel.description)
+        assertTrue(startChannel.shouldVibrate())
     }
 
     @Test

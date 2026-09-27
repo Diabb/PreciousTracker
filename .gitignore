@@ -15,3 +15,5 @@
 local.properties
 gradle/gradle-daemon-jvm.properties
 TICKET-GEMINI-*.md
+*.keystore
+*.jks
