@@ -3,10 +3,9 @@ package com.diabb.precioustracker.presentation
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
+import com.diabb.precioustracker.presentation.theme.Motion
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -101,13 +100,13 @@ fun TrackerScreen(
 
     val animatedProgress by animateFloatAsState(
         targetValue = uiState.progress,
-        animationSpec = if (isAmbient) snap() else tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+        animationSpec = if (isAmbient) snap() else Motion.gentleSpring,
         label = "progress",
     )
 
     val ringAlpha by animateFloatAsState(
         targetValue = if (isAmbient) 0.3f else if (uiState.isTracking) 1.0f else 0.4f,
-        animationSpec = if (isAmbient) snap() else tween(600),
+        animationSpec = if (isAmbient) snap() else Motion.defaultSpring,
         label = "ring_alpha",
     )
 
@@ -151,8 +150,8 @@ fun TrackerScreen(
                         item {
                             AnimatedVisibility(
                                 visible = uiState.isSessionTooLong,
-                                enter = fadeIn(animationSpec = tween(300)) + expandVertically(animationSpec = tween(300)),
-                                exit = fadeOut(animationSpec = tween(300)) + shrinkVertically(animationSpec = tween(300)),
+                                enter = fadeIn(animationSpec = Motion.defaultSpring) + expandVertically(animationSpec = Motion.defaultSpring),
+                                exit = fadeOut(animationSpec = Motion.defaultSpring) + shrinkVertically(animationSpec = Motion.defaultSpring),
                             ) {
                                 TrackerSessionTooLongCard()
                             }
@@ -257,7 +256,7 @@ private fun TrackerHeroHeader(
                     if (isAmbient) {
                         fadeIn(snap()) togetherWith fadeOut(snap())
                     } else {
-                        fadeIn(tween(300)) togetherWith fadeOut(tween(300))
+                        fadeIn(Motion.defaultSpring) togetherWith fadeOut(Motion.defaultSpring)
                     }
                 },
                 label = "status_anim",
