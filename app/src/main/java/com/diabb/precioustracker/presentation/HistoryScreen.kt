@@ -2,7 +2,7 @@ package com.diabb.precioustracker.presentation
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
+import com.diabb.precioustracker.presentation.theme.Motion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -223,7 +223,7 @@ private fun HistoryListContent(
                     item {
                         Crossfade(
                             targetState = history.isEmpty(),
-                            animationSpec = if (isAmbient) snap() else tween(durationMillis = 300),
+                            animationSpec = if (isAmbient) snap() else Motion.defaultSpring,
                             label = "history_empty_crossfade",
                         ) { isEmpty ->
                             if (isEmpty) {

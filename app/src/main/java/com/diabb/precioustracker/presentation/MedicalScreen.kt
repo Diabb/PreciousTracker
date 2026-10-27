@@ -1,7 +1,7 @@
 package com.diabb.precioustracker.presentation
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
+import com.diabb.precioustracker.presentation.theme.Motion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -134,7 +134,7 @@ fun MedicalScreen(
                     item {
                         Crossfade(
                             targetState = results.isEmpty(),
-                            animationSpec = tween(durationMillis = 300),
+                            animationSpec = Motion.defaultSpring,
                             label = "medical_empty_crossfade",
                         ) { isEmpty ->
                             if (isEmpty) {
