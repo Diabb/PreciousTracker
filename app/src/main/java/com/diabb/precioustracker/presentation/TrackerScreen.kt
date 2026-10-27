@@ -4,13 +4,14 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
-import com.diabb.precioustracker.presentation.theme.Motion
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import com.diabb.precioustracker.presentation.theme.Motion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -150,8 +151,8 @@ fun TrackerScreen(
                         item {
                             AnimatedVisibility(
                                 visible = uiState.isSessionTooLong,
-                                enter = fadeIn(animationSpec = Motion.defaultSpring) + expandVertically(animationSpec = Motion.defaultSpring),
-                                exit = fadeOut(animationSpec = Motion.defaultSpring) + shrinkVertically(animationSpec = Motion.defaultSpring),
+                                enter = fadeIn(animationSpec = Motion.defaultSpring) + expandVertically(animationSpec = spring()),
+                                exit = fadeOut(animationSpec = Motion.defaultSpring) + shrinkVertically(animationSpec = spring()),
                             ) {
                                 TrackerSessionTooLongCard()
                             }
