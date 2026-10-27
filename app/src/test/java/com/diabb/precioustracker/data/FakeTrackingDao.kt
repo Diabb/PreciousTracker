@@ -95,6 +95,9 @@ class FakeTrackingDao : TrackingDao() {
     override suspend fun getActiveSegment(sessionId: Long): TrackingSegment? = 
         segments.value.find { it.sessionId == sessionId && it.endedAt == null }
 
+    override suspend fun getSegmentsStraddling(now: Instant): List<TrackingSegment> =
+        segments.value.filter { it.endedAt != null && it.startedAt < now && it.endedAt > now }
+
     override fun getSessionsWithSegmentsOverlapping(start: Instant, end: Instant): Flow<List<SessionWithSegments>> = 
         getAllSessionsWithSegments()
 
