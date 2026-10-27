@@ -128,6 +128,26 @@ class TrackingDaoTest {
     }
 
     @Test
+    fun startSessionTransaction_truncatesManualSegmentStraddlingNow() = runTest {
+        val manualStart = Instant.parse("2026-08-25T08:00:00Z")
+        val manualEnd = Instant.parse("2026-08-25T09:00:00Z")
+        val manualSessionId = dao.insertManualSessionTransaction(manualStart, manualEnd, manualStart)
+
+        val liveStart = Instant.parse("2026-08-25T08:30:00Z")
+        val sessionId = dao.startSessionTransaction(liveStart)
+
+        val manualSegments = dao.getSegmentsForSession(manualSessionId).first()
+        assertEquals(1, manualSegments.size)
+        assertEquals(manualStart, manualSegments[0].startedAt)
+        assertEquals(liveStart, manualSegments[0].endedAt)
+
+        val activeSegment = dao.getActiveSegment(sessionId)
+        assertNotNull(activeSegment)
+        assertEquals(liveStart, activeSegment?.startedAt)
+        assertNull(activeSegment?.endedAt)
+    }
+
+    @Test
     fun insertManualSessionTransaction_createsCompletedSessionWithOneSegment() = runTest {
         val start = Instant.parse("2026-08-25T08:00:00Z")
         val end = Instant.parse("2026-08-25T14:00:00Z")
