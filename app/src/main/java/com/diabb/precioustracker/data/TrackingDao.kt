@@ -107,6 +107,16 @@ abstract class TrackingDao {
     @Query("SELECT * FROM tracking_sessions WHERE status IN ('TRACKING', 'PAUSED')")
     abstract suspend fun getAllActiveSessions(): List<TrackingSession>
 
+    @Query(
+        """
+        SELECT * FROM tracking_segments
+        WHERE endedAt IS NOT NULL
+        AND startedAt < :now
+        AND endedAt > :now
+        """
+    )
+    abstract suspend fun getSegmentsStraddling(now: Instant): List<TrackingSegment>
+
     /**
      * Démarre une nouvelle session, ou retourne l'ID d'une session active existante.
      *
@@ -129,6 +139,10 @@ abstract class TrackingDao {
 
         for (session in activeSessions) {
             stopSessionTransaction(session.id, now)
+        }
+
+        for (segment in getSegmentsStraddling(now)) {
+            updateSegment(segment.copy(endedAt = now))
         }
 
         val sessionId = insertSession(
