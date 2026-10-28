@@ -46,16 +46,22 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             // Signer avec le keystore release si configuré (env vars).
-            // Sans keystore : échec explicite (jamais de repli silencieux sur la clé debug,
-            // qui risquerait de publier un APK non déployable en mise à jour).
+            // Sans keystore : échec explicite uniquement à l'exécution d'une tâche release
+            // (jamais de repli silencieux sur la clé debug, qui risquerait de publier
+            // un APK non déployable en mise à jour).
             val releaseSigning = signingConfigs.getByName("release")
-            if (releaseSigning.storeFile == null) {
-                throw GradleException(
-                    "Build release sans keystore : définissez KEYSTORE_PATH, KEYSTORE_PASSWORD, " +
-                        "KEY_ALIAS et KEY_PASSWORD (ou utilisez assembleDebug)."
-                )
-            }
             signingConfig = releaseSigning
+            gradle.taskGraph.whenReady {
+                val isReleaseTask = allTasks.any {
+                    it.name.contains("Release", ignoreCase = true)
+                }
+                if (isReleaseTask && releaseSigning.storeFile == null) {
+                    throw GradleException(
+                        "Build release sans keystore : définissez KEYSTORE_PATH, KEYSTORE_PASSWORD, " +
+                            "KEY_ALIAS et KEY_PASSWORD (ou utilisez assembleDebug)."
+                    )
+                }
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
