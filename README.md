@@ -29,7 +29,7 @@ L'application est fonctionnelle, testée et déployable sur montre physique Wear
 ### Prérequis
 
 * Android Studio (version récente)
-* Une montre connectée Wear OS 4+ (Android 14+) ou un émulateur Wear OS
+* Une montre connectée Wear OS 5+ (Android 14+ / minSdk 34) ou un émulateur Wear OS
 
 ### Installation rapide
 
@@ -48,7 +48,7 @@ git clone https://github.com/Diabb/PreciousTracker.git
 ```bash
 ./gradlew ktlintCheck       # Vérification du style Kotlin
 ./gradlew detekt            # Analyse statique de qualité
-./gradlew testDebugUnitTest # Suite complète de tests unitaires (33 tests)
+./gradlew testDebugUnitTest # Suite complète de tests unitaires (200+ tests)
 ```
 
 ---

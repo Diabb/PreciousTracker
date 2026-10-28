@@ -5,6 +5,7 @@ import com.diabb.precioustracker.data.SessionWithSegments
 import com.diabb.precioustracker.data.TrackingSegment
 import com.diabb.precioustracker.data.TrackingSession
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -366,5 +367,29 @@ class WearDayCalculatorTest {
         assertTrue(wearDay!!.isGoalReached)
         assertTrue(wearDay.isOngoing)
         assertEquals(17 * 3600 * 1000L, wearDay.effectiveWearMillis)
+    }
+
+    @Test
+    fun `test 15 - completed WearDay under goal expires after pause threshold`() {
+        val start = Instant.parse("2026-08-25T08:00:00Z")
+        val stop = Instant.parse("2026-08-25T14:00:00Z") // 6h / 15h -> stopped under goal
+        val goalMillis = 15 * 3600 * 1000L
+        val thresholdMillis = 9 * 3600 * 1000L
+
+        val session = SessionWithSegments(
+            session = TrackingSession(id = 10L, startedAt = start, endedAt = stop, status = SessionStatus.COMPLETED),
+            segments = listOf(TrackingSegment(id = 1L, sessionId = 10L, startedAt = start, endedAt = stop)),
+        )
+
+        // Juste apres le STOP : le WearDay incomplet reste affiche
+        val shortlyAfter = Instant.parse("2026-08-25T15:00:00Z")
+        val wearDaySoon = calculator.calculateCurrentWearDayFromSessions(listOf(session), goalMillis, thresholdMillis, shortlyAfter)
+        assertNotNull(wearDaySoon)
+        assertFalse(wearDaySoon!!.isGoalReached)
+
+        // Au-dela du seuil de pause : le WearDay incomplet expire (plus d'affichage residuel)
+        val longAfter = Instant.parse("2026-08-26T12:00:00Z")
+        val wearDayLate = calculator.calculateCurrentWearDayFromSessions(listOf(session), goalMillis, thresholdMillis, longAfter)
+        assertNull(wearDayLate)
     }
 }

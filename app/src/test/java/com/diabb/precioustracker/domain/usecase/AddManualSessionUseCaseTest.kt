@@ -60,6 +60,16 @@ class AddManualSessionUseCaseTest {
     }
 
     @Test
+    fun invoke_returnsInvalidRangeWhenEndIsInTheFuture() = runTest {
+        val start = now.minusSeconds(3600)
+        val end = now.plusSeconds(1800)
+
+        val result = useCase(start, end)
+
+        assertEquals(AddManualSessionUseCase.Result.InvalidRange, result)
+    }
+
+    @Test
     fun invoke_returnsInvalidRangeWhenEndAfterMidnightAdjustmentEqualsStart() = runTest {
         val start = now
         val end = start.minusSeconds(86400)

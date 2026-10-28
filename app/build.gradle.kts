@@ -1,3 +1,5 @@
+import org.gradle.api.GradleException
+
 import io.gitlab.arturbosch.detekt.Detekt
 
 plugins {
@@ -19,9 +21,6 @@ android {
         targetSdk = 35
         versionCode = 4
         versionName = "0.4.0"
-        ndk {
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
-        }
     }
 
     androidResources {
@@ -46,14 +45,17 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            // Signer avec le keystore release si configuré (env vars), sinon debug.keystore pour test local
+            // Signer avec le keystore release si configuré (env vars).
+            // Sans keystore : échec explicite (jamais de repli silencieux sur la clé debug,
+            // qui risquerait de publier un APK non déployable en mise à jour).
             val releaseSigning = signingConfigs.getByName("release")
-            signingConfig =
-                if (releaseSigning.storeFile != null) {
-                    releaseSigning
-                } else {
-                    signingConfigs.getByName("debug")
-                }
+            if (releaseSigning.storeFile == null) {
+                throw GradleException(
+                    "Build release sans keystore : définissez KEYSTORE_PATH, KEYSTORE_PASSWORD, " +
+                        "KEY_ALIAS et KEY_PASSWORD (ou utilisez assembleDebug)."
+                )
+            }
+            signingConfig = releaseSigning
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -63,11 +65,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-    packaging {
-        jniLibs {
-            useLegacyPackaging = true
-        }
     }
     useLibrary("wear-sdk")
     buildFeatures {
@@ -126,7 +123,6 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
     implementation(libs.core.splashscreen)
-    implementation(libs.play.services.wearable)
     implementation(libs.protolayout)
     implementation(libs.protolayout.material3)
     implementation(libs.tiles)

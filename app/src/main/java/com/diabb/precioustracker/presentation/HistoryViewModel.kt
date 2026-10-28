@@ -80,12 +80,16 @@ class HistoryViewModel @Inject constructor(
     .flowOn(Dispatchers.Default)
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), emptyList())
 
-    val currentStreak: StateFlow<Int> = historyState
-        .map { summaries ->
-            summaries.sortedByDescending { it.date }
-                .takeWhile { it.isGoalReached }
-                .size
-        }
+    val currentStreak: StateFlow<Int> = combine(historyState, now) { summaries, currentInstant ->
+        val today = currentInstant.atZone(ZoneId.systemDefault()).toLocalDate()
+        // Le jour en cours ne compte dans la série que s'il est déjà atteint :
+        // un port en cours (ex. démarré à 6h, objectif pas encore atteint) ne doit pas
+        // remettre la série à 0 le matin.
+        summaries.sortedByDescending { it.date }
+            .dropWhile { it.date == today && !it.isGoalReached }
+            .takeWhile { it.isGoalReached }
+            .size
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), 0)
 
     fun deleteSession(sessionId: Long) {

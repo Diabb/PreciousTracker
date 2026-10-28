@@ -1,5 +1,7 @@
 package com.diabb.precioustracker.complication
 
+import android.app.PendingIntent
+import android.content.Intent
 import android.graphics.drawable.Icon
 import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.ComplicationText
@@ -16,6 +18,7 @@ import androidx.wear.watchface.complications.datasource.SuspendingComplicationDa
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.data.SessionStatus
 import com.diabb.precioustracker.data.TrackingRepository
+import com.diabb.precioustracker.presentation.MainActivity
 import com.diabb.precioustracker.domain.DurationFormatter
 import com.diabb.precioustracker.domain.time.TimeProvider
 import com.diabb.precioustracker.domain.usecase.GetActiveWearDayProgressUseCase
@@ -73,16 +76,28 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
                 "${DurationFormatter.formatMinutesOnly(effectiveWear)} tracked",
             ).build()
 
+            val tapAction = PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                },
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+
             when (request.complicationType) {
                 ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(
                     text = complicationText,
                     contentDescription = contentDescription,
-                ).build()
+                )
+                    .setTapAction(tapAction)
+                    .build()
                 
                 ComplicationType.RANGED_VALUE -> createRangedValueData(
                     value = progress,
                     text = complicationText,
                     contentDescription = contentDescription.getTextAt(resources, now).toString(),
+                    tapAction = tapAction,
                 )
                 else -> null
             }
@@ -92,7 +107,12 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
         }
     }
 
-    private fun createRangedValueData(value: Float, text: ComplicationText, contentDescription: String) =
+    private fun createRangedValueData(
+        value: Float,
+        text: ComplicationText,
+        contentDescription: String,
+        tapAction: PendingIntent? = null,
+    ) =
         RangedValueComplicationData.Builder(
             value = value,
             min = 0f,
@@ -100,6 +120,7 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
             contentDescription = PlainComplicationText.Builder(contentDescription).build(),
         )
         .setText(text)
+        .apply { tapAction?.let { setTapAction(it) } }
         .setMonochromaticImage(
             MonochromaticImage.Builder(
                 Icon.createWithResource(this, R.drawable.ic_precious),

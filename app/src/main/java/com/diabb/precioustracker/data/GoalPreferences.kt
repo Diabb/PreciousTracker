@@ -32,7 +32,6 @@ class GoalPreferences @Inject constructor(
         val NOTIF_START_REMINDER = booleanPreferencesKey("notif_start_reminder")
         val START_REMINDER_HOUR = intPreferencesKey("start_reminder_hour")
         val START_REMINDER_MINUTE = intPreferencesKey("start_reminder_minute")
-        val LAST_GOAL_NOTIF_DATE = stringPreferencesKey("last_goal_notified_date")
         val LAST_GOAL_NOTIFIED_WEAR_DAY_START = longPreferencesKey("last_goal_notified_wear_day_start")
         val LAST_PAUSE_NOTIF_TIME = longPreferencesKey("last_pause_notified_time")
         val LAST_PAUSE_NOTIF_SESSION_ID = longPreferencesKey("last_pause_notified_session_id")

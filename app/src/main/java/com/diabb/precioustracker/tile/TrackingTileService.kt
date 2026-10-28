@@ -1,5 +1,7 @@
 package com.diabb.precioustracker.tile
 
+import android.os.SystemClock
+
 import androidx.compose.ui.graphics.toArgb
 import androidx.concurrent.futures.CallbackToFutureAdapter
 import androidx.wear.protolayout.ActionBuilders
@@ -58,7 +60,7 @@ class TrackingTileService : TileService() {
             serviceScope.launch {
                 runCatching {
                     val clickableId = requestParams.currentState.lastClickableId
-                    if (clickableId == ID_TOGGLE) {
+                    if (clickableId == ID_TOGGLE && shouldHandleToggle()) {
                         toggleTrackingUseCase()
                     }
 
@@ -96,6 +98,9 @@ class TrackingTileService : TileService() {
 
                     TileBuilders.Tile.Builder()
                         .setResourcesVersion(RESOURCES_VERSION)
+                        // Rafraîchir la tuile toute les heures même sans interaction :
+                        // évite un temps de port figé si l'utilisateur ne rouvre pas l'app.
+                        .setFreshnessIntervalMillis(FRESHNESS_INTERVAL_MS)
                         .setTileTimeline(
                             TimelineBuilders.Timeline.fromLayoutElement(
                                 materialScope(
@@ -197,10 +202,26 @@ class TrackingTileService : TileService() {
         serviceJob.cancel()
     }
 
+    /**
+     * Anti-rebond : le toggle n'est exécuté qu'une fois par clic. Si le système
+     * relance onTileRequest avec le même lastClickableId (perte de visibilité,
+     * refresh), le dernier clic déjà traité n'est pas rejoué.
+     */
+    private var lastHandledToggleClickAt: Long = 0L
+
+    private fun shouldHandleToggle(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastHandledToggleClickAt < TOGGLE_DEBOUNCE_MS) return false
+        lastHandledToggleClickAt = now
+        return true
+    }
+
     companion object {
+        private const val TOGGLE_DEBOUNCE_MS = 2_000L
         private const val ID_TOGGLE = "toggle"
         private const val ID_PLAY_ICON = "ic_play"
         private const val ID_PAUSE_ICON = "ic_pause"
-        private const val RESOURCES_VERSION = "18"
+        private const val RESOURCES_VERSION = "19"
+        private const val FRESHNESS_INTERVAL_MS = 60L * 60 * 1000 // 1 h
     }
 }

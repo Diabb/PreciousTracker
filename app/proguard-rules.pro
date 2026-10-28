@@ -1,21 +1,24 @@
 # ProGuard / R8 rules for PreciousTracker
 
-# --- Hilt (generated code) ---
--keep class dagger.hilt.** { *; }
+# --- Hilt : les règles sont fournies par les AAR via consumer rules ;
+# ne garder que ce qui est réellement requis. ---
 -keep class * extends dagger.hilt.android.Hilt_AndroidApp { *; }
 -keep,allowobfuscation @dagger.hilt.android.HiltAndroidApp class *
 -keep,allowobfuscation @dagger.hilt.android.lifecycle.HiltViewModel class *
+-keepclasseswithmembernames class * {
+    @dagger.* <methods>;
+}
 
-# --- Room (entities, DAOs, database) ---
+# --- Room : les entités et DAOs sont référencés par nom dans les schémas exportés.
+# On garde data.** pour les entités/DAO (reflection Room), mais pas la bibliothèque
+# androidx.room entière (ses consumer rules suffisent). ---
 -keep class com.diabb.precioustracker.data.** { *; }
--keep class androidx.room.** { *; }
 -dontwarn androidx.room.paging.**
 
 # --- Compose ---
 -dontwarn androidx.compose.**
 
-# --- Kotlin metadata ---
--keep class kotlin.Metadata { *; }
+# --- Keep attributes utilisés par Room/Hilt/Kotlin ---
 -keepattributes *Annotation*, InnerClasses, EnclosingMethod, Signature, Exceptions
 
 # --- Timber ---

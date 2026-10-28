@@ -180,6 +180,14 @@ class WearDayCalculator @Inject constructor() {
             }
         }
 
+        // Un cycle terminé (STOP) sous l'objectif expire : on ne l'affiche pas indéfiniment.
+        if (lastCycleStatus == SessionStatus.COMPLETED && !lastCycleGoalReached) {
+            lastSegment.endedAt?.let { end ->
+                val sinceStop = (now.toEpochMilli() - end.toEpochMilli()).coerceAtLeast(0L)
+                if (sinceStop > pauseThresholdMillis) return null
+            }
+        }
+
         val progress = (rawEffectiveMillis.toDouble() / goalDurationMillis.toDouble())
             .coerceIn(0.0, 1.0).toFloat()
         val isOngoing = lastSegment.endedAt == null && lastCycleStatus == SessionStatus.TRACKING
