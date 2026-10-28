@@ -33,10 +33,14 @@ class AddManualSessionUseCase @Inject constructor(
             end
         }
 
-        if (!effectiveEnd.isAfter(start)) return Result.InvalidRange
-
-        // Une session manuelle est un rattrapage du passé : interdire une fin dans le futur.
-        if (effectiveEnd.isAfter(now)) return Result.InvalidRange
+        // Une session manuelle est un rattrapage du passé : la fin doit être
+        // comprise entre le début et maintenant.
+        val validation = when {
+            !effectiveEnd.isAfter(start) -> Result.InvalidRange
+            effectiveEnd.isAfter(now) -> Result.InvalidRange
+            else -> null
+        }
+        if (validation != null) return validation
 
         val overlapping = repository.getSessionsOverlapping(start, effectiveEnd).first()
         if (overlapping.isNotEmpty()) return Result.Overlap
