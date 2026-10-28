@@ -81,12 +81,24 @@ class AddManualSessionUseCaseTest {
 
     @Test
     fun invoke_adjustsEndToNextDayWhenEndBeforeStart() = runTest {
-        val start = now.minusSeconds(3600)
+        // Fin saisie "avant minuit" (ex: debut 22h30, fin 21h le meme jour -> 21h le lendemain)
+        val start = now.minusSeconds(7200)
         val end = start.minusSeconds(1800)
 
         val result = useCase(start, end)
 
         assertEquals(AddManualSessionUseCase.Result.Success, result)
+    }
+
+    @Test
+    fun invoke_returnsInvalidRangeWhenAdjustedEndIsInTheFuture() = runTest {
+        // Debut now-1h, fin ajustee +18h30 dans le futur : refuse
+        val start = now.minusSeconds(3600)
+        val end = start.minusSeconds(1800)
+
+        val result = useCase(start, end)
+
+        assertEquals(AddManualSessionUseCase.Result.InvalidRange, result)
     }
 
     @Test
