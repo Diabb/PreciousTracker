@@ -1,0 +1,142 @@
+package com.diabb.precioustracker
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.ui.NavDisplay
+import androidx.wear.compose.foundation.LocalAmbientModeManager
+import androidx.wear.compose.foundation.pager.HorizontalPager
+import androidx.wear.compose.foundation.pager.rememberPagerState
+import androidx.wear.compose.foundation.rememberAmbientModeManager
+import androidx.wear.compose.material3.AnimatedPage
+import androidx.wear.compose.material3.AppScaffold
+import androidx.wear.compose.material3.HorizontalPagerScaffold
+import androidx.wear.compose.material3.PagerScaffoldDefaults
+import androidx.wear.compose.navigation3.rememberSwipeDismissableSceneStrategy
+import com.diabb.precioustracker.core.designsystem.PreciousTheme
+import com.diabb.precioustracker.feature.history.AddSessionRoute
+import com.diabb.precioustracker.feature.history.DayDetailRoute
+import com.diabb.precioustracker.feature.history.HistoryRoute
+import com.diabb.precioustracker.feature.hub.MoreRoute
+import com.diabb.precioustracker.feature.medical.AddSpermTestRoute
+import com.diabb.precioustracker.feature.medical.MedicalRoute
+import com.diabb.precioustracker.feature.settings.SettingsRoute
+import com.diabb.precioustracker.feature.tracker.TrackerRoute
+import com.diabb.precioustracker.navigation.AddSessionNavKey
+import com.diabb.precioustracker.navigation.AddSpermTestNavKey
+import com.diabb.precioustracker.navigation.DayDetailNavKey
+import com.diabb.precioustracker.navigation.HomeRoute
+import com.diabb.precioustracker.navigation.MedicalNavKey
+import com.diabb.precioustracker.navigation.SettingsNavKey
+import dagger.hilt.android.AndroidEntryPoint
+
+private const val HOME_PAGE_COUNT = 3
+private const val PAGE_TRACKER = 0
+private const val PAGE_HISTORY = 1
+private const val PAGE_MORE = 2
+
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
+        super.onCreate(savedInstanceState)
+        setContent {
+            PreciousAppRoot()
+        }
+    }
+}
+
+@Composable
+private fun PreciousAppRoot() {
+    val ambientModeManager = rememberAmbientModeManager()
+    val backStack = rememberNavBackStack(HomeRoute)
+    val swipeDismissableSceneStrategy = rememberSwipeDismissableSceneStrategy<NavKey>()
+
+    PreciousTheme {
+        CompositionLocalProvider(LocalAmbientModeManager provides ambientModeManager) {
+            AppScaffold {
+                NavDisplay(
+                    backStack = backStack,
+                    onBack = {
+                        if (backStack.size > 1) {
+                            backStack.removeAt(backStack.lastIndex)
+                        }
+                    },
+                    sceneStrategies = listOf(swipeDismissableSceneStrategy),
+                    entryProvider = entryProvider {
+                        entry<HomeRoute> {
+                            HomePagerScreen(
+                                onOpenDay = { date -> backStack.add(DayDetailNavKey(date.toString())) },
+                                onAddSession = { backStack.add(AddSessionNavKey) },
+                                onOpenMedical = { backStack.add(MedicalNavKey) },
+                                onOpenSettings = { backStack.add(SettingsNavKey) },
+                            )
+                        }
+                        entry<DayDetailNavKey> { key ->
+                            DayDetailRoute(dateIso = key.dateIso)
+                        }
+                        entry<AddSessionNavKey> {
+                            AddSessionRoute(
+                                onFinished = {
+                                    if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+                                },
+                            )
+                        }
+                        entry<MedicalNavKey> {
+                            MedicalRoute(
+                                onAddTest = { backStack.add(AddSpermTestNavKey) },
+                            )
+                        }
+                        entry<AddSpermTestNavKey> {
+                            AddSpermTestRoute(
+                                onFinished = {
+                                    if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+                                },
+                            )
+                        }
+                        entry<SettingsNavKey> {
+                            SettingsRoute()
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomePagerScreen(
+    onOpenDay: (java.time.LocalDate) -> Unit,
+    onAddSession: () -> Unit,
+    onOpenMedical: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val pagerState = rememberPagerState(initialPage = PAGE_TRACKER) { HOME_PAGE_COUNT }
+
+    HorizontalPagerScaffold(
+        pagerState = pagerState,
+        pageIndicatorAnimationSpec = PagerScaffoldDefaults.FadeOutAnimationSpec,
+    ) {
+        HorizontalPager(state = pagerState) { page ->
+            AnimatedPage(pageIndex = page, pagerState = pagerState) {
+                when (page) {
+                    PAGE_TRACKER -> TrackerRoute()
+                    PAGE_HISTORY -> HistoryRoute(
+                        onOpenDay = onOpenDay,
+                        onAddSession = onAddSession,
+                    )
+                    PAGE_MORE -> MoreRoute(
+                        onOpenMedical = onOpenMedical,
+                        onOpenSettings = onOpenSettings,
+                    )
+                }
+            }
+        }
+    }
+}

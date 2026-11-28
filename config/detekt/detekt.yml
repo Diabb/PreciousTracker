@@ -391,7 +391,7 @@ style:
     active: true
   MagicNumber:
     active: true
-    excludes: ['**/test/**', '**/androidTest/**', '**/theme/**', '**/*.kts', '**/theme/AppColors.kt']
+    excludes: ['**/test/**', '**/androidTest/**', '**/theme/**', '**/designsystem/**', '**/*.kts']
     ignoreNumbers:
       - '-1'
       - '0'
@@ -511,6 +511,10 @@ style:
     active: true
   UnusedPrivateMember:
     active: true
+    ignoreAnnotated:
+      - 'Preview'
+      - 'WearPreviewDevices'
+      - 'WearPreviewFontScales'
   UnusedPrivateProperty:
     active: true
   UseAnyOrNoneInsteadOfFind:

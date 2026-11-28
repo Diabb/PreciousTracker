@@ -19,8 +19,8 @@ android {
         applicationId = "com.diabb.precioustracker"
         minSdk = 34
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "2.0.0"
     }
 
     androidResources {
@@ -29,8 +29,6 @@ android {
 
     signingConfigs {
         create("release") {
-            // Signature release obligatoire lors de l'exécution d'une tâche release
-            // (voir le garde-fou dans buildTypes.release).
             System.getenv("KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let { path ->
                 storeFile = file(path)
                 storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
@@ -39,6 +37,7 @@ android {
             }
         }
     }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -47,17 +46,10 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            // Signer avec le keystore release si configuré (env vars).
-            // Sans keystore : échec explicite uniquement à l'exécution d'une tâche release
-            // (jamais de repli silencieux sur la clé debug, qui risquerait de publier
-            // un APK non déployable en mise à jour).
             val releaseSigning = signingConfigs.getByName("release")
             signingConfig = releaseSigning
             gradle.taskGraph.whenReady {
-                val isReleaseTask =
-                    allTasks.any {
-                        it.name.contains("Release", ignoreCase = true)
-                    }
+                val isReleaseTask = allTasks.any { it.name.contains("Release", ignoreCase = true) }
                 if (isReleaseTask && releaseSigning.storeFile == null) {
                     throw GradleException(
                         "Build release sans keystore : définissez KEYSTORE_PATH, KEYSTORE_PASSWORD, " +
@@ -71,20 +63,25 @@ android {
             )
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
     useLibrary("wear-sdk")
+
     buildFeatures {
         compose = true
         buildConfig = true
     }
+
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
         }
     }
+
     sourceSets {
         getByName("test").assets.directories.add("$projectDir/schemas")
         getByName("androidTest").assets.directories.add("$projectDir/schemas")
@@ -133,11 +130,12 @@ ktlint {
 dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.activity.compose)
-    implementation(libs.compose.foundation)
-    implementation(libs.compose.material3)
+    implementation(libs.wear.compose.foundation)
+    implementation(libs.wear.compose.material3)
     implementation(libs.wear.compose.navigation3)
     implementation(libs.wear.compose.ui.tooling)
     implementation(libs.navigation3.runtime)
+    implementation(libs.navigation3.ui)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.navigation3)
     implementation(libs.ui.tooling.preview)
@@ -147,7 +145,6 @@ dependencies {
     implementation(libs.tiles)
     implementation(libs.watchface.complications.data.source.ktx)
     implementation(libs.wear.core)
-    implementation(libs.wear.compose.navigation)
     implementation(libs.work.runtime.ktx)
     implementation(libs.datastore.preferences)
     implementation(libs.concurrent.futures.ktx)
@@ -163,7 +160,7 @@ dependencies {
     // Hilt
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
-    implementation(libs.hilt.navigation.compose)
+    implementation(libs.hilt.lifecycle.viewmodel.compose)
     implementation(libs.hilt.work)
     ksp(libs.hilt.work.compiler)
 

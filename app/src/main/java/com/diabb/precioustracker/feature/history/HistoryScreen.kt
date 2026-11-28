@@ -1,0 +1,614 @@
+package com.diabb.precioustracker.feature.history
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalScrollCaptureInProgress
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.AlertDialog
+import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.Card
+import androidx.wear.compose.material3.CardDefaults
+import androidx.wear.compose.material3.EdgeButton
+import androidx.wear.compose.material3.EdgeButtonSize
+import androidx.wear.compose.material3.FilledTonalButton
+import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.ListHeaderDefaults
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.ScrollIndicator
+import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
+import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
+import com.diabb.precioustracker.R
+import com.diabb.precioustracker.core.designsystem.LocalPreciousColors
+import com.diabb.precioustracker.core.designsystem.PreciousTheme
+import com.diabb.precioustracker.core.domain.DayBarPoint
+import com.diabb.precioustracker.core.domain.DaySummary
+import com.diabb.precioustracker.core.domain.DurationFormat
+import com.diabb.precioustracker.core.domain.SegmentSummary
+import com.diabb.precioustracker.core.domain.SessionSummary
+import com.diabb.precioustracker.feature.HistoryTestTags
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+
+private const val BAR_MIN_FRACTION = 0.08f
+private const val BAR_CORNER_RADIUS_DP = 4f
+private const val BAR_SLOT_RATIO = 0.54f
+private const val DASH_INTERVAL = 6f
+private const val EMPTY_BAR_ALPHA = 0.35f
+private const val RECENT_DAY_LIMIT = 30
+
+@Composable
+fun HistoryRoute(
+    onOpenDay: (LocalDate) -> Unit,
+    onAddSession: () -> Unit,
+    viewModel: HistoryViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    HistoryScreen(
+        uiState = uiState,
+        onOpenDay = onOpenDay,
+        onAddSession = onAddSession,
+    )
+}
+
+@Composable
+fun HistoryScreen(
+    uiState: HistoryUiState,
+    onOpenDay: (LocalDate) -> Unit,
+    onAddSession: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val columnState = rememberTransformingLazyColumnState()
+    val transformationSpec = rememberTransformationSpec()
+    val visibleDays = remember(uiState.days) { uiState.days.take(RECENT_DAY_LIMIT) }
+
+    ScreenScaffold(
+        scrollState = columnState,
+        modifier = modifier,
+        scrollIndicator = {
+            if (!LocalScrollCaptureInProgress.current) {
+                ScrollIndicator(state = columnState)
+            }
+        },
+        edgeButton = {
+            EdgeButton(
+                onClick = onAddSession,
+                buttonSize = EdgeButtonSize.Small,
+                modifier = Modifier.testTag(HistoryTestTags.ADD_BUTTON),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_add),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.history_add_session),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        },
+    ) { contentPadding ->
+        TransformingLazyColumn(
+            state = columnState,
+            contentPadding = contentPadding,
+        ) {
+            item(key = "history_header") {
+                ListHeader(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .transformedHeight(this, transformationSpec)
+                        .minimumVerticalContentPadding(ListHeaderDefaults.minimumTopListContentPadding),
+                    transformation = SurfaceTransformation(transformationSpec),
+                ) {
+                    Text(
+                        text = stringResource(R.string.history_title),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+
+            if (uiState.streak > 0) {
+                item(key = "history_streak") {
+                    StreakBadge(
+                        streak = uiState.streak,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag(HistoryTestTags.STREAK_ROW),
+                    )
+                }
+            }
+
+            if (uiState.last7Days.isNotEmpty()) {
+                item(key = "history_chart") {
+                    WeeklyBarsChart(
+                        points = uiState.last7Days,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            if (visibleDays.isEmpty()) {
+                item(key = "history_empty") {
+                    Text(
+                        text = stringResource(R.string.history_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp, horizontal = 12.dp)
+                            .testTag(HistoryTestTags.EMPTY_TEXT),
+                    )
+                }
+            } else {
+                items(
+                    items = visibleDays,
+                    key = { it.date.toString() },
+                ) { day ->
+                    DaySummaryRow(
+                        day = day,
+                        today = uiState.today,
+                        onClick = { onOpenDay(day.date) },
+                        transformation = SurfaceTransformation(transformationSpec),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .transformedHeight(this, transformationSpec)
+                            .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StreakBadge(
+    streak: Int,
+    modifier: Modifier = Modifier,
+) {
+    val extended = LocalPreciousColors.current
+    Row(
+        modifier = modifier.padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_flame),
+            contentDescription = null,
+            tint = extended.sage,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = stringResource(R.string.history_streak_days, streak),
+            style = MaterialTheme.typography.labelMedium,
+            color = extended.sage,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+fun WeeklyBarsChart(
+    points: ImmutableList<DayBarPoint>,
+    modifier: Modifier = Modifier,
+) {
+    val extended = LocalPreciousColors.current
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val trackColor = extended.dialTrack
+    val sageColor = extended.sage
+    val outlineColor = MaterialTheme.colorScheme.outline
+    val locale = LocalConfiguration.current.locales[0]
+
+    Column(modifier = modifier) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+        ) {
+            val count = points.size.coerceAtLeast(1)
+            val slotWidth = size.width / count
+            val barWidth = slotWidth * BAR_SLOT_RATIO
+            val corner = CornerRadius(BAR_CORNER_RADIUS_DP.dp.toPx(), BAR_CORNER_RADIUS_DP.dp.toPx())
+
+            drawLine(
+                color = outlineColor,
+                start = Offset(0f, 1.dp.toPx()),
+                end = Offset(size.width, 1.dp.toPx()),
+                strokeWidth = 1.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(DASH_INTERVAL, DASH_INTERVAL)),
+            )
+
+            points.forEachIndexed { index, point ->
+                val left = index * slotWidth + (slotWidth - barWidth) / 2f
+                val heightFraction = if (point.progress > 0f) {
+                    point.progress.coerceIn(BAR_MIN_FRACTION, 1f)
+                } else {
+                    BAR_MIN_FRACTION
+                }
+                val barHeight = size.height * heightFraction
+                val top = size.height - barHeight
+                val barColor = when {
+                    point.goalReached -> sageColor
+                    point.progress > 0f -> primaryColor
+                    else -> trackColor.copy(alpha = EMPTY_BAR_ALPHA)
+                }
+                drawRoundRect(
+                    color = barColor,
+                    topLeft = Offset(left, top),
+                    size = Size(barWidth, barHeight),
+                    cornerRadius = corner,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            points.forEach { point ->
+                val dayInitial = point.date.dayOfWeek
+                    .getDisplayName(TextStyle.NARROW, locale)
+                    .uppercase(locale)
+                Text(
+                    text = dayInitial,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (point.isToday) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DaySummaryRow(
+    day: DaySummary,
+    today: LocalDate,
+    onClick: () -> Unit,
+    transformation: SurfaceTransformation,
+    modifier: Modifier = Modifier,
+) {
+    val extended = LocalPreciousColors.current
+    val dateLabel = formatDayLabel(day.date, today)
+    val durationLabel = DurationFormat.formatClock(day.totalMillis)
+
+    FilledTonalButton(
+        onClick = onClick,
+        transformation = transformation,
+        modifier = modifier,
+        icon = {
+            Icon(
+                painter = painterResource(
+                    if (day.goalReached) R.drawable.ic_check else R.drawable.ic_circle_outline,
+                ),
+                contentDescription = null,
+                tint = if (day.goalReached) extended.sage else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        },
+        secondaryLabel = {
+            Text(
+                text = dateLabel,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+    ) {
+        Text(
+            text = durationLabel,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (day.goalReached) extended.sage else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+fun DayDetailRoute(
+    dateIso: String,
+    viewModel: HistoryViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val targetDate = remember(dateIso) { runCatching { LocalDate.parse(dateIso) }.getOrDefault(uiState.today) }
+    val daySummary = remember(uiState.days, targetDate) {
+        uiState.days.firstOrNull { it.date == targetDate }
+    }
+
+    DayDetailScreen(
+        date = targetDate,
+        today = uiState.today,
+        zoneId = uiState.zoneId,
+        daySummary = daySummary,
+        onDeleteSession = { sessionId -> viewModel.onAction(HistoryAction.DeleteSession(sessionId)) },
+    )
+}
+
+@Composable
+fun DayDetailScreen(
+    date: LocalDate,
+    today: LocalDate,
+    zoneId: ZoneId,
+    daySummary: DaySummary?,
+    onDeleteSession: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val columnState = rememberTransformingLazyColumnState()
+    val transformationSpec = rememberTransformationSpec()
+    var sessionPendingDelete by remember { mutableStateOf<Long?>(null) }
+    val extended = LocalPreciousColors.current
+    val locale = LocalConfiguration.current.locales[0]
+    val timeFormatter = remember(locale) { DateTimeFormatter.ofPattern("HH:mm", locale) }
+
+    AlertDialog(
+        visible = sessionPendingDelete != null,
+        onDismissRequest = { sessionPendingDelete = null },
+        title = {
+            Text(
+                text = stringResource(R.string.history_delete_session_title),
+                textAlign = TextAlign.Center,
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val target = sessionPendingDelete
+                    sessionPendingDelete = null
+                    if (target != null) onDeleteSession(target)
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+            ) {
+                Text(text = stringResource(R.string.action_delete))
+            }
+        },
+        dismissButton = {
+            FilledTonalButton(onClick = { sessionPendingDelete = null }) {
+                Text(text = stringResource(R.string.action_cancel))
+            }
+        },
+    )
+
+    ScreenScaffold(
+        scrollState = columnState,
+        modifier = modifier,
+        scrollIndicator = {
+            if (!LocalScrollCaptureInProgress.current) {
+                ScrollIndicator(state = columnState)
+            }
+        },
+    ) { contentPadding ->
+        TransformingLazyColumn(
+            state = columnState,
+            contentPadding = contentPadding,
+        ) {
+            item(key = "detail_header") {
+                ListHeader(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .transformedHeight(this, transformationSpec)
+                        .minimumVerticalContentPadding(ListHeaderDefaults.minimumTopListContentPadding),
+                    transformation = SurfaceTransformation(transformationSpec),
+                ) {
+                    Text(
+                        text = formatDayLabel(date, today),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+
+            if (daySummary == null) {
+                item(key = "detail_empty") {
+                    Text(
+                        text = stringResource(R.string.history_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                    )
+                }
+            } else {
+                item(key = "detail_total") {
+                    Text(
+                        text = DurationFormat.formatClock(daySummary.totalMillis),
+                        style = MaterialTheme.typography.displayMedium,
+                        color = if (daySummary.goalReached) extended.sage else MaterialTheme.colorScheme.onBackground,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                items(
+                    items = daySummary.sessions,
+                    key = { it.sessionId },
+                ) { session ->
+                    SessionCard(
+                        session = session,
+                        zoneId = zoneId,
+                        timeFormatter = timeFormatter,
+                        onDeleteClick = { sessionPendingDelete = session.sessionId },
+                        transformation = SurfaceTransformation(transformationSpec),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .transformedHeight(this, transformationSpec)
+                            .minimumVerticalContentPadding(CardDefaults.minimumVerticalListContentPadding),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SessionCard(
+    session: SessionSummary,
+    zoneId: ZoneId,
+    timeFormatter: DateTimeFormatter,
+    onDeleteClick: () -> Unit,
+    transformation: SurfaceTransformation,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        onClick = onDeleteClick,
+        transformation = transformation,
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = DurationFormat.formatClock(session.totalMillis),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                session.segments.forEach { seg ->
+                    val startText = seg.startedAt.atZone(zoneId).format(timeFormatter)
+                    val endText = seg.endedAt?.atZone(zoneId)?.format(timeFormatter) ?: "..."
+                    Text(
+                        text = "$startText – $endText",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (session.isManual) {
+                    Text(
+                        text = stringResource(R.string.history_session_manual_tag),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            Icon(
+                painter = painterResource(R.drawable.ic_delete),
+                contentDescription = stringResource(R.string.action_delete),
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun formatDayLabel(date: LocalDate, today: LocalDate): String = when (date) {
+    today -> stringResource(R.string.history_today)
+    today.minusDays(1) -> stringResource(R.string.history_yesterday)
+    else -> {
+        val pattern = stringResource(R.string.history_date_pattern)
+        val locale = LocalConfiguration.current.locales[0]
+        date.format(DateTimeFormatter.ofPattern(pattern, locale))
+    }
+}
+
+@WearPreviewDevices
+@Composable
+private fun HistoryScreenPreview() {
+    val today = LocalDate.of(2026, 11, 28)
+    val points = persistentListOf(
+        DayBarPoint(today.minusDays(6), 1.0f, true, false),
+        DayBarPoint(today.minusDays(5), 0.72f, false, false),
+        DayBarPoint(today.minusDays(4), 1.0f, true, false),
+        DayBarPoint(today.minusDays(3), 1.0f, true, false),
+        DayBarPoint(today.minusDays(2), 0.95f, false, false),
+        DayBarPoint(today.minusDays(1), 1.0f, true, false),
+        DayBarPoint(today, 0.58f, false, true),
+    )
+    val days = persistentListOf(
+        DaySummary(
+            date = today,
+            totalMillis = (8 * 60 + 42) * 60_000L,
+            goalReached = false,
+            sessions = persistentListOf(
+                SessionSummary(
+                    sessionId = 1L,
+                    totalMillis = (8 * 60 + 42) * 60_000L,
+                    isManual = false,
+                    segments = persistentListOf(
+                        SegmentSummary(Instant.parse("2026-11-28T07:00:00Z"), Instant.parse("2026-11-28T15:42:00Z")),
+                    ),
+                ),
+            ),
+        ),
+        DaySummary(
+            date = today.minusDays(1),
+            totalMillis = (15 * 60 + 18) * 60_000L,
+            goalReached = true,
+        ),
+    )
+    PreciousTheme {
+        HistoryScreen(
+            uiState = HistoryUiState(
+                days = days,
+                last7Days = points,
+                streak = 4,
+                goalHours = 15,
+                today = today,
+                zoneId = ZoneId.of("UTC"),
+            ),
+            onOpenDay = {},
+            onAddSession = {},
+        )
+    }
+}

@@ -1,0 +1,309 @@
+package com.diabb.precioustracker.feature.history
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalScrollCaptureInProgress
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.AlertDialog
+import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.DatePicker
+import androidx.wear.compose.material3.FilledTonalButton
+import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.ListHeaderDefaults
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.ScrollIndicator
+import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.TimePicker
+import androidx.wear.compose.material3.TimePickerType
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
+import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
+import com.diabb.precioustracker.R
+import com.diabb.precioustracker.core.designsystem.PreciousTheme
+import com.diabb.precioustracker.core.domain.ManualSessionResult
+import java.time.LocalDate
+import java.time.LocalTime
+
+private enum class AddSessionStep {
+    PICK_DAY,
+    CUSTOM_DATE,
+    PICK_START,
+    PICK_END,
+}
+
+private const val DEFAULT_START_HOUR = 8
+private const val DEFAULT_END_HOUR = 23
+
+@Composable
+fun AddSessionRoute(
+    onFinished: () -> Unit,
+    viewModel: HistoryViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var errorResult by remember { mutableStateOf<ManualSessionResult?>(null) }
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                ManualSessionEvent.Saved -> onFinished()
+                is ManualSessionEvent.Error -> errorResult = event.result
+            }
+        }
+    }
+
+    AddSessionScreen(
+        today = uiState.today,
+        errorResult = errorResult,
+        onDismissError = { errorResult = null },
+        onSubmit = { date, start, end ->
+            viewModel.onAction(HistoryAction.AddManualSession(date, start, end))
+        },
+    )
+}
+
+@Composable
+fun AddSessionScreen(
+    today: LocalDate,
+    errorResult: ManualSessionResult?,
+    onDismissError: () -> Unit,
+    onSubmit: (LocalDate, LocalTime, LocalTime) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var step by remember { mutableStateOf(AddSessionStep.PICK_DAY) }
+    var selectedDate by remember { mutableStateOf(today) }
+    var selectedStart by remember { mutableStateOf(LocalTime.of(DEFAULT_START_HOUR, 0)) }
+    val defaultEnd = remember { LocalTime.of(DEFAULT_END_HOUR, 0) }
+
+    val errorMessage = when (errorResult) {
+        ManualSessionResult.InvalidRange -> stringResource(R.string.manual_err_range)
+        ManualSessionResult.FutureEnd -> stringResource(R.string.manual_err_future)
+        ManualSessionResult.Overlap -> stringResource(R.string.manual_err_overlap)
+        ManualSessionResult.Success, null -> ""
+    }
+
+    AlertDialog(
+        visible = errorResult != null && errorResult != ManualSessionResult.Success,
+        onDismissRequest = onDismissError,
+        title = {
+            Text(
+                text = stringResource(R.string.manual_title),
+                textAlign = TextAlign.Center,
+            )
+        },
+        text = {
+            Text(
+                text = errorMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onDismissError()
+                    step = AddSessionStep.PICK_START
+                },
+            ) {
+                Text(text = stringResource(R.string.action_retry))
+            }
+        },
+        dismissButton = {
+            FilledTonalButton(onClick = onDismissError) {
+                Text(text = stringResource(R.string.action_close))
+            }
+        },
+    )
+
+    when (step) {
+        AddSessionStep.PICK_DAY -> DayChoiceStep(
+            today = today,
+            onPickDate = { date ->
+                selectedDate = date
+                step = AddSessionStep.PICK_START
+            },
+            onOpenCalendar = { step = AddSessionStep.CUSTOM_DATE },
+            modifier = modifier,
+        )
+        AddSessionStep.CUSTOM_DATE -> DatePicker(
+            initialDate = selectedDate,
+            maxValidDate = today,
+            onDatePicked = { date ->
+                selectedDate = date
+                step = AddSessionStep.PICK_START
+            },
+            modifier = modifier,
+        )
+        AddSessionStep.PICK_START -> TimePicker(
+            initialTime = selectedStart,
+            timePickerType = TimePickerType.HoursMinutes24H,
+            onTimePicked = { time ->
+                selectedStart = time
+                step = AddSessionStep.PICK_END
+            },
+            modifier = modifier,
+        )
+        AddSessionStep.PICK_END -> TimePicker(
+            initialTime = defaultEnd,
+            timePickerType = TimePickerType.HoursMinutes24H,
+            onTimePicked = { endTime ->
+                onSubmit(selectedDate, selectedStart, endTime)
+            },
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun DayChoiceStep(
+    today: LocalDate,
+    onPickDate: (LocalDate) -> Unit,
+    onOpenCalendar: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val columnState = rememberTransformingLazyColumnState()
+    val transformationSpec = rememberTransformationSpec()
+
+    ScreenScaffold(
+        scrollState = columnState,
+        modifier = modifier,
+        scrollIndicator = {
+            if (!LocalScrollCaptureInProgress.current) {
+                ScrollIndicator(state = columnState)
+            }
+        },
+    ) { contentPadding ->
+        TransformingLazyColumn(
+            state = columnState,
+            contentPadding = contentPadding,
+        ) {
+            item(key = "manual_header") {
+                ListHeader(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .transformedHeight(this, transformationSpec)
+                        .minimumVerticalContentPadding(ListHeaderDefaults.minimumTopListContentPadding),
+                    transformation = SurfaceTransformation(transformationSpec),
+                ) {
+                    Text(
+                        text = stringResource(R.string.manual_pick_day),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+
+            item(key = "day_today") {
+                DayQuickOption(
+                    label = stringResource(R.string.history_today),
+                    iconRes = R.drawable.ic_today,
+                    onClick = { onPickDate(today) },
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .transformedHeight(this, transformationSpec)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+                )
+            }
+
+            item(key = "day_yesterday") {
+                DayQuickOption(
+                    label = stringResource(R.string.history_yesterday),
+                    iconRes = R.drawable.ic_history,
+                    onClick = { onPickDate(today.minusDays(1)) },
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .transformedHeight(this, transformationSpec)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+                )
+            }
+
+            item(key = "day_two_ago") {
+                DayQuickOption(
+                    label = stringResource(R.string.manual_two_days_ago),
+                    iconRes = R.drawable.ic_history,
+                    onClick = { onPickDate(today.minusDays(2)) },
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .transformedHeight(this, transformationSpec)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+                )
+            }
+
+            item(key = "day_other") {
+                DayQuickOption(
+                    label = stringResource(R.string.manual_other_day),
+                    iconRes = R.drawable.ic_calendar,
+                    onClick = onOpenCalendar,
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .transformedHeight(this, transformationSpec)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayQuickOption(
+    label: String,
+    iconRes: Int,
+    onClick: () -> Unit,
+    transformation: SurfaceTransformation,
+    modifier: Modifier = Modifier,
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        transformation = transformation,
+        modifier = modifier,
+        icon = {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+        },
+    ) {
+        Text(
+            text = label,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@WearPreviewDevices
+@Composable
+private fun AddSessionScreenPreview() {
+    PreciousTheme {
+        AddSessionScreen(
+            today = LocalDate.of(2026, 11, 28),
+            errorResult = null,
+            onDismissError = {},
+            onSubmit = { _, _, _ -> },
+        )
+    }
+}

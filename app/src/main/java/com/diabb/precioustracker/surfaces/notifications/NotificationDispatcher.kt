@@ -1,0 +1,142 @@
+package com.diabb.precioustracker.surfaces.notifications
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.diabb.precioustracker.MainActivity
+import com.diabb.precioustracker.R
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class NotificationDispatcher @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+) {
+    fun ensureChannels() {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channels = listOf(
+            NotificationChannel(
+                CHANNEL_GOAL,
+                context.getString(R.string.notif_channel_goal_name),
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = context.getString(R.string.notif_channel_goal_desc)
+            },
+            NotificationChannel(
+                CHANNEL_PAUSE,
+                context.getString(R.string.notif_channel_pause_name),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = context.getString(R.string.notif_channel_pause_desc)
+            },
+            NotificationChannel(
+                CHANNEL_MORNING,
+                context.getString(R.string.notif_channel_morning_name),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = context.getString(R.string.notif_channel_morning_desc)
+            },
+        )
+        channels.forEach(manager::createNotificationChannel)
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    fun showGoalReached(goalHours: Int) {
+        if (!canPostNotifications()) return
+        ensureChannels()
+        val notification = NotificationCompat.Builder(context, CHANNEL_GOAL)
+            .setSmallIcon(R.drawable.ic_precious)
+            .setContentTitle(context.getString(R.string.notif_goal_title))
+            .setContentText(context.getString(R.string.notif_goal_body, goalHours))
+            .setContentIntent(openAppIntent())
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+        NotificationManagerCompat.from(context).notify(NOTIF_ID_GOAL, notification)
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    fun showPauseReminder() {
+        if (!canPostNotifications()) return
+        ensureChannels()
+        val resumeAction = actionPendingIntent(NotificationActionReceiver.ACTION_RESUME, REQ_RESUME)
+        val notification = NotificationCompat.Builder(context, CHANNEL_PAUSE)
+            .setSmallIcon(R.drawable.ic_precious)
+            .setContentTitle(context.getString(R.string.notif_pause_title))
+            .setContentText(context.getString(R.string.notif_pause_body))
+            .setContentIntent(openAppIntent())
+            .addAction(R.drawable.ic_play, context.getString(R.string.tracker_action_resume), resumeAction)
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(context).notify(NOTIF_ID_PAUSE, notification)
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    fun showMorningReminder() {
+        if (!canPostNotifications()) return
+        ensureChannels()
+        val startAction = actionPendingIntent(NotificationActionReceiver.ACTION_START, REQ_START)
+        val notification = NotificationCompat.Builder(context, CHANNEL_MORNING)
+            .setSmallIcon(R.drawable.ic_precious)
+            .setContentTitle(context.getString(R.string.notif_morning_title))
+            .setContentText(context.getString(R.string.notif_morning_body))
+            .setContentIntent(openAppIntent())
+            .addAction(R.drawable.ic_play, context.getString(R.string.tracker_action_start), startAction)
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(context).notify(NOTIF_ID_MORNING, notification)
+    }
+
+    fun dismissAll() {
+        val manager = NotificationManagerCompat.from(context)
+        manager.cancel(NOTIF_ID_GOAL)
+        manager.cancel(NOTIF_ID_PAUSE)
+        manager.cancel(NOTIF_ID_MORNING)
+    }
+
+    private fun canPostNotifications(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun openAppIntent(): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        return PendingIntent.getActivity(
+            context,
+            REQ_OPEN_APP,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun actionPendingIntent(action: String, requestCode: Int): PendingIntent {
+        val intent = Intent(context, NotificationActionReceiver::class.java).setAction(action)
+        return PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    companion object {
+        const val CHANNEL_GOAL = "precious_goal"
+        const val CHANNEL_PAUSE = "precious_pause"
+        const val CHANNEL_MORNING = "precious_morning"
+        private const val NOTIF_ID_GOAL = 2001
+        private const val NOTIF_ID_PAUSE = 2002
+        private const val NOTIF_ID_MORNING = 2003
+        private const val REQ_OPEN_APP = 100
+        private const val REQ_START = 101
+        private const val REQ_RESUME = 102
+    }
+}

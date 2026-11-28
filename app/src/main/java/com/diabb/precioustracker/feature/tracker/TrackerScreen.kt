@@ -1,0 +1,480 @@
+package com.diabb.precioustracker.feature.tracker
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.wear.compose.foundation.AmbientMode
+import androidx.wear.compose.foundation.AmbientTickEffect
+import androidx.wear.compose.foundation.LocalAmbientModeManager
+import androidx.wear.compose.material3.AlertDialog
+import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.EdgeButton
+import androidx.wear.compose.material3.EdgeButtonSize
+import androidx.wear.compose.material3.FilledTonalButton
+import androidx.wear.compose.material3.FilledTonalIconButton
+import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.IconButtonDefaults
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.onehandedgesture.LocalOneHandedGestureEnabled
+import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureAction
+import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureClickIndicator
+import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureClickIndicatorState
+import androidx.wear.compose.material3.onehandedgesture.oneHandedGesture
+import androidx.wear.compose.material3.onehandedgesture.rememberOneHandedGestureConfiguration
+import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
+import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
+import com.diabb.precioustracker.R
+import com.diabb.precioustracker.core.designsystem.LocalPreciousColors
+import com.diabb.precioustracker.core.designsystem.PreciousDial
+import com.diabb.precioustracker.core.designsystem.PreciousMotion
+import com.diabb.precioustracker.core.designsystem.PreciousTheme
+import com.diabb.precioustracker.core.domain.ActiveWearProgress
+import com.diabb.precioustracker.core.domain.DurationFormat
+import com.diabb.precioustracker.core.domain.WearStatus
+import com.diabb.precioustracker.feature.TrackerTestTags
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+
+private const val COMPACT_SCREEN_DP = 210
+private const val AMBIENT_CLOCK_ALPHA = 0.72f
+private const val AMBIENT_SUBTITLE_ALPHA = 0.55f
+
+@Composable
+fun TrackerRoute(
+    viewModel: TrackerViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val ambientManager = LocalAmbientModeManager.current
+    val isAmbient = ambientManager?.currentAmbientMode is AmbientMode.Ambient
+
+    ambientManager?.AmbientTickEffect {
+        viewModel.onAction(TrackerAction.TickNow)
+    }
+
+    TrackerScreen(
+        uiState = uiState,
+        isAmbient = isAmbient,
+        onAction = viewModel::onAction,
+    )
+}
+
+@Composable
+fun TrackerScreen(
+    uiState: TrackerUiState,
+    isAmbient: Boolean,
+    onAction: (TrackerAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    var showFinishDialog by remember { mutableStateOf(false) }
+    val progress = uiState.progress
+
+    AlertDialog(
+        visible = showFinishDialog && !isAmbient,
+        onDismissRequest = { showFinishDialog = false },
+        title = {
+            Text(
+                text = stringResource(R.string.tracker_finish_confirm_title),
+                textAlign = TextAlign.Center,
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.tracker_finish_confirm_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    showFinishDialog = false
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onAction(TrackerAction.FinishSession)
+                },
+            ) {
+                Text(text = stringResource(R.string.tracker_action_finish))
+            }
+        },
+        dismissButton = {
+            FilledTonalButton(onClick = { showFinishDialog = false }) {
+                Text(text = stringResource(R.string.action_cancel))
+            }
+        },
+    )
+
+    val isCompact = LocalConfiguration.current.screenWidthDp < COMPACT_SCREEN_DP
+    val centerBottomPadding = when {
+        isAmbient -> 0.dp
+        isCompact -> 36.dp
+        else -> 26.dp
+    }
+
+    ScreenScaffold(modifier = modifier) { contentPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+            contentAlignment = Alignment.Center,
+        ) {
+            PreciousDial(
+                progress = progress.progress,
+                goalHours = progress.goalHours,
+                status = progress.status,
+                isGoalReached = progress.isGoalReached,
+                isAmbient = isAmbient,
+            )
+
+            TrackerCenterContent(
+                uiState = uiState,
+                isAmbient = isAmbient,
+                isCompact = isCompact,
+                onRequestFinish = { showFinishDialog = true },
+                modifier = Modifier
+                    .padding(contentPadding)
+                    .padding(bottom = centerBottomPadding),
+            )
+
+            if (!isAmbient) {
+                Box(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                ) {
+                    TrackerPrimaryEdgeButton(
+                        status = progress.status,
+                        isGoalReached = progress.isGoalReached,
+                        onToggle = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onAction(TrackerAction.TogglePrimary)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrackerCenterContent(
+    uiState: TrackerUiState,
+    isAmbient: Boolean,
+    isCompact: Boolean,
+    onRequestFinish: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val progress = uiState.progress
+    val extended = LocalPreciousColors.current
+    val clockText = DurationFormat.formatClock(progress.wornMillis)
+    val a11yClock = stringResource(
+        R.string.a11y_wear_duration,
+        DurationFormat.hoursOf(progress.wornMillis),
+        DurationFormat.minutesOf(progress.wornMillis),
+    )
+
+    val clockColor = when {
+        isAmbient -> MaterialTheme.colorScheme.onBackground.copy(alpha = AMBIENT_CLOCK_ALPHA)
+        progress.isGoalReached -> extended.sage
+        else -> MaterialTheme.colorScheme.onBackground
+    }
+
+    val subtitle = resolveTrackerSubtitle(progress, uiState.now, uiState.zoneId)
+    val subtitleColor = when {
+        isAmbient -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AMBIENT_SUBTITLE_ALPHA)
+        progress.isOvertime24h -> MaterialTheme.colorScheme.error
+        progress.isGoalReached -> extended.sage
+        progress.status == WearStatus.PAUSED -> extended.ochre
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Column(
+        modifier = modifier.padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = clockText,
+            style = if (isCompact) {
+                MaterialTheme.typography.displayMedium
+            } else {
+                MaterialTheme.typography.displayLarge
+            },
+            color = clockColor,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier
+                .testTag(TrackerTestTags.CLOCK_TEXT)
+                .semantics { contentDescription = a11yClock },
+        )
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        AnimatedContent(
+            targetState = subtitle,
+            transitionSpec = {
+                fadeIn(tween(PreciousMotion.STATE_FADE_MS)) togetherWith
+                    fadeOut(tween(PreciousMotion.STATE_FADE_MS))
+            },
+            label = "tracker_subtitle",
+        ) { text ->
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = subtitleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag(TrackerTestTags.SUBTITLE_TEXT),
+            )
+        }
+
+        if (!isAmbient && progress.status != WearStatus.IDLE) {
+            Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 6.dp))
+            val a11yFinish = stringResource(R.string.a11y_finish_session)
+            FilledTonalIconButton(
+                onClick = onRequestFinish,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+                modifier = Modifier
+                    .size(if (isCompact) 32.dp else 36.dp)
+                    .testTag(TrackerTestTags.FINISH_BUTTON)
+                    .semantics { contentDescription = a11yFinish },
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_stop),
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrackerPrimaryEdgeButton(
+    status: WearStatus,
+    isGoalReached: Boolean,
+    onToggle: () -> Unit,
+) {
+    val extended = LocalPreciousColors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val gestureConfig = rememberOneHandedGestureConfiguration(
+        action = OneHandedGestureAction.Primary,
+        gestureId = "tracker_primary_toggle",
+    )
+    val indicatorState = remember { OneHandedGestureClickIndicatorState() }
+    val scope = rememberCoroutineScope()
+    var hasShownHint by remember { mutableStateOf(false) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        hasShownHint = false
+    }
+
+    val label = when (status) {
+        WearStatus.IDLE -> stringResource(R.string.tracker_action_start)
+        WearStatus.WEARING -> stringResource(R.string.tracker_action_pause)
+        WearStatus.PAUSED -> stringResource(R.string.tracker_action_resume)
+    }
+    val gestureLabel = when (status) {
+        WearStatus.IDLE -> stringResource(R.string.tracker_gesture_start)
+        WearStatus.WEARING -> stringResource(R.string.tracker_gesture_pause)
+        WearStatus.PAUSED -> stringResource(R.string.tracker_gesture_resume)
+    }
+    val iconRes = if (status == WearStatus.WEARING) R.drawable.ic_pause else R.drawable.ic_play
+
+    val buttonColors = when {
+        isGoalReached && status == WearStatus.WEARING -> ButtonDefaults.buttonColors(
+            containerColor = extended.sage,
+            contentColor = extended.onSage,
+        )
+        status == WearStatus.WEARING -> ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        )
+        else -> ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+        )
+    }
+
+    CompositionLocalProvider(LocalOneHandedGestureEnabled provides true) {
+        EdgeButton(
+            onClick = onToggle,
+            buttonSize = EdgeButtonSize.Small,
+            colors = buttonColors,
+            interactionSource = interactionSource,
+            modifier = Modifier
+                .testTag(TrackerTestTags.PRIMARY_BUTTON)
+                .oneHandedGesture(
+                    gestureConfiguration = gestureConfig,
+                    interactionSource = interactionSource,
+                    onGestureLabel = gestureLabel,
+                    onGestureAvailable = {
+                        if (!hasShownHint) {
+                            hasShownHint = true
+                            scope.launch { indicatorState.showIndicator() }
+                        }
+                    },
+                    onGesture = onToggle,
+                ),
+        ) {
+            OneHandedGestureClickIndicator(
+                gestureConfiguration = gestureConfig,
+                state = indicatorState,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(iconRes),
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun resolveTrackerSubtitle(
+    progress: ActiveWearProgress,
+    now: Instant,
+    zoneId: ZoneId,
+): String = when {
+    progress.isOvertime24h -> stringResource(R.string.tracker_overtime_alert)
+    progress.isGoalReached -> stringResource(R.string.tracker_goal_reached_subtitle)
+    progress.status == WearStatus.PAUSED -> stringResource(R.string.tracker_paused_subtitle)
+    progress.status == WearStatus.WEARING && progress.estimatedGoalEnd != null -> {
+        val locale = LocalConfiguration.current.locales[0]
+        val endZoned = progress.estimatedGoalEnd.atZone(zoneId)
+        val nowZoned = now.atZone(zoneId)
+        val hhmm = String.format(locale, "%02d:%02d", endZoned.hour, endZoned.minute)
+        if (endZoned.toLocalDate() != nowZoned.toLocalDate()) {
+            stringResource(R.string.tracker_estimated_end_tomorrow, hhmm)
+        } else {
+            stringResource(R.string.tracker_estimated_end, hhmm)
+        }
+    }
+    else -> stringResource(R.string.tracker_ready_subtitle, progress.goalHours)
+}
+
+@WearPreviewDevices
+@WearPreviewFontScales
+@Composable
+private fun TrackerScreenWearingPreview() {
+    val now = Instant.parse("2026-11-28T14:36:00Z")
+    PreciousTheme {
+        TrackerScreen(
+            uiState = TrackerUiState(
+                progress = ActiveWearProgress(
+                    status = WearStatus.WEARING,
+                    wornMillis = (8 * 60 + 42) * 60_000L,
+                    goalHours = 15,
+                    progress = 8.7f / 15f,
+                    estimatedGoalEnd = now.plusSeconds(6 * 3600 + 18 * 60),
+                ),
+                now = now,
+                zoneId = ZoneId.of("UTC"),
+            ),
+            isAmbient = false,
+            onAction = {},
+        )
+    }
+}
+
+@WearPreviewDevices
+@Composable
+private fun TrackerScreenGoalReachedPreview() {
+    val now = Instant.parse("2026-11-28T21:10:00Z")
+    PreciousTheme {
+        TrackerScreen(
+            uiState = TrackerUiState(
+                progress = ActiveWearProgress(
+                    status = WearStatus.WEARING,
+                    wornMillis = (15 * 60 + 4) * 60_000L,
+                    goalHours = 15,
+                    progress = 1f,
+                    isGoalReached = true,
+                ),
+                now = now,
+                zoneId = ZoneId.of("UTC"),
+            ),
+            isAmbient = false,
+            onAction = {},
+        )
+    }
+}
+
+@WearPreviewDevices
+@Composable
+private fun TrackerScreenAmbientPreview() {
+    val now = Instant.parse("2026-11-28T14:36:00Z")
+    PreciousTheme {
+        TrackerScreen(
+            uiState = TrackerUiState(
+                progress = ActiveWearProgress(
+                    status = WearStatus.WEARING,
+                    wornMillis = (8 * 60 + 42) * 60_000L,
+                    goalHours = 15,
+                    progress = 8.7f / 15f,
+                ),
+                now = now,
+                zoneId = ZoneId.of("UTC"),
+            ),
+            isAmbient = true,
+            onAction = {},
+        )
+    }
+}

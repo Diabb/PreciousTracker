@@ -1,0 +1,677 @@
+package com.diabb.precioustracker.feature.settings
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalScrollCaptureInProgress
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.AlertDialog
+import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.FilledTonalButton
+import androidx.wear.compose.material3.FilledTonalIconButton
+import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.ListHeaderDefaults
+import androidx.wear.compose.material3.ListSubHeader
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.ScrollIndicator
+import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.SwitchButton
+import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.TimePicker
+import androidx.wear.compose.material3.TimePickerType
+import androidx.wear.compose.material3.lazy.TransformationSpec
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
+import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
+import com.diabb.precioustracker.R
+import com.diabb.precioustracker.core.backup.BackupOutcome
+import com.diabb.precioustracker.core.designsystem.PreciousTheme
+import com.diabb.precioustracker.core.domain.AppSettings
+import com.diabb.precioustracker.feature.SettingsTestTags
+import java.time.LocalTime
+
+private const val MIN_GOAL_HOURS = 1
+private const val MAX_GOAL_HOURS = 24
+
+@Composable
+fun SettingsRoute(
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var feedbackOutcome by remember { mutableStateOf<BackupOutcome?>(null) }
+    var pendingNotifAction by remember { mutableStateOf<SettingsAction?>(null) }
+    var showPermissionRationale by remember { mutableStateOf(false) }
+
+    LaunchedEffect(viewModel) {
+        viewModel.feedback.collect { outcome ->
+            feedbackOutcome = outcome
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val action = pendingNotifAction
+        pendingNotifAction = null
+        if (granted && action != null) {
+            viewModel.onAction(action)
+        }
+    }
+
+    val onActionWithPermission: (SettingsAction) -> Unit = { action ->
+        val enablesNotif = (action is SettingsAction.SetGoalNotif && action.enabled) ||
+            (action is SettingsAction.SetPauseNotif && action.enabled) ||
+            (action is SettingsAction.SetMorningNotif && action.enabled)
+        if (enablesNotif) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                viewModel.onAction(action)
+            } else {
+                pendingNotifAction = action
+                showPermissionRationale = true
+            }
+        } else {
+            viewModel.onAction(action)
+        }
+    }
+
+    NotificationPermissionDialog(
+        visible = showPermissionRationale,
+        onAllow = {
+            showPermissionRationale = false
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        },
+        onDismiss = {
+            showPermissionRationale = false
+            pendingNotifAction = null
+        },
+    )
+
+    SettingsScreen(
+        uiState = uiState,
+        feedbackOutcome = feedbackOutcome,
+        onDismissFeedback = { feedbackOutcome = null },
+        onAction = onActionWithPermission,
+    )
+}
+
+@Composable
+fun SettingsScreen(
+    uiState: SettingsUiState,
+    feedbackOutcome: BackupOutcome?,
+    onDismissFeedback: () -> Unit,
+    onAction: (SettingsAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val settings = uiState.settings
+    var showTimePicker by remember { mutableStateOf(false) }
+    var showClearDialog by remember { mutableStateOf(false) }
+
+    if (showTimePicker) {
+        TimePicker(
+            initialTime = LocalTime.of(settings.morningHour, settings.morningMinute),
+            timePickerType = TimePickerType.HoursMinutes24H,
+            onTimePicked = { picked ->
+                showTimePicker = false
+                onAction(SettingsAction.SetMorningTime(picked.hour, picked.minute))
+            },
+            modifier = modifier,
+        )
+        return
+    }
+
+    ClearAllConfirmDialog(
+        visible = showClearDialog,
+        onConfirm = {
+            showClearDialog = false
+            onAction(SettingsAction.ClearAll)
+        },
+        onDismiss = { showClearDialog = false },
+    )
+
+    FeedbackDialog(
+        outcome = feedbackOutcome,
+        onDismiss = onDismissFeedback,
+    )
+
+    val columnState = rememberTransformingLazyColumnState()
+    val transformationSpec = rememberTransformationSpec()
+
+    ScreenScaffold(
+        scrollState = columnState,
+        modifier = modifier,
+        scrollIndicator = {
+            if (!LocalScrollCaptureInProgress.current) {
+                ScrollIndicator(state = columnState)
+            }
+        },
+    ) { contentPadding ->
+        TransformingLazyColumn(
+            state = columnState,
+            contentPadding = contentPadding,
+        ) {
+            item(key = "settings_header") {
+                ListHeader(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .transformedHeight(this, transformationSpec)
+                        .minimumVerticalContentPadding(ListHeaderDefaults.minimumTopListContentPadding),
+                    transformation = SurfaceTransformation(transformationSpec),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_title),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+
+            settingsGoalSection(
+                goalHours = settings.goalHours,
+                transformationSpec = transformationSpec,
+                onSetGoal = { onAction(SettingsAction.SetGoalHours(it)) },
+            )
+
+            settingsRemindersSection(
+                settings = settings,
+                transformationSpec = transformationSpec,
+                onAction = onAction,
+                onEditMorningTime = { showTimePicker = true },
+            )
+
+            settingsDataSection(
+                isBusy = uiState.isBusy,
+                transformationSpec = transformationSpec,
+                onAction = onAction,
+                onRequestClearAll = { showClearDialog = true },
+            )
+        }
+    }
+}
+
+private fun TransformingLazyColumnScope.settingsGoalSection(
+    goalHours: Int,
+    transformationSpec: TransformationSpec,
+    onSetGoal: (Int) -> Unit,
+) {
+    item(key = "section_goal") {
+        ListSubHeader(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .transformedHeight(this, transformationSpec),
+            transformation = SurfaceTransformation(transformationSpec),
+        ) {
+            Text(text = stringResource(R.string.settings_section_goal))
+        }
+    }
+
+    item(key = "goal_stepper") {
+        GoalStepperRow(
+            goalHours = goalHours,
+            onDecrement = { onSetGoal((goalHours - 1).coerceAtLeast(MIN_GOAL_HOURS)) },
+            onIncrement = { onSetGoal((goalHours + 1).coerceAtMost(MAX_GOAL_HOURS)) },
+        )
+    }
+}
+
+private fun TransformingLazyColumnScope.settingsRemindersSection(
+    settings: AppSettings,
+    transformationSpec: TransformationSpec,
+    onAction: (SettingsAction) -> Unit,
+    onEditMorningTime: () -> Unit,
+) {
+    item(key = "section_notifications") {
+        ListSubHeader(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .transformedHeight(this, transformationSpec),
+            transformation = SurfaceTransformation(transformationSpec),
+        ) {
+            Text(text = stringResource(R.string.settings_section_notifications))
+        }
+    }
+
+    item(key = "notif_goal") {
+        ReminderToggleItem(
+            label = stringResource(R.string.settings_notif_goal),
+            checked = settings.goalNotifEnabled,
+            onCheckedChange = { onAction(SettingsAction.SetGoalNotif(it)) },
+            transformation = SurfaceTransformation(transformationSpec),
+            modifier = Modifier
+                .fillMaxWidth()
+                .transformedHeight(this, transformationSpec)
+                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+        )
+    }
+
+    item(key = "notif_pause") {
+        ReminderToggleItem(
+            label = stringResource(R.string.settings_notif_pause),
+            checked = settings.pauseNotifEnabled,
+            onCheckedChange = { onAction(SettingsAction.SetPauseNotif(it)) },
+            transformation = SurfaceTransformation(transformationSpec),
+            modifier = Modifier
+                .fillMaxWidth()
+                .transformedHeight(this, transformationSpec)
+                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+        )
+    }
+
+    item(key = "notif_morning") {
+        ReminderToggleItem(
+            label = stringResource(R.string.settings_notif_morning),
+            checked = settings.morningNotifEnabled,
+            onCheckedChange = { onAction(SettingsAction.SetMorningNotif(it)) },
+            transformation = SurfaceTransformation(transformationSpec),
+            modifier = Modifier
+                .fillMaxWidth()
+                .transformedHeight(this, transformationSpec)
+                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+        )
+    }
+
+    if (settings.morningNotifEnabled) {
+        item(key = "notif_morning_time") {
+            val locale = LocalConfiguration.current.locales[0]
+            val formattedTime = String.format(locale, "%02d:%02d", settings.morningHour, settings.morningMinute)
+            DataActionButton(
+                label = stringResource(R.string.settings_morning_time, formattedTime),
+                iconRes = R.drawable.ic_clock,
+                enabled = true,
+                onClick = onEditMorningTime,
+                transformation = SurfaceTransformation(transformationSpec),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .transformedHeight(this, transformationSpec)
+                    .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+            )
+        }
+    }
+}
+
+private fun TransformingLazyColumnScope.settingsDataSection(
+    isBusy: Boolean,
+    transformationSpec: TransformationSpec,
+    onAction: (SettingsAction) -> Unit,
+    onRequestClearAll: () -> Unit,
+) {
+    item(key = "section_data") {
+        ListSubHeader(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .transformedHeight(this, transformationSpec),
+            transformation = SurfaceTransformation(transformationSpec),
+        ) {
+            Text(text = stringResource(R.string.settings_section_data))
+        }
+    }
+
+    item(key = "backup_json") {
+        DataActionButton(
+            label = stringResource(R.string.settings_backup_json),
+            iconRes = R.drawable.ic_folder,
+            enabled = !isBusy,
+            onClick = { onAction(SettingsAction.ExportJson) },
+            transformation = SurfaceTransformation(transformationSpec),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(SettingsTestTags.BACKUP_JSON)
+                .transformedHeight(this, transformationSpec)
+                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+        )
+    }
+
+    item(key = "restore_json") {
+        DataActionButton(
+            label = stringResource(R.string.settings_restore_json),
+            iconRes = R.drawable.ic_import,
+            enabled = !isBusy,
+            onClick = { onAction(SettingsAction.RestoreJson) },
+            transformation = SurfaceTransformation(transformationSpec),
+            modifier = Modifier
+                .fillMaxWidth()
+                .transformedHeight(this, transformationSpec)
+                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+        )
+    }
+
+    item(key = "export_csv") {
+        DataActionButton(
+            label = stringResource(R.string.settings_export_csv),
+            iconRes = R.drawable.ic_export,
+            enabled = !isBusy,
+            onClick = { onAction(SettingsAction.ExportCsv) },
+            transformation = SurfaceTransformation(transformationSpec),
+            modifier = Modifier
+                .fillMaxWidth()
+                .transformedHeight(this, transformationSpec)
+                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+        )
+    }
+
+    item(key = "import_csv") {
+        DataActionButton(
+            label = stringResource(R.string.settings_import_csv),
+            iconRes = R.drawable.ic_import,
+            enabled = !isBusy,
+            onClick = { onAction(SettingsAction.ImportCsv) },
+            transformation = SurfaceTransformation(transformationSpec),
+            modifier = Modifier
+                .fillMaxWidth()
+                .transformedHeight(this, transformationSpec)
+                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+        )
+    }
+
+    item(key = "clear_all") {
+        FilledTonalButton(
+            onClick = onRequestClearAll,
+            enabled = !isBusy,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            ),
+            transformation = SurfaceTransformation(transformationSpec),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(SettingsTestTags.CLEAR_ALL)
+                .transformedHeight(this, transformationSpec)
+                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+            icon = {
+                Icon(
+                    painter = painterResource(R.drawable.ic_delete),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(18.dp),
+                )
+            },
+        ) {
+            Text(
+                text = stringResource(R.string.settings_clear_all),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReminderToggleItem(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    transformation: SurfaceTransformation,
+    modifier: Modifier = Modifier,
+) {
+    SwitchButton(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        transformation = transformation,
+        modifier = modifier,
+        label = {
+            Text(
+                text = label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+    )
+}
+
+@Composable
+private fun GoalStepperRow(
+    goalHours: Int,
+    onDecrement: () -> Unit,
+    onIncrement: () -> Unit,
+) {
+    val a11yDec = stringResource(R.string.a11y_decrease_goal)
+    val a11yInc = stringResource(R.string.a11y_increase_goal)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        FilledTonalIconButton(
+            onClick = onDecrement,
+            enabled = goalHours > MIN_GOAL_HOURS,
+            modifier = Modifier
+                .size(38.dp)
+                .semantics { contentDescription = a11yDec },
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_remove),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Text(
+            text = stringResource(R.string.settings_goal_hours, goalHours),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.testTag(SettingsTestTags.GOAL_VALUE),
+        )
+        FilledTonalIconButton(
+            onClick = onIncrement,
+            enabled = goalHours < MAX_GOAL_HOURS,
+            modifier = Modifier
+                .size(38.dp)
+                .semantics { contentDescription = a11yInc },
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_add),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DataActionButton(
+    label: String,
+    iconRes: Int,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    transformation: SurfaceTransformation,
+    modifier: Modifier = Modifier,
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        enabled = enabled,
+        transformation = transformation,
+        modifier = modifier,
+        icon = {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+        },
+    ) {
+        Text(
+            text = label,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun NotificationPermissionDialog(
+    visible: Boolean,
+    onAllow: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.perm_notif_title),
+                textAlign = TextAlign.Center,
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.perm_notif_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        },
+        confirmButton = {
+            Button(onClick = onAllow) {
+                Text(text = stringResource(R.string.perm_notif_allow))
+            }
+        },
+        dismissButton = {
+            FilledTonalButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.perm_notif_later))
+            }
+        },
+    )
+}
+
+@Composable
+private fun ClearAllConfirmDialog(
+    visible: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.settings_clear_all_title),
+                textAlign = TextAlign.Center,
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.settings_clear_all_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+            ) {
+                Text(text = stringResource(R.string.action_delete))
+            }
+        },
+        dismissButton = {
+            FilledTonalButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.action_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun FeedbackDialog(
+    outcome: BackupOutcome?,
+    onDismiss: () -> Unit,
+) {
+    val message = when (outcome) {
+        is BackupOutcome.Exported -> if (outcome.fileName.endsWith(".csv")) {
+            stringResource(R.string.settings_feedback_csv_export_ok)
+        } else {
+            stringResource(R.string.settings_feedback_backup_ok)
+        }
+        is BackupOutcome.Restored -> stringResource(
+            R.string.settings_feedback_restore_ok,
+            outcome.sessionsImported + outcome.spermTestsImported,
+        )
+        BackupOutcome.NothingToExport -> stringResource(R.string.settings_feedback_no_data)
+        BackupOutcome.NoFileFound -> stringResource(R.string.settings_feedback_no_file)
+        BackupOutcome.InvalidFile -> stringResource(R.string.settings_feedback_invalid)
+        BackupOutcome.AlreadyUpToDate -> stringResource(R.string.settings_feedback_up_to_date)
+        null -> ""
+    }
+
+    AlertDialog(
+        visible = outcome != null,
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = message,
+                textAlign = TextAlign.Center,
+            )
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) {
+                Text(text = stringResource(R.string.action_close))
+            }
+        },
+    )
+}
+
+@WearPreviewDevices
+@Composable
+private fun SettingsScreenPreview() {
+    PreciousTheme {
+        SettingsScreen(
+            uiState = SettingsUiState(
+                settings = AppSettings(
+                    goalHours = 15,
+                    goalNotifEnabled = true,
+                    pauseNotifEnabled = true,
+                    morningNotifEnabled = true,
+                    morningHour = 8,
+                    morningMinute = 15,
+                ),
+            ),
+            feedbackOutcome = null,
+            onDismissFeedback = {},
+            onAction = {},
+        )
+    }
+}
