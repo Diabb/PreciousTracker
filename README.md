@@ -1,16 +1,70 @@
 # PreciousTracker
 
-**PreciousTracker** est un compagnon Wear OS autonome, sobre et **100 % hors-ligne** conçu pour le suivi quotidien de la contraception thermique masculine par anneau.
+**Compagnon Wear OS autonome, sobre et 100 % hors-ligne pour le suivi quotidien de la contraception thermique masculine par anneau.**
 
-Pensée comme un instrument horloger intime sur fond noir OLED absolu, l'application permet de consigner son temps de port, de suivre ses résultats médicaux et de garder le contrôle total de ses données directement au poignet.
+![Wear OS 5+](https://img.shields.io/badge/Wear%20OS-5%2B%20(API%2034%2B)-E6A14A?style=flat-square)
+![Offline Only](https://img.shields.io/badge/Confidentialit%C3%A9-100%25%20Hors--ligne-72C894?style=flat-square)
+![Version](https://img.shields.io/badge/Version-2.0.0-informational?style=flat-square)
+![License MIT](https://img.shields.io/badge/Licence-MIT-lightgrey?style=flat-square)
 
-Pour en savoir plus sur la démarche et les aspects pratiques, consultez la [ressource dédiée sur Notion](https://samflam.notion.site/Otoko-Contraception-Autonome-93fd30b3034d465096fc939959ce01d8).
+---
+
+## But de l'application
+
+La **contraception thermique par anneau** demande une rigueur quotidienne : porter le dispositif pendant une durée cible régulière (généralement **15 heures par jour**), enchaîner les jours sans rupture de cycle, surveiller les éventuels dépassements prolongés et planifier un **spermogramme de contrôle tous les 90 jours**.
+
+**PreciousTracker** répond à ce besoin avec trois principes directeurs :
+
+1. **Autonomie au poignet** : tout se pilote directement depuis la montre (démarrage, pause, saisie nocturne, Tuile Wear OS, Complication de cadran), sans application compagnon sur téléphone.
+2. **Discrétion & Lisibilité horlogère** : cadran OLED noir absolu (`#000000`) inspiré d'un instrument d'horlogerie — ambre pendant le port, sauge une fois l'objectif atteint — avec notifications privées sur écran verrouillé (`VISIBILITY_PRIVATE`).
+3. **Confidentialité absolue** : les données de santé intime n'ont rien à faire sur un serveur tiers. L'application ne demande **aucune permission `INTERNET`**, ne contient aucun traceur et stocke tout localement avec export/import **JSON** et **CSV**.
+
+> *Avertissement : PreciousTracker est un carnet de suivi personnel. Il ne constitue pas un dispositif médical et ne remplace ni l'avis d'un professionnel de santé ni les spermogrammes de contrôle.*
+
+Pour en savoir plus sur la méthode thermique, consultez la [ressource dédiée sur Notion](https://samflam.notion.site/Otoko-Contraception-Autonome-93fd30b3034d465096fc939959ce01d8).
+
+---
+
+## Captures d'écran
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center" width="33%">
+        <img src="docs/screenshots/tracker_wearing.png" width="210" alt="Cadran en cours de port" /><br />
+        <sub><b>Cadran actif</b> — Port en cours & heure de fin estimée</sub>
+      </td>
+      <td align="center" width="33%">
+        <img src="docs/screenshots/tracker_goal_reached.png" width="210" alt="Objectif atteint" /><br />
+        <sub><b>Objectif atteint</b> — Passage en sauge minérale</sub>
+      </td>
+      <td align="center" width="33%">
+        <img src="docs/screenshots/history.png" width="210" alt="Historique et série" /><br />
+        <sub><b>Historique</b> — Série (<i>streak</i>) & graphique 7 jours</sub>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" width="33%">
+        <img src="docs/screenshots/medical.png" width="210" alt="Suivi médical" /><br />
+        <sub><b>Suivi médical</b> — Échéance +90j & spermogrammes</sub>
+      </td>
+      <td align="center" width="33%">
+        <img src="docs/screenshots/more.png" width="210" alt="Menu Plus" /><br />
+        <sub><b>Hub</b> — Accès rapide Médical & Réglages</sub>
+      </td>
+      <td align="center" width="33%">
+        <img src="docs/screenshots/settings.png" width="210" alt="Réglages" /><br />
+        <sub><b>Réglages</b> — Objectif, rappels & sauvegardes</sub>
+      </td>
+    </tr>
+  </table>
+</div>
 
 ---
 
 ## Statut du projet
 
-- **Version actuelle :** `2.0.0`
+- **Version actuelle :** `2.0.0` ([Télécharger l'APK signé](https://github.com/Diabb/PreciousTracker/releases/tag/v2.0.0))
 - **Cible :** Montres Wear OS 5+ (`minSdk = 34`, `targetSdk = 35`, `compileSdk = 37` — Samsung Galaxy Watch, Pixel Watch, OnePlus Watch, etc.)
 - **Stack :** Kotlin 2.2, Jetpack Wear Compose Material 3 (`1.7.2`), Navigation 3, Room (`precious_v2.db`), DataStore, Hilt, WorkManager, ProtoLayout Material 3 & Complications.
 
