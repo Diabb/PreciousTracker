@@ -42,7 +42,9 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            enableUnitTestCoverage = true
+            if (project.findProperty("enableCoverage") == "true") {
+                enableUnitTestCoverage = true
+            }
         }
         release {
             optimization {

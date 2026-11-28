@@ -3,11 +3,25 @@ name: Android CI
 on:
   push:
     branches: [ "main", "master", "feature/*" ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   pull_request:
     branches: [ "main", "master" ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_JVM_ARGS: "-Xmx4g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8 -XX:+UseParallelGC -XX:MaxMetaspaceSize=1g"
 
 jobs:
-  build-and-test:
+  static-and-tests:
+    name: Quality & Unit Tests
     runs-on: ubuntu-latest
 
     steps:
@@ -20,9 +34,25 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Locate Android SDK
+        id: android-sdk
+        run: echo "dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Android SDK 37 & Robolectric
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.android-sdk.outputs.dir }}/platforms/android-37
+            ${{ steps.android-sdk.outputs.dir }}/build-tools/36.0.0
+            ${{ steps.android-sdk.outputs.dir }}/build-tools/37.0.0
+            ~/.m2/repository
+          key: ${{ runner.os }}-sdk37-robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-sdk37-robolectric-
+
       - name: Accept Android SDK licenses
         run: |
-          SDKMANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          SDKMANAGER="${{ steps.android-sdk.outputs.dir }}/cmdline-tools/latest/bin/sdkmanager"
           if [ -x "$SDKMANAGER" ]; then
             yes | "$SDKMANAGER" --licenses > /dev/null || true
           fi
@@ -33,20 +63,96 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Run Ktlint Check
-        run: ./gradlew ktlintCheck
+      - name: Run Ktlint, Detekt & Unit Tests
+        run: ./gradlew ktlintCheck detekt :app:testDebugUnitTest -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
 
-      - name: Run Detekt Static Analysis
-        run: ./gradlew detekt
+  lint-and-debug:
+    name: Lint & Debug APK
+    runs-on: ubuntu-latest
 
-      - name: Run Unit Tests
-        run: ./gradlew :app:testDebugUnitTest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
 
-      - name: Run Lint
-        run: ./gradlew :app:lintDebug
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
 
-      - name: Assemble Debug APK
-        run: ./gradlew :app:assembleDebug
+      - name: Locate Android SDK
+        id: android-sdk
+        run: echo "dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Android SDK 37
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.android-sdk.outputs.dir }}/platforms/android-37
+            ${{ steps.android-sdk.outputs.dir }}/build-tools/36.0.0
+            ${{ steps.android-sdk.outputs.dir }}/build-tools/37.0.0
+          key: ${{ runner.os }}-sdk37-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-sdk37-
+
+      - name: Accept Android SDK licenses
+        run: |
+          SDKMANAGER="${{ steps.android-sdk.outputs.dir }}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null || true
+          fi
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Run Lint & Assemble Debug APK
+        run: ./gradlew :app:lintDebug :app:assembleDebug -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
+
+  build-r8:
+    name: Staging R8 Check
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Locate Android SDK
+        id: android-sdk
+        run: echo "dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Android SDK 37
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.android-sdk.outputs.dir }}/platforms/android-37
+            ${{ steps.android-sdk.outputs.dir }}/build-tools/36.0.0
+            ${{ steps.android-sdk.outputs.dir }}/build-tools/37.0.0
+          key: ${{ runner.os }}-sdk37-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-sdk37-
+
+      - name: Accept Android SDK licenses
+        run: |
+          SDKMANAGER="${{ steps.android-sdk.outputs.dir }}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null || true
+          fi
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
 
       - name: Assemble Staging APK (R8 check)
-        run: ./gradlew :app:assembleStaging
+        run: ./gradlew :app:assembleStaging -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
