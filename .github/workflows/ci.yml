@@ -38,17 +38,16 @@ jobs:
         id: android-sdk
         run: echo "dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" >> "$GITHUB_OUTPUT"
 
-      - name: Cache Android SDK 37 & Robolectric
+      - name: Cache Android SDK 37
         uses: actions/cache@v4
         with:
           path: |
             ${{ steps.android-sdk.outputs.dir }}/platforms/android-37
             ${{ steps.android-sdk.outputs.dir }}/build-tools/36.0.0
             ${{ steps.android-sdk.outputs.dir }}/build-tools/37.0.0
-            ~/.m2/repository
-          key: ${{ runner.os }}-sdk37-robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          key: ${{ runner.os }}-sdk37-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: |
-            ${{ runner.os }}-sdk37-robolectric-
+            ${{ runner.os }}-sdk37-
 
       - name: Accept Android SDK licenses
         run: |

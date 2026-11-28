@@ -28,6 +28,8 @@ mockk = "1.14.11"
 turbine = "1.2.0"
 coroutinesTest = "1.9.0"
 robolectric = "4.14.1"
+robolectricSdk34 = "14-robolectric-10818077-i7"
+robolectricSdk35 = "15-robolectric-12650502-i7"
 androidxTestCore = "1.6.1"
 androidxTestExtJunit = "1.2.1"
 detekt = "1.23.8"
@@ -77,6 +79,8 @@ mockk-android = { group = "io.mockk", name = "mockk-android", version.ref = "moc
 turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutinesTest" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+robolectricSdk34 = { group = "org.robolectric", name = "android-all-instrumented", version.ref = "robolectricSdk34" }
+robolectricSdk35 = { group = "org.robolectric", name = "android-all-instrumented", version.ref = "robolectricSdk35" }
 androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTestCore" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
 

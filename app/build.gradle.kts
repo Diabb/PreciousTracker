@@ -1,5 +1,9 @@
 import io.gitlab.arturbosch.detekt.Detekt
 import org.gradle.api.GradleException
+import org.gradle.api.file.Directory
+import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.Internal
+import org.gradle.process.CommandLineArgumentProvider
 
 plugins {
     alias(libs.plugins.android.application)
@@ -120,12 +124,49 @@ tasks.withType<Detekt>().configureEach {
     }
 }
 
+val robolectricSdk34 =
+    configurations.create("robolectricSdk34") {
+        isCanBeConsumed = false
+        isCanBeResolved = true
+        isTransitive = false
+    }
+
+val robolectricSdk35 =
+    configurations.create("robolectricSdk35") {
+        isCanBeConsumed = false
+        isCanBeResolved = true
+        isTransitive = false
+    }
+
+val robolectricDepsDir = layout.buildDirectory.dir("robolectric-deps")
+
+val syncRobolectricSdk =
+    tasks.register<Sync>("syncRobolectricSdk") {
+        group = "verification"
+        description = "Copies Robolectric SDK jars resolved by Gradle for offline unit tests."
+        from(robolectricSdk34, robolectricSdk35)
+        into(robolectricDepsDir)
+    }
+
+private class RobolectricOfflineArgs(
+    @get:Internal
+    val depsDir: Provider<Directory>,
+) : CommandLineArgumentProvider {
+    override fun asArguments(): Iterable<String> =
+        listOf(
+            "-Drobolectric.offline=true",
+            "-Drobolectric.dependency.dir=${depsDir.get().asFile.absolutePath}",
+        )
+}
+
 tasks.withType<Test>().configureEach {
     val java21Launcher =
         javaToolchains.launcherFor {
             languageVersion.set(JavaLanguageVersion.of(21))
         }
     javaLauncher.set(java21Launcher)
+    dependsOn(syncRobolectricSdk)
+    jvmArgumentProviders.add(RobolectricOfflineArgs(robolectricDepsDir))
 }
 
 ktlint {
@@ -187,6 +228,8 @@ dependencies {
     testImplementation(libs.turbine)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
+    robolectricSdk34(libs.robolectricSdk34)
+    robolectricSdk35(libs.robolectricSdk35)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.work.testing)
