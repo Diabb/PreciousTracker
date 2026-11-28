@@ -1,64 +1,200 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Warm molten aura beneath the One Ring -->
+
+    <!-- Subtle molten-fire radial halo beneath the floating Elvish inscription (no solid bar) -->
     <path
         android:pathData="M54,27 A27,27 0 1,0 54,81 A27,27 0 1,0 54,27 Z"
-        android:strokeAlpha="0.28"
-        android:strokeColor="#FFF09B38"
-        android:strokeWidth="12" />
+        android:strokeAlpha="0.16"
+        android:strokeColor="#FFE55D12"
+        android:strokeWidth="11.5" />
+    <path
+        android:pathData="M54,27 A27,27 0 1,0 54,81 A27,27 0 1,0 54,27 Z"
+        android:strokeAlpha="0.10"
+        android:strokeColor="#FFFFC45C"
+        android:strokeWidth="5.5" />
 
-    <!-- Sculpted solid forged-gold Ring band (outer R=30, inner R=21) -->
-    <path
-        android:fillType="evenOdd"
-        android:pathData="M54,24 A30,30 0 1,0 54,84 A30,30 0 1,0 54,24 Z M54,33 A21,21 0 1,1 54,75 A21,21 0 1,1 54,33 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="84"
-                android:endY="84"
-                android:startX="24"
-                android:startY="24"
-                android:type="linear">
-                <item android:color="#FFFFE4A3" android:offset="0.0" />
-                <item android:color="#FFE6A14A" android:offset="0.32" />
-                <item android:color="#FFA6671B" android:offset="0.62" />
-                <item android:color="#FFF3BC66" android:offset="0.86" />
-                <item android:color="#FFC98229" android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
+    <!-- Quadrant 1 (Upper-Left): Phrase A — "Ash nazg durbatulûk" -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-45">
+        <!-- Wide fiery outer bloom -->
+        <path
+            android:pathData="M36.8,33.2 C37.2,29.6 41.2,27.8 43.2,30.2 C44.6,31.8 42.4,34.4 40.4,33.2 M42.6,30.6 C44.8,27.4 48.8,26.4 50.0,28.8 C51.2,26.2 55.2,25.6 56.2,28.6 C57.8,26.2 61.6,26.4 62.0,29.6 C62.2,31.8 59.4,32.6 58.6,30.8 M62.2,29.4 C64.6,27.8 68.4,28.8 69.8,31.8 C70.8,34.0 68.4,35.8 66.8,34.2"
+            android:strokeAlpha="0.32"
+            android:strokeColor="#FFE55D12"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="5.2" />
+        <!-- Molten amber-gold inner aura -->
+        <path
+            android:pathData="M36.8,33.2 C37.2,29.6 41.2,27.8 43.2,30.2 C44.6,31.8 42.4,34.4 40.4,33.2 M42.6,30.6 C44.8,27.4 48.8,26.4 50.0,28.8 C51.2,26.2 55.2,25.6 56.2,28.6 C57.8,26.2 61.6,26.4 62.0,29.6 C62.2,31.8 59.4,32.6 58.6,30.8 M62.2,29.4 C64.6,27.8 68.4,28.8 69.8,31.8 C70.8,34.0 68.4,35.8 66.8,34.2"
+            android:strokeAlpha="0.58"
+            android:strokeColor="#FFF59E3D"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="3.0" />
+        <!-- Sweeping inward needle stems glow -->
+        <path
+            android:pathData="M43.4,30.2 L39.2,39.2 M49.8,28.0 L43.4,37.8 M56.4,27.8 L49.4,38.4 M62.6,29.0 L55.4,38.6 M68.2,31.2 L61.6,39.4"
+            android:strokeAlpha="0.40"
+            android:strokeColor="#FFF59E3D"
+            android:strokeLineCap="round"
+            android:strokeWidth="2.4" />
+        <!-- Incandescent white-gold calligraphic arches -->
+        <path
+            android:pathData="M36.8,33.2 C37.2,29.6 41.2,27.8 43.2,30.2 C44.6,31.8 42.4,34.4 40.4,33.2 M42.6,30.6 C44.8,27.4 48.8,26.4 50.0,28.8 C51.2,26.2 55.2,25.6 56.2,28.6 C57.8,26.2 61.6,26.4 62.0,29.6 C62.2,31.8 59.4,32.6 58.6,30.8 M62.2,29.4 C64.6,27.8 68.4,28.8 69.8,31.8 C70.8,34.0 68.4,35.8 66.8,34.2"
+            android:strokeColor="#FFFFF2C6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="1.45" />
+        <!-- Razor-sharp tapered inward Tengwar needles -->
+        <path
+            android:fillColor="#FFFFF2C6"
+            android:pathData="M42.7,29.8 L44.1,30.6 L39.0,39.5 Z M49.1,27.6 L50.6,28.4 L43.2,38.1 Z M55.7,27.4 L57.2,28.2 L49.2,38.7 Z M61.9,28.6 L63.3,29.5 L55.2,38.9 Z M67.6,30.8 L68.8,31.7 L61.4,39.7 Z" />
+        <!-- Floating outer tehtar (triple dots & double acute flame flicks) -->
+        <path
+            android:fillColor="#FFFFF2C6"
+            android:pathData="M44.6,24.6 A0.85,0.85 0 1,0 44.6,26.3 A0.85,0.85 0 1,0 44.6,24.6 Z M46.4,23.2 A0.85,0.85 0 1,0 46.4,24.9 A0.85,0.85 0 1,0 46.4,23.2 Z M47.8,24.8 A0.85,0.85 0 1,0 47.8,26.5 A0.85,0.85 0 1,0 47.8,24.8 Z" />
+        <path
+            android:pathData="M57.4,24.0 L58.8,22.2 M59.4,24.4 L60.8,22.6 M66.8,26.2 L68.4,24.6"
+            android:strokeColor="#FFFFF2C6"
+            android:strokeLineCap="round"
+            android:strokeWidth="1.15" />
+    </group>
 
-    <!-- Inner bevel shadow giving physical 3D ring thickness -->
-    <path
-        android:pathData="M54,33 A21,21 0 1,0 54,75 A21,21 0 1,0 54,33 Z"
-        android:strokeAlpha="0.55"
-        android:strokeColor="#FF522D05"
-        android:strokeWidth="1.6" />
+    <!-- Quadrant 2 (Upper-Right): Phrase B — "ash nazg gimbatul" -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="45">
+        <path
+            android:pathData="M37.4,32.6 C39.4,28.6 44.0,27.4 45.2,30.2 C46.2,32.4 43.2,34.4 42.0,32.6 M45.6,29.6 C47.6,26.2 52.0,25.8 53.0,29.2 C53.8,31.8 51.0,33.0 49.8,31.4 M53.6,27.6 C55.6,25.6 59.4,26.2 60.2,29.0 C61.8,26.8 65.8,27.6 66.8,30.4 C68.0,33.4 65.4,35.4 63.8,33.6 M67.2,30.6 C69.2,30.0 71.0,31.8 70.4,33.8"
+            android:strokeAlpha="0.32"
+            android:strokeColor="#FFE55D12"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="5.2" />
+        <path
+            android:pathData="M37.4,32.6 C39.4,28.6 44.0,27.4 45.2,30.2 C46.2,32.4 43.2,34.4 42.0,32.6 M45.6,29.6 C47.6,26.2 52.0,25.8 53.0,29.2 C53.8,31.8 51.0,33.0 49.8,31.4 M53.6,27.6 C55.6,25.6 59.4,26.2 60.2,29.0 C61.8,26.8 65.8,27.6 66.8,30.4 C68.0,33.4 65.4,35.4 63.8,33.6 M67.2,30.6 C69.2,30.0 71.0,31.8 70.4,33.8"
+            android:strokeAlpha="0.58"
+            android:strokeColor="#FFF59E3D"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="3.0" />
+        <path
+            android:pathData="M45.0,29.4 L40.0,38.8 M52.6,27.6 L46.0,38.4 M60.0,28.2 L52.8,38.8 M66.6,30.2 L59.8,39.2"
+            android:strokeAlpha="0.40"
+            android:strokeColor="#FFF59E3D"
+            android:strokeLineCap="round"
+            android:strokeWidth="2.4" />
+        <path
+            android:pathData="M37.4,32.6 C39.4,28.6 44.0,27.4 45.2,30.2 C46.2,32.4 43.2,34.4 42.0,32.6 M45.6,29.6 C47.6,26.2 52.0,25.8 53.0,29.2 C53.8,31.8 51.0,33.0 49.8,31.4 M53.6,27.6 C55.6,25.6 59.4,26.2 60.2,29.0 C61.8,26.8 65.8,27.6 66.8,30.4 C68.0,33.4 65.4,35.4 63.8,33.6 M67.2,30.6 C69.2,30.0 71.0,31.8 70.4,33.8"
+            android:strokeColor="#FFFFF2C6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="1.45" />
+        <path
+            android:fillColor="#FFFFF2C6"
+            android:pathData="M44.3,29.0 L45.7,29.8 L39.8,39.1 Z M51.9,27.2 L53.4,28.0 L45.8,38.7 Z M59.3,27.8 L60.8,28.6 L52.6,39.1 Z M66.0,29.8 L67.3,30.7 L59.6,39.5 Z" />
+        <path
+            android:pathData="M43.0,26.0 L44.4,24.2 M45.0,25.4 L46.4,23.6"
+            android:strokeColor="#FFFFF2C6"
+            android:strokeLineCap="round"
+            android:strokeWidth="1.15" />
+        <path
+            android:fillColor="#FFFFF2C6"
+            android:pathData="M56.2,23.0 A0.85,0.85 0 1,0 56.2,24.7 A0.85,0.85 0 1,0 56.2,23.0 Z M58.0,22.2 A0.85,0.85 0 1,0 58.0,23.9 A0.85,0.85 0 1,0 58.0,22.2 Z M59.4,23.8 A0.85,0.85 0 1,0 59.4,25.5 A0.85,0.85 0 1,0 59.4,23.8 Z" />
+    </group>
 
-    <!-- Crisp specular rim gleam on the upper-left gold curve -->
-    <path
-        android:pathData="M29.5,47.0 A25.5,25.5 0 0,1 60.0,29.2"
-        android:strokeAlpha="0.82"
-        android:strokeColor="#FFFFF3D4"
-        android:strokeLineCap="round"
-        android:strokeWidth="1.4" />
+    <!-- Quadrant 3 (Lower-Right): Phrase C — "ash nazg thrakatulûk" -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="135">
+        <path
+            android:pathData="M36.8,33.2 C37.2,29.6 41.2,27.8 43.2,30.2 C44.6,31.8 42.4,34.4 40.4,33.2 M42.6,30.6 C44.8,27.4 48.8,26.4 50.0,28.8 C51.2,26.2 55.2,25.6 56.2,28.6 C57.8,26.2 61.6,26.4 62.0,29.6 C62.2,31.8 59.4,32.6 58.6,30.8 M62.2,29.4 C64.6,27.8 68.4,28.8 69.8,31.8 C70.8,34.0 68.4,35.8 66.8,34.2"
+            android:strokeAlpha="0.32"
+            android:strokeColor="#FFE55D12"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="5.2" />
+        <path
+            android:pathData="M36.8,33.2 C37.2,29.6 41.2,27.8 43.2,30.2 C44.6,31.8 42.4,34.4 40.4,33.2 M42.6,30.6 C44.8,27.4 48.8,26.4 50.0,28.8 C51.2,26.2 55.2,25.6 56.2,28.6 C57.8,26.2 61.6,26.4 62.0,29.6 C62.2,31.8 59.4,32.6 58.6,30.8 M62.2,29.4 C64.6,27.8 68.4,28.8 69.8,31.8 C70.8,34.0 68.4,35.8 66.8,34.2"
+            android:strokeAlpha="0.58"
+            android:strokeColor="#FFF59E3D"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="3.0" />
+        <path
+            android:pathData="M43.4,30.2 L39.2,39.2 M49.8,28.0 L43.4,37.8 M56.4,27.8 L49.4,38.4 M62.6,29.0 L55.4,38.6 M68.2,31.2 L61.6,39.4"
+            android:strokeAlpha="0.40"
+            android:strokeColor="#FFF59E3D"
+            android:strokeLineCap="round"
+            android:strokeWidth="2.4" />
+        <path
+            android:pathData="M36.8,33.2 C37.2,29.6 41.2,27.8 43.2,30.2 C44.6,31.8 42.4,34.4 40.4,33.2 M42.6,30.6 C44.8,27.4 48.8,26.4 50.0,28.8 C51.2,26.2 55.2,25.6 56.2,28.6 C57.8,26.2 61.6,26.4 62.0,29.6 C62.2,31.8 59.4,32.6 58.6,30.8 M62.2,29.4 C64.6,27.8 68.4,28.8 69.8,31.8 C70.8,34.0 68.4,35.8 66.8,34.2"
+            android:strokeColor="#FFFFF2C6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="1.45" />
+        <path
+            android:fillColor="#FFFFF2C6"
+            android:pathData="M42.7,29.8 L44.1,30.6 L39.0,39.5 Z M49.1,27.6 L50.6,28.4 L43.2,38.1 Z M55.7,27.4 L57.2,28.2 L49.2,38.7 Z M61.9,28.6 L63.3,29.5 L55.2,38.9 Z M67.6,30.8 L68.8,31.7 L61.4,39.7 Z" />
+        <path
+            android:fillColor="#FFFFF2C6"
+            android:pathData="M44.6,24.6 A0.85,0.85 0 1,0 44.6,26.3 A0.85,0.85 0 1,0 44.6,24.6 Z M46.4,23.2 A0.85,0.85 0 1,0 46.4,24.9 A0.85,0.85 0 1,0 46.4,23.2 Z M47.8,24.8 A0.85,0.85 0 1,0 47.8,26.5 A0.85,0.85 0 1,0 47.8,24.8 Z" />
+        <path
+            android:pathData="M57.4,24.0 L58.8,22.2 M59.4,24.4 L60.8,22.6 M66.8,26.2 L68.4,24.6"
+            android:strokeColor="#FFFFF2C6"
+            android:strokeLineCap="round"
+            android:strokeWidth="1.15" />
+    </group>
 
-    <!-- Glowing Tengwar-inspired calligraphic Elvish runes engraved along the gold band -->
-    <path
-        android:pathData="M62.5,29.6 Q66.2,28.8 68.0,32.0 Q69.2,34.4 66.2,35.2 M71.4,34.8 C74.4,35.8 75.4,38.4 73.2,40.4 M76.4,42.2 C79.0,44.4 79.4,47.8 76.6,49.4 M78.8,52.2 Q80.6,55.8 78.2,58.8 M38.2,74.2 C34.8,73.0 33.4,70.2 35.4,68.0 M43.4,76.8 Q47.2,78.6 50.4,76.8 M53.8,78.4 C57.2,79.0 60.4,77.2 61.6,74.6"
-        android:strokeAlpha="0.45"
-        android:strokeColor="#FFFF7A18"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:strokeWidth="2.6" />
-    <path
-        android:pathData="M62.5,29.6 Q66.2,28.8 68.0,32.0 Q69.2,34.4 66.2,35.2 M71.4,34.8 C74.4,35.8 75.4,38.4 73.2,40.4 M76.4,42.2 C79.0,44.4 79.4,47.8 76.6,49.4 M78.8,52.2 Q80.6,55.8 78.2,58.8 M38.2,74.2 C34.8,73.0 33.4,70.2 35.4,68.0 M43.4,76.8 Q47.2,78.6 50.4,76.8 M53.8,78.4 C57.2,79.0 60.4,77.2 61.6,74.6"
-        android:strokeAlpha="0.96"
-        android:strokeColor="#FFFFF4D1"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:strokeWidth="1.15" />
+    <!-- Quadrant 4 (Lower-Left): Phrase D — "agh burzum-ishi krimpatul" -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="225">
+        <path
+            android:pathData="M37.4,32.6 C39.4,28.6 44.0,27.4 45.2,30.2 C46.2,32.4 43.2,34.4 42.0,32.6 M45.6,29.6 C47.6,26.2 52.0,25.8 53.0,29.2 C53.8,31.8 51.0,33.0 49.8,31.4 M53.6,27.6 C55.6,25.6 59.4,26.2 60.2,29.0 C61.8,26.8 65.8,27.6 66.8,30.4 C68.0,33.4 65.4,35.4 63.8,33.6 M67.2,30.6 C69.2,30.0 71.0,31.8 70.4,33.8"
+            android:strokeAlpha="0.32"
+            android:strokeColor="#FFE55D12"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="5.2" />
+        <path
+            android:pathData="M37.4,32.6 C39.4,28.6 44.0,27.4 45.2,30.2 C46.2,32.4 43.2,34.4 42.0,32.6 M45.6,29.6 C47.6,26.2 52.0,25.8 53.0,29.2 C53.8,31.8 51.0,33.0 49.8,31.4 M53.6,27.6 C55.6,25.6 59.4,26.2 60.2,29.0 C61.8,26.8 65.8,27.6 66.8,30.4 C68.0,33.4 65.4,35.4 63.8,33.6 M67.2,30.6 C69.2,30.0 71.0,31.8 70.4,33.8"
+            android:strokeAlpha="0.58"
+            android:strokeColor="#FFF59E3D"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="3.0" />
+        <path
+            android:pathData="M45.0,29.4 L40.0,38.8 M52.6,27.6 L46.0,38.4 M60.0,28.2 L52.8,38.8 M66.6,30.2 L59.8,39.2"
+            android:strokeAlpha="0.40"
+            android:strokeColor="#FFF59E3D"
+            android:strokeLineCap="round"
+            android:strokeWidth="2.4" />
+        <path
+            android:pathData="M37.4,32.6 C39.4,28.6 44.0,27.4 45.2,30.2 C46.2,32.4 43.2,34.4 42.0,32.6 M45.6,29.6 C47.6,26.2 52.0,25.8 53.0,29.2 C53.8,31.8 51.0,33.0 49.8,31.4 M53.6,27.6 C55.6,25.6 59.4,26.2 60.2,29.0 C61.8,26.8 65.8,27.6 66.8,30.4 C68.0,33.4 65.4,35.4 63.8,33.6 M67.2,30.6 C69.2,30.0 71.0,31.8 70.4,33.8"
+            android:strokeColor="#FFFFF2C6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="1.45" />
+        <path
+            android:fillColor="#FFFFF2C6"
+            android:pathData="M44.3,29.0 L45.7,29.8 L39.8,39.1 Z M51.9,27.2 L53.4,28.0 L45.8,38.7 Z M59.3,27.8 L60.8,28.6 L52.6,39.1 Z M66.0,29.8 L67.3,30.7 L59.6,39.5 Z" />
+        <path
+            android:pathData="M43.0,26.0 L44.4,24.2 M45.0,25.4 L46.4,23.6"
+            android:strokeColor="#FFFFF2C6"
+            android:strokeLineCap="round"
+            android:strokeWidth="1.15" />
+        <path
+            android:fillColor="#FFFFF2C6"
+            android:pathData="M56.2,23.0 A0.85,0.85 0 1,0 56.2,24.7 A0.85,0.85 0 1,0 56.2,23.0 Z M58.0,22.2 A0.85,0.85 0 1,0 58.0,23.9 A0.85,0.85 0 1,0 58.0,22.2 Z M59.4,23.8 A0.85,0.85 0 1,0 59.4,25.5 A0.85,0.85 0 1,0 59.4,23.8 Z" />
+    </group>
 </vector>
