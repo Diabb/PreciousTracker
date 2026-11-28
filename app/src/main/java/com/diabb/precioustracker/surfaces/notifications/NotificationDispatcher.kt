@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import com.diabb.precioustracker.MainActivity
 import com.diabb.precioustracker.R
 import dagger.hilt.android.qualifiers.ApplicationContext
+import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -48,7 +49,6 @@ class NotificationDispatcher @Inject constructor(
         channels.forEach(manager::createNotificationChannel)
     }
 
-    @android.annotation.SuppressLint("MissingPermission")
     fun showGoalReached(goalHours: Int) {
         if (!canPostNotifications()) return
         ensureChannels()
@@ -60,10 +60,9 @@ class NotificationDispatcher @Inject constructor(
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
-        NotificationManagerCompat.from(context).notify(NOTIF_ID_GOAL, notification)
+        notifySafely(NOTIF_ID_GOAL, notification)
     }
 
-    @android.annotation.SuppressLint("MissingPermission")
     fun showPauseReminder() {
         if (!canPostNotifications()) return
         ensureChannels()
@@ -76,10 +75,9 @@ class NotificationDispatcher @Inject constructor(
             .addAction(R.drawable.ic_play, context.getString(R.string.tracker_action_resume), resumeAction)
             .setAutoCancel(true)
             .build()
-        NotificationManagerCompat.from(context).notify(NOTIF_ID_PAUSE, notification)
+        notifySafely(NOTIF_ID_PAUSE, notification)
     }
 
-    @android.annotation.SuppressLint("MissingPermission")
     fun showMorningReminder() {
         if (!canPostNotifications()) return
         ensureChannels()
@@ -92,7 +90,17 @@ class NotificationDispatcher @Inject constructor(
             .addAction(R.drawable.ic_play, context.getString(R.string.tracker_action_start), startAction)
             .setAutoCancel(true)
             .build()
-        NotificationManagerCompat.from(context).notify(NOTIF_ID_MORNING, notification)
+        notifySafely(NOTIF_ID_MORNING, notification)
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun notifySafely(id: Int, notification: android.app.Notification) {
+        if (!canPostNotifications()) return
+        try {
+            NotificationManagerCompat.from(context).notify(id, notification)
+        } catch (se: SecurityException) {
+            Timber.w(se, "Notification post rejected by system permission check")
+        }
     }
 
     fun dismissAll() {

@@ -1,0 +1,164 @@
+package com.diabb.precioustracker.surfaces.worker
+
+import android.content.Context
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.ListenableWorker
+import androidx.work.WorkerFactory
+import androidx.work.WorkerParameters
+import androidx.work.testing.TestListenableWorkerBuilder
+import com.diabb.precioustracker.FakeTimeSource
+import com.diabb.precioustracker.core.data.PreferencesStore
+import com.diabb.precioustracker.core.data.PreciousDatabase
+import com.diabb.precioustracker.core.domain.ActiveWearProgress
+import com.diabb.precioustracker.core.domain.AppSettings
+import com.diabb.precioustracker.core.domain.ReminderCoordinator
+import com.diabb.precioustracker.core.domain.SurfaceSync
+import com.diabb.precioustracker.core.domain.TrackingController
+import com.diabb.precioustracker.surfaces.notifications.NotificationDispatcher
+import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class ReminderWorkersTest {
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private lateinit var context: Context
+    private lateinit var db: PreciousDatabase
+    private lateinit var prefs: PreferencesStore
+    private lateinit var timeSource: FakeTimeSource
+    private lateinit var controller: TrackingController
+    private lateinit var notifications: NotificationDispatcher
+    private var reminderSyncCount = 0
+
+    private val workerFactory = object : WorkerFactory() {
+        override fun createWorker(
+            appContext: Context,
+            workerClassName: String,
+            workerParameters: WorkerParameters,
+        ): ListenableWorker? = when (workerClassName) {
+            GoalReachedWorker::class.java.name -> GoalReachedWorker(
+                appContext,
+                workerParameters,
+                controller,
+                prefs,
+                notifications,
+            )
+            PauseReminderWorker::class.java.name -> PauseReminderWorker(
+                appContext,
+                workerParameters,
+                controller,
+                prefs,
+                notifications,
+            )
+            MorningReminderWorker::class.java.name -> MorningReminderWorker(
+                appContext,
+                workerParameters,
+                controller,
+                prefs,
+                notifications,
+            )
+            else -> null
+        }
+    }
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        db = PreciousDatabase.createInMemory(context)
+        timeSource = FakeTimeSource()
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = TestScope(UnconfinedTestDispatcher()),
+            produceFile = { File(tempFolder.newFolder(), "worker_prefs.preferences_pb") },
+        )
+        prefs = PreferencesStore.forTesting(dataStore)
+        notifications = mockk(relaxed = true)
+        reminderSyncCount = 0
+        controller = TrackingController(
+            sessionDao = db.sessionDao(),
+            spermTestDao = db.spermTestDao(),
+            preferences = prefs,
+            timeSource = timeSource,
+            reminders = object : ReminderCoordinator {
+                override suspend fun syncSchedules(progress: ActiveWearProgress, settings: AppSettings) {
+                    reminderSyncCount++
+                }
+
+                override fun cancelAll() = Unit
+            },
+            surfaceSync = object : SurfaceSync {
+                override fun requestRefresh() = Unit
+            },
+        )
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    @Test
+    fun `GoalReachedWorker notifies only when wearing and goal reached`() = runTest {
+        controller.start()
+        timeSource.advanceHours(4)
+        val earlyWorker = TestListenableWorkerBuilder<GoalReachedWorker>(context)
+            .setWorkerFactory(workerFactory)
+            .build()
+        assertEquals(ListenableWorker.Result.success(), earlyWorker.doWork())
+        verify(exactly = 0) { notifications.showGoalReached(any()) }
+
+        timeSource.advanceHours(11)
+        val reachedWorker = TestListenableWorkerBuilder<GoalReachedWorker>(context)
+            .setWorkerFactory(workerFactory)
+            .build()
+        assertEquals(ListenableWorker.Result.success(), reachedWorker.doWork())
+        verify(exactly = 1) { notifications.showGoalReached(15) }
+    }
+
+    @Test
+    fun `PauseReminderWorker notifies only when paused and below goal`() = runTest {
+        controller.start()
+        timeSource.advanceHours(2)
+        controller.pause()
+
+        val worker = TestListenableWorkerBuilder<PauseReminderWorker>(context)
+            .setWorkerFactory(workerFactory)
+            .build()
+        assertEquals(ListenableWorker.Result.success(), worker.doWork())
+        verify(exactly = 1) { notifications.showPauseReminder() }
+
+        controller.resume()
+        assertEquals(ListenableWorker.Result.success(), worker.doWork())
+        verify(exactly = 1) { notifications.showPauseReminder() }
+    }
+
+    @Test
+    fun `MorningReminderWorker notifies when idle below goal and reschedules`() = runTest {
+        prefs.setMorningNotifEnabled(true)
+        val beforeSyncs = reminderSyncCount
+
+        val worker = TestListenableWorkerBuilder<MorningReminderWorker>(context)
+            .setWorkerFactory(workerFactory)
+            .build()
+        assertEquals(ListenableWorker.Result.success(), worker.doWork())
+        verify(exactly = 1) { notifications.showMorningReminder() }
+        assertEquals(beforeSyncs + 1, reminderSyncCount)
+    }
+}

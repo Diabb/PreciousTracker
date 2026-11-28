@@ -108,6 +108,9 @@
     <string name="perm_notif_desc">Receive a gentle alert when your goal is reached or if a pause runs long.</string>
     <string name="perm_notif_allow">Allow</string>
     <string name="perm_notif_later">Later</string>
+    <string name="perm_notif_settings_title">Notifications blocked</string>
+    <string name="perm_notif_settings_desc">Allow notifications in system app settings to enable reminders.</string>
+    <string name="perm_notif_settings_open">Settings</string>
 
     <!-- Notifications (zero emojis) -->
     <string name="notif_channel_goal_name">Goal reached</string>

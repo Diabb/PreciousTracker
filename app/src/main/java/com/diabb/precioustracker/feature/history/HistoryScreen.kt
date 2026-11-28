@@ -1,5 +1,7 @@
 package com.diabb.precioustracker.feature.history
 
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -120,7 +123,14 @@ fun HistoryScreen(
             EdgeButton(
                 onClick = onAddSession,
                 buttonSize = EdgeButtonSize.Small,
-                modifier = Modifier.testTag(HistoryTestTags.ADD_BUTTON),
+                modifier = Modifier
+                    .testTag(HistoryTestTags.ADD_BUTTON)
+                    .scrollable(
+                        columnState,
+                        orientation = Orientation.Vertical,
+                        reverseDirection = true,
+                        overscrollEffect = rememberOverscrollEffect(),
+                    ),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

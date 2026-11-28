@@ -42,10 +42,12 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            enableUnitTestCoverage = true
         }
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            optimization {
+                enable = true
+            }
             val releaseSigning = signingConfigs.getByName("release")
             signingConfig = releaseSigning
             gradle.taskGraph.whenReady {
@@ -57,10 +59,7 @@ android {
                     )
                 }
             }
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro",
-            )
+            proguardFiles("proguard-rules.pro")
         }
         create("staging") {
             initWith(getByName("release"))

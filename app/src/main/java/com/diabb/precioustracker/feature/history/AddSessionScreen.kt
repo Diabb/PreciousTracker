@@ -20,7 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.DatePicker
 import androidx.wear.compose.material3.FilledTonalButton
@@ -100,39 +100,37 @@ fun AddSessionScreen(
         ManualSessionResult.Success, null -> ""
     }
 
-    AlertDialog(
-        visible = errorResult != null && errorResult != ManualSessionResult.Success,
-        onDismissRequest = onDismissError,
-        title = {
-            Text(
-                text = stringResource(R.string.manual_title),
-                textAlign = TextAlign.Center,
-            )
-        },
-        text = {
-            Text(
-                text = errorMessage,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onDismissError()
-                    step = AddSessionStep.PICK_START
-                },
-            ) {
-                Text(text = stringResource(R.string.action_retry))
-            }
-        },
-        dismissButton = {
-            FilledTonalButton(onClick = onDismissError) {
-                Text(text = stringResource(R.string.action_close))
-            }
-        },
-    )
+    if (errorResult != null && errorResult != ManualSessionResult.Success) {
+        AlertDialog(
+            visible = true,
+            onDismissRequest = onDismissError,
+            title = {
+                Text(
+                    text = stringResource(R.string.manual_title),
+                    textAlign = TextAlign.Center,
+                )
+            },
+            text = {
+                Text(
+                    text = errorMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            },
+            confirmButton = {
+                AlertDialogDefaults.ConfirmButton(
+                    onClick = {
+                        onDismissError()
+                        step = AddSessionStep.PICK_START
+                    },
+                )
+            },
+            dismissButton = {
+                AlertDialogDefaults.DismissButton(onClick = onDismissError)
+            },
+        )
+    }
 
     when (step) {
         AddSessionStep.PICK_DAY -> DayChoiceStep(

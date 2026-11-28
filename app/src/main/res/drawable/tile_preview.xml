@@ -1,0 +1,46 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <!-- Obsidian background -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M100,100m-100,0a100,100 0,1 1,200 0a100,100 0,1 1,-200 0" />
+    <!-- Dial track -->
+    <path
+        android:pathData="M100,14 A86,86 0 1,1 99.9,14"
+        android:strokeWidth="6"
+        android:strokeColor="#FF24201B"
+        android:strokeLineCap="round" />
+    <!-- Active PreciousAmber progress arc (~65%) -->
+    <path
+        android:pathData="M100,14 A86,86 0 1,1 30.4,150.5"
+        android:strokeWidth="6"
+        android:strokeColor="#FFE6A14A"
+        android:strokeLineCap="round" />
+    <!-- Stylized clock hands / ring core -->
+    <path
+        android:pathData="M100,66 m-16,0 a16,16 0,1 1,32 0 a16,16 0,1 1,-32 0"
+        android:strokeWidth="3.5"
+        android:strokeColor="#FFF5EFE6" />
+    <path
+        android:pathData="M100,66 L100,56 M100,66 L108,71"
+        android:strokeWidth="2.5"
+        android:strokeColor="#FFE6A14A"
+        android:strokeLineCap="round" />
+    <!-- Subtle time bar representation -->
+    <path
+        android:fillColor="#FFF5EFE6"
+        android:pathData="M62,96 h76 a4,4 0 0,1 0,8 h-76 a4,4 0 0,1 0,-8 z" />
+    <path
+        android:fillColor="#FFB8AEA1"
+        android:pathData="M74,114 h52 a2.5,2.5 0 0,1 0,5 h-52 a2.5,2.5 0 0,1 0,-5 z" />
+    <!-- Bottom PreciousAmber iconButton pill -->
+    <path
+        android:fillColor="#FFE6A14A"
+        android:pathData="M100,152 m-20,0 a20,20 0,1 1,40 0 a20,20 0,1 1,-40 0" />
+    <path
+        android:fillColor="#FF1A1004"
+        android:pathData="M95,144 v16 l13,-8 z" />
+</vector>

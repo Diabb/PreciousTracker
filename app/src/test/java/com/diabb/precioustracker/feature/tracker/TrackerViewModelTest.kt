@@ -1,0 +1,130 @@
+package com.diabb.precioustracker.feature.tracker
+
+import android.content.Context
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.lifecycle.ViewModelStore
+import androidx.test.core.app.ApplicationProvider
+import app.cash.turbine.ReceiveTurbine
+import app.cash.turbine.test
+import com.diabb.precioustracker.FakeTimeSource
+import com.diabb.precioustracker.MainDispatcherRule
+import com.diabb.precioustracker.core.data.PreferencesStore
+import com.diabb.precioustracker.core.data.PreciousDatabase
+import com.diabb.precioustracker.core.domain.ActiveWearProgress
+import com.diabb.precioustracker.core.domain.AppSettings
+import com.diabb.precioustracker.core.domain.ReminderCoordinator
+import com.diabb.precioustracker.core.domain.SurfaceSync
+import com.diabb.precioustracker.core.domain.TrackingController
+import com.diabb.precioustracker.core.domain.WearStatus
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class TrackerViewModelTest {
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private lateinit var db: PreciousDatabase
+    private lateinit var timeSource: FakeTimeSource
+    private lateinit var controller: TrackingController
+    private lateinit var syncSignals: Channel<Unit>
+    private lateinit var viewModelStore: ViewModelStore
+    private lateinit var viewModel: TrackerViewModel
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = PreciousDatabase.createInMemory(context)
+        timeSource = FakeTimeSource()
+        syncSignals = Channel(Channel.UNLIMITED)
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = TestScope(UnconfinedTestDispatcher()),
+            produceFile = { File(tempFolder.newFolder(), "tracker_vm.preferences_pb") },
+        )
+        val prefs = PreferencesStore.forTesting(dataStore)
+        controller = TrackingController(
+            sessionDao = db.sessionDao(),
+            spermTestDao = db.spermTestDao(),
+            preferences = prefs,
+            timeSource = timeSource,
+            reminders = object : ReminderCoordinator {
+                override suspend fun syncSchedules(progress: ActiveWearProgress, settings: AppSettings) = Unit
+                override fun cancelAll() = Unit
+            },
+            surfaceSync = object : SurfaceSync {
+                override fun requestRefresh() {
+                    syncSignals.trySend(Unit)
+                }
+            },
+        )
+        viewModel = TrackerViewModel(controller, timeSource)
+        viewModelStore = ViewModelStore().apply { put("tracker", viewModel) }
+    }
+
+    @After
+    fun tearDown() {
+        viewModelStore.clear()
+        db.close()
+    }
+
+    @Test
+    fun `togglePrimary and finish update status and worn duration`() = runTest {
+        try {
+            viewModel.uiState.test {
+                var latest = awaitItem()
+                assertEquals(WearStatus.IDLE, latest.progress.status)
+
+                viewModel.onAction(TrackerAction.TogglePrimary)
+                syncSignals.receive()
+                latest = awaitUntil { it.progress.status == WearStatus.WEARING }
+                assertEquals(WearStatus.WEARING, latest.progress.status)
+
+                timeSource.advanceHours(5)
+                viewModel.onAction(TrackerAction.TickNow)
+                latest = awaitUntil { it.progress.wornMillis == 5 * 3_600_000L }
+                assertEquals(5 * 3_600_000L, latest.progress.wornMillis)
+
+                viewModel.onAction(TrackerAction.TogglePrimary)
+                syncSignals.receive()
+                latest = awaitUntil { it.progress.status == WearStatus.PAUSED }
+                assertEquals(WearStatus.PAUSED, latest.progress.status)
+
+                viewModel.onAction(TrackerAction.FinishSession)
+                syncSignals.receive()
+                latest = awaitUntil { it.progress.status == WearStatus.IDLE }
+                assertTrue(latest.progress.wornMillis >= 5 * 3_600_000L)
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            viewModelStore.clear()
+        }
+    }
+
+    private suspend fun ReceiveTurbine<TrackerUiState>.awaitUntil(
+        predicate: (TrackerUiState) -> Boolean,
+    ): TrackerUiState {
+        while (true) {
+            val item = awaitItem()
+            if (predicate(item)) return item
+        }
+    }
+}

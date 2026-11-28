@@ -3,8 +3,13 @@ package com.diabb.precioustracker
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.diabb.precioustracker.core.di.DefaultDispatcher
 import com.diabb.precioustracker.surfaces.notifications.NotificationDispatcher
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -16,6 +21,12 @@ class PreciousApp : Application(), Configuration.Provider {
     @Inject
     lateinit var notificationDispatcher: NotificationDispatcher
 
+    @Inject
+    @DefaultDispatcher
+    lateinit var defaultDispatcher: CoroutineDispatcher
+
+    private val appScope by lazy { CoroutineScope(SupervisorJob() + defaultDispatcher) }
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -26,6 +37,8 @@ class PreciousApp : Application(), Configuration.Provider {
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
         }
-        notificationDispatcher.ensureChannels()
+        appScope.launch {
+            notificationDispatcher.ensureChannels()
+        }
     }
 }

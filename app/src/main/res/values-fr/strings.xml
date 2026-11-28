@@ -108,6 +108,9 @@
     <string name="perm_notif_desc">Recevez une alerte discrète lorsque votre objectif est atteint ou si une pause se prolonge.</string>
     <string name="perm_notif_allow">Autoriser</string>
     <string name="perm_notif_later">Plus tard</string>
+    <string name="perm_notif_settings_title">Notifications bloquées</string>
+    <string name="perm_notif_settings_desc">Autorisez les notifications dans les paramètres de l\'application.</string>
+    <string name="perm_notif_settings_open">Paramètres</string>
 
     <!-- Notifications (zéro emoji) -->
     <string name="notif_channel_goal_name">Objectif atteint</string>

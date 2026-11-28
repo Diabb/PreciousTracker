@@ -1,7 +1,13 @@
 package com.diabb.precioustracker.feature.settings
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -45,8 +51,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
@@ -83,6 +92,7 @@ import com.diabb.precioustracker.core.domain.AppSettings
 import com.diabb.precioustracker.feature.SettingsTestTags
 import kotlinx.coroutines.delay
 import java.time.LocalTime
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val MIN_GOAL_HOURS = 1
 private const val MAX_GOAL_HOURS = 24
@@ -97,9 +107,11 @@ fun SettingsRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
     var feedbackOutcome by remember { mutableStateOf<BackupOutcome?>(null) }
     var pendingNotifAction by remember { mutableStateOf<SettingsAction?>(null) }
     var showPermissionRationale by remember { mutableStateOf(false) }
+    var showOpenSettingsDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) {
         viewModel.feedback.collect { outcome ->
@@ -107,13 +119,33 @@ fun SettingsRoute(
         }
     }
 
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val action = pendingNotifAction
+        if (action != null && context.hasNotificationPermission()) {
+            pendingNotifAction = null
+            showOpenSettingsDialog = false
+            viewModel.onAction(action)
+        }
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         val action = pendingNotifAction
-        pendingNotifAction = null
-        if (granted && action != null) {
-            viewModel.onAction(action)
+        if (granted) {
+            pendingNotifAction = null
+            if (action != null) viewModel.onAction(action)
+        } else {
+            val canShowRationale = activity != null &&
+                ActivityCompat.shouldShowRequestPermissionRationale(
+                    activity,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                )
+            if (!canShowRationale) {
+                showOpenSettingsDialog = true
+            } else {
+                pendingNotifAction = null
+            }
         }
     }
 
@@ -121,17 +153,9 @@ fun SettingsRoute(
         val enablesNotif = (action is SettingsAction.SetGoalNotif && action.enabled) ||
             (action is SettingsAction.SetPauseNotif && action.enabled) ||
             (action is SettingsAction.SetMorningNotif && action.enabled)
-        if (enablesNotif) {
-            val granted = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) == PackageManager.PERMISSION_GRANTED
-            if (granted) {
-                viewModel.onAction(action)
-            } else {
-                pendingNotifAction = action
-                showPermissionRationale = true
-            }
+        if (enablesNotif && !context.hasNotificationPermission()) {
+            pendingNotifAction = action
+            showPermissionRationale = true
         } else {
             viewModel.onAction(action)
         }
@@ -150,12 +174,40 @@ fun SettingsRoute(
         )
     }
 
+    if (showOpenSettingsDialog) {
+        NotificationSettingsDialog(
+            onOpenSettings = {
+                showOpenSettingsDialog = false
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", context.packageName, null)
+                }
+                context.startActivity(intent)
+            },
+            onDismiss = {
+                showOpenSettingsDialog = false
+                pendingNotifAction = null
+            },
+        )
+    }
+
     SettingsScreen(
         uiState = uiState,
         feedbackOutcome = feedbackOutcome,
         onDismissFeedback = { feedbackOutcome = null },
         onAction = onActionWithPermission,
     )
+}
+
+private fun Context.hasNotificationPermission(): Boolean =
+    ContextCompat.checkSelfPermission(
+        this,
+        Manifest.permission.POST_NOTIFICATIONS,
+    ) == PackageManager.PERMISSION_GRANTED
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable
@@ -659,6 +711,37 @@ private fun NotificationPermissionDialog(
 }
 
 @Composable
+private fun NotificationSettingsDialog(
+    onOpenSettings: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        visible = true,
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.perm_notif_settings_title),
+                textAlign = TextAlign.Center,
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.perm_notif_settings_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        },
+        confirmButton = {
+            AlertDialogDefaults.ConfirmButton(onClick = onOpenSettings)
+        },
+        dismissButton = {
+            AlertDialogDefaults.DismissButton(onClick = onDismiss)
+        },
+    )
+}
+
+@Composable
 private fun ClearAllConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -713,7 +796,7 @@ private fun FeedbackToastOverlay(
             haptic.performHapticFeedback(
                 if (isOk) HapticFeedbackType.Confirm else HapticFeedbackType.Reject,
             )
-            delay(FEEDBACK_TOAST_DURATION_MS)
+            delay(FEEDBACK_TOAST_DURATION_MS.milliseconds)
             onDismiss()
         }
     }
