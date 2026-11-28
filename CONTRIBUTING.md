@@ -1,50 +1,50 @@
 # Guide de Contribution à PreciousTracker
 
-Merci de votre intérêt pour **PreciousTracker** ! Voici quelques consignes pour contribuer de manière efficace et harmonieuse au projet.
+Merci de votre intérêt pour **PreciousTracker** ! Voici les consignes techniques et de confidentialité du projet.
 
 ---
 
-## 🛠️ Style de Code & Conventions
+## 🛠️ Stack & Style de Code
 
-- **Normes Kotlin** : Le code doit respecter les conventions Kotlin officielles (*Kotlin Coding Conventions*).
-- **Formatage automatique** : Exécutez `./gradlew ktlintFormat` avant de commiter pour formater automatiquement vos fichiers.
-- **Analyse statique** : Exécutez `./gradlew detekt` pour vérifier qu'aucune violation de qualité n'est introduite.
-
----
-
-## 💬 Style des Commits (Conventional Commits)
-
-Nous suivons la convention **Conventional Commits** :
-
-- `feat:` Nouvelle fonctionnalité (ex: `feat: ajout du support de la couronne rotative`).
-- `fix:` Correction de bug (ex: `fix: resolution du declenchement de notification d'objectif`).
-- `refactor:` Refactorisation du code sans changement de comportement.
-- `test:` Ajout ou modification de tests unitaires/UI.
-- `ci:` Configuration des pipelines GitHub Actions / Gradle.
-- `docs:` Documentation (`README`, `CHANGELOG`, KDoc).
-- `chore:` Tâches de maintenance secondaires.
+- **Cible :** Wear OS (`minSdk = 34`, `targetSdk = 35`, `compileSdk = 37`), JDK 21 pour les tests unitaires.
+- **Normes Kotlin :** Respect des conventions Kotlin officielles, UDF stricte (`Route` stateful + `Screen` stateless `@Immutable` avec `collectAsStateWithLifecycle()`).
+- **Formatage automatique :** Exécutez `./gradlew ktlintFormat` avant de commiter.
+- **Analyse statique :** `./gradlew detekt` (`maxIssues: 0`) et `./gradlew :app:lintDebug` doivent passer sans erreur.
+- **Architecture détaillée :** Consultez [AGENTS.md](AGENTS.md).
 
 ---
 
-## 🔒 Confidentialité des métadonnées git
+## 💬 Style des Commits
 
-Aucune adresse email personnelle ne doit figurer dans les métadonnées des commits (moissonnable par des bots si le dépôt devient public). Configurez votre identité git avec l'adresse noreply GitHub :
+Privilégiez des messages clairs et concis (en anglais ou français selon le lot, ex. **Conventional Commits** : `feat:`, `fix:`, `perf:`, `refactor:`, `test:`, `ci:`, `docs:`, `chore:`).
+
+Ne commitez **jamais** :
+- De fichiers de clés (`*.keystore`, `*.jks`) ou `local.properties`.
+- De fichiers d'état volatils d'Android Studio (`.idea/workspace.xml`, `.idea/deploymentTargetSelector.xml`, etc.).
+
+---
+
+## 🔒 Confidentialité des métadonnées Git
+
+Aucune adresse email personnelle ne doit figurer dans les commits. Configurez votre identité Git avec votre adresse `noreply` GitHub :
 
 ```bash
-git config user.email "5625277+Diabb@users.noreply.github.com"
+git config user.email "<id>+<login>@users.noreply.github.com"
 ```
 
-La CI rejette tout commit signé avec une adresse autre que `@users.noreply.github.com` ou `@mistral.ai`.
+La CI rejette automatiquement tout commit utilisant une adresse email personnelle.
 
 ---
 
-## 🧪 Tests & Validation
+## 🧪 Validation avant Pull Request
 
-Avant de soumettre une Pull Request, assurez-vous que toutes les commandes suivantes s'exécutent avec succès :
+Assurez-vous que l'ensemble des vérifications suivantes passe localement :
 
 ```bash
-./gradlew ktlintCheck            # 0 erreur
-./gradlew detekt                 # 0 violation (maxIssues: 0)
-./gradlew :app:testDebugUnitTest # 100% de succès
-./gradlew :app:assembleDebug     # Build réussi
+./gradlew ktlintCheck
+./gradlew detekt
+./gradlew :app:testDebugUnitTest
+./gradlew :app:lintDebug
+./gradlew :app:assembleDebug
+./gradlew :app:assembleStaging
 ```

@@ -7,6 +7,34 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [2.0.0] - 2026-11-28
+
+### ⚠️ Changement Majeur (Breaking Change)
+- **Nouvelle base de données `precious_v2.db`** : refonte intégrale du modèle Room et du format de sauvegarde JSON/CSV. Les données et exports CSV issus des versions `0.3.x` / `0.4.x` ne sont pas migrés automatiquement.
+
+### 🚀 Nouveautés & Refonte Horlogère Wear OS
+- **Design System « Cadran Horloger » OLED (`#000000`)** : palette haute lisibilité (Ambre `#E6A14A` en cours de port, Sauge minérale `#72C894` à l'objectif atteint, Ocre `#D49A5E` en pause), chiffres tabulaires `tnum`, icône sculptée et cadran gravé de runes elfiques progressives mis en cache GPU (`drawWithCache`).
+- **Jetpack Wear Compose Material 3 (`1.7.2`) & Navigation 3** :
+  - `HorizontalPagerScaffold` fluide à 3 pages (*Tracker*, *Historique*, *Plus*) avec préchauffage des pages et calculs déportés hors du thread UI.
+  - Navigation secondaire typée via `NavDisplay` + `SwipeDismissableSceneStrategy` et cycle de vie `ViewModel` isolé par entrée.
+  - Support complet de la couronne rotative (`ScreenScaffold` + `TransformingLazyColumn` + `EdgeButton` scrollable), du mode **Ambient** filaire et du geste à une main (**One-Handed Gesture**).
+- **Surfaces système Wear OS** :
+  - Tuile interactive ProtoLayout Material 3 avec aperçu dédié et bascule directe Démarrer / Pause / Reprendre.
+  - Service de complication `SHORT_TEXT` et `RANGED_VALUE`.
+- **Historique & Suivi médical** :
+  - Découpage précis des sessions à minuit, calcul de série (*streak*), histogramme sur 7 jours et saisie manuelle intelligente (gestion native des sessions nocturnes traversant minuit).
+  - Suivi des spermogrammes (concentration M/mL, mobilité %) et échéance automatique `+90 jours` ajustable par pas de `±7 jours`.
+- **Sauvegarde JSON & Rapport CSV durcis** :
+  - Export/Import **JSON** complet et transactionnel (sessions multi-segments, spermogrammes, préférences) + export/import **CSV** RFC 4180 avec BOM UTF-8, protection anti-formules et support des décimales/séparateurs européens.
+  - Écriture atomique `MediaStore` (`IS_PENDING`), découverte horodatée du fichier valide le plus récent, rotation automatique aux **5 derniers exports** par format et option de purge complète des fichiers d'export lors d'une réinitialisation.
+
+### 🛡️ Sécurité, Confidentialité & Performance
+- **100 % hors-ligne** : aucune permission `INTERNET`, `android:allowBackup="false"`, notifications en `VISIBILITY_PRIVATE`, plafond mémoire (`2 Mo`) à l'import de fichiers.
+- **Rappels résilients** : gestion complète en 3 états de `POST_NOTIFICATIONS` (rationale, refus permanent vers les paramètres système, reprise auto au retour) et recalage automatique des travailleurs WorkManager sur `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET` et `TIMEZONE_CHANGED`.
+- **Optimisation R8 (AGP 9.5)** : activation de `optimization { enable = true }` en `release` et nouvelle variante `staging` profilable côte à côte (`.debug`), sans règles `-keep` superflues.
+
+---
+
 ## [0.4.0] - 2026-09-20
 
 ### 🚀 Nouveautés & Évolutions Majeures
@@ -21,31 +49,13 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 - **Garde-fou CI** : rejet automatique de tout commit signé avec un email personnel (`@users.noreply.github.com` requis) — `.github/workflows/ci.yml`.
 - **Documentation contributeur** : section « Confidentialité des métadonnées git » dans CONTRIBUTING.md.
 
-### 🧹 Corrections & Nettoyage
-- Tri global déterministe des segments dans `WearDayCalculator` (sessions `COMPLETED` multi-segments).
-- Rafraîchissement réactif de `nextTestDate` après ajustement.
-- Demande de permission notification au premier lancement, rappel 7 h par défaut.
-- Affichage du bouton START sur TrackerScreen lorsque l'objectif est atteint sans session active.
-- Suppression du toggle mort « Suivi actif » (`isGoalTrackingActive`), du `FileProvider` mort et de `CsvShareIntentFactory`.
-- Centralisation du thème (Success dynamique, Typography, Shapes) et des constantes (`PAUSE_WINDOW_HOURS`, `WORK_IMMEDIATE_CHECK`).
-
-### 🧪 Tests
-- Suites unitaires ajoutées pour `TrackerViewModel`, `SettingsViewModel`, `MedicalViewModel`, `ExportDataUseCase`, `Converters`, `TrackingDao`, `SpermTestDao`, `HistoryViewModel` et couverture des cas limites (tri global, objectif atteint, fenêtre 30 j).
-
 ---
 
 ## [0.3.0] - 2026-08-25
 
 ### 🚀 Nouveautés & Évolutions Majeures
 - **Refonte de l'algorithme `WearDay`** : Clôture définitive du cycle à l'atteinte de l'objectif, distinction nette entre Pause et Arrêt volontaire, continuité minuit sans réinitialisation à 00:00.
-- **Migration Room v1 → v2** : ajout de la colonne `isManual` (sessions saisies manuellement), migration réelle préservant l'historique, index unique `index_single_active_session` sur les sessions actives (créé dans `onCreate` et dans la migration).
+- **Migration Room v1 → v2** : ajout de la colonne `isManual` (sessions saisies manuellement), migration réelle préservant l'historique, index unique `index_single_active_session` sur les sessions actives.
 - **Intégration de Jetpack DataStore Preferences** : Stockage asynchrone sécurisé des préférences utilisateur (`GoalPreferences`).
-- **Tuile Interactive Wear OS (ProtoLayout Material 3)** : Visualisation du temps de port et contrôle rapide (Démarrer / Pause).
-- **Complication Dynamique** : Support `RANGED_VALUE` et `SHORT_TEXT` avec chronomètre dynamique (`CountUpTimeReference`).
+- **Tuile Interactive Wear OS (ProtoLayout Material 3)** & **Complication Dynamique** (`RANGED_VALUE`, `SHORT_TEXT`).
 - **Exportation CSV RFC 4180** : Ajout du BOM UTF-8 (`\uFEFF`), désamorçage des injections de formules et limitation du cache d'export à 5 fichiers max.
-
-### 🛡️ Assurance Qualité & CI/CD
-- **Intégration de Turbine (1.2.0)** : Tests réactifs des flux Kotlin `Flow` et `StateFlow`.
-- **Intégration de Detekt (1.23.8) & Ktlint (12.1.2)** : Analyse statique de qualité et formatage automatique Kotlin.
-- **LeakCanary (2.14)** : Détection automatique des fuites mémoire en mode Debug.
-- **GitHub Actions CI** : Workflow d'intégration continue sous JDK 21 (`.github/workflows/ci.yml`).

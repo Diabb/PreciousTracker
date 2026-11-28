@@ -18,7 +18,14 @@ jobs:
 
       - name: Vérifier les emails de commit (anti-fuite de données perso)
         run: |
-          bad=$(git log --format='%ae' origin/main..HEAD | sort -u | grep -Ev '@users\.noreply\.github\.com$|@mistral\.ai$|@github\.com$' || true)
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            RANGE="origin/${{ github.base_ref }}..HEAD"
+          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ] && [ -n "${{ github.event.before }}" ]; then
+            RANGE="${{ github.event.before }}..HEAD"
+          else
+            RANGE="-n 20 HEAD"
+          fi
+          bad=$(git log --format='%ae' $RANGE | sort -u | grep -Ev '@users\.noreply\.github\.com$|@mistral\.ai$|@github\.com$' || true)
           if [ -n "$bad" ]; then
             echo "::error::Email(s) de commit non autorisé(s) détecté(s) : $bad"
             echo "Configurez : git config user.email \"5625277+Diabb@users.noreply.github.com\""
@@ -30,6 +37,13 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+
+      - name: Accept Android SDK licenses
+        run: |
+          SDKMANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null || true
+          fi
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -44,10 +58,13 @@ jobs:
         run: ./gradlew detekt
 
       - name: Run Unit Tests
-        run: ./gradlew testDebugUnitTest
+        run: ./gradlew :app:testDebugUnitTest
 
       - name: Run Lint
-        run: ./gradlew lintDebug
+        run: ./gradlew :app:lintDebug
 
       - name: Assemble Debug APK
-        run: ./gradlew assembleDebug
+        run: ./gradlew :app:assembleDebug
+
+      - name: Assemble Staging APK (R8 check)
+        run: ./gradlew :app:assembleStaging

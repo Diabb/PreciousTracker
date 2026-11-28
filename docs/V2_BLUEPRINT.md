@@ -1,9 +1,9 @@
-# PreciousTracker v2 — Plan Directeur (Branche `v2/redesign`)
+# PreciousTracker v2 — Plan Directeur
 
-- **Branche active :** `v2/redesign` (créée depuis `feature/datastore` — la v0.4.0 reste 100 % intacte sur `feature/datastore`).
-- **Scope validé :** Lots **1 à 5** (Watch v2 complète). Pas d'export PDF ; module compagnon téléphone `:mobile` reporté à plus tard.
-- **Identité visuelle validée :** **Cadran Horloger** (*Obsidian `#000000` + Ambre `#E6A14A` + Sauge `#72C894`*).
-- **Base Room :** Compatibilité transparente avec `tracker_database` (v2) pour préserver 100 % des données existantes lors de la mise à jour Release.
+- **Statut :** Livré sur `main` (`v2.0.0`) — l'ancienne branche v0.x est conservée sous `archive/v0.4-main` et `archive/v0.x-datastore`.
+- **Scope livré :** Lots **1 à 6** (Watch v2 complète, conformité multi-skills, R8, sauvegarde JSON/CSV durcie). Pas d'export PDF ; module compagnon téléphone `:mobile` éventuel hors scope.
+- **Identité visuelle :** **Cadran Horloger** (*Obsidian `#000000` + Ambre `#E6A14A` + Sauge `#72C894`* + runes elfiques progressives).
+- **Base Room :** Nouvelle base dédiée `precious_v2.db` (rupture assumée avec la v0.4).
 
 ---
 
