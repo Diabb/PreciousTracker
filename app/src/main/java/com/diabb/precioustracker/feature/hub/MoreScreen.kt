@@ -41,7 +41,7 @@ fun MoreRoute(onOpenMedical: () -> Unit, onOpenSettings: () -> Unit, medicalView
     MoreScreen(
         daysUntilNextTest = medicalState.daysUntilNextTest,
         onOpenMedical = onOpenMedical,
-        onOpenSettings = onOpenSettings
+        onOpenSettings = onOpenSettings,
     )
 }
 
@@ -61,7 +61,7 @@ fun MoreScreen(daysUntilNextTest: Long?, onOpenMedical: () -> Unit, onOpenSettin
             if (scrollState.maxValue > 0 && !LocalScrollCaptureInProgress.current) {
                 ScrollIndicator(state = scrollState)
             }
-        }
+        },
     ) { contentPadding ->
         Column(
             modifier = Modifier
@@ -71,13 +71,13 @@ fun MoreScreen(daysUntilNextTest: Long?, onOpenMedical: () -> Unit, onOpenSettin
                 .padding(contentPadding)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Center,
         ) {
             Text(
                 text = stringResource(R.string.hub_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
-                maxLines = 1
+                maxLines = 1,
             )
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -92,21 +92,21 @@ fun MoreScreen(daysUntilNextTest: Long?, onOpenMedical: () -> Unit, onOpenSettin
                         painter = painterResource(R.drawable.ic_science),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(20.dp),
                     )
                 },
                 secondaryLabel = {
                     Text(
                         text = secondaryLabel,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
-                }
+                },
             ) {
                 Text(
                     text = stringResource(R.string.hub_medical),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -122,14 +122,14 @@ fun MoreScreen(daysUntilNextTest: Long?, onOpenMedical: () -> Unit, onOpenSettin
                         painter = painterResource(R.drawable.ic_settings),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(20.dp),
                     )
-                }
+                },
             ) {
                 Text(
                     text = stringResource(R.string.hub_settings),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -143,7 +143,7 @@ private fun MoreScreenPreview() {
         MoreScreen(
             daysUntilNextTest = 34L,
             onOpenMedical = {},
-            onOpenSettings = {}
+            onOpenSettings = {},
         )
     }
 }

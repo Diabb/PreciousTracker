@@ -1,15 +1,15 @@
 package com.diabb.precioustracker.core.domain
 
 import androidx.compose.runtime.Immutable
-import java.time.Instant
-import java.time.LocalDate
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import java.time.Instant
+import java.time.LocalDate
 
 enum class WearStatus {
     IDLE,
     WEARING,
-    PAUSED
+    PAUSED,
 }
 
 @Immutable
@@ -20,7 +20,7 @@ data class AppSettings(
     val morningNotifEnabled: Boolean = false,
     val morningHour: Int = 8,
     val morningMinute: Int = 0,
-    val nextTestOverride: Instant? = null
+    val nextTestOverride: Instant? = null,
 )
 
 @Immutable
@@ -33,7 +33,7 @@ data class ActiveWearProgress(
     val isOvertime24h: Boolean = false,
     val estimatedGoalEnd: Instant? = null,
     val pausedSince: Instant? = null,
-    val activeSessionId: Long? = null
+    val activeSessionId: Long? = null,
 )
 
 @Immutable

@@ -17,7 +17,6 @@ import com.diabb.precioustracker.core.domain.AppSettings
 import com.diabb.precioustracker.core.domain.ReminderCoordinator
 import com.diabb.precioustracker.core.domain.SurfaceSync
 import com.diabb.precioustracker.core.domain.TrackingController
-import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.test.TestScope
@@ -34,6 +33,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -62,7 +62,7 @@ class SettingsViewModelTest {
         val dispatcher = UnconfinedTestDispatcher()
         val dataStore = PreferenceDataStoreFactory.create(
             scope = TestScope(dispatcher),
-            produceFile = { File(tempFolder.newFolder(), "settings_vm.preferences_pb") }
+            produceFile = { File(tempFolder.newFolder(), "settings_vm.preferences_pb") },
         )
         val prefs = PreferencesStore.forTesting(dataStore)
         controller = TrackingController(
@@ -78,7 +78,7 @@ class SettingsViewModelTest {
                 override fun requestRefresh() {
                     syncSignals.trySend(Unit)
                 }
-            }
+            },
         )
         backupManager = BackupManager.forTesting(
             context = context,
@@ -88,7 +88,7 @@ class SettingsViewModelTest {
             preferences = prefs,
             timeSource = timeSource,
             controller = controller,
-            ioDispatcher = dispatcher
+            ioDispatcher = dispatcher,
         )
         viewModel = SettingsViewModel(controller, backupManager)
         viewModelStore = ViewModelStore().apply { put("settings", viewModel) }

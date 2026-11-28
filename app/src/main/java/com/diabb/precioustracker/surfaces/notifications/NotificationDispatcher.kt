@@ -13,9 +13,9 @@ import androidx.core.content.ContextCompat
 import com.diabb.precioustracker.MainActivity
 import com.diabb.precioustracker.R
 import dagger.hilt.android.qualifiers.ApplicationContext
+import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
-import timber.log.Timber
 
 @Singleton
 class NotificationDispatcher @Inject constructor(@param:ApplicationContext private val context: Context) {
@@ -25,7 +25,7 @@ class NotificationDispatcher @Inject constructor(@param:ApplicationContext priva
             NotificationChannel(
                 CHANNEL_GOAL,
                 context.getString(R.string.notif_channel_goal_name),
-                NotificationManager.IMPORTANCE_HIGH
+                NotificationManager.IMPORTANCE_HIGH,
             ).apply {
                 description = context.getString(R.string.notif_channel_goal_desc)
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
@@ -33,7 +33,7 @@ class NotificationDispatcher @Inject constructor(@param:ApplicationContext priva
             NotificationChannel(
                 CHANNEL_PAUSE,
                 context.getString(R.string.notif_channel_pause_name),
-                NotificationManager.IMPORTANCE_DEFAULT
+                NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
                 description = context.getString(R.string.notif_channel_pause_desc)
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
@@ -41,11 +41,11 @@ class NotificationDispatcher @Inject constructor(@param:ApplicationContext priva
             NotificationChannel(
                 CHANNEL_MORNING,
                 context.getString(R.string.notif_channel_morning_name),
-                NotificationManager.IMPORTANCE_DEFAULT
+                NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
                 description = context.getString(R.string.notif_channel_morning_desc)
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
-            }
+            },
         )
         channels.forEach(manager::createNotificationChannel)
     }
@@ -125,7 +125,7 @@ class NotificationDispatcher @Inject constructor(@param:ApplicationContext priva
             context,
             REQ_OPEN_APP,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
 
@@ -135,7 +135,7 @@ class NotificationDispatcher @Inject constructor(@param:ApplicationContext priva
             context,
             requestCode,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
 

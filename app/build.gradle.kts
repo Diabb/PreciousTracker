@@ -56,20 +56,27 @@ android {
             }
             val releaseSigning = signingConfigs.getByName("release")
             signingConfig = releaseSigning
-            gradle.taskGraph.whenReady {
-                val requiresReleaseSigning =
-                    allTasks.any { task ->
-                        task.name == "packageRelease" ||
-                            task.name == "assembleRelease" ||
-                            task.name == "bundleRelease" ||
-                            task.name == "validateSigningRelease"
+            val hasReleaseKeystore = releaseSigning.storeFile != null
+            val checkReleaseSigning = tasks.register("checkReleaseSigning") {
+                group = "verification"
+                description = "Verifies release signing keystore configuration before building release artifacts."
+                doLast {
+                    if (!hasReleaseKeystore) {
+                        throw GradleException(
+                            "Build release sans keystore : définissez KEYSTORE_PATH, KEYSTORE_PASSWORD, " +
+                                "KEY_ALIAS et KEY_PASSWORD (ou utilisez assembleDebug).",
+                        )
                     }
-                if (requiresReleaseSigning && releaseSigning.storeFile == null) {
-                    throw GradleException(
-                        "Build release sans keystore : définissez KEYSTORE_PATH, KEYSTORE_PASSWORD, " +
-                            "KEY_ALIAS et KEY_PASSWORD (ou utilisez assembleDebug)."
-                    )
                 }
+            }
+            val releaseSigningTasks = setOf(
+                "packageRelease",
+                "assembleRelease",
+                "bundleRelease",
+                "validateSigningRelease",
+            )
+            tasks.matching { it.name in releaseSigningTasks }.configureEach {
+                dependsOn(checkReleaseSigning)
             }
             proguardFiles("proguard-rules.pro")
         }
@@ -116,12 +123,18 @@ detekt {
     buildUponDefaultConfig = true
     allRules = false
     config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
-    autoCorrect = true
+    autoCorrect = false
     ignoreFailures = false
 }
 
+val java21Launcher =
+    javaToolchains.launcherFor {
+        languageVersion.set(JavaLanguageVersion.of(21))
+    }
+
 tasks.withType<Detekt>().configureEach {
     jvmTarget = "17"
+    jdkHome.set(java21Launcher.map { it.metadata.installationPath })
     reports {
         html.required.set(true)
         html.outputLocation.set(layout.buildDirectory.file("reports/detekt/report.html"))
@@ -156,19 +169,15 @@ val syncRobolectricSdk =
 
 private class RobolectricOfflineArgs(
     @get:Internal
-    val depsDir: Provider<Directory>
+    val depsDir: Provider<Directory>,
 ) : CommandLineArgumentProvider {
     override fun asArguments(): Iterable<String> = listOf(
         "-Drobolectric.offline=true",
-        "-Drobolectric.dependency.dir=${depsDir.get().asFile.absolutePath}"
+        "-Drobolectric.dependency.dir=${depsDir.get().asFile.absolutePath}",
     )
 }
 
 tasks.withType<Test>().configureEach {
-    val java21Launcher =
-        javaToolchains.launcherFor {
-            languageVersion.set(JavaLanguageVersion.of(21))
-        }
     javaLauncher.set(java21Launcher)
     dependsOn(syncRobolectricSdk)
     jvmArgumentProviders.add(RobolectricOfflineArgs(robolectricDepsDir))
@@ -199,7 +208,11 @@ dependencies {
     implementation(libs.protolayout)
     implementation(libs.protolayout.material3)
     implementation(libs.tiles)
-    implementation(libs.watchface.complications.data.source.ktx)
+    // preference-1.1.0 est tiré transitivement par watchface-complications-data mais jamais
+    // référencé par les classes utilisées (UI de config legacy des complications) : exclu.
+    implementation(libs.watchface.complications.data.source.ktx) {
+        exclude(group = "androidx.preference", module = "preference")
+    }
     implementation(libs.wear.core)
     implementation(libs.work.runtime.ktx)
     implementation(libs.datastore.preferences)

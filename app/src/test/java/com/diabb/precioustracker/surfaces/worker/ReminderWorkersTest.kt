@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
+import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
@@ -15,10 +16,11 @@ import com.diabb.precioustracker.core.domain.AppSettings
 import com.diabb.precioustracker.core.domain.ReminderCoordinator
 import com.diabb.precioustracker.core.domain.SurfaceSync
 import com.diabb.precioustracker.core.domain.TrackingController
+import com.diabb.precioustracker.core.domain.WearStatus
 import com.diabb.precioustracker.surfaces.notifications.NotificationDispatcher
+import com.diabb.precioustracker.surfaces.notifications.WorkReminderCoordinator
 import io.mockk.mockk
 import io.mockk.verify
-import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -32,6 +34,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -56,21 +59,21 @@ class ReminderWorkersTest {
                     workerParameters,
                     controller,
                     prefs,
-                    notifications
+                    notifications,
                 )
                 PauseReminderWorker::class.java.name -> PauseReminderWorker(
                     appContext,
                     workerParameters,
                     controller,
                     prefs,
-                    notifications
+                    notifications,
                 )
                 MorningReminderWorker::class.java.name -> MorningReminderWorker(
                     appContext,
                     workerParameters,
                     controller,
                     prefs,
-                    notifications
+                    notifications,
                 )
                 else -> null
             }
@@ -83,7 +86,7 @@ class ReminderWorkersTest {
         timeSource = FakeTimeSource()
         val dataStore = PreferenceDataStoreFactory.create(
             scope = TestScope(UnconfinedTestDispatcher()),
-            produceFile = { File(tempFolder.newFolder(), "worker_prefs.preferences_pb") }
+            produceFile = { File(tempFolder.newFolder(), "worker_prefs.preferences_pb") },
         )
         prefs = PreferencesStore.forTesting(dataStore)
         notifications = mockk(relaxed = true)
@@ -102,7 +105,7 @@ class ReminderWorkersTest {
             },
             surfaceSync = object : SurfaceSync {
                 override fun requestRefresh() = Unit
-            }
+            },
         )
     }
 
@@ -157,5 +160,36 @@ class ReminderWorkersTest {
         assertEquals(ListenableWorker.Result.success(), worker.doWork())
         verify(exactly = 1) { notifications.showMorningReminder() }
         assertEquals(beforeSyncs + 1, reminderSyncCount)
+    }
+
+    @Test
+    fun `WorkReminderCoordinator deduplicates unchanged schedules and resets on cancelAll`() = runTest {
+        val workManager = mockk<WorkManager>(relaxed = true)
+        val coordinator = WorkReminderCoordinator(workManager, timeSource, notifications)
+        val settings = AppSettings(morningNotifEnabled = false)
+        val end = timeSource.now().plusSeconds(15 * 3600L)
+        val wearing = ActiveWearProgress(
+            status = WearStatus.WEARING,
+            wornMillis = 0L,
+            goalHours = 15,
+            estimatedGoalEnd = end,
+        )
+
+        coordinator.syncSchedules(wearing, settings)
+        coordinator.syncSchedules(wearing, settings)
+
+        verify(exactly = 1) { workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_GOAL, any(), any<androidx.work.OneTimeWorkRequest>()) }
+        verify(exactly = 1) { workManager.cancelUniqueWork(WorkReminderCoordinator.WORK_PAUSE) }
+        verify(exactly = 1) { workManager.cancelUniqueWork(WorkReminderCoordinator.WORK_MORNING) }
+
+        coordinator.cancelAll()
+        coordinator.syncSchedules(wearing, settings)
+
+        verify(exactly = 2) { workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_GOAL, any(), any<androidx.work.OneTimeWorkRequest>()) }
+
+        coordinator.invalidateSchedules()
+        coordinator.syncSchedules(wearing, settings)
+
+        verify(exactly = 3) { workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_GOAL, any(), any<androidx.work.OneTimeWorkRequest>()) }
     }
 }

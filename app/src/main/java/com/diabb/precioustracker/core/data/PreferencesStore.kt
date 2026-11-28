@@ -11,17 +11,17 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.diabb.precioustracker.core.domain.AppSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.IOException
-import java.time.Instant
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.io.IOException
+import java.time.Instant
+import javax.inject.Inject
+import javax.inject.Singleton
 
 private val Context.preciousDataStore: DataStore<Preferences> by preferencesDataStore(
-    name = "precious_v2_prefs"
+    name = "precious_v2_prefs",
 )
 
 @Singleton
@@ -110,7 +110,7 @@ class PreferencesStore private constructor(private val dataStore: DataStore<Pref
         morningNotifEnabled = this[KEY_MORNING_NOTIF] ?: false,
         morningHour = (this[KEY_MORNING_HOUR] ?: DEFAULT_MORNING_HOUR).coerceIn(0, MAX_HOUR),
         morningMinute = (this[KEY_MORNING_MINUTE] ?: 0).coerceIn(0, MAX_MINUTE),
-        nextTestOverride = this[KEY_NEXT_TEST_OVERRIDE_MS]?.let(Instant::ofEpochMilli)
+        nextTestOverride = this[KEY_NEXT_TEST_OVERRIDE_MS]?.let(Instant::ofEpochMilli),
     )
 
     companion object {

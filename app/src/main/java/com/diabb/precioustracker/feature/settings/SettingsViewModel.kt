@@ -8,7 +8,6 @@ import com.diabb.precioustracker.core.backup.BackupOutcome
 import com.diabb.precioustracker.core.domain.AppSettings
 import com.diabb.precioustracker.core.domain.TrackingController
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +17,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @Immutable
 data class SettingsUiState(val settings: AppSettings = AppSettings(), val isBusy: Boolean = false)
@@ -30,8 +30,6 @@ sealed interface SettingsAction {
     data class SetMorningTime(val hour: Int, val minute: Int) : SettingsAction
     data object ExportJson : SettingsAction
     data object RestoreJson : SettingsAction
-    data object ExportCsv : SettingsAction
-    data object ImportCsv : SettingsAction
     data class ClearAll(val deleteBackups: Boolean = false) : SettingsAction
 }
 
@@ -43,16 +41,16 @@ class SettingsViewModel @Inject constructor(private val controller: TrackingCont
 
     val uiState: StateFlow<SettingsUiState> = combine(
         controller.settingsFlow,
-        busyFlow
+        busyFlow,
     ) { settings, isBusy ->
         SettingsUiState(
             settings = settings,
-            isBusy = isBusy
+            isBusy = isBusy,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-        initialValue = SettingsUiState()
+        initialValue = SettingsUiState(),
     )
 
     fun onAction(action: SettingsAction) {
@@ -74,8 +72,6 @@ class SettingsViewModel @Inject constructor(private val controller: TrackingCont
             }
             SettingsAction.ExportJson -> runBackupAction { backupManager.exportJsonBackup() }
             SettingsAction.RestoreJson -> runBackupAction { backupManager.restoreLatestJsonBackup() }
-            SettingsAction.ExportCsv -> runBackupAction { backupManager.exportCsvReport() }
-            SettingsAction.ImportCsv -> runBackupAction { backupManager.importLatestCsvReport() }
             is SettingsAction.ClearAll -> runBackupAction {
                 controller.clearAll()
                 if (action.deleteBackups) {

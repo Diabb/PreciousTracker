@@ -28,7 +28,7 @@ class PreciousComplicationService : SuspendingComplicationDataSourceService() {
         text = "8h42",
         value = 8.7f,
         max = 15f,
-        tapAction = null
+        tapAction = null,
     )
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
@@ -40,7 +40,7 @@ class PreciousComplicationService : SuspendingComplicationDataSourceService() {
             text = formatted,
             value = hours,
             max = progress.goalHours.toFloat(),
-            tapAction = launchAppPendingIntent()
+            tapAction = launchAppPendingIntent(),
         )
     }
 
@@ -59,7 +59,7 @@ class PreciousComplicationService : SuspendingComplicationDataSourceService() {
                 value = value,
                 min = 0f,
                 max = max.coerceAtLeast(1f),
-                contentDescription = description
+                contentDescription = description,
             )
                 .setText(label)
                 .setMonochromaticImage(icon)
@@ -78,7 +78,7 @@ class PreciousComplicationService : SuspendingComplicationDataSourceService() {
             this,
             0,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
 

@@ -33,12 +33,12 @@ import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearStatus
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class PreciousTileService : TileService() {
@@ -82,9 +82,9 @@ class PreciousTileService : TileService() {
                             .setAndroidResourceByResId(
                                 ResourceBuilders.AndroidImageResourceByResId.Builder()
                                     .setResourceId(R.drawable.ic_play)
-                                    .build()
+                                    .build(),
                             )
-                            .build()
+                            .build(),
                     )
                     .addIdToImageMapping(
                         RES_PAUSE,
@@ -92,11 +92,11 @@ class PreciousTileService : TileService() {
                             .setAndroidResourceByResId(
                                 ResourceBuilders.AndroidImageResourceByResId.Builder()
                                     .setResourceId(R.drawable.ic_pause)
-                                    .build()
+                                    .build(),
                             )
-                            .build()
+                            .build(),
                     )
-                    .build()
+                    .build(),
             )
             "PreciousTileResources"
         }
@@ -122,7 +122,7 @@ class PreciousTileService : TileService() {
 
         val toggleClickable = clickable(
             id = CLICK_TOGGLE,
-            action = ActionBuilders.LoadAction.Builder().build()
+            action = ActionBuilders.LoadAction.Builder().build(),
         )
         val openAppClickable = ModifiersBuilders.Clickable.Builder()
             .setId(CLICK_OPEN_APP)
@@ -132,16 +132,16 @@ class PreciousTileService : TileService() {
                         ActionBuilders.AndroidActivity.Builder()
                             .setPackageName(packageName)
                             .setClassName(MainActivity::class.java.name)
-                            .build()
+                            .build(),
                     )
-                    .build()
+                    .build(),
             )
             .build()
 
         return materialScope(
             context = this,
             deviceConfiguration = requestParams.deviceConfiguration,
-            allowDynamicTheme = false
+            allowDynamicTheme = false,
         ) {
             LayoutElementBuilders.Box.Builder()
                 .setWidth(DimensionBuilders.expand())
@@ -151,19 +151,19 @@ class PreciousTileService : TileService() {
                         .setBackground(
                             ModifiersBuilders.Background.Builder()
                                 .setColor(ColorBuilders.argb(COLOR_OBSIDIAN))
-                                .build()
+                                .build(),
                         )
                         .setClickable(openAppClickable)
-                        .build()
+                        .build(),
                 )
                 .addContent(
                     circularProgressIndicator(
                         staticProgress = progress.progress.coerceIn(0f, 1f),
                         colors = ProgressIndicatorColors(
                             indicatorColor = indicatorHex.argb,
-                            trackColor = COLOR_DEEP_BRONZE.argb
-                        )
-                    )
+                            trackColor = COLOR_DEEP_BRONZE.argb,
+                        ),
+                    ),
                 )
                 .addContent(
                     primaryLayout(
@@ -171,14 +171,14 @@ class PreciousTileService : TileService() {
                             text(
                                 text = subtitle.layoutString,
                                 typography = Typography.LABEL_SMALL,
-                                color = COLOR_WARM_STONE.argb
+                                color = COLOR_WARM_STONE.argb,
                             )
                         },
                         mainSlot = {
                             text(
                                 text = DurationFormat.formatClock(progress.wornMillis).layoutString,
                                 typography = Typography.DISPLAY_MEDIUM,
-                                color = COLOR_ALABASTER.argb
+                                color = COLOR_ALABASTER.argb,
                             )
                         },
                         bottomSlot = {
@@ -186,15 +186,15 @@ class PreciousTileService : TileService() {
                                 onClick = toggleClickable,
                                 colors = ButtonColors(
                                     containerColor = indicatorHex.argb,
-                                    iconColor = COLOR_ON_ACCENT.argb
+                                    iconColor = COLOR_ON_ACCENT.argb,
                                 ),
                                 iconContent = {
                                     icon(protoLayoutResourceId = actionIconId)
                                 },
-                                modifier = LayoutModifier.contentDescription(actionLabel)
+                                modifier = LayoutModifier.contentDescription(actionLabel),
                             )
-                        }
-                    )
+                        },
+                    ),
                 )
                 .build()
         }

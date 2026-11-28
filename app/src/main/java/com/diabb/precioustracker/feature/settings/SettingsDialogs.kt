@@ -30,7 +30,7 @@ internal fun NotificationPermissionDialog(onAllow: () -> Unit, onDismiss: () -> 
         title = {
             Text(
                 text = stringResource(R.string.perm_notif_title),
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
             )
         },
         text = {
@@ -38,7 +38,7 @@ internal fun NotificationPermissionDialog(onAllow: () -> Unit, onDismiss: () -> 
                 text = stringResource(R.string.perm_notif_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
             )
         },
         confirmButton = {
@@ -46,7 +46,7 @@ internal fun NotificationPermissionDialog(onAllow: () -> Unit, onDismiss: () -> 
         },
         dismissButton = {
             AlertDialogDefaults.DismissButton(onClick = onDismiss)
-        }
+        },
     )
 }
 
@@ -58,7 +58,7 @@ internal fun NotificationSettingsDialog(onOpenSettings: () -> Unit, onDismiss: (
         title = {
             Text(
                 text = stringResource(R.string.perm_notif_settings_title),
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
             )
         },
         text = {
@@ -66,7 +66,7 @@ internal fun NotificationSettingsDialog(onOpenSettings: () -> Unit, onDismiss: (
                 text = stringResource(R.string.perm_notif_settings_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
             )
         },
         confirmButton = {
@@ -74,7 +74,7 @@ internal fun NotificationSettingsDialog(onOpenSettings: () -> Unit, onDismiss: (
         },
         dismissButton = {
             AlertDialogDefaults.DismissButton(onClick = onDismiss)
-        }
+        },
     )
 }
 
@@ -90,7 +90,7 @@ internal fun ClearAllConfirmDialog(onConfirm: (deleteBackups: Boolean) -> Unit, 
         title = {
             Text(
                 text = stringResource(R.string.settings_clear_all_title),
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
             )
         },
         text = {
@@ -98,7 +98,7 @@ internal fun ClearAllConfirmDialog(onConfirm: (deleteBackups: Boolean) -> Unit, 
                 text = stringResource(R.string.settings_clear_all_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
             )
         },
         confirmButton = {
@@ -106,13 +106,13 @@ internal fun ClearAllConfirmDialog(onConfirm: (deleteBackups: Boolean) -> Unit, 
                 onClick = { onConfirm(deleteBackups) },
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError
-                )
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
             )
         },
         dismissButton = {
             AlertDialogDefaults.DismissButton(onClick = onDismiss)
-        }
+        },
     ) {
         item(key = "clear_include_backups") {
             CheckboxButton(
@@ -122,12 +122,12 @@ internal fun ClearAllConfirmDialog(onConfirm: (deleteBackups: Boolean) -> Unit, 
                 modifier = Modifier
                     .fillMaxWidth()
                     .transformedHeight(this, dialogTransformSpec)
-                    .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                    .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
             ) {
                 Text(
                     text = stringResource(R.string.settings_clear_include_backups),
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

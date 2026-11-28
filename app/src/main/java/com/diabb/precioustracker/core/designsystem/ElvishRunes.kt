@@ -36,7 +36,7 @@ private val LEFT_VERSE_SLOTS = intArrayOf(
     0, 1, 2, -1,
     3, 4, 2, 5, 6, 3, -1,
     // Phrase 2: "ash nazg gimbatul"
-    0, 7, 2, 4, 8, 3, 9
+    0, 7, 2, 4, 8, 3, 9,
 )
 
 private val RIGHT_VERSE_SLOTS = intArrayOf(
@@ -44,7 +44,7 @@ private val RIGHT_VERSE_SLOTS = intArrayOf(
     0, 5, 3, -1,
     2, 1, 6, 4, 7, 2, -1,
     // Phrase 4: "agh burzum-ishi krimpatul"
-    0, 8, 3, 5, 4, 6, 9
+    0, 8, 3, 5, 4, 6, 9,
 )
 
 internal data class RuneFirePalette(val dormant: Color, val core: Color, val innerFire: Color, val outerBloom: Color, val hasFireGlow: Boolean)
@@ -55,7 +55,7 @@ internal class CachedElvishGlyph(
     val stemFillPath: Path,
     val stemAxisPath: Path,
     val dotCoords: FloatArray,
-    val lineCoords: FloatArray
+    val lineCoords: FloatArray,
 )
 
 internal class CachedElvishRing(val glyphs: Array<CachedElvishGlyph>, val styles: RuneStrokeStyles, val dotRadius: Float)
@@ -66,7 +66,7 @@ internal class RuneStrokeStyles(
     val outerBloom: Stroke,
     val stemAura: Stroke,
     val stemBloom: Stroke,
-    val tehtaWidth: Float
+    val tehtaWidth: Float,
 )
 
 /**
@@ -85,7 +85,7 @@ internal fun Density.buildCachedElvishRing(center: Offset, glyphRadius: Float): 
         outerBloom = Stroke(width = bodyStroke * 4.8f, cap = StrokeCap.Round, join = StrokeJoin.Round),
         stemAura = Stroke(width = bodyStroke * 1.9f, cap = StrokeCap.Round, join = StrokeJoin.Round),
         stemBloom = Stroke(width = bodyStroke * 3.6f, cap = StrokeCap.Round, join = StrokeJoin.Round),
-        tehtaWidth = (bodyStroke * 0.72f).coerceAtLeast(0.85.dp.toPx())
+        tehtaWidth = (bodyStroke * 0.72f).coerceAtLeast(0.85.dp.toPx()),
     )
 
     val glyphs = ArrayList<CachedElvishGlyph>(LEFT_VERSE_SLOTS.size + RIGHT_VERSE_SLOTS.size)
@@ -102,7 +102,7 @@ internal fun Density.buildCachedElvishRing(center: Offset, glyphRadius: Float): 
         glyphRadius = glyphRadius,
         glyphHeight = glyphHeight,
         matrix = matrix,
-        pointBuf = pointBuf
+        pointBuf = pointBuf,
     )
     appendVerseHalf(
         out = glyphs,
@@ -114,13 +114,13 @@ internal fun Density.buildCachedElvishRing(center: Offset, glyphRadius: Float): 
         glyphRadius = glyphRadius,
         glyphHeight = glyphHeight,
         matrix = matrix,
-        pointBuf = pointBuf
+        pointBuf = pointBuf,
     )
 
     return CachedElvishRing(
         glyphs = glyphs.toTypedArray(),
         styles = styles,
-        dotRadius = dotRadius
+        dotRadius = dotRadius,
     )
 }
 
@@ -186,7 +186,7 @@ internal fun DrawScope.drawCachedElvishRing(ring: CachedElvishRing, progress: Fl
                 start = Offset(lines[l], lines[l + 1]),
                 end = Offset(lines[l + 2], lines[l + 3]),
                 strokeWidth = styles.tehtaWidth,
-                cap = StrokeCap.Round
+                cap = StrokeCap.Round,
             )
             l += 4
         }
@@ -204,7 +204,7 @@ private fun appendVerseHalf(
     glyphRadius: Float,
     glyphHeight: Float,
     matrix: Matrix,
-    pointBuf: FloatArray
+    pointBuf: FloatArray,
 ) {
     val count = slots.size
     val arcSpan = arcEndDeg - arcStartDeg
@@ -227,7 +227,7 @@ private fun appendVerseHalf(
             h = glyphHeight,
             bodyPath = bodyPath,
             stemFillPath = stemFillPath,
-            stemAxisPath = stemAxisPath
+            stemAxisPath = stemAxisPath,
         )
 
         matrix.reset()
@@ -250,8 +250,8 @@ private fun appendVerseHalf(
                 stemFillPath = stemFillPath,
                 stemAxisPath = stemAxisPath,
                 dotCoords = dots,
-                lineCoords = lines
-            )
+                lineCoords = lines,
+            ),
         )
     }
 }
@@ -330,13 +330,13 @@ private fun addTaperedNeedle(stemFillPath: Path, stemAxisPath: Path, shoulder: O
         midX + nx * baseHalfWidth * 0.45f,
         midY + ny * baseHalfWidth * 0.45f,
         tip.x,
-        tip.y
+        tip.y,
     )
     stemFillPath.quadraticTo(
         midX - nx * baseHalfWidth * 0.45f,
         midY - ny * baseHalfWidth * 0.45f,
         shoulder.x - nx * baseHalfWidth,
-        shoulder.y - ny * baseHalfWidth
+        shoulder.y - ny * baseHalfWidth,
     )
     stemFillPath.close()
 }
@@ -354,7 +354,7 @@ private fun buildCapitalScrollGlyph(h: Float, body: Path, stemFill: Path, stemAx
         stemAxisPath = stemAxis,
         shoulder = Offset(0.08f * h, -0.10f * h),
         tip = Offset(-0.50f * h, 0.90f * h),
-        baseHalfWidth = 0.078f * h
+        baseHalfWidth = 0.078f * h,
     )
 }
 
@@ -369,7 +369,7 @@ private fun buildSilmeFlameGlyph(h: Float, body: Path, stemFill: Path, stemAxis:
         stemAxisPath = stemAxis,
         shoulder = Offset(0.22f * h, -0.24f * h),
         tip = Offset(-0.42f * h, 0.84f * h),
-        baseHalfWidth = 0.068f * h
+        baseHalfWidth = 0.068f * h,
     )
 }
 
@@ -384,7 +384,7 @@ private fun buildTincoLanceGlyph(h: Float, body: Path, stemFill: Path, stemAxis:
         stemAxisPath = stemAxis,
         shoulder = Offset(0.10f * h, -0.30f * h),
         tip = Offset(-0.52f * h, 0.94f * h),
-        baseHalfWidth = 0.075f * h
+        baseHalfWidth = 0.075f * h,
     )
 }
 
@@ -400,7 +400,7 @@ private fun buildAndoDoubleArchGlyph(h: Float, body: Path, stemFill: Path, stemA
         stemAxisPath = stemAxis,
         shoulder = Offset(-0.18f * h, -0.22f * h),
         tip = Offset(-0.66f * h, 0.88f * h),
-        baseHalfWidth = 0.072f * h
+        baseHalfWidth = 0.072f * h,
     )
 }
 
@@ -417,7 +417,7 @@ private fun buildParmaLoopGlyph(h: Float, body: Path, stemFill: Path, stemAxis: 
         stemAxisPath = stemAxis,
         shoulder = Offset(0.02f * h, -0.22f * h),
         tip = Offset(-0.50f * h, 0.90f * h),
-        baseHalfWidth = 0.072f * h
+        baseHalfWidth = 0.072f * h,
     )
 }
 
@@ -433,7 +433,7 @@ private fun buildSuleFlourishGlyph(h: Float, body: Path, stemFill: Path, stemAxi
         stemAxisPath = stemAxis,
         shoulder = Offset(0.16f * h, -0.34f * h),
         tip = Offset(-0.48f * h, 0.88f * h),
-        baseHalfWidth = 0.072f * h
+        baseHalfWidth = 0.072f * h,
     )
 }
 
@@ -449,7 +449,7 @@ private fun buildRomenWaveGlyph(h: Float, body: Path, stemFill: Path, stemAxis: 
         stemAxisPath = stemAxis,
         shoulder = Offset(-0.14f * h, 0.28f * h),
         tip = Offset(-0.46f * h, 0.78f * h),
-        baseHalfWidth = 0.056f * h
+        baseHalfWidth = 0.056f * h,
     )
 }
 
@@ -465,7 +465,7 @@ private fun buildLambeHangingGlyph(h: Float, body: Path, stemFill: Path, stemAxi
         stemAxisPath = stemAxis,
         shoulder = Offset(0.06f * h, -0.22f * h),
         tip = Offset(-0.42f * h, 0.80f * h),
-        baseHalfWidth = 0.060f * h
+        baseHalfWidth = 0.060f * h,
     )
 }
 
@@ -482,7 +482,7 @@ private fun buildCalmaNeedleGlyph(h: Float, body: Path, stemFill: Path, stemAxis
         stemAxisPath = stemAxis,
         shoulder = Offset(0.24f * h, -0.28f * h),
         tip = Offset(-0.44f * h, 0.90f * h),
-        baseHalfWidth = 0.072f * h
+        baseHalfWidth = 0.072f * h,
     )
 }
 
@@ -497,6 +497,6 @@ private fun buildTerminalFlourishGlyph(h: Float, body: Path, stemFill: Path, ste
         stemAxisPath = stemAxis,
         shoulder = Offset(-0.08f * h, -0.20f * h),
         tip = Offset(-0.48f * h, 0.82f * h),
-        baseHalfWidth = 0.064f * h
+        baseHalfWidth = 0.064f * h,
     )
 }

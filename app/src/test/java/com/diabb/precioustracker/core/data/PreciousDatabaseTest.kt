@@ -3,7 +3,6 @@ package com.diabb.precioustracker.core.data
 import android.content.Context
 import android.database.sqlite.SQLiteConstraintException
 import androidx.test.core.app.ApplicationProvider
-import java.time.Instant
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -15,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -84,12 +84,12 @@ class PreciousDatabaseTest {
         dao.insertCompletedSession(
             startedAt = Instant.parse("2026-11-26T08:00:00Z"),
             endedAt = Instant.parse("2026-11-26T23:00:00Z"),
-            isManual = true
+            isManual = true,
         )
         val crossMidnightId = dao.insertCompletedSession(
             startedAt = Instant.parse("2026-11-27T20:00:00Z"),
             endedAt = Instant.parse("2026-11-28T02:00:00Z"),
-            isManual = true
+            isManual = true,
         )
         val activeOldStartId = dao.startNewSession(Instant.parse("2026-11-27T23:00:00Z"))
 
@@ -102,22 +102,22 @@ class PreciousDatabaseTest {
         dao.insertCompletedSession(
             startedAt = Instant.parse("2026-11-28T06:00:00Z"),
             endedAt = Instant.parse("2026-11-28T08:00:00Z"),
-            isManual = true
+            isManual = true,
         )
         val overlappingId = dao.insertCompletedSession(
             startedAt = Instant.parse("2026-11-28T09:00:00Z"),
             endedAt = Instant.parse("2026-11-28T12:00:00Z"),
-            isManual = true
+            isManual = true,
         )
         dao.insertCompletedSession(
             startedAt = Instant.parse("2026-11-28T13:00:00Z"),
             endedAt = Instant.parse("2026-11-28T15:00:00Z"),
-            isManual = true
+            isManual = true,
         )
 
         val hits = dao.getSessionsOverlapping(
             start = Instant.parse("2026-11-28T08:00:00Z"),
-            end = Instant.parse("2026-11-28T13:00:00Z")
+            end = Instant.parse("2026-11-28T13:00:00Z"),
         )
         assertEquals(listOf(overlappingId), hits.map { it.session.id })
     }

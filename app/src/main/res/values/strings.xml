@@ -27,6 +27,10 @@
 
     <!-- History -->
     <string name="history_title">History</string>
+    <plurals name="history_window_days">
+        <item quantity="one">Last %1$d day</item>
+        <item quantity="other">Last %1$d days</item>
+    </plurals>
     <string name="history_streak_days">%1$d day streak</string>
     <string name="history_today">Today</string>
     <string name="history_yesterday">Yesterday</string>
@@ -83,22 +87,14 @@
     <string name="settings_notif_morning">Morning reminder</string>
     <string name="settings_morning_time">Time: %1$s</string>
     <string name="settings_section_data">Backup &amp; data</string>
-    <string name="settings_backup_export_label">Export</string>
-    <string name="settings_backup_import_label">Import</string>
-    <string name="settings_format_json">JSON</string>
-    <string name="settings_format_csv">CSV</string>
     <string name="settings_backup_json">Export JSON</string>
     <string name="settings_restore_json">Import JSON</string>
-    <string name="settings_export_csv">Export CSV</string>
-    <string name="settings_import_csv">Import CSV</string>
     <string name="settings_clear_all">Delete all data</string>
     <string name="settings_clear_all_title">Delete all data?</string>
     <string name="settings_clear_all_desc">Erases all sessions and medical records permanently.</string>
     <string name="settings_clear_include_backups">Also delete backup files</string>
     <string name="settings_feedback_backup_ok">Saved</string>
     <string name="settings_feedback_restore_ok">Restored %1$d</string>
-    <string name="settings_feedback_csv_export_ok">CSV exported</string>
-    <string name="settings_feedback_csv_import_ok">Imported %1$d days</string>
     <string name="settings_feedback_no_data">Nothing to export</string>
     <string name="settings_feedback_no_file">No file found</string>
     <string name="settings_feedback_invalid">Invalid file</string>

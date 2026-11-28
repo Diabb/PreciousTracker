@@ -39,8 +39,8 @@ import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.backup.BackupOutcome
 import com.diabb.precioustracker.core.designsystem.LocalPreciousColors
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val FEEDBACK_TOAST_DURATION_MS = 1_800L
 private const val FEEDBACK_FADE_IN_MS = 140
@@ -59,7 +59,7 @@ internal fun FeedbackToastOverlay(outcome: BackupOutcome?, onDismiss: () -> Unit
         if (outcome != null) {
             val isOk = outcome.isPositiveOutcome()
             haptic.performHapticFeedback(
-                if (isOk) HapticFeedbackType.Confirm else HapticFeedbackType.Reject
+                if (isOk) HapticFeedbackType.Confirm else HapticFeedbackType.Reject,
             )
             delay(FEEDBACK_TOAST_DURATION_MS.milliseconds)
             onDismiss()
@@ -70,12 +70,12 @@ internal fun FeedbackToastOverlay(outcome: BackupOutcome?, onDismiss: () -> Unit
         visible = outcome != null,
         enter = fadeIn(tween(FEEDBACK_FADE_IN_MS)),
         exit = fadeOut(tween(FEEDBACK_FADE_OUT_MS)),
-        modifier = modifier
+        modifier = modifier,
     ) {
         val displayed = lastOutcome ?: return@AnimatedVisibility
         FeedbackToastPill(
             outcome = displayed,
-            onDismiss = onDismiss
+            onDismiss = onDismiss,
         )
     }
 }
@@ -87,14 +87,10 @@ private fun FeedbackToastPill(outcome: BackupOutcome, onDismiss: () -> Unit, mod
     val accent = if (isSuccess) extended.sage else MaterialTheme.colorScheme.error
     val iconRes = if (isSuccess) R.drawable.ic_check else R.drawable.ic_error
     val message = when (outcome) {
-        is BackupOutcome.Exported -> if (outcome.fileName.endsWith(".csv")) {
-            stringResource(R.string.settings_feedback_csv_export_ok)
-        } else {
-            stringResource(R.string.settings_feedback_backup_ok)
-        }
+        is BackupOutcome.Exported -> stringResource(R.string.settings_feedback_backup_ok)
         is BackupOutcome.Restored -> stringResource(
             R.string.settings_feedback_restore_ok,
-            outcome.sessionsImported + outcome.spermTestsImported
+            outcome.sessionsImported + outcome.spermTestsImported,
         )
         BackupOutcome.NothingToExport -> stringResource(R.string.settings_feedback_no_data)
         BackupOutcome.WriteFailed -> stringResource(R.string.settings_feedback_write_failed)
@@ -116,13 +112,13 @@ private fun FeedbackToastPill(outcome: BackupOutcome, onDismiss: () -> Unit, mod
             .clickable(onClick = onDismiss)
             .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+        horizontalArrangement = Arrangement.Center,
     ) {
         Icon(
             painter = painterResource(iconRes),
             contentDescription = null,
             tint = accent,
-            modifier = Modifier.size(16.dp)
+            modifier = Modifier.size(16.dp),
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
@@ -130,7 +126,7 @@ private fun FeedbackToastPill(outcome: BackupOutcome, onDismiss: () -> Unit, mod
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -147,14 +143,14 @@ private fun SettingsBackupFeedbackPreview() {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(MaterialTheme.colorScheme.background),
         ) {
             FeedbackToastPill(
                 outcome = BackupOutcome.Exported("precious_backup.json"),
                 onDismiss = {},
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 18.dp)
+                    .padding(bottom = 18.dp),
             )
         }
     }

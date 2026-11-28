@@ -27,6 +27,11 @@
 
     <!-- History -->
     <string name="history_title">Historique</string>
+    <plurals name="history_window_days">
+        <item quantity="one">%1$d dernier jour</item>
+        <item quantity="many">%1$d derniers jours</item>
+        <item quantity="other">%1$d derniers jours</item>
+    </plurals>
     <string name="history_streak_days">Série : %1$d j</string>
     <string name="history_today">Aujourd\'hui</string>
     <string name="history_yesterday">Hier</string>
@@ -83,22 +88,14 @@
     <string name="settings_notif_morning">Rappel du matin</string>
     <string name="settings_morning_time">Heure : %1$s</string>
     <string name="settings_section_data">Sauvegarde</string>
-    <string name="settings_backup_export_label">Exporter</string>
-    <string name="settings_backup_import_label">Importer</string>
-    <string name="settings_format_json">JSON</string>
-    <string name="settings_format_csv">CSV</string>
     <string name="settings_backup_json">Exporter JSON</string>
     <string name="settings_restore_json">Importer JSON</string>
-    <string name="settings_export_csv">Exporter CSV</string>
-    <string name="settings_import_csv">Importer CSV</string>
     <string name="settings_clear_all">Tout supprimer</string>
     <string name="settings_clear_all_title">Tout supprimer ?</string>
     <string name="settings_clear_all_desc">Efface définitivement toutes les sessions et résultats médicaux.</string>
     <string name="settings_clear_include_backups">Supprimer aussi les exports</string>
     <string name="settings_feedback_backup_ok">Sauvegardé</string>
     <string name="settings_feedback_restore_ok">%1$d importées</string>
-    <string name="settings_feedback_csv_export_ok">CSV exporté</string>
-    <string name="settings_feedback_csv_import_ok">%1$d jours importés</string>
     <string name="settings_feedback_no_data">Rien à exporter</string>
     <string name="settings_feedback_no_file">Aucun fichier</string>
     <string name="settings_feedback_invalid">Fichier invalide</string>

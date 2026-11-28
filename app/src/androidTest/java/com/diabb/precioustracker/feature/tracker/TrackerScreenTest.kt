@@ -9,11 +9,11 @@ import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.WearStatus
 import com.diabb.precioustracker.feature.TrackerTestTags
-import java.time.Instant
-import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
 
 class TrackerScreenTest {
     @get:Rule
@@ -32,13 +32,13 @@ class TrackerScreenTest {
                             status = WearStatus.WEARING,
                             wornMillis = (8 * 60 + 42) * 60_000L,
                             goalHours = 15,
-                            progress = 0.58f
+                            progress = 0.58f,
                         ),
                         now = now,
-                        zoneId = ZoneId.of("UTC")
+                        zoneId = ZoneId.of("UTC"),
                     ),
                     isAmbient = false,
-                    onAction = { lastAction = it }
+                    onAction = { lastAction = it },
                 )
             }
         }
@@ -62,13 +62,13 @@ class TrackerScreenTest {
                             status = WearStatus.WEARING,
                             wornMillis = (5 * 60 + 15) * 60_000L,
                             goalHours = 15,
-                            progress = 0.35f
+                            progress = 0.35f,
                         ),
                         now = Instant.parse("2026-11-28T14:00:00Z"),
-                        zoneId = ZoneId.of("UTC")
+                        zoneId = ZoneId.of("UTC"),
                     ),
                     isAmbient = true,
-                    onAction = {}
+                    onAction = {},
                 )
             }
         }

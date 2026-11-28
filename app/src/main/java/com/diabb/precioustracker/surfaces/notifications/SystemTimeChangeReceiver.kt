@@ -6,11 +6,11 @@ import android.content.Intent
 import com.diabb.precioustracker.core.di.IoDispatcher
 import com.diabb.precioustracker.core.domain.TrackingController
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class SystemTimeChangeReceiver : BroadcastReceiver() {
@@ -27,7 +27,7 @@ class SystemTimeChangeReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + ioDispatcher).launch {
             try {
-                controller.syncAfterMutation()
+                controller.resyncAfterSystemChange()
             } finally {
                 pending.finish()
             }
@@ -39,7 +39,7 @@ class SystemTimeChangeReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
-            Intent.ACTION_TIMEZONE_CHANGED
+            Intent.ACTION_TIMEZONE_CHANGED,
         )
     }
 }

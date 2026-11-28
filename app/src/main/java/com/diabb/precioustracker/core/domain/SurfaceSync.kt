@@ -7,9 +7,9 @@ import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUp
 import com.diabb.precioustracker.surfaces.complication.PreciousComplicationService
 import com.diabb.precioustracker.surfaces.tile.PreciousTileService
 import dagger.hilt.android.qualifiers.ApplicationContext
+import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
-import timber.log.Timber
 
 interface SurfaceSync {
     fun requestRefresh()
@@ -25,7 +25,7 @@ class WearSurfaceSync @Inject constructor(@param:ApplicationContext private val 
         runCatching {
             ComplicationDataSourceUpdateRequester.create(
                 context = context,
-                complicationDataSourceComponent = ComponentName(context, PreciousComplicationService::class.java)
+                complicationDataSourceComponent = ComponentName(context, PreciousComplicationService::class.java),
             ).requestUpdateAll()
         }.onFailure { Timber.w(it, "Complication refresh request failed") }
     }

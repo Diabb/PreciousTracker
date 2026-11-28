@@ -11,22 +11,22 @@ import java.time.Instant
 enum class SessionState {
     ACTIVE,
     PAUSED,
-    COMPLETED
+    COMPLETED,
 }
 
 @Entity(
     tableName = "wear_sessions",
     indices = [
         Index("startedAt"),
-        Index("state")
-    ]
+        Index("state"),
+    ],
 )
 data class WearSessionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val startedAt: Instant,
     val endedAt: Instant? = null,
     val state: SessionState = SessionState.ACTIVE,
-    val isManual: Boolean = false
+    val isManual: Boolean = false,
 )
 
 @Entity(
@@ -36,13 +36,13 @@ data class WearSessionEntity(
             entity = WearSessionEntity::class,
             parentColumns = ["id"],
             childColumns = ["sessionId"],
-            onDelete = ForeignKey.CASCADE
-        )
+            onDelete = ForeignKey.CASCADE,
+        ),
     ],
     indices = [
         Index("sessionId"),
-        Index("startedAt")
-    ]
+        Index("startedAt"),
+    ],
 )
 data class WearSegmentEntity(@PrimaryKey(autoGenerate = true) val id: Long = 0, val sessionId: Long, val startedAt: Instant, val endedAt: Instant? = null)
 
@@ -50,19 +50,19 @@ data class SessionWithSegments(
     @Embedded val session: WearSessionEntity,
     @Relation(
         parentColumn = "id",
-        entityColumn = "sessionId"
+        entityColumn = "sessionId",
     )
-    val segments: List<WearSegmentEntity>
+    val segments: List<WearSegmentEntity>,
 )
 
 @Entity(
     tableName = "sperm_tests",
-    indices = [Index("date")]
+    indices = [Index("date")],
 )
 data class SpermTestEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val date: Instant,
     val concentrationMillionPerMl: Double?,
     val mobilityPercent: Int?,
-    val note: String = ""
+    val note: String = "",
 )

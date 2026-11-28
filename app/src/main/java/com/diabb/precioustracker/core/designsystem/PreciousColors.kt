@@ -58,7 +58,7 @@ data class PreciousExtendedColors(
     val ochre: Color = PreciousTokens.MutedOchre,
     val onOchre: Color = PreciousTokens.OnMutedOchre,
     val dialTrack: Color = PreciousTokens.DeepBronze,
-    val dialTickInactive: Color = PreciousTokens.HairlineBronze
+    val dialTickInactive: Color = PreciousTokens.HairlineBronze,
 )
 
 val LocalPreciousColors = staticCompositionLocalOf { PreciousExtendedColors() }
@@ -92,5 +92,5 @@ val PreciousColorScheme = ColorScheme(
     errorDim = PreciousTokens.SoftCrimson,
     errorContainer = PreciousTokens.CrimsonContainer,
     onError = PreciousTokens.OnSoftCrimson,
-    onErrorContainer = PreciousTokens.Alabaster
+    onErrorContainer = PreciousTokens.Alabaster,
 )

@@ -5,10 +5,10 @@ import android.content.ContentValues
 import android.content.Context
 import android.os.Environment
 import android.provider.MediaStore
+import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
-import timber.log.Timber
 
 internal data class TextCandidate(val content: String, val modifiedEpochMs: Long)
 
@@ -112,7 +112,7 @@ internal class BackupFileStore(private val context: Context, private val maxImpo
     private fun readLatestFromLocalExports(prefix: String, suffix: String): TextCandidate? {
         val candidates = listOfNotNull(
             context.getExternalFilesDir(null)?.let { File(it, EXPORTS_DIR_NAME) },
-            context.getExternalFilesDir(null)
+            context.getExternalFilesDir(null),
         )
         return candidates
             .flatMap { dir -> dir.listFiles()?.toList().orEmpty() }
@@ -132,7 +132,7 @@ internal class BackupFileStore(private val context: Context, private val maxImpo
             MediaStore.MediaColumns._ID,
             MediaStore.MediaColumns.DISPLAY_NAME,
             MediaStore.MediaColumns.DATE_MODIFIED,
-            MediaStore.MediaColumns.SIZE
+            MediaStore.MediaColumns.SIZE,
         )
         val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
         val selectionArgs = arrayOf("$prefix%$suffix")

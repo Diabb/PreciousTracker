@@ -2,12 +2,12 @@ package com.diabb.precioustracker.core.domain
 
 import com.diabb.precioustracker.core.data.SessionState
 import com.diabb.precioustracker.core.data.SessionWithSegments
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.toImmutableList
 
 object WearEngine {
     const val MILLIS_PER_HOUR = 3_600_000L
@@ -20,7 +20,7 @@ object WearEngine {
         allSessions: List<SessionWithSegments>,
         goalHours: Int,
         now: Instant,
-        zone: ZoneId
+        zone: ZoneId,
     ): ActiveWearProgress {
         val goalMillis = goalHours.coerceAtLeast(1) * MILLIS_PER_HOUR
         if (activeSession == null) {
@@ -32,7 +32,7 @@ object WearEngine {
                 wornMillis = todayMillis,
                 goalHours = goalHours,
                 progress = progress,
-                isGoalReached = todayMillis >= goalMillis
+                isGoalReached = todayMillis >= goalMillis,
             )
         }
 
@@ -68,7 +68,7 @@ object WearEngine {
             isOvertime24h = isOvertime24h,
             estimatedGoalEnd = estimatedGoalEnd,
             pausedSince = pausedSince,
-            activeSessionId = activeSession.session.id
+            activeSessionId = activeSession.session.id,
         )
     }
 
@@ -90,8 +90,8 @@ object WearEngine {
                     list.add(
                         SegmentSummary(
                             startedAt = clippedStart,
-                            endedAt = if (isOpenTail) null else clippedEnd
-                        )
+                            endedAt = if (isOpenTail) null else clippedEnd,
+                        ),
                     )
                 }
             }
@@ -109,7 +109,7 @@ object WearEngine {
                         sessionId = sessionId,
                         totalMillis = total,
                         isManual = manualFlags[sessionId] ?: false,
-                        segments = ordered.toImmutableList()
+                        segments = ordered.toImmutableList(),
                     )
                 }.sortedByDescending { it.segments.firstOrNull()?.startedAt ?: Instant.EPOCH }
 
@@ -118,7 +118,7 @@ object WearEngine {
                     date = date,
                     totalMillis = dayTotal,
                     goalReached = dayTotal >= goalMillis,
-                    sessions = sessionSummaries.toImmutableList()
+                    sessions = sessionSummaries.toImmutableList(),
                 )
             }
             .toImmutableList()
@@ -149,7 +149,7 @@ object WearEngine {
                 date = date,
                 progress = (millis / goalMillis).coerceIn(0f, 1f),
                 goalReached = summary?.goalReached ?: false,
-                isToday = daysAgo == 0
+                isToday = daysAgo == 0,
             )
         }.toImmutableList()
     }

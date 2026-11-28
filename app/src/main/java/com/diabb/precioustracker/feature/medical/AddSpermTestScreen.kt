@@ -71,7 +71,7 @@ fun AddSpermTestRoute(onFinished: () -> Unit, viewModel: MedicalViewModel = hilt
         onSave = { date, concentration, mobility ->
             viewModel.onAction(MedicalAction.AddTest(date, concentration, mobility))
             onFinished()
-        }
+        },
     )
 }
 
@@ -90,7 +90,7 @@ fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int) -> Uni
                 date = picked
                 showDatePicker = false
             },
-            modifier = modifier
+            modifier = modifier,
         )
         return
     }
@@ -116,31 +116,31 @@ fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int) -> Uni
                     columnState,
                     orientation = Orientation.Vertical,
                     reverseDirection = true,
-                    overscrollEffect = rememberOverscrollEffect()
-                )
+                    overscrollEffect = rememberOverscrollEffect(),
+                ),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                    horizontalArrangement = Arrangement.Center,
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_check),
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = stringResource(R.string.action_save),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-        }
+        },
     ) { contentPadding ->
         TransformingLazyColumn(
             state = columnState,
-            contentPadding = contentPadding
+            contentPadding = contentPadding,
         ) {
             item(key = "add_test_header") {
                 ListHeader(
@@ -148,11 +148,11 @@ fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int) -> Uni
                         .fillMaxWidth()
                         .transformedHeight(this, transformationSpec)
                         .minimumVerticalContentPadding(ListHeaderDefaults.minimumTopListContentPadding),
-                    transformation = SurfaceTransformation(transformationSpec)
+                    transformation = SurfaceTransformation(transformationSpec),
                 ) {
                     Text(
                         text = stringResource(R.string.medical_add),
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
@@ -170,12 +170,12 @@ fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int) -> Uni
                             painter = painterResource(R.drawable.ic_calendar),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(18.dp),
                         )
                     },
                     secondaryLabel = {
                         Text(text = stringResource(R.string.medical_date_label))
-                    }
+                    },
                 ) {
                     Text(text = date.format(dateFormatter))
                 }
@@ -195,7 +195,7 @@ fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int) -> Uni
                         concentration = ((concentration + CONCENTRATION_STEP) * CONCENTRATION_ROUND_FACTOR)
                             .roundToInt() / CONCENTRATION_ROUND_FACTOR
                         if (concentration > CONCENTRATION_MAX) concentration = CONCENTRATION_MAX
-                    }
+                    },
                 )
             }
 
@@ -205,7 +205,7 @@ fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int) -> Uni
                     label = label,
                     valueText = "$mobility%",
                     onDecrement = { mobility = (mobility - MOBILITY_STEP).coerceAtLeast(0) },
-                    onIncrement = { mobility = (mobility + MOBILITY_STEP).coerceAtMost(MOBILITY_MAX) }
+                    onIncrement = { mobility = (mobility + MOBILITY_STEP).coerceAtMost(MOBILITY_MAX) },
                 )
             }
         }
@@ -219,46 +219,46 @@ private fun ValueStepperRow(label: String, valueText: String, onDecrement: () ->
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly
+            horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             FilledTonalIconButton(
                 onClick = onDecrement,
                 modifier = Modifier
                     .size(36.dp)
-                    .semantics { contentDescription = a11yDec }
+                    .semantics { contentDescription = a11yDec },
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_remove),
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(16.dp),
                 )
             }
             Text(
                 text = valueText,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
             )
             FilledTonalIconButton(
                 onClick = onIncrement,
                 modifier = Modifier
                     .size(36.dp)
-                    .semantics { contentDescription = a11yInc }
+                    .semantics { contentDescription = a11yInc },
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_add),
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(16.dp),
                 )
             }
         }
@@ -271,7 +271,7 @@ private fun AddSpermTestScreenPreview() {
     PreciousTheme {
         AddSpermTestScreen(
             today = LocalDate.of(2026, 11, 28),
-            onSave = { _, _, _ -> }
+            onSave = { _, _, _ -> },
         )
     }
 }

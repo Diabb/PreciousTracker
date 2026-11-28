@@ -16,7 +16,6 @@ import com.diabb.precioustracker.core.domain.ReminderCoordinator
 import com.diabb.precioustracker.core.domain.SurfaceSync
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearStatus
-import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.test.TestScope
@@ -32,6 +31,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -58,7 +58,7 @@ class TrackerViewModelTest {
         syncSignals = Channel(Channel.UNLIMITED)
         val dataStore = PreferenceDataStoreFactory.create(
             scope = TestScope(UnconfinedTestDispatcher()),
-            produceFile = { File(tempFolder.newFolder(), "tracker_vm.preferences_pb") }
+            produceFile = { File(tempFolder.newFolder(), "tracker_vm.preferences_pb") },
         )
         val prefs = PreferencesStore.forTesting(dataStore)
         controller = TrackingController(
@@ -74,9 +74,9 @@ class TrackerViewModelTest {
                 override fun requestRefresh() {
                     syncSignals.trySend(Unit)
                 }
-            }
+            },
         )
-        viewModel = TrackerViewModel(controller, timeSource)
+        viewModel = TrackerViewModel(controller, timeSource, mainDispatcherRule.dispatcher)
         viewModelStore = ViewModelStore().apply { put("tracker", viewModel) }
     }
 
@@ -144,6 +144,47 @@ class TrackerViewModelTest {
         viewModel.uiState.test {
             val resumed = awaitUntil { it.now == timeSource.now() }
             assertEquals(70 * 60_000L, resumed.progress.wornMillis)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `togglePrimary after idle delay uses fresh now for estimatedGoalEnd`() = runTest(mainDispatcherRule.dispatcher) {
+        viewModel.uiState.test {
+            awaitUntil { it.progress.status == WearStatus.IDLE }
+
+            timeSource.advanceMinutes(45)
+            viewModel.onAction(TrackerAction.TogglePrimary)
+            syncSignals.receive()
+
+            val wearing = awaitUntil { it.progress.status == WearStatus.WEARING }
+            assertEquals(timeSource.now(), wearing.now)
+            assertEquals(timeSource.now().plusSeconds(15 * 3600L), wearing.progress.estimatedGoalEnd)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `minuteAlignedTicks aligns to next minute boundary and handles midnight rollover`() = runTest(mainDispatcherRule.dispatcher) {
+        timeSource.current = java.time.Instant.parse("2026-11-28T23:59:45Z")
+        viewModel.uiState.test {
+            awaitUntil { it.progress.status == WearStatus.IDLE }
+
+            viewModel.onAction(TrackerAction.TogglePrimary)
+            syncSignals.receive()
+            awaitUntil { it.progress.status == WearStatus.WEARING }
+
+            // 15 seconds until 2026-11-29T00:00:00Z
+            timeSource.current = java.time.Instant.parse("2026-11-29T00:00:00Z")
+            testScheduler.advanceTimeBy(15_000L)
+            val atMidnight = awaitUntil { it.now == java.time.Instant.parse("2026-11-29T00:00:00Z") }
+            assertEquals(0L, atMidnight.progress.wornMillis)
+
+            // Next full minute tick (60s)
+            timeSource.advanceMinutes(1)
+            testScheduler.advanceTimeBy(60_000L)
+            val afterOneMinute = awaitUntil { it.progress.wornMillis == 60_000L }
+            assertEquals(60_000L, afterOneMinute.progress.wornMillis)
             cancelAndIgnoreRemainingEvents()
         }
     }

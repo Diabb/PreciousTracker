@@ -6,8 +6,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
-import java.time.Instant
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
 
 @Dao
 interface WearSessionDao {
@@ -39,7 +39,15 @@ interface WearSessionDao {
     @Query(
         "SELECT * FROM wear_sessions " +
             "WHERE startedAt < :end AND (endedAt IS NULL OR endedAt > :start) " +
-            "ORDER BY startedAt DESC"
+            "ORDER BY startedAt DESC",
+    )
+    fun observeSessionsOverlapping(start: Instant, end: Instant): Flow<List<SessionWithSegments>>
+
+    @Transaction
+    @Query(
+        "SELECT * FROM wear_sessions " +
+            "WHERE startedAt < :end AND (endedAt IS NULL OR endedAt > :start) " +
+            "ORDER BY startedAt DESC",
     )
     suspend fun getSessionsOverlapping(start: Instant, end: Instant): List<SessionWithSegments>
 
@@ -75,14 +83,14 @@ interface WearSessionDao {
             WearSessionEntity(
                 startedAt = now,
                 state = SessionState.ACTIVE,
-                isManual = false
-            )
+                isManual = false,
+            ),
         )
         insertSegment(
             WearSegmentEntity(
                 sessionId = sessionId,
-                startedAt = now
-            )
+                startedAt = now,
+            ),
         )
         return sessionId
     }
@@ -105,8 +113,8 @@ interface WearSessionDao {
         insertSegment(
             WearSegmentEntity(
                 sessionId = current.session.id,
-                startedAt = now
-            )
+                startedAt = now,
+            ),
         )
         updateSession(current.session.copy(state = SessionState.ACTIVE))
         return true
@@ -121,8 +129,8 @@ interface WearSessionDao {
         updateSession(
             current.session.copy(
                 state = SessionState.COMPLETED,
-                endedAt = now.coerceAtLeast(current.session.startedAt)
-            )
+                endedAt = now.coerceAtLeast(current.session.startedAt),
+            ),
         )
         return true
     }
@@ -132,21 +140,21 @@ interface WearSessionDao {
         startedAt: Instant,
         endedAt: Instant,
         isManual: Boolean,
-        segments: List<Pair<Instant, Instant>> = listOf(startedAt to endedAt)
+        segments: List<Pair<Instant, Instant>> = listOf(startedAt to endedAt),
     ): Long {
         val sessionId = insertSession(
             WearSessionEntity(
                 startedAt = startedAt,
                 endedAt = endedAt,
                 state = SessionState.COMPLETED,
-                isManual = isManual
-            )
+                isManual = isManual,
+            ),
         )
         val entities = segments.map { (segStart, segEnd) ->
             WearSegmentEntity(
                 sessionId = sessionId,
                 startedAt = segStart,
-                endedAt = segEnd
+                endedAt = segEnd,
             )
         }
         insertSegments(entities)

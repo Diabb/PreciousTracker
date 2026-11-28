@@ -8,12 +8,6 @@ import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.temporal.ChronoUnit
-import javax.inject.Inject
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -24,6 +18,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import javax.inject.Inject
 
 @Immutable
 data class MedicalUiState(
@@ -32,7 +32,7 @@ data class MedicalUiState(
     val daysUntilNextTest: Long? = null,
     val hasManualOverride: Boolean = false,
     val today: LocalDate = LocalDate.now(),
-    val zoneId: ZoneId = ZoneId.systemDefault()
+    val zoneId: ZoneId = ZoneId.systemDefault(),
 )
 
 sealed interface MedicalAction {
@@ -47,7 +47,7 @@ sealed interface MedicalAction {
 class MedicalViewModel @Inject constructor(private val controller: TrackingController, private val timeSource: TimeSource) : ViewModel() {
     val uiState: StateFlow<MedicalUiState> = combine(
         controller.spermTestsFlow,
-        controller.settingsFlow
+        controller.settingsFlow,
     ) { tests, settings ->
         val now = timeSource.now()
         val zone = timeSource.zoneId()
@@ -58,7 +58,7 @@ class MedicalViewModel @Inject constructor(private val controller: TrackingContr
             daysUntilNextTest = WearEngine.daysUntil(nextDate, now, zone),
             hasManualOverride = settings.nextTestOverride != null,
             today = now.atZone(zone).toLocalDate(),
-            zoneId = zone
+            zoneId = zone,
         )
     }.flowOn(Dispatchers.Default)
         .stateIn(
@@ -66,8 +66,8 @@ class MedicalViewModel @Inject constructor(private val controller: TrackingContr
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
             initialValue = MedicalUiState(
                 today = timeSource.now().atZone(timeSource.zoneId()).toLocalDate(),
-                zoneId = timeSource.zoneId()
-            )
+                zoneId = timeSource.zoneId(),
+            ),
         )
 
     fun onAction(action: MedicalAction) {
@@ -80,7 +80,7 @@ class MedicalViewModel @Inject constructor(private val controller: TrackingContr
                 controller.addSpermTest(
                     date = instant,
                     concentrationMillionPerMl = action.concentrationMillionPerMl,
-                    mobilityPercent = action.mobilityPercent
+                    mobilityPercent = action.mobilityPercent,
                 )
                 controller.setNextTestOverride(null)
             }

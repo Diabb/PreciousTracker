@@ -16,9 +16,6 @@ import com.diabb.precioustracker.core.domain.ManualSessionResult
 import com.diabb.precioustracker.core.domain.ReminderCoordinator
 import com.diabb.precioustracker.core.domain.SurfaceSync
 import com.diabb.precioustracker.core.domain.TrackingController
-import java.io.File
-import java.time.Instant
-import java.time.LocalTime
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -32,6 +29,9 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
+import java.time.Instant
+import java.time.LocalTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -56,7 +56,7 @@ class HistoryViewModelTest {
         timeSource = FakeTimeSource(current = Instant.parse("2026-11-28T20:00:00Z"))
         val dataStore = PreferenceDataStoreFactory.create(
             scope = TestScope(UnconfinedTestDispatcher()),
-            produceFile = { File(tempFolder.newFolder(), "history_vm.preferences_pb") }
+            produceFile = { File(tempFolder.newFolder(), "history_vm.preferences_pb") },
         )
         val prefs = PreferencesStore.forTesting(dataStore)
         controller = TrackingController(
@@ -70,7 +70,7 @@ class HistoryViewModelTest {
             },
             surfaceSync = object : SurfaceSync {
                 override fun requestRefresh() = Unit
-            }
+            },
         )
         viewModel = HistoryViewModel(controller, timeSource)
         viewModelStore = ViewModelStore().apply { put("history", viewModel) }
@@ -93,8 +93,8 @@ class HistoryViewModelTest {
                     HistoryAction.AddManualSession(
                         date = today,
                         startTime = LocalTime.of(8, 0),
-                        endTime = LocalTime.of(16, 0)
-                    )
+                        endTime = LocalTime.of(16, 0),
+                    ),
                 )
                 assertEquals(ManualSessionEvent.Saved, awaitItem())
 
@@ -103,8 +103,8 @@ class HistoryViewModelTest {
                     HistoryAction.AddManualSession(
                         date = today,
                         startTime = LocalTime.of(10, 0),
-                        endTime = LocalTime.of(12, 0)
-                    )
+                        endTime = LocalTime.of(12, 0),
+                    ),
                 )
                 assertEquals(ManualSessionEvent.Error(ManualSessionResult.Overlap), awaitItem())
                 cancelAndIgnoreRemainingEvents()
@@ -129,8 +129,8 @@ class HistoryViewModelTest {
                 HistoryAction.AddManualSession(
                     date = today,
                     startTime = LocalTime.of(23, 0),
-                    endTime = LocalTime.of(7, 0)
-                )
+                    endTime = LocalTime.of(7, 0),
+                ),
             )
             assertEquals(ManualSessionEvent.Saved, awaitItem())
             cancelAndIgnoreRemainingEvents()
@@ -138,6 +138,27 @@ class HistoryViewModelTest {
         val stored = db.sessionDao().getAllSessions().single().session
         assertEquals(Instant.parse("2026-11-27T23:00:00Z"), stored.startedAt)
         assertEquals(Instant.parse("2026-11-28T07:00:00Z"), stored.endedAt)
+    }
+
+    @Test
+    fun `observeDaySummary returns only requested date summary`() = runTest {
+        val today = timeSource.now().atZone(timeSource.zoneId()).toLocalDate()
+        val yesterday = today.minusDays(1)
+        controller.addManualSession(
+            start = yesterday.atTime(9, 0).atZone(timeSource.zoneId()).toInstant(),
+            end = yesterday.atTime(13, 0).atZone(timeSource.zoneId()).toInstant(),
+        )
+        controller.addManualSession(
+            start = today.atTime(8, 0).atZone(timeSource.zoneId()).toInstant(),
+            end = today.atTime(14, 0).atZone(timeSource.zoneId()).toInstant(),
+        )
+
+        viewModel.observeDaySummary(yesterday).test {
+            val summary = awaitItem()
+            assertEquals(yesterday, summary?.date)
+            assertEquals(4 * 3_600_000L, summary?.totalMillis)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     private suspend fun ReceiveTurbine<HistoryUiState>.awaitUntil(predicate: (HistoryUiState) -> Boolean): HistoryUiState {

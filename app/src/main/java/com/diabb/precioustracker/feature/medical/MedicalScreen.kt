@@ -54,11 +54,11 @@ import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.designsystem.LocalPreciousColors
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.domain.SpermTest
+import kotlinx.collections.immutable.persistentListOf
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlinx.collections.immutable.persistentListOf
 
 private const val SHIFT_WEEK_DAYS = 7L
 
@@ -68,7 +68,7 @@ fun MedicalRoute(onAddTest: () -> Unit, viewModel: MedicalViewModel = hiltViewMo
     MedicalScreen(
         uiState = uiState,
         onAddTest = onAddTest,
-        onAction = viewModel::onAction
+        onAction = viewModel::onAction,
     )
 }
 
@@ -88,7 +88,7 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
             title = {
                 Text(
                     text = stringResource(R.string.medical_delete_title),
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
                 )
             },
             confirmButton = {
@@ -100,15 +100,15 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
                     },
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    )
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
                 )
             },
             dismissButton = {
                 AlertDialogDefaults.DismissButton(
-                    onClick = { pendingDeleteId = null }
+                    onClick = { pendingDeleteId = null },
                 )
-            }
+            },
         )
     }
 
@@ -120,7 +120,7 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
             onResetAuto = {
                 onAction(MedicalAction.ResetNextTestAuto)
                 showAdjustDialog = false
-            }
+            },
         )
     }
 
@@ -140,31 +140,31 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
                     columnState,
                     orientation = Orientation.Vertical,
                     reverseDirection = true,
-                    overscrollEffect = rememberOverscrollEffect()
-                )
+                    overscrollEffect = rememberOverscrollEffect(),
+                ),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                    horizontalArrangement = Arrangement.Center,
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_add),
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = stringResource(R.string.medical_add),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-        }
+        },
     ) { contentPadding ->
         TransformingLazyColumn(
             state = columnState,
-            contentPadding = contentPadding
+            contentPadding = contentPadding,
         ) {
             item(key = "medical_header") {
                 ListHeader(
@@ -172,11 +172,11 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
                         .fillMaxWidth()
                         .transformedHeight(this, transformationSpec)
                         .minimumVerticalContentPadding(ListHeaderDefaults.minimumTopListContentPadding),
-                    transformation = SurfaceTransformation(transformationSpec)
+                    transformation = SurfaceTransformation(transformationSpec),
                 ) {
                     Text(
                         text = stringResource(R.string.medical_title),
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
@@ -190,7 +190,7 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
                     modifier = Modifier
                         .fillMaxWidth()
                         .transformedHeight(this, transformationSpec)
-                        .minimumVerticalContentPadding(CardDefaults.minimumVerticalListContentPadding)
+                        .minimumVerticalContentPadding(CardDefaults.minimumVerticalListContentPadding),
                 )
             }
 
@@ -203,13 +203,13 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 12.dp, horizontal = 12.dp)
+                            .padding(vertical = 12.dp, horizontal = 12.dp),
                     )
                 }
             } else {
                 items(
                     items = uiState.tests,
-                    key = { it.id }
+                    key = { it.id },
                 ) { test ->
                     SpermTestCard(
                         test = test,
@@ -220,7 +220,7 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
                         modifier = Modifier
                             .fillMaxWidth()
                             .transformedHeight(this, transformationSpec)
-                            .minimumVerticalContentPadding(CardDefaults.minimumVerticalListContentPadding)
+                            .minimumVerticalContentPadding(CardDefaults.minimumVerticalListContentPadding),
                     )
                 }
             }
@@ -234,7 +234,7 @@ private fun NextTestCard(
     dateFormatter: DateTimeFormatter,
     onClick: () -> Unit,
     transformation: SurfaceTransformation,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val extended = LocalPreciousColors.current
     val days = uiState.daysUntilNextTest
@@ -253,19 +253,19 @@ private fun NextTestCard(
         onClick = onClick,
         enabled = uiState.nextTestDate != null,
         transformation = transformation,
-        modifier = modifier
+        modifier = modifier,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = titleText,
                 style = MaterialTheme.typography.titleMedium,
-                color = accent
+                color = accent,
             )
             uiState.nextTestDate?.let { date ->
                 Text(
                     text = date.atZone(uiState.zoneId).toLocalDate().format(dateFormatter),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -279,39 +279,39 @@ private fun SpermTestCard(
     dateFormatter: DateTimeFormatter,
     onDeleteClick: () -> Unit,
     transformation: SurfaceTransformation,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val dateLabel = test.date.atZone(zoneId).toLocalDate().format(dateFormatter)
     Card(
         onClick = onDeleteClick,
         transformation = transformation,
-        modifier = modifier
+        modifier = modifier,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = dateLabel,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
                 )
                 test.concentrationMillionPerMl?.let { conc ->
                     val formatted = String.format(locale, "%.1f", conc)
                     Text(
                         text = stringResource(R.string.medical_concentration_value, formatted),
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 test.mobilityPercent?.let { mob ->
                     Text(
                         text = stringResource(R.string.medical_mobility_value, mob),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -319,7 +319,7 @@ private fun SpermTestCard(
                 painter = painterResource(R.drawable.ic_delete),
                 contentDescription = stringResource(R.string.action_delete),
                 tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(18.dp),
             )
         }
     }
@@ -333,24 +333,24 @@ private fun AdjustNextTestDialog(hasManualOverride: Boolean, onDismiss: () -> Un
         title = {
             Text(
                 text = stringResource(R.string.medical_adjust_title),
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
             )
-        }
+        },
     ) {
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             ) {
                 FilledTonalButton(
                     onClick = { onShift(-SHIFT_WEEK_DAYS) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 ) {
                     Text(text = stringResource(R.string.medical_adjust_minus))
                 }
                 FilledTonalButton(
                     onClick = { onShift(SHIFT_WEEK_DAYS) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 ) {
                     Text(text = stringResource(R.string.medical_adjust_plus))
                 }
@@ -360,7 +360,7 @@ private fun AdjustNextTestDialog(hasManualOverride: Boolean, onDismiss: () -> Un
             item {
                 FilledTonalButton(
                     onClick = onResetAuto,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(text = stringResource(R.string.medical_reset_auto))
                 }
@@ -369,7 +369,7 @@ private fun AdjustNextTestDialog(hasManualOverride: Boolean, onDismiss: () -> Un
         item {
             Button(
                 onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(text = stringResource(R.string.action_close))
             }
@@ -388,16 +388,16 @@ private fun MedicalScreenPreview() {
                         id = 1L,
                         date = Instant.parse("2026-09-30T12:00:00Z"),
                         concentrationMillionPerMl = 0.6,
-                        mobilityPercent = 12
-                    )
+                        mobilityPercent = 12,
+                    ),
                 ),
                 nextTestDate = Instant.parse("2026-12-29T12:00:00Z"),
                 daysUntilNextTest = 31L,
                 today = LocalDate.of(2026, 11, 28),
-                zoneId = ZoneId.of("UTC")
+                zoneId = ZoneId.of("UTC"),
             ),
             onAddTest = {},
-            onAction = {}
+            onAction = {},
         )
     }
 }

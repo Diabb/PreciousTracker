@@ -6,7 +6,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.diabb.precioustracker.FakeTimeSource
 import com.diabb.precioustracker.core.data.PreciousDatabase
 import com.diabb.precioustracker.core.data.PreferencesStore
-import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -20,6 +19,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -41,7 +41,7 @@ class TrackingControllerTest {
         timeSource = FakeTimeSource()
         val dataStore = PreferenceDataStoreFactory.create(
             scope = TestScope(UnconfinedTestDispatcher()),
-            produceFile = { File(tempFolder.newFolder(), "prefs.preferences_pb") }
+            produceFile = { File(tempFolder.newFolder(), "prefs.preferences_pb") },
         )
         val prefs = PreferencesStore.forTesting(dataStore)
         controller = TrackingController(
@@ -62,7 +62,7 @@ class TrackingControllerTest {
                 override fun requestRefresh() {
                     syncCalls++
                 }
-            }
+            },
         )
     }
 
@@ -97,11 +97,11 @@ class TrackingControllerTest {
         val now = timeSource.now()
         assertEquals(
             ManualSessionResult.InvalidRange,
-            controller.addManualSession(now.minusSeconds(100), now.minusSeconds(200))
+            controller.addManualSession(now.minusSeconds(100), now.minusSeconds(200)),
         )
         assertEquals(
             ManualSessionResult.FutureEnd,
-            controller.addManualSession(now.minusSeconds(100), now.plusSeconds(100))
+            controller.addManualSession(now.minusSeconds(100), now.plusSeconds(100)),
         )
 
         val start = now.minusSeconds(4 * 3600)
@@ -109,7 +109,7 @@ class TrackingControllerTest {
         assertEquals(ManualSessionResult.Success, controller.addManualSession(start, end))
         assertEquals(
             ManualSessionResult.Overlap,
-            controller.addManualSession(start.plusSeconds(1800), end.plusSeconds(1800))
+            controller.addManualSession(start.plusSeconds(1800), end.plusSeconds(1800)),
         )
     }
 

@@ -47,7 +47,7 @@ private enum class AddSessionStep {
     PICK_DAY,
     CUSTOM_DATE,
     PICK_START,
-    PICK_END
+    PICK_END,
 }
 
 private const val DEFAULT_START_HOUR = 8
@@ -73,7 +73,7 @@ fun AddSessionRoute(onFinished: () -> Unit, viewModel: HistoryViewModel = hiltVi
         onDismissError = { errorResult = null },
         onSubmit = { date, start, end ->
             viewModel.onAction(HistoryAction.AddManualSession(date, start, end))
-        }
+        },
     )
 }
 
@@ -83,7 +83,7 @@ fun AddSessionScreen(
     errorResult: ManualSessionResult?,
     onDismissError: () -> Unit,
     onSubmit: (LocalDate, LocalTime, LocalTime) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     var step by remember { mutableStateOf(AddSessionStep.PICK_DAY) }
     var selectedDate by remember { mutableStateOf(today) }
@@ -104,7 +104,7 @@ fun AddSessionScreen(
             title = {
                 Text(
                     text = stringResource(R.string.manual_title),
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
                 )
             },
             text = {
@@ -112,7 +112,7 @@ fun AddSessionScreen(
                     text = errorMessage,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
                 )
             },
             confirmButton = {
@@ -120,12 +120,12 @@ fun AddSessionScreen(
                     onClick = {
                         onDismissError()
                         step = AddSessionStep.PICK_START
-                    }
+                    },
                 )
             },
             dismissButton = {
                 AlertDialogDefaults.DismissButton(onClick = onDismissError)
-            }
+            },
         )
     }
 
@@ -137,7 +137,7 @@ fun AddSessionScreen(
                 step = AddSessionStep.PICK_START
             },
             onOpenCalendar = { step = AddSessionStep.CUSTOM_DATE },
-            modifier = modifier
+            modifier = modifier,
         )
         AddSessionStep.CUSTOM_DATE -> DatePicker(
             initialDate = selectedDate,
@@ -146,7 +146,7 @@ fun AddSessionScreen(
                 selectedDate = date
                 step = AddSessionStep.PICK_START
             },
-            modifier = modifier
+            modifier = modifier,
         )
         AddSessionStep.PICK_START -> TimePicker(
             initialTime = selectedStart,
@@ -155,7 +155,7 @@ fun AddSessionScreen(
                 selectedStart = time
                 step = AddSessionStep.PICK_END
             },
-            modifier = modifier
+            modifier = modifier,
         )
         AddSessionStep.PICK_END -> TimePicker(
             initialTime = defaultEnd,
@@ -163,7 +163,7 @@ fun AddSessionScreen(
             onTimePicked = { endTime ->
                 onSubmit(selectedDate, selectedStart, endTime)
             },
-            modifier = modifier
+            modifier = modifier,
         )
     }
 }
@@ -180,11 +180,11 @@ private fun DayChoiceStep(today: LocalDate, onPickDate: (LocalDate) -> Unit, onO
             if (!LocalScrollCaptureInProgress.current) {
                 ScrollIndicator(state = columnState)
             }
-        }
+        },
     ) { contentPadding ->
         TransformingLazyColumn(
             state = columnState,
-            contentPadding = contentPadding
+            contentPadding = contentPadding,
         ) {
             item(key = "manual_header") {
                 ListHeader(
@@ -192,11 +192,11 @@ private fun DayChoiceStep(today: LocalDate, onPickDate: (LocalDate) -> Unit, onO
                         .fillMaxWidth()
                         .transformedHeight(this, transformationSpec)
                         .minimumVerticalContentPadding(ListHeaderDefaults.minimumTopListContentPadding),
-                    transformation = SurfaceTransformation(transformationSpec)
+                    transformation = SurfaceTransformation(transformationSpec),
                 ) {
                     Text(
                         text = stringResource(R.string.manual_pick_day),
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
@@ -210,7 +210,7 @@ private fun DayChoiceStep(today: LocalDate, onPickDate: (LocalDate) -> Unit, onO
                     modifier = Modifier
                         .fillMaxWidth()
                         .transformedHeight(this, transformationSpec)
-                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
                 )
             }
 
@@ -223,7 +223,7 @@ private fun DayChoiceStep(today: LocalDate, onPickDate: (LocalDate) -> Unit, onO
                     modifier = Modifier
                         .fillMaxWidth()
                         .transformedHeight(this, transformationSpec)
-                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
                 )
             }
 
@@ -236,7 +236,7 @@ private fun DayChoiceStep(today: LocalDate, onPickDate: (LocalDate) -> Unit, onO
                     modifier = Modifier
                         .fillMaxWidth()
                         .transformedHeight(this, transformationSpec)
-                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
                 )
             }
 
@@ -249,7 +249,7 @@ private fun DayChoiceStep(today: LocalDate, onPickDate: (LocalDate) -> Unit, onO
                     modifier = Modifier
                         .fillMaxWidth()
                         .transformedHeight(this, transformationSpec)
-                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
                 )
             }
         }
@@ -267,14 +267,14 @@ private fun DayQuickOption(label: String, iconRes: Int, onClick: () -> Unit, tra
                 painter = painterResource(iconRes),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(18.dp),
             )
-        }
+        },
     ) {
         Text(
             text = label,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -287,7 +287,7 @@ private fun AddSessionScreenPreview() {
             today = LocalDate.of(2026, 11, 28),
             errorResult = null,
             onDismissError = {},
-            onSubmit = { _, _, _ -> }
+            onSubmit = { _, _, _ -> },
         )
     }
 }

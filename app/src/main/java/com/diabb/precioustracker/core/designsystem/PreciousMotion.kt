@@ -16,7 +16,7 @@ object PreciousMotion {
 
     fun crispSpring() = spring<Float>(
         dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = Spring.StiffnessMediumLow
+        stiffness = Spring.StiffnessMediumLow,
     )
 }
 
@@ -28,7 +28,7 @@ fun rememberReducedMotion(): Boolean {
             Settings.Global.getFloat(
                 context.contentResolver,
                 Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f
+                1f,
             ) == 0f
         }.getOrDefault(false)
     }

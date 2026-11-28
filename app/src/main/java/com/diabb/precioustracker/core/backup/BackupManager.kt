@@ -17,18 +17,15 @@ import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearEngine
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.time.Instant
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
 
 @Serializable
 data class BackupPayloadV1(
@@ -36,7 +33,7 @@ data class BackupPayloadV1(
     val exportedAtEpochMs: Long,
     val settings: BackupSettings,
     val sessions: List<BackupSession>,
-    val spermTests: List<BackupSpermTest>
+    val spermTests: List<BackupSpermTest>,
 )
 
 @Serializable
@@ -47,7 +44,7 @@ data class BackupSettings(
     val morningNotifEnabled: Boolean,
     val morningHour: Int,
     val morningMinute: Int,
-    val nextTestOverrideEpochMs: Long? = null
+    val nextTestOverrideEpochMs: Long? = null,
 )
 
 @Serializable
@@ -79,7 +76,7 @@ class BackupManager private constructor(
     private val preferences: PreferencesStore,
     private val timeSource: TimeSource,
     private val controller: TrackingController,
-    private val ioDispatcher: CoroutineDispatcher
+    private val ioDispatcher: CoroutineDispatcher,
 ) {
     @Inject
     constructor(
@@ -90,7 +87,7 @@ class BackupManager private constructor(
         preferences: PreferencesStore,
         timeSource: TimeSource,
         controller: TrackingController,
-        @IoDispatcher ioDispatcher: CoroutineDispatcher
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
     ) : this(
         fileStore = BackupFileStore(context),
         database = database,
@@ -99,7 +96,7 @@ class BackupManager private constructor(
         preferences = preferences,
         timeSource = timeSource,
         controller = controller,
-        ioDispatcher = ioDispatcher
+        ioDispatcher = ioDispatcher,
     )
 
     private val json = Json {
@@ -127,7 +124,7 @@ class BackupManager private constructor(
                 morningNotifEnabled = settings.morningNotifEnabled,
                 morningHour = settings.morningHour,
                 morningMinute = settings.morningMinute,
-                nextTestOverrideEpochMs = settings.nextTestOverride?.toEpochMilli()
+                nextTestOverrideEpochMs = settings.nextTestOverride?.toEpochMilli(),
             ),
             sessions = sessions.map { entry ->
                 BackupSession(
@@ -137,18 +134,18 @@ class BackupManager private constructor(
                     segments = entry.segments.map { seg ->
                         BackupSegment(
                             startedAtEpochMs = seg.startedAt.toEpochMilli(),
-                            endedAtEpochMs = seg.endedAt?.toEpochMilli()
+                            endedAtEpochMs = seg.endedAt?.toEpochMilli(),
                         )
-                    }
+                    },
                 )
             },
             spermTests = tests.map { test ->
                 BackupSpermTest(
                     dateEpochMs = test.date.toEpochMilli(),
                     concentrationMillionPerMl = test.concentrationMillionPerMl,
-                    mobilityPercent = test.mobilityPercent
+                    mobilityPercent = test.mobilityPercent,
                 )
-            }
+            },
         )
         val encoded = json.encodeToString(payload)
         val stamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.US)
@@ -159,7 +156,7 @@ class BackupManager private constructor(
             mimeType = MIME_JSON,
             content = encoded,
             prefix = JSON_BACKUP_PREFIX,
-            suffix = JSON_SUFFIX
+            suffix = JSON_SUFFIX,
         )
         if (saved) BackupOutcome.Exported(fileName) else BackupOutcome.WriteFailed
     }
@@ -225,85 +222,6 @@ class BackupManager private constructor(
         }
     }
 
-    suspend fun exportCsvReport(): BackupOutcome = withContext(ioDispatcher) {
-        val sessions = sessionDao.getAllSessions()
-        val tests = spermTestDao.getAll()
-        if (sessions.isEmpty() && tests.isEmpty()) return@withContext BackupOutcome.NothingToExport
-
-        val now = timeSource.now()
-        val zone = timeSource.zoneId()
-        val settings = preferences.getSettings()
-        val days = WearEngine.computeDailySummaries(sessions, settings.goalHours, now, zone)
-        val csv = CsvCodec.encode(days, settings.goalHours, tests, zone)
-
-        val stamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.US)
-            .format(now.atZone(zone))
-        val fileName = "$CSV_REPORT_PREFIX$stamp$CSV_SUFFIX"
-        val saved = fileStore.saveText(
-            fileName = fileName,
-            mimeType = MIME_CSV,
-            content = csv,
-            prefix = CSV_DISCOVERY_PREFIX,
-            suffix = CSV_SUFFIX
-        )
-        if (saved) BackupOutcome.Exported(fileName) else BackupOutcome.WriteFailed
-    }
-
-    suspend fun importLatestCsvReport(): BackupOutcome = withContext(ioDispatcher) {
-        val raw = fileStore.readLatestText(prefix = CSV_DISCOVERY_PREFIX, suffix = CSV_SUFFIX)
-            ?: return@withContext BackupOutcome.NoFileFound
-        importCsvContent(raw)
-    }
-
-    suspend fun importCsvContent(rawCsv: String): BackupOutcome = withContext(ioDispatcher) {
-        if (rawCsv.length > MAX_IMPORT_CHARS) return@withContext BackupOutcome.InvalidFile
-        val zone = timeSource.zoneId()
-        val parsed = CsvCodec.parse(rawCsv, zone)
-        val hasAnyParsedRow = parsed.days.isNotEmpty() || parsed.spermTests.isNotEmpty()
-        if (!parsed.recognizedHeader && !hasAnyParsedRow) {
-            return@withContext BackupOutcome.InvalidFile
-        }
-
-        val now = timeSource.now()
-        val goalHours = preferences.getSettings().goalHours
-        var importedDays = 0
-        var importedTests = 0
-
-        database.withTransaction {
-            val existingSessions = sessionDao.getAllSessions().toMutableList()
-            val existingDates = WearEngine.computeDailySummaries(
-                sessions = existingSessions,
-                goalHours = goalHours,
-                now = now,
-                zone = zone
-            ).map { it.date }.toHashSet()
-
-            for ((date, minutes) in parsed.days) {
-                if (importCsvDay(date, minutes, existingDates, existingSessions, now, zone)) {
-                    importedDays++
-                }
-            }
-
-            val existingTestDates = spermTestDao.getAll()
-                .map { it.date.atZone(zone).toLocalDate() }
-                .toHashSet()
-            for (test in parsed.spermTests) {
-                val testDate = test.date.atZone(zone).toLocalDate()
-                if (testDate in existingTestDates) continue
-                spermTestDao.insert(test)
-                existingTestDates.add(testDate)
-                importedTests++
-            }
-        }
-
-        if (importedDays == 0 && importedTests == 0) {
-            BackupOutcome.AlreadyUpToDate
-        } else {
-            controller.syncAfterMutation()
-            BackupOutcome.Restored(importedDays, importedTests)
-        }
-    }
-
     private fun BackupSettings.toSanitizedAppSettings(): AppSettings = AppSettings(
         goalHours = goalHours.coerceIn(PreferencesStore.MIN_GOAL_HOURS, PreferencesStore.MAX_GOAL_HOURS),
         goalNotifEnabled = goalNotifEnabled,
@@ -311,7 +229,7 @@ class BackupManager private constructor(
         morningNotifEnabled = morningNotifEnabled,
         morningHour = morningHour.coerceIn(0, MAX_HOUR),
         morningMinute = morningMinute.coerceIn(0, MAX_MINUTE),
-        nextTestOverride = nextTestOverrideEpochMs?.takeIf { it > 0L }?.let(Instant::ofEpochMilli)
+        nextTestOverride = nextTestOverrideEpochMs?.takeIf { it > 0L }?.let(Instant::ofEpochMilli),
     )
 
     private fun validateBackupSpermTest(test: BackupSpermTest): SpermTestEntity? {
@@ -326,7 +244,7 @@ class BackupManager private constructor(
                 date = Instant.ofEpochMilli(test.dateEpochMs),
                 concentrationMillionPerMl = conc,
                 mobilityPercent = mob,
-                note = ""
+                note = "",
             )
         } else {
             null
@@ -337,7 +255,7 @@ class BackupManager private constructor(
         session: BackupSession,
         existingStartKeys: MutableSet<Long>,
         existingSessions: MutableList<SessionWithSegments>,
-        now: Instant
+        now: Instant,
     ): Boolean {
         val validSegments = if (session.startedAtEpochMs > 0L && session.startedAtEpochMs !in existingStartKeys) {
             validateSegments(session)
@@ -353,7 +271,7 @@ class BackupManager private constructor(
                 startedAt = start,
                 endedAt = end,
                 isManual = session.isManual,
-                segments = validSegments
+                segments = validSegments,
             )
             existingStartKeys.add(session.startedAtEpochMs)
             existingSessions.add(
@@ -362,8 +280,8 @@ class BackupManager private constructor(
                     start = start,
                     end = end,
                     isManual = session.isManual,
-                    segments = validSegments
-                )
+                    segments = validSegments,
+                ),
             )
             true
         } else {
@@ -387,67 +305,34 @@ class BackupManager private constructor(
         return if (hasInternalOverlap) null else sorted
     }
 
-    private suspend fun importCsvDay(
-        date: LocalDate,
-        minutes: Long,
-        existingDates: MutableSet<LocalDate>,
-        existingSessions: MutableList<SessionWithSegments>,
-        now: Instant,
-        zone: ZoneId
-    ): Boolean {
-        if (date in existingDates) return false
-        val start = date.atTime(LocalTime.of(IMPORT_START_HOUR, 0)).atZone(zone).toInstant()
-        val end = start.plusSeconds(minutes * SECONDS_PER_MINUTE)
-        if (WearEngine.hasOverlap(start, end, existingSessions, now)) return false
-
-        val sessionId = sessionDao.insertCompletedSession(startedAt = start, endedAt = end, isManual = true)
-        existingDates.add(date)
-        existingSessions.add(
-            buildSessionWithSegments(
-                sessionId = sessionId,
-                start = start,
-                end = end,
-                isManual = true,
-                segments = listOf(start to end)
-            )
-        )
-        return true
-    }
-
     private fun buildSessionWithSegments(
         sessionId: Long,
         start: Instant,
         end: Instant,
         isManual: Boolean,
-        segments: List<Pair<Instant, Instant>>
+        segments: List<Pair<Instant, Instant>>,
     ): SessionWithSegments = SessionWithSegments(
         session = WearSessionEntity(
             id = sessionId,
             startedAt = start,
             endedAt = end,
             state = SessionState.COMPLETED,
-            isManual = isManual
+            isManual = isManual,
         ),
         segments = segments.map { (segStart, segEnd) ->
             WearSegmentEntity(sessionId = sessionId, startedAt = segStart, endedAt = segEnd)
-        }
+        },
     )
 
     companion object {
         private const val JSON_BACKUP_PREFIX = "precious_backup_"
         private const val JSON_SUFFIX = ".json"
-        private const val CSV_REPORT_PREFIX = "precious_daily_report_"
-        private const val CSV_DISCOVERY_PREFIX = "precious_"
-        private const val CSV_SUFFIX = ".csv"
         private const val MIME_JSON = "application/json"
-        private const val MIME_CSV = "text/csv"
-        private const val IMPORT_START_HOUR = 8
         private const val MAX_HOUR = 23
         private const val MAX_MINUTE = 59
         private const val MAX_CONCENTRATION = 500.0
         private const val MAX_MOBILITY = 100
         private const val MAX_IMPORT_CHARS = BackupFileStore.DEFAULT_MAX_IMPORT_BYTES
-        private const val SECONDS_PER_MINUTE = 60L
 
         fun forTesting(
             context: Context,
@@ -458,7 +343,7 @@ class BackupManager private constructor(
             timeSource: TimeSource,
             controller: TrackingController,
             ioDispatcher: CoroutineDispatcher,
-            maxImportBytes: Int = BackupFileStore.DEFAULT_MAX_IMPORT_BYTES
+            maxImportBytes: Int = BackupFileStore.DEFAULT_MAX_IMPORT_BYTES,
         ): BackupManager = BackupManager(
             fileStore = BackupFileStore(context, maxImportBytes = maxImportBytes),
             database = database,
@@ -467,7 +352,7 @@ class BackupManager private constructor(
             preferences = preferences,
             timeSource = timeSource,
             controller = controller,
-            ioDispatcher = ioDispatcher
+            ioDispatcher = ioDispatcher,
         )
     }
 }

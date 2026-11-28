@@ -6,12 +6,12 @@ import com.diabb.precioustracker.core.data.SessionWithSegments
 import com.diabb.precioustracker.core.data.SpermTestDao
 import com.diabb.precioustracker.core.data.SpermTestEntity
 import com.diabb.precioustracker.core.data.WearSessionDao
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 
 @Singleton
 class TrackingController @Inject constructor(
@@ -20,7 +20,7 @@ class TrackingController @Inject constructor(
     private val preferences: PreferencesStore,
     private val timeSource: TimeSource,
     private val reminders: ReminderCoordinator,
-    private val surfaceSync: SurfaceSync
+    private val surfaceSync: SurfaceSync,
 ) {
     val activeSessionFlow = sessionDao.observeActiveSession()
     val allSessionsFlow = sessionDao.observeAllSessions()
@@ -32,12 +32,14 @@ class TrackingController @Inject constructor(
                 date = entity.date,
                 concentrationMillionPerMl = entity.concentrationMillionPerMl,
                 mobilityPercent = entity.mobilityPercent,
-                note = entity.note
+                note = entity.note,
             )
         }
     }
 
     fun todaySessionsFlow(dayStart: Instant): Flow<List<SessionWithSegments>> = sessionDao.observeSessionsEndingAfter(dayStart)
+
+    fun sessionsOverlappingFlow(start: Instant, end: Instant): Flow<List<SessionWithSegments>> = sessionDao.observeSessionsOverlapping(start, end)
 
     suspend fun start() {
         sessionDao.startNewSession(timeSource.now())
@@ -80,7 +82,7 @@ class TrackingController @Inject constructor(
                 start = start,
                 end = end,
                 existingSessions = sessionDao.getSessionsOverlapping(start, end),
-                now = now
+                now = now,
             ) -> ManualSessionResult.Overlap
             else -> {
                 sessionDao.insertCompletedSession(startedAt = start, endedAt = end, isManual = true)
@@ -103,8 +105,8 @@ class TrackingController @Inject constructor(
                 date = date,
                 concentrationMillionPerMl = concentrationMillionPerMl,
                 mobilityPercent = mobilityPercent,
-                note = note
-            )
+                note = note,
+            ),
         )
     }
 
@@ -150,6 +152,11 @@ class TrackingController @Inject constructor(
         surfaceSync.requestRefresh()
     }
 
+    suspend fun resyncAfterSystemChange() {
+        reminders.invalidateSchedules()
+        syncAfterMutation()
+    }
+
     suspend fun syncAfterMutation() {
         val now = timeSource.now()
         val zone = timeSource.zoneId()
@@ -161,7 +168,7 @@ class TrackingController @Inject constructor(
             allSessions = todaySessions,
             goalHours = settings.goalHours,
             now = now,
-            zone = zone
+            zone = zone,
         )
         reminders.syncSchedules(progress, settings)
         surfaceSync.requestRefresh()
@@ -176,7 +183,7 @@ class TrackingController @Inject constructor(
             allSessions = sessionDao.getSessionsEndingAfter(startOfLocalDay(now, zone)),
             goalHours = settings.goalHours,
             now = now,
-            zone = zone
+            zone = zone,
         )
     }
 

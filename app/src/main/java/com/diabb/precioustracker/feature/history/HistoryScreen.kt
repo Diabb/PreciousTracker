@@ -28,11 +28,14 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalScrollCaptureInProgress
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
@@ -49,6 +52,7 @@ import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.ListHeaderDefaults
+import androidx.wear.compose.material3.ListSubHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.ScrollIndicator
@@ -66,13 +70,13 @@ import com.diabb.precioustracker.core.domain.DurationFormat
 import com.diabb.precioustracker.core.domain.SegmentSummary
 import com.diabb.precioustracker.core.domain.SessionSummary
 import com.diabb.precioustracker.feature.HistoryTestTags
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
 
 private const val BAR_MIN_FRACTION = 0.08f
 private const val BAR_CORNER_RADIUS_DP = 4f
@@ -84,10 +88,13 @@ private const val RECENT_DAY_LIMIT = 30
 @Composable
 fun HistoryRoute(onOpenDay: (LocalDate) -> Unit, onAddSession: () -> Unit, viewModel: HistoryViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        viewModel.onAction(HistoryAction.Refresh)
+    }
     HistoryScreen(
         uiState = uiState,
         onOpenDay = onOpenDay,
-        onAddSession = onAddSession
+        onAddSession = onAddSession,
     )
 }
 
@@ -120,31 +127,31 @@ fun HistoryScreen(uiState: HistoryUiState, onOpenDay: (LocalDate) -> Unit, onAdd
                         columnState,
                         orientation = Orientation.Vertical,
                         reverseDirection = true,
-                        overscrollEffect = rememberOverscrollEffect()
-                    )
+                        overscrollEffect = rememberOverscrollEffect(),
+                    ),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                    horizontalArrangement = Arrangement.Center,
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_add),
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = stringResource(R.string.history_add_session),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-        }
+        },
     ) { contentPadding ->
         TransformingLazyColumn(
             state = columnState,
-            contentPadding = contentPadding
+            contentPadding = contentPadding,
         ) {
             item(key = "history_header", contentType = "header") {
                 ListHeader(
@@ -152,11 +159,11 @@ fun HistoryScreen(uiState: HistoryUiState, onOpenDay: (LocalDate) -> Unit, onAdd
                         .fillMaxWidth()
                         .transformedHeight(this, transformationSpec)
                         .minimumVerticalContentPadding(ListHeaderDefaults.minimumTopListContentPadding),
-                    transformation = SurfaceTransformation(transformationSpec)
+                    transformation = SurfaceTransformation(transformationSpec),
                 ) {
                     Text(
                         text = stringResource(R.string.history_title),
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
@@ -167,7 +174,7 @@ fun HistoryScreen(uiState: HistoryUiState, onOpenDay: (LocalDate) -> Unit, onAdd
                         streak = uiState.streak,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag(HistoryTestTags.STREAK_ROW)
+                            .testTag(HistoryTestTags.STREAK_ROW),
                     )
                 }
             }
@@ -178,7 +185,7 @@ fun HistoryScreen(uiState: HistoryUiState, onOpenDay: (LocalDate) -> Unit, onAdd
                         points = uiState.last7Days,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
             }
@@ -193,14 +200,31 @@ fun HistoryScreen(uiState: HistoryUiState, onOpenDay: (LocalDate) -> Unit, onAdd
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 12.dp, horizontal = 12.dp)
-                            .testTag(HistoryTestTags.EMPTY_TEXT)
+                            .testTag(HistoryTestTags.EMPTY_TEXT),
                     )
                 }
             } else {
+                item(key = "history_window", contentType = "subheader") {
+                    ListSubHeader(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .transformedHeight(this, transformationSpec),
+                        transformation = SurfaceTransformation(transformationSpec),
+                    ) {
+                        Text(
+                            text = pluralStringResource(
+                                R.plurals.history_window_days,
+                                RECENT_DAY_LIMIT,
+                                RECENT_DAY_LIMIT,
+                            ),
+                        )
+                    }
+                }
                 items(
                     items = visibleDays,
                     key = { it.date.toEpochDay() },
-                    contentType = { "day_row" }
+                    contentType = { "day_row" },
                 ) { day ->
                     val dateLabel = when (day.date) {
                         uiState.today -> todayLabel
@@ -215,7 +239,7 @@ fun HistoryScreen(uiState: HistoryUiState, onOpenDay: (LocalDate) -> Unit, onAdd
                         modifier = Modifier
                             .fillMaxWidth()
                             .transformedHeight(this, transformationSpec)
-                            .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                            .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
                     )
                 }
             }
@@ -229,20 +253,20 @@ private fun StreakBadge(streak: Int, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_flame),
             contentDescription = null,
             tint = extended.sage,
-            modifier = Modifier.size(16.dp)
+            modifier = Modifier.size(16.dp),
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = stringResource(R.string.history_streak_days, streak),
             style = MaterialTheme.typography.labelMedium,
             color = extended.sage,
-            maxLines = 1
+            maxLines = 1,
         )
     }
 }
@@ -257,6 +281,19 @@ fun WeeklyBarsChart(points: ImmutableList<DayBarPoint>, modifier: Modifier = Mod
     val locale = LocalConfiguration.current.locales[0]
 
     Column(modifier = modifier) {
+        Text(
+            text = pluralStringResource(
+                R.plurals.history_window_days,
+                points.size,
+                points.size,
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 4.dp),
+        )
         Spacer(
             modifier = Modifier
                 .fillMaxWidth()
@@ -276,12 +313,12 @@ fun WeeklyBarsChart(points: ImmutableList<DayBarPoint>, modifier: Modifier = Mod
                             start = Offset(0f, strokePx),
                             end = Offset(size.width, strokePx),
                             strokeWidth = strokePx,
-                            pathEffect = dashEffect
+                            pathEffect = dashEffect,
                         )
 
                         for (index in points.indices) {
                             val point = points[index]
-                            val left = index * slotWidth + (slotWidth - barWidth) / 2f
+                            val left = (index * slotWidth) + ((slotWidth - barWidth) / 2f)
                             val heightFraction = if (point.progress > 0f) {
                                 point.progress.coerceIn(BAR_MIN_FRACTION, 1f)
                             } else {
@@ -298,11 +335,11 @@ fun WeeklyBarsChart(points: ImmutableList<DayBarPoint>, modifier: Modifier = Mod
                                 color = barColor,
                                 topLeft = Offset(left, top),
                                 size = Size(barWidth, barHeight),
-                                cornerRadius = corner
+                                cornerRadius = corner,
                             )
                         }
                     }
-                }
+                },
         )
 
         Spacer(modifier = Modifier.height(4.dp))
@@ -317,7 +354,7 @@ fun WeeklyBarsChart(points: ImmutableList<DayBarPoint>, modifier: Modifier = Mod
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             points.forEachIndexed { index, point ->
                 Text(
@@ -329,7 +366,7 @@ fun WeeklyBarsChart(points: ImmutableList<DayBarPoint>, modifier: Modifier = Mod
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -348,44 +385,51 @@ private fun DaySummaryRow(day: DaySummary, dateLabel: String, onClick: () -> Uni
         icon = {
             Icon(
                 painter = painterResource(
-                    if (day.goalReached) R.drawable.ic_check else R.drawable.ic_circle_outline
+                    if (day.goalReached) R.drawable.ic_check else R.drawable.ic_circle_outline,
                 ),
                 contentDescription = null,
                 tint = if (day.goalReached) extended.sage else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(18.dp),
             )
         },
         secondaryLabel = {
             Text(
                 text = dateLabel,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
-        }
+        },
     ) {
         Text(
             text = durationLabel,
             style = MaterialTheme.typography.titleMedium,
             color = if (day.goalReached) extended.sage else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1
+            maxLines = 1,
         )
     }
 }
 
 @Composable
 fun DayDetailRoute(dateIso: String, viewModel: HistoryViewModel = hiltViewModel()) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val targetDate = remember(dateIso) { runCatching { LocalDate.parse(dateIso) }.getOrDefault(uiState.today) }
-    val daySummary = remember(uiState.days, targetDate) {
-        uiState.days.firstOrNull { it.date == targetDate }
+    var today by remember { mutableStateOf(viewModel.currentDate()) }
+    var zoneId by remember { mutableStateOf(viewModel.currentZoneId()) }
+    val targetDate = remember(dateIso, today) { runCatching { LocalDate.parse(dateIso) }.getOrDefault(today) }
+    val daySummary by remember(viewModel, targetDate) {
+        viewModel.observeDaySummary(targetDate)
+    }.collectAsStateWithLifecycle(initialValue = null)
+
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        today = viewModel.currentDate()
+        zoneId = viewModel.currentZoneId()
+        viewModel.onAction(HistoryAction.Refresh)
     }
 
     DayDetailScreen(
         date = targetDate,
-        today = uiState.today,
-        zoneId = uiState.zoneId,
+        today = today,
+        zoneId = zoneId,
         daySummary = daySummary,
-        onDeleteSession = { sessionId -> viewModel.onAction(HistoryAction.DeleteSession(sessionId)) }
+        onDeleteSession = { sessionId -> viewModel.onAction(HistoryAction.DeleteSession(sessionId)) },
     )
 }
 
@@ -396,7 +440,7 @@ fun DayDetailScreen(
     zoneId: ZoneId,
     daySummary: DaySummary?,
     onDeleteSession: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val columnState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
@@ -412,7 +456,7 @@ fun DayDetailScreen(
             title = {
                 Text(
                     text = stringResource(R.string.history_delete_session_title),
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
                 )
             },
             confirmButton = {
@@ -420,19 +464,19 @@ fun DayDetailScreen(
                     onClick = {
                         val target = sessionPendingDelete
                         sessionPendingDelete = null
-                        if (target != null) onDeleteSession(target)
+                        target?.let(onDeleteSession)
                     },
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    )
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
                 )
             },
             dismissButton = {
                 AlertDialogDefaults.DismissButton(
-                    onClick = { sessionPendingDelete = null }
+                    onClick = { sessionPendingDelete = null },
                 )
-            }
+            },
         )
     }
 
@@ -443,11 +487,11 @@ fun DayDetailScreen(
             if (!LocalScrollCaptureInProgress.current) {
                 ScrollIndicator(state = columnState)
             }
-        }
+        },
     ) { contentPadding ->
         TransformingLazyColumn(
             state = columnState,
-            contentPadding = contentPadding
+            contentPadding = contentPadding,
         ) {
             item(key = "detail_header") {
                 ListHeader(
@@ -455,11 +499,11 @@ fun DayDetailScreen(
                         .fillMaxWidth()
                         .transformedHeight(this, transformationSpec)
                         .minimumVerticalContentPadding(ListHeaderDefaults.minimumTopListContentPadding),
-                    transformation = SurfaceTransformation(transformationSpec)
+                    transformation = SurfaceTransformation(transformationSpec),
                 ) {
                     Text(
                         text = formatDayLabel(date, today),
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
@@ -473,7 +517,7 @@ fun DayDetailScreen(
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 16.dp)
+                            .padding(vertical = 16.dp),
                     )
                 }
             } else {
@@ -483,13 +527,13 @@ fun DayDetailScreen(
                         style = MaterialTheme.typography.displayMedium,
                         color = if (daySummary.goalReached) extended.sage else MaterialTheme.colorScheme.onBackground,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
 
                 items(
                     items = daySummary.sessions,
-                    key = { it.sessionId }
+                    key = { it.sessionId },
                 ) { session ->
                     SessionCard(
                         session = session,
@@ -500,7 +544,7 @@ fun DayDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .transformedHeight(this, transformationSpec)
-                            .minimumVerticalContentPadding(CardDefaults.minimumVerticalListContentPadding)
+                            .minimumVerticalContentPadding(CardDefaults.minimumVerticalListContentPadding),
                     )
                 }
             }
@@ -515,23 +559,23 @@ private fun SessionCard(
     timeFormatter: DateTimeFormatter,
     onDeleteClick: () -> Unit,
     transformation: SurfaceTransformation,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Card(
         onClick = onDeleteClick,
         transformation = transformation,
-        modifier = modifier
+        modifier = modifier,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = DurationFormat.formatClock(session.totalMillis),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 session.segments.forEach { seg ->
                     val startText = seg.startedAt.atZone(zoneId).format(timeFormatter)
@@ -539,14 +583,14 @@ private fun SessionCard(
                     Text(
                         text = "$startText – $endText",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 if (session.isManual) {
                     Text(
                         text = stringResource(R.string.history_session_manual_tag),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
@@ -554,7 +598,7 @@ private fun SessionCard(
                 painter = painterResource(R.drawable.ic_delete),
                 contentDescription = stringResource(R.string.action_delete),
                 tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(18.dp),
             )
         }
     }
@@ -576,13 +620,13 @@ private fun formatDayLabel(date: LocalDate, today: LocalDate): String = when (da
 private fun HistoryScreenPreview() {
     val today = LocalDate.of(2026, 11, 28)
     val points = persistentListOf(
-        DayBarPoint(today.minusDays(6), 1.0f, true, false),
-        DayBarPoint(today.minusDays(5), 0.72f, false, false),
-        DayBarPoint(today.minusDays(4), 1.0f, true, false),
-        DayBarPoint(today.minusDays(3), 1.0f, true, false),
-        DayBarPoint(today.minusDays(2), 0.95f, false, false),
-        DayBarPoint(today.minusDays(1), 1.0f, true, false),
-        DayBarPoint(today, 0.58f, false, true)
+        DayBarPoint(date = today.minusDays(6), progress = 1.0f, goalReached = true, isToday = false),
+        DayBarPoint(date = today.minusDays(5), progress = 0.72f, goalReached = false, isToday = false),
+        DayBarPoint(date = today.minusDays(4), progress = 1.0f, goalReached = true, isToday = false),
+        DayBarPoint(date = today.minusDays(3), progress = 1.0f, goalReached = true, isToday = false),
+        DayBarPoint(date = today.minusDays(2), progress = 0.95f, goalReached = false, isToday = false),
+        DayBarPoint(date = today.minusDays(1), progress = 1.0f, goalReached = true, isToday = false),
+        DayBarPoint(date = today, progress = 0.58f, goalReached = false, isToday = true),
     )
     val days = persistentListOf(
         DaySummary(
@@ -595,16 +639,16 @@ private fun HistoryScreenPreview() {
                     totalMillis = (8 * 60 + 42) * 60_000L,
                     isManual = false,
                     segments = persistentListOf(
-                        SegmentSummary(Instant.parse("2026-11-28T07:00:00Z"), Instant.parse("2026-11-28T15:42:00Z"))
-                    )
-                )
-            )
+                        SegmentSummary(Instant.parse("2026-11-28T07:00:00Z"), Instant.parse("2026-11-28T15:42:00Z")),
+                    ),
+                ),
+            ),
         ),
         DaySummary(
             date = today.minusDays(1),
             totalMillis = (15 * 60 + 18) * 60_000L,
-            goalReached = true
-        )
+            goalReached = true,
+        ),
     )
     PreciousTheme {
         HistoryScreen(
@@ -614,10 +658,10 @@ private fun HistoryScreenPreview() {
                 streak = 4,
                 goalHours = 15,
                 today = today,
-                zoneId = ZoneId.of("UTC")
+                zoneId = ZoneId.of("UTC"),
             ),
             onOpenDay = {},
-            onAddSession = {}
+            onAddSession = {},
         )
     }
 }

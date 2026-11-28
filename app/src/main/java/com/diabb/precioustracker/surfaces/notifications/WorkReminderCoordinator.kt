@@ -12,28 +12,54 @@ import com.diabb.precioustracker.surfaces.worker.GoalReachedWorker
 import com.diabb.precioustracker.surfaces.worker.MorningReminderWorker
 import com.diabb.precioustracker.surfaces.worker.PauseReminderWorker
 import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private sealed interface ScheduledKey {
+    data object Disabled : ScheduledKey
+    data class Active(val triggerAt: Instant, val zoneId: ZoneId? = null) : ScheduledKey
+}
+
 @Singleton
 class WorkReminderCoordinator @Inject constructor(
     private val workManager: WorkManager,
     private val timeSource: TimeSource,
-    private val notificationDispatcher: NotificationDispatcher
+    private val notificationDispatcher: NotificationDispatcher,
 ) : ReminderCoordinator {
+    private val cacheLock = Any()
+    private var lastGoalKey: ScheduledKey? = null
+    private var lastPauseKey: ScheduledKey? = null
+    private var lastMorningKey: ScheduledKey? = null
 
     override suspend fun syncSchedules(progress: ActiveWearProgress, settings: AppSettings) {
-        syncGoalWork(progress, settings)
-        syncPauseWork(progress, settings)
-        syncMorningWork(settings)
+        synchronized(cacheLock) {
+            syncGoalWork(progress, settings)
+            syncPauseWork(progress, settings)
+            syncMorningWork(settings)
+        }
+    }
+
+    override fun invalidateSchedules() {
+        synchronized(cacheLock) {
+            lastGoalKey = null
+            lastPauseKey = null
+            lastMorningKey = null
+        }
     }
 
     override fun cancelAll() {
-        workManager.cancelUniqueWork(WORK_GOAL)
-        workManager.cancelUniqueWork(WORK_PAUSE)
-        workManager.cancelUniqueWork(WORK_MORNING)
+        synchronized(cacheLock) {
+            lastGoalKey = null
+            lastPauseKey = null
+            lastMorningKey = null
+            workManager.cancelUniqueWork(WORK_GOAL)
+            workManager.cancelUniqueWork(WORK_PAUSE)
+            workManager.cancelUniqueWork(WORK_MORNING)
+        }
     }
 
     override fun dismissActiveAlerts() {
@@ -42,46 +68,73 @@ class WorkReminderCoordinator @Inject constructor(
 
     private fun syncGoalWork(progress: ActiveWearProgress, settings: AppSettings) {
         val targetEnd = progress.estimatedGoalEnd
-        if (settings.goalNotifEnabled && progress.status == WearStatus.WEARING && targetEnd != null) {
-            val delayMs = (targetEnd.toEpochMilli() - timeSource.now().toEpochMilli()).coerceAtLeast(0L)
-            val request = OneTimeWorkRequestBuilder<GoalReachedWorker>()
-                .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
-                .build()
-            workManager.enqueueUniqueWork(WORK_GOAL, ExistingWorkPolicy.REPLACE, request)
+        val desired = if (settings.goalNotifEnabled && (progress.status == WearStatus.WEARING) && (targetEnd != null)) {
+            ScheduledKey.Active(targetEnd)
         } else {
-            workManager.cancelUniqueWork(WORK_GOAL)
+            ScheduledKey.Disabled
         }
+        if (desired == lastGoalKey) return
+
+        when (desired) {
+            is ScheduledKey.Active -> {
+                val delayMs = (desired.triggerAt.toEpochMilli() - timeSource.now().toEpochMilli()).coerceAtLeast(0L)
+                val request = OneTimeWorkRequestBuilder<GoalReachedWorker>()
+                    .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                    .build()
+                workManager.enqueueUniqueWork(WORK_GOAL, ExistingWorkPolicy.REPLACE, request)
+            }
+            ScheduledKey.Disabled -> workManager.cancelUniqueWork(WORK_GOAL)
+        }
+        lastGoalKey = desired
     }
 
     private fun syncPauseWork(progress: ActiveWearProgress, settings: AppSettings) {
         val pausedSince = progress.pausedSince
-        if (settings.pauseNotifEnabled && progress.status == WearStatus.PAUSED && pausedSince != null) {
-            val triggerAt = pausedSince.plus(Duration.ofHours(PAUSE_REMINDER_HOURS))
-            val delayMs = (triggerAt.toEpochMilli() - timeSource.now().toEpochMilli()).coerceAtLeast(0L)
-            val request = OneTimeWorkRequestBuilder<PauseReminderWorker>()
-                .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
-                .build()
-            workManager.enqueueUniqueWork(WORK_PAUSE, ExistingWorkPolicy.REPLACE, request)
+        val desired = if (settings.pauseNotifEnabled && (progress.status == WearStatus.PAUSED) && (pausedSince != null)) {
+            ScheduledKey.Active(pausedSince + Duration.ofHours(PAUSE_REMINDER_HOURS))
         } else {
-            workManager.cancelUniqueWork(WORK_PAUSE)
+            ScheduledKey.Disabled
         }
+        if (desired == lastPauseKey) return
+
+        when (desired) {
+            is ScheduledKey.Active -> {
+                val delayMs = (desired.triggerAt.toEpochMilli() - timeSource.now().toEpochMilli()).coerceAtLeast(0L)
+                val request = OneTimeWorkRequestBuilder<PauseReminderWorker>()
+                    .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                    .build()
+                workManager.enqueueUniqueWork(WORK_PAUSE, ExistingWorkPolicy.REPLACE, request)
+            }
+            ScheduledKey.Disabled -> workManager.cancelUniqueWork(WORK_PAUSE)
+        }
+        lastPauseKey = desired
     }
 
     private fun syncMorningWork(settings: AppSettings) {
-        if (!settings.morningNotifEnabled) {
-            workManager.cancelUniqueWork(WORK_MORNING)
-            return
+        val zone = timeSource.zoneId()
+        val desired = if (!settings.morningNotifEnabled) {
+            ScheduledKey.Disabled
+        } else {
+            val nowZoned = ZonedDateTime.ofInstant(timeSource.now(), zone)
+            var next = nowZoned.withHour(settings.morningHour).withMinute(settings.morningMinute).withSecond(0).withNano(0)
+            if (!next.isAfter(nowZoned)) {
+                next = next.plusDays(1)
+            }
+            ScheduledKey.Active(next.toInstant(), zone)
         }
-        val nowZoned = ZonedDateTime.ofInstant(timeSource.now(), timeSource.zoneId())
-        var next = nowZoned.withHour(settings.morningHour).withMinute(settings.morningMinute).withSecond(0).withNano(0)
-        if (!next.isAfter(nowZoned)) {
-            next = next.plusDays(1)
+        if (desired == lastMorningKey) return
+
+        when (desired) {
+            is ScheduledKey.Active -> {
+                val delayMs = Duration.between(timeSource.now(), desired.triggerAt).toMillis().coerceAtLeast(MIN_MORNING_DELAY_MS)
+                val request = OneTimeWorkRequestBuilder<MorningReminderWorker>()
+                    .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                    .build()
+                workManager.enqueueUniqueWork(WORK_MORNING, ExistingWorkPolicy.REPLACE, request)
+            }
+            ScheduledKey.Disabled -> workManager.cancelUniqueWork(WORK_MORNING)
         }
-        val delayMs = Duration.between(nowZoned, next).toMillis().coerceAtLeast(MIN_MORNING_DELAY_MS)
-        val request = OneTimeWorkRequestBuilder<MorningReminderWorker>()
-            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
-            .build()
-        workManager.enqueueUniqueWork(WORK_MORNING, ExistingWorkPolicy.REPLACE, request)
+        lastMorningKey = desired
     }
 
     companion object {

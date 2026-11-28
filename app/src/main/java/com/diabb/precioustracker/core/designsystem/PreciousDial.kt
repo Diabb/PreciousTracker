@@ -79,7 +79,7 @@ fun PreciousDial(progress: Float, goalHours: Int, status: WearStatus, isGoalReac
     val animatedProgressState = animateFloatAsState(
         targetValue = clampedProgress,
         animationSpec = if (isAmbient || reducedMotion) snap() else PreciousMotion.dialSpec(),
-        label = "dial_progress"
+        label = "dial_progress",
     )
 
     val colorScheme = MaterialTheme.colorScheme
@@ -89,7 +89,7 @@ fun PreciousDial(progress: Float, goalHours: Int, status: WearStatus, isGoalReac
             colorScheme = colorScheme,
             extended = extended,
             status = status,
-            isGoalReached = isGoalReached
+            isGoalReached = isGoalReached,
         )
     }
 
@@ -123,13 +123,13 @@ fun PreciousDial(progress: Float, goalHours: Int, status: WearStatus, isGoalReac
                                     minDim = minDim,
                                     goalHours = safeGoalHours,
                                     progress = currentProgress,
-                                    colorScheme = colorScheme
+                                    colorScheme = colorScheme,
                                 )
                             } else if (cachedRing != null) {
                                 drawCachedElvishRing(
                                     ring = cachedRing,
                                     progress = currentProgress,
-                                    palette = runePalette
+                                    palette = runePalette,
                                 )
                             }
                         }
@@ -137,7 +137,7 @@ fun PreciousDial(progress: Float, goalHours: Int, status: WearStatus, isGoalReac
                     }
                     drawLayer(dialLayer)
                 }
-            }
+            },
     )
 }
 
@@ -148,21 +148,21 @@ private fun resolveRuneFirePalette(colorScheme: ColorScheme, extended: PreciousE
             core = extended.sageCore,
             innerFire = extended.sage,
             outerBloom = extended.sageDeep,
-            hasFireGlow = true
+            hasFireGlow = true,
         )
         status == WearStatus.PAUSED -> RuneFirePalette(
             dormant = extended.dormantRune,
             core = extended.ochre,
             innerFire = extended.goldDeep,
             outerBloom = extended.goldDeep,
-            hasFireGlow = false
+            hasFireGlow = false,
         )
         else -> RuneFirePalette(
             dormant = extended.dormantRune,
             core = extended.emberCore,
             innerFire = colorScheme.primary,
             outerBloom = extended.moltenEmber,
-            hasFireGlow = true
+            hasFireGlow = true,
         )
     }
 
@@ -184,7 +184,7 @@ private fun DrawScope.drawAmbientRing(center: Offset, minDim: Float, goalHours: 
         useCenter = false,
         topLeft = topLeft,
         size = arcSize,
-        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+        style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
     )
 
     val sweep = AMBIENT_SWEEP_ANGLE * progress
@@ -196,7 +196,7 @@ private fun DrawScope.drawAmbientRing(center: Offset, minDim: Float, goalHours: 
             useCenter = false,
             topLeft = topLeft,
             size = arcSize,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
         )
     }
 
@@ -207,7 +207,7 @@ private fun DrawScope.drawAmbientRing(center: Offset, minDim: Float, goalHours: 
         goalHours = goalHours,
         progress = progress,
         awakenedColor = mono,
-        inactiveColor = monoTrack
+        inactiveColor = monoTrack,
     )
 }
 
@@ -218,7 +218,7 @@ private fun DrawScope.drawAmbientTicks(
     goalHours: Int,
     progress: Float,
     awakenedColor: Color,
-    inactiveColor: Color
+    inactiveColor: Color,
 ) {
     val tickOuter = arcRadius - strokeWidth / 2f - 2.5.dp.toPx()
     val minorLength = 2.5.dp.toPx()
@@ -239,7 +239,7 @@ private fun DrawScope.drawAmbientTicks(
             start = Offset(center.x + (tickOuter - length) * cosA, center.y + (tickOuter - length) * sinA),
             end = Offset(center.x + tickOuter * cosA, center.y + tickOuter * sinA),
             strokeWidth = if (isMajor) tickStroke * 1.25f else tickStroke,
-            cap = StrokeCap.Round
+            cap = StrokeCap.Round,
         )
     }
 }
@@ -252,19 +252,19 @@ private fun PreciousDialActivePreview() {
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             PreciousDial(
                 progress = 0.58f,
                 goalHours = 15,
                 status = WearStatus.WEARING,
                 isGoalReached = false,
-                isAmbient = false
+                isAmbient = false,
             )
             Text(
                 text = "08:42",
                 style = MaterialTheme.typography.displayLarge,
-                color = MaterialTheme.colorScheme.onBackground
+                color = MaterialTheme.colorScheme.onBackground,
             )
         }
     }
@@ -278,19 +278,19 @@ private fun PreciousDialGoalReachedPreview() {
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             PreciousDial(
                 progress = 1f,
                 goalHours = 15,
                 status = WearStatus.WEARING,
                 isGoalReached = true,
-                isAmbient = false
+                isAmbient = false,
             )
             Text(
                 text = "15:04",
                 style = MaterialTheme.typography.displayLarge,
-                color = LocalPreciousColors.current.sage
+                color = LocalPreciousColors.current.sage,
             )
         }
     }

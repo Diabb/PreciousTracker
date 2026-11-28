@@ -10,23 +10,30 @@ import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import javax.inject.Inject
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 @Immutable
 data class HistoryUiState(
@@ -35,12 +42,13 @@ data class HistoryUiState(
     val streak: Int = 0,
     val goalHours: Int = 15,
     val today: LocalDate = LocalDate.now(),
-    val zoneId: ZoneId = ZoneId.systemDefault()
+    val zoneId: ZoneId = ZoneId.systemDefault(),
 )
 
 sealed interface HistoryAction {
     data class DeleteSession(val sessionId: Long) : HistoryAction
     data class AddManualSession(val date: LocalDate, val startTime: LocalTime, val endTime: LocalTime) : HistoryAction
+    data object Refresh : HistoryAction
 }
 
 sealed interface ManualSessionEvent {
@@ -53,10 +61,16 @@ class HistoryViewModel @Inject constructor(private val controller: TrackingContr
     private val _events = Channel<ManualSessionEvent>(Channel.BUFFERED)
     val events: Flow<ManualSessionEvent> = _events.receiveAsFlow()
 
+    private val refreshTicks = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
     val uiState: StateFlow<HistoryUiState> = combine(
         controller.allSessionsFlow,
-        controller.settingsFlow
-    ) { sessions, settings ->
+        controller.settingsFlow,
+        refreshTicks.onStart { emit(Unit) },
+    ) { sessions, settings, _ ->
         val now = timeSource.now()
         val zone = timeSource.zoneId()
         val today = now.atZone(zone).toLocalDate()
@@ -64,7 +78,7 @@ class HistoryViewModel @Inject constructor(private val controller: TrackingContr
             sessions = sessions,
             goalHours = settings.goalHours,
             now = now,
-            zone = zone
+            zone = zone,
         )
         HistoryUiState(
             days = summaries,
@@ -72,7 +86,7 @@ class HistoryViewModel @Inject constructor(private val controller: TrackingContr
             streak = WearEngine.computeStreak(summaries, today),
             goalHours = settings.goalHours,
             today = today,
-            zoneId = zone
+            zoneId = zone,
         )
     }.flowOn(Dispatchers.Default)
         .stateIn(
@@ -80,12 +94,42 @@ class HistoryViewModel @Inject constructor(private val controller: TrackingContr
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
             initialValue = HistoryUiState(
                 today = timeSource.now().atZone(timeSource.zoneId()).toLocalDate(),
-                zoneId = timeSource.zoneId()
-            )
+                zoneId = timeSource.zoneId(),
+            ),
         )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeDaySummary(date: LocalDate): Flow<DaySummary?> = refreshTicks
+        .onStart { emit(Unit) }
+        .map { timeSource.zoneId() }
+        .distinctUntilChanged()
+        .flatMapLatest { zone ->
+            val dayStart = date.atStartOfDay(zone).toInstant()
+            val dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant()
+            combine(
+                controller.sessionsOverlappingFlow(dayStart, dayEnd),
+                controller.settingsFlow,
+                refreshTicks.onStart { emit(Unit) },
+            ) { sessions, settings, _ ->
+                val now = timeSource.now()
+                WearEngine.computeDailySummaries(
+                    sessions = sessions,
+                    goalHours = settings.goalHours,
+                    now = now,
+                    zone = zone,
+                ).firstOrNull { it.date == date }
+            }
+        }.flowOn(Dispatchers.Default)
+
+    fun currentDate(): LocalDate = timeSource.now().atZone(timeSource.zoneId()).toLocalDate()
+
+    fun currentZoneId(): ZoneId = timeSource.zoneId()
 
     fun onAction(action: HistoryAction) {
         when (action) {
+            HistoryAction.Refresh -> {
+                refreshTicks.tryEmit(Unit)
+            }
             is HistoryAction.DeleteSession -> viewModelScope.launch {
                 controller.deleteSession(action.sessionId)
             }
