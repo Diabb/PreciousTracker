@@ -52,7 +52,6 @@ import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.ListHeaderDefaults
-import androidx.wear.compose.material3.ListSubHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.ScrollIndicator
@@ -205,11 +204,13 @@ fun HistoryScreen(uiState: HistoryUiState, onOpenDay: (LocalDate) -> Unit, onAdd
                 }
             } else {
                 item(key = "history_window", contentType = "subheader") {
-                    ListSubHeader(
+                    ListHeader(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
                             .transformedHeight(this, transformationSpec),
+                        contentColor = ListHeaderDefaults.subHeaderContentColor,
+                        contentPadding = ListHeaderDefaults.SubHeaderContentPadding,
                         transformation = SurfaceTransformation(transformationSpec),
                     ) {
                         Text(
@@ -218,6 +219,7 @@ fun HistoryScreen(uiState: HistoryUiState, onOpenDay: (LocalDate) -> Unit, onAdd
                                 RECENT_DAY_LIMIT,
                                 RECENT_DAY_LIMIT,
                             ),
+                            style = MaterialTheme.typography.titleSmall,
                         )
                     }
                 }

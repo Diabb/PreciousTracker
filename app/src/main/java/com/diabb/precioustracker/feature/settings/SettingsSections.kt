@@ -1,12 +1,9 @@
 package com.diabb.precioustracker.feature.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -14,16 +11,21 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.CompactButtonDefaults
 import androidx.wear.compose.material3.Icon
-import androidx.wear.compose.material3.ListSubHeader
+import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.ListHeaderDefaults
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.TransformationSpec
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import com.diabb.precioustracker.R
@@ -36,14 +38,19 @@ internal const val MAX_GOAL_HOURS = 24
 
 internal fun TransformingLazyColumnScope.settingsGoalSection(goalHours: Int, transformationSpec: TransformationSpec, onSetGoal: (Int) -> Unit) {
     item(key = "section_goal") {
-        ListSubHeader(
+        ListHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
                 .transformedHeight(this, transformationSpec),
+            contentColor = ListHeaderDefaults.subHeaderContentColor,
+            contentPadding = ListHeaderDefaults.SubHeaderContentPadding,
             transformation = SurfaceTransformation(transformationSpec),
         ) {
-            Text(text = stringResource(R.string.settings_section_goal))
+            Text(
+                text = stringResource(R.string.settings_section_goal),
+                style = MaterialTheme.typography.titleSmall,
+            )
         }
     }
 
@@ -63,14 +70,19 @@ internal fun TransformingLazyColumnScope.settingsRemindersSection(
     onEditMorningTime: () -> Unit,
 ) {
     item(key = "section_notifications") {
-        ListSubHeader(
+        ListHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
                 .transformedHeight(this, transformationSpec),
+            contentColor = ListHeaderDefaults.subHeaderContentColor,
+            contentPadding = ListHeaderDefaults.SubHeaderContentPadding,
             transformation = SurfaceTransformation(transformationSpec),
         ) {
-            Text(text = stringResource(R.string.settings_section_notifications))
+            Text(
+                text = stringResource(R.string.settings_section_notifications),
+                style = MaterialTheme.typography.titleSmall,
+            )
         }
     }
 
@@ -138,14 +150,19 @@ internal fun TransformingLazyColumnScope.settingsDataSection(
     onRequestClearAll: () -> Unit,
 ) {
     item(key = "section_data") {
-        ListSubHeader(
+        ListHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
                 .transformedHeight(this, transformationSpec),
+            contentColor = ListHeaderDefaults.subHeaderContentColor,
+            contentPadding = ListHeaderDefaults.SubHeaderContentPadding,
             transformation = SurfaceTransformation(transformationSpec),
         ) {
-            Text(text = stringResource(R.string.settings_section_data))
+            Text(
+                text = stringResource(R.string.settings_section_data),
+                style = MaterialTheme.typography.titleSmall,
+            )
         }
     }
 
@@ -211,53 +228,33 @@ internal fun TransformingLazyColumnScope.settingsDataSection(
 
 @WearPreviewDevices
 @Composable
-private fun SettingsBackupSectionPreview() {
+private fun SettingsSectionsPreview() {
+    val columnState = rememberTransformingLazyColumnState()
+    val transformationSpec = rememberTransformationSpec()
     PreciousTheme {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.settings_section_data),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            DataActionButton(
-                label = stringResource(R.string.settings_backup_json),
-                iconRes = R.drawable.ic_export,
-                onClick = {},
-                modifier = Modifier.fillMaxWidth(),
-            )
-            DataActionButton(
-                label = stringResource(R.string.settings_restore_json),
-                iconRes = R.drawable.ic_import,
-                onClick = {},
-                modifier = Modifier.fillMaxWidth(),
-            )
-            CompactButton(
-                onClick = {},
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                ),
-                icon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_delete),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(CompactButtonDefaults.ExtraSmallIconSize),
-                    )
-                },
-                label = {
-                    Text(
-                        text = stringResource(R.string.settings_clear_all),
-                        maxLines = 1,
-                    )
-                },
-            )
+        ScreenScaffold(scrollState = columnState) { contentPadding ->
+            TransformingLazyColumn(
+                state = columnState,
+                contentPadding = contentPadding,
+            ) {
+                settingsGoalSection(
+                    goalHours = 15,
+                    transformationSpec = transformationSpec,
+                    onSetGoal = {},
+                )
+                settingsRemindersSection(
+                    settings = AppSettings(),
+                    transformationSpec = transformationSpec,
+                    onAction = {},
+                    onEditMorningTime = {},
+                )
+                settingsDataSection(
+                    isBusy = false,
+                    transformationSpec = transformationSpec,
+                    onAction = {},
+                    onRequestClearAll = {},
+                )
+            }
         }
     }
 }

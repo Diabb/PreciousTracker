@@ -21,6 +21,8 @@ updates:
           - "io.mockk*"
           - "app.cash.turbine*"
           - "org.robolectric*"
+    ignore:
+      - dependency-name: "org.robolectric:android-all-instrumented"
 
   - package-ecosystem: "github-actions"
     directory: "/"
