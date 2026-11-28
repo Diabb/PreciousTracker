@@ -7,6 +7,22 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [2.0.1] - 2026-11-28
+
+### ✨ Simplifications & Améliorations
+- **Sauvegarde JSON uniquement** : suppression du format CSV (`CsvCodec`) et simplification de l'écran *Réglages* autour des boutons directs *Exporter JSON* et *Importer JSON*.
+- **Lisibilité de l'historique** : affichage explicite des fenêtres temporelles dans *Historique* (*7 derniers jours* au-dessus du graphique à barres et *30 derniers jours* au-dessus de la liste des journées).
+
+### 🐛 Corrections & Fiabilité
+- **Rappels & changement d'heure** : recalage et réinitialisation complets des planifications WorkManager lors des changements d'heure, de fuseau horaire ou au démarrage (`SystemTimeChangeReceiver` + `MorningReminderWorker`).
+- **Détail d'une journée & Tracker** : rafraîchissement réactif de la date courante et du fuseau sur `DayDetailRoute` et injection explicite du `@DefaultDispatcher` dans `TrackerViewModel`.
+- **Confidentialité sauvegarde système** : ajout de `data_extraction_rules.xml` (`android:allowBackup="false"`).
+
+### 🔧 Build & CI
+- Mise à jour Kotlin (`2.4.21`), KSP (`2.3.14`), Robolectric (`4.18.1`, exécution 100 % hors-ligne), `ktlint-gradle` (`14.2.0`) et durcissement des workflows GitHub Actions.
+
+---
+
 ## [2.0.0] - 2026-11-28
 
 ### ⚠️ Changement Majeur (Breaking Change)
