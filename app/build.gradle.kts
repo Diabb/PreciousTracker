@@ -57,8 +57,14 @@ android {
             val releaseSigning = signingConfigs.getByName("release")
             signingConfig = releaseSigning
             gradle.taskGraph.whenReady {
-                val isReleaseTask = allTasks.any { it.name.contains("Release", ignoreCase = true) }
-                if (isReleaseTask && releaseSigning.storeFile == null) {
+                val requiresReleaseSigning =
+                    allTasks.any { task ->
+                        task.name == "packageRelease" ||
+                            task.name == "assembleRelease" ||
+                            task.name == "bundleRelease" ||
+                            task.name == "validateSigningRelease"
+                    }
+                if (requiresReleaseSigning && releaseSigning.storeFile == null) {
                     throw GradleException(
                         "Build release sans keystore : définissez KEYSTORE_PATH, KEYSTORE_PASSWORD, " +
                             "KEY_ALIAS et KEY_PASSWORD (ou utilisez assembleDebug).",
