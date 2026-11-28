@@ -51,6 +51,7 @@ class MaintenanceWorkerTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         every { timeProvider.now() } returns now
+        every { timeProvider.zoneId() } returns ZoneId.systemDefault()
         coEvery { goalPreferences.getLastMaintenanceDate() } returns ""
         coEvery { goalPreferences.setLastMaintenanceDate(any()) } just Runs
         coEvery { goalPreferences.isGoalNotificationEnabled() } returns true
@@ -191,6 +192,26 @@ class MaintenanceWorkerTest {
 
         assertEquals(ListenableWorker.Result.success(), result)
         verify(exactly = 0) { goalHelper.showPauseReminderNotification() }
+    }
+
+    @Test
+    fun doWork_notifiesPauseReminderAtExact2Hours() = runTest {
+        val pausedSession = TrackingSession(
+            id = 5,
+            startedAt = now.minusSeconds(10_000),
+            status = SessionStatus.PAUSED,
+            updatedAt = now.minusSeconds(2 * 3600),
+        )
+        coEvery { useCase.invokeOnce() } returns null
+        coEvery { repository.getActiveSession() } returns pausedSession
+        coEvery { goalPreferences.getLastPauseNotifiedSessionId() } returns -1L
+        coEvery { goalPreferences.getLastPauseNotifiedTime() } returns 0L
+        every { goalHelper.showPauseReminderNotification() } returns true
+
+        val result = buildWorker().doWork()
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        verify { goalHelper.showPauseReminderNotification() }
     }
 
     @Test

@@ -60,13 +60,13 @@ class AddManualSessionUseCaseTest {
     }
 
     @Test
-    fun invoke_returnsInvalidRangeWhenEndIsInTheFuture() = runTest {
+    fun invoke_returnsFutureEndWhenEndIsInTheFuture() = runTest {
         val start = now.minusSeconds(3600)
         val end = now.plusSeconds(1800)
 
         val result = useCase(start, end)
 
-        assertEquals(AddManualSessionUseCase.Result.InvalidRange, result)
+        assertEquals(AddManualSessionUseCase.Result.FutureEnd, result)
     }
 
     @Test
@@ -92,14 +92,14 @@ class AddManualSessionUseCaseTest {
     }
 
     @Test
-    fun invoke_returnsInvalidRangeWhenAdjustedEndIsInTheFuture() = runTest {
+    fun invoke_returnsFutureEndWhenAdjustedEndIsInTheFuture() = runTest {
         // Debut now-1h, fin ajustee +18h30 dans le futur : refuse
         val start = now.minusSeconds(3600)
         val end = start.minusSeconds(1800)
 
         val result = useCase(start, end)
 
-        assertEquals(AddManualSessionUseCase.Result.InvalidRange, result)
+        assertEquals(AddManualSessionUseCase.Result.FutureEnd, result)
     }
 
     @Test
@@ -119,5 +119,24 @@ class AddManualSessionUseCaseTest {
         val result = useCase(now.minusSeconds(3600), now)
 
         assertEquals(AddManualSessionUseCase.Result.Overlap, result)
+    }
+
+    @Test
+    fun invoke_returnsSuccessWhenAdjacentToExistingSession() = runTest {
+        val existingStart = now.minusSeconds(7200)
+        val boundary = now.minusSeconds(3600)
+        dao.insertSession(
+            TrackingSession(
+                startedAt = existingStart,
+                endedAt = boundary,
+                status = SessionStatus.COMPLETED,
+                createdAt = existingStart,
+                updatedAt = boundary,
+            ),
+        )
+
+        val result = useCase(boundary, now)
+
+        assertEquals(AddManualSessionUseCase.Result.Success, result)
     }
 }

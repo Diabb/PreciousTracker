@@ -146,6 +146,22 @@ class TrackerViewModelTest {
     }
 
     @Test
+    fun resumeTrackingFallsBackToRepositoryBeforeUiStateCollected() = runTest {
+        val id = dao.insertSession(
+            TrackingSession(
+                startedAt = Instant.now(),
+                status = SessionStatus.PAUSED,
+                createdAt = Instant.now(),
+                updatedAt = Instant.now(),
+            ),
+        )
+
+        viewModel.resumeTracking()
+
+        coVerify { resumeTrackingUseCase(id) }
+    }
+
+    @Test
     fun stopTrackingDelegatesToUseCaseWhenActiveSessionExists() = runTest {
         val id = dao.insertSession(
             TrackingSession(

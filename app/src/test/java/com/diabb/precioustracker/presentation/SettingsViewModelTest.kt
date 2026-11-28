@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import app.cash.turbine.test
 import com.diabb.precioustracker.data.GoalPreferences
+import com.diabb.precioustracker.domain.UpdateManager
 import com.diabb.precioustracker.domain.usecase.ClearAllDataUseCase
 import com.diabb.precioustracker.domain.usecase.ExportDataUseCase
 import com.diabb.precioustracker.domain.usecase.RefreshSchedulingUseCase
@@ -11,6 +12,7 @@ import com.diabb.precioustracker.notifications.StartReminderScheduler
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -40,6 +42,7 @@ class SettingsViewModelTest {
     private val exportDataUseCase = mockk<ExportDataUseCase>(relaxed = true)
     private val refreshSchedulingUseCase = mockk<RefreshSchedulingUseCase>(relaxed = true)
     private val startReminderScheduler = mockk<StartReminderScheduler>(relaxed = true)
+    private val updateManager = mockk<UpdateManager>(relaxed = true)
 
     private lateinit var viewModel: SettingsViewModel
 
@@ -49,7 +52,7 @@ class SettingsViewModelTest {
         coEvery { goalPreferences.isGoalNotificationEnabled() } returns true
         coEvery { goalPreferences.isReminderNotificationEnabled() } returns true
         coEvery { goalPreferences.isStartReminderEnabled() } returns false
-        coEvery { goalPreferences.getStartReminderHour() } returns 8
+        coEvery { goalPreferences.getStartReminderHour() } returns 7
         coEvery { goalPreferences.getStartReminderMinute() } returns 0
 
         viewModel = SettingsViewModel(
@@ -58,6 +61,7 @@ class SettingsViewModelTest {
             exportDataUseCase = exportDataUseCase,
             refreshSchedulingUseCase = refreshSchedulingUseCase,
             startReminderScheduler = startReminderScheduler,
+            updateManager = updateManager,
         )
     }
 
@@ -73,6 +77,7 @@ class SettingsViewModelTest {
 
             coVerify { goalPreferences.setGoalHours(18) }
             coVerify { refreshSchedulingUseCase() }
+            verify { updateManager.requestAllUpdates() }
             cancelAndIgnoreRemainingEvents()
         }
     }

@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
-import java.time.ZoneId
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
@@ -59,20 +58,23 @@ class HistoryViewModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val historyState: StateFlow<List<DailyTrackingSummary>> = combine(
-        tick.map { it.atZone(ZoneId.systemDefault()).toLocalDate() }.distinctUntilChanged().flatMapLatest { today ->
-            val start = today.minusDays(HISTORY_WINDOW_DAYS).atStartOfDay(ZoneId.systemDefault()).toInstant()
-            val end = today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant()
+        tick.map { it.atZone(timeProvider.zoneId()).toLocalDate() }.distinctUntilChanged().flatMapLatest { today ->
+            val zone = timeProvider.zoneId()
+            val start = today.minusDays(HISTORY_WINDOW_DAYS).atStartOfDay(zone).toInstant()
+            val end = today.plusDays(1).atStartOfDay(zone).toInstant()
             repository.getSessionsOverlapping(start, end)
         },
         goalPreferences.goalHoursFlow,
         tick,
     ) { sessions, targetGoalHours, now ->
-        val today = now.atZone(ZoneId.systemDefault()).toLocalDate()
+        val zone = timeProvider.zoneId()
+        val today = now.atZone(zone).toLocalDate()
         val requestedStart = today.minusDays(HISTORY_WINDOW_DAYS)
         val gc = GoalCalculator(targetGoalHours)
         calculator.calculateDailySummaries(
-            sessions = sessions, 
-            goalCalculator = gc, 
+            sessions = sessions,
+            goalCalculator = gc,
+            zoneId = zone,
             now = now,
             requestedStartDate = requestedStart,
         )
@@ -81,7 +83,7 @@ class HistoryViewModel @Inject constructor(
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), emptyList())
 
     val currentStreak: StateFlow<Int> = combine(historyState, now) { summaries, currentInstant ->
-        val today = currentInstant.atZone(ZoneId.systemDefault()).toLocalDate()
+        val today = currentInstant.atZone(timeProvider.zoneId()).toLocalDate()
         // Le jour en cours ne compte dans la série que s'il est déjà atteint :
         // un port en cours (ex. démarré à 6h, objectif pas encore atteint) ne doit pas
         // remettre la série à 0 le matin.

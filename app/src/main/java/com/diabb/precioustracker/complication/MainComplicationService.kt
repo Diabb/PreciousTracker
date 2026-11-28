@@ -73,7 +73,7 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
             }
 
             val contentDescription = PlainComplicationText.Builder(
-                "${DurationFormatter.formatMinutesOnly(effectiveWear)} tracked",
+                getString(R.string.complication_a11y_tracked, DurationFormatter.formatMinutesOnly(effectiveWear)),
             ).build()
 
             val tapAction = PendingIntent.getActivity(
@@ -103,7 +103,7 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
             }
         }.getOrElse { exception ->
             Timber.e(exception, "Error handling Complication request")
-            getPreviewData(request.complicationType)
+            null
         }
     }
 

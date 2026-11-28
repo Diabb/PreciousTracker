@@ -38,6 +38,14 @@ class RefreshSchedulingUseCase @Inject constructor(
                 val remainingMillis = (wearDay.goalDurationMillis - wearDay.effectiveWearMillis).coerceAtLeast(0L)
                 if (remainingMillis > 0) {
                     scheduler.scheduleGoalReachedCheck(remainingMillis)
+                } else {
+                    scheduler.cancelGoalCheck()
+                    scheduler.triggerImmediateCheck()
+                }
+            } else {
+                scheduler.cancelGoalCheck()
+                if (wearDay?.isGoalReached == true) {
+                    scheduler.triggerImmediateCheck()
                 }
             }
             scheduler.cancelPauseReminder()

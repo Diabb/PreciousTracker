@@ -103,6 +103,8 @@ class RefreshSchedulingUseCaseTest {
         useCase()
 
         verify(exactly = 0) { scheduler.scheduleGoalReachedCheck(any()) }
+        verify { scheduler.cancelGoalCheck() }
+        verify { scheduler.triggerImmediateCheck() }
         verify { scheduler.cancelPauseReminder() }
     }
 

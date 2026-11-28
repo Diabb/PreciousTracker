@@ -199,4 +199,16 @@ class TrackingDaoTest {
         assertEquals(1, active.size)
         assertTrue(active[0].status == SessionStatus.TRACKING || active[0].status == SessionStatus.PAUSED)
     }
+
+    @Test
+    fun getSessionsWithSegmentsOverlapping_excludesAdjacentSessionEndingAtStart() = runTest {
+        val start1 = Instant.parse("2026-08-25T08:00:00Z")
+        val boundary = Instant.parse("2026-08-25T12:00:00Z")
+        val end2 = Instant.parse("2026-08-25T16:00:00Z")
+        dao.insertManualSessionTransaction(start1, boundary, boundary)
+
+        val overlapping = dao.getSessionsWithSegmentsOverlapping(boundary, end2).first()
+
+        assertTrue(overlapping.isEmpty())
+    }
 }

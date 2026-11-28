@@ -113,19 +113,22 @@ class TrackerViewModel @Inject constructor(
 
     fun pauseTracking() {
         viewModelScope.launch {
-            uiState.value.activeSession?.let { pauseTrackingUseCase(it.id) }
+            val session = uiState.value.activeSession ?: repository.getActiveSession()
+            session?.let { pauseTrackingUseCase(it.id) }
         }
     }
 
     fun resumeTracking() {
         viewModelScope.launch {
-            uiState.value.activeSession?.let { resumeTrackingUseCase(it.id) }
+            val session = uiState.value.activeSession ?: repository.getActiveSession()
+            session?.let { resumeTrackingUseCase(it.id) }
         }
     }
 
     fun stopTracking() {
         viewModelScope.launch {
-            uiState.value.activeSession?.let { stopTrackingUseCase(it.id) }
+            val session = uiState.value.activeSession ?: repository.getActiveSession()
+            session?.let { stopTrackingUseCase(it.id) }
         }
     }
 }

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.diabb.precioustracker.data.GoalPreferences
+import com.diabb.precioustracker.domain.UpdateManager
 import com.diabb.precioustracker.domain.usecase.ClearAllDataUseCase
 import com.diabb.precioustracker.domain.usecase.ExportDataUseCase
 import com.diabb.precioustracker.domain.usecase.RefreshSchedulingUseCase
@@ -28,6 +29,7 @@ class SettingsViewModel @Inject constructor(
     private val exportDataUseCase: ExportDataUseCase,
     private val refreshSchedulingUseCase: RefreshSchedulingUseCase,
     private val startReminderScheduler: StartReminderScheduler,
+    private val updateManager: UpdateManager,
 ) : ViewModel() {
 
     private val _settingsState = MutableStateFlow(SettingsUiState())
@@ -51,6 +53,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             goalPreferences.setGoalHours(hours)
             refreshSchedulingUseCase()
+            updateManager.requestAllUpdates()
         }
     }
 
@@ -97,10 +100,10 @@ class SettingsViewModel @Inject constructor(
 
 @Immutable
 data class SettingsUiState(
-    val goalHours: Int = 15,
+    val goalHours: Int = GoalPreferences.DEFAULT_GOAL_HOURS,
     val isGoalNotifEnabled: Boolean = true,
     val isReminderNotifEnabled: Boolean = true,
     val isStartReminderEnabled: Boolean = false,
-    val startReminderHour: Int = 8,
-    val startReminderMinute: Int = 0,
+    val startReminderHour: Int = GoalPreferences.DEFAULT_START_REMINDER_HOUR,
+    val startReminderMinute: Int = GoalPreferences.DEFAULT_START_REMINDER_MINUTE,
 )

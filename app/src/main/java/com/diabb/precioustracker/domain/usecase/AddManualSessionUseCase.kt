@@ -22,6 +22,7 @@ class AddManualSessionUseCase @Inject constructor(
         object Success : Result()
         object Overlap : Result()
         object InvalidRange : Result()
+        object FutureEnd : Result()
     }
 
     suspend operator fun invoke(start: Instant, end: Instant): Result {
@@ -37,7 +38,7 @@ class AddManualSessionUseCase @Inject constructor(
         // comprise entre le début et maintenant.
         val validation = when {
             !effectiveEnd.isAfter(start) -> Result.InvalidRange
-            effectiveEnd.isAfter(now) -> Result.InvalidRange
+            effectiveEnd.isAfter(now) -> Result.FutureEnd
             else -> null
         }
         if (validation != null) return validation

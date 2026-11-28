@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
@@ -40,11 +39,18 @@ class MedicalViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), null)
 
     val daysUntilNextTest: StateFlow<Long?> = nextTestDate
-        .map { date -> date?.let { ChronoUnit.DAYS.between(timeProvider.now(), it) } }
+        .map { date ->
+            date?.let {
+                val zone = timeProvider.zoneId()
+                val today = timeProvider.now().atZone(zone).toLocalDate()
+                val target = it.atZone(zone).toLocalDate()
+                ChronoUnit.DAYS.between(today, target)
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), null)
 
     suspend fun addResult(testDate: LocalDate, concentration: Double?, mobility: Int?) {
-        val dateInstant = testDate.atStartOfDay(ZoneId.systemDefault()).toInstant()
+        val dateInstant = testDate.atStartOfDay(timeProvider.zoneId()).toInstant()
         dao.insert(
             SpermTestResult(
                 date = dateInstant,

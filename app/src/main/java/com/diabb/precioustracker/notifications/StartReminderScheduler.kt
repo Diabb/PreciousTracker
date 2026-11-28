@@ -5,9 +5,10 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.diabb.precioustracker.data.GoalPreferences
+import com.diabb.precioustracker.domain.time.TimeProvider
 import com.diabb.precioustracker.worker.StartReminderWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.Calendar
+import java.time.Duration
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -18,7 +19,8 @@ import javax.inject.Singleton
 @Singleton
 class StartReminderScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val goalPreferences: GoalPreferences
+    private val goalPreferences: GoalPreferences,
+    private val timeProvider: TimeProvider,
 ) {
 
     suspend fun schedule() {
@@ -29,7 +31,7 @@ class StartReminderScheduler @Inject constructor(
 
         val delay = computeDelayUntilNextOccurrence(
             goalPreferences.getStartReminderHour(),
-            goalPreferences.getStartReminderMinute()
+            goalPreferences.getStartReminderMinute(),
         )
 
         val request = OneTimeWorkRequestBuilder<StartReminderWorker>()
@@ -39,7 +41,7 @@ class StartReminderScheduler @Inject constructor(
         WorkManager.getInstance(context).enqueueUniqueWork(
             WORK_NAME,
             ExistingWorkPolicy.REPLACE,
-            request
+            request,
         )
     }
 
@@ -48,17 +50,12 @@ class StartReminderScheduler @Inject constructor(
     }
 
     private fun computeDelayUntilNextOccurrence(hour: Int, minute: Int): Long {
-        val now = Calendar.getInstance()
-        val target = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            if (before(now)) {
-                add(Calendar.DATE, 1)
-            }
+        val now = timeProvider.now().atZone(timeProvider.zoneId())
+        var target = now.withHour(hour).withMinute(minute).withSecond(0).withNano(0)
+        if (!target.isAfter(now)) {
+            target = target.plusDays(1)
         }
-        return target.timeInMillis - now.timeInMillis
+        return Duration.between(now, target).toMillis()
     }
 
     companion object {

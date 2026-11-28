@@ -18,4 +18,7 @@ abstract class SpermTestDao {
 
     @Query("DELETE FROM sperm_test_results WHERE id = :id")
     abstract suspend fun delete(id: Long)
+
+    @Query("DELETE FROM sperm_test_results")
+    abstract suspend fun deleteAll()
 }

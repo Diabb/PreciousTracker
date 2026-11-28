@@ -1,5 +1,6 @@
 package com.diabb.precioustracker.data
 
+import com.diabb.precioustracker.domain.TrackingCalculator
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -60,8 +61,9 @@ class TrackingRepositoryTest {
         
         val sessions = dao.getSessionsWithSegmentsOverlapping(windowYesterdayStart, windowTodayEnd).first()
         
-        val durYesterday = repository.calculateDurationInWindow(sessions, windowYesterdayStart, windowYesterdayEnd, now)
-        val durToday = repository.calculateDurationInWindow(sessions, windowTodayStart, windowTodayEnd, now)
+        val calculator = TrackingCalculator()
+        val durYesterday = calculator.calculateDurationInWindow(sessions, windowYesterdayStart, windowYesterdayEnd, now)
+        val durToday = calculator.calculateDurationInWindow(sessions, windowTodayStart, windowTodayEnd, now)
         
         assertEquals(1 * 60 * 60 * 1000L, durYesterday) // 1h hier (23h-00h)
         assertEquals(1 * 60 * 60 * 1000L, durToday)     // 1h aujourd'hui (00h-01h)
@@ -82,7 +84,7 @@ class TrackingRepositoryTest {
         
         val sessions = dao.getSessionsWithSegmentsOverlapping(windowStart, windowEnd).first()
         val now = Instant.parse("2026-08-26T20:00:00Z")
-        val total = repository.calculateDurationInWindow(sessions, windowStart, windowEnd, now)
+        val total = TrackingCalculator().calculateDurationInWindow(sessions, windowStart, windowEnd, now)
         
         assertEquals((3.5 * 60 * 60 * 1000).toLong(), total)
     }

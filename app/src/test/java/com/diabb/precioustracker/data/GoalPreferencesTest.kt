@@ -52,4 +52,23 @@ class GoalPreferencesTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `clearTrackingState resets tracking metadata and preserves goalHours`() = runTest {
+        goalPreferences.setGoalHours(16)
+        goalPreferences.setLastNotifiedWearDayStart(12345L)
+        goalPreferences.setLastPauseNotifiedSessionId(42L)
+        goalPreferences.setLastPauseNotifiedTime(99999L)
+        goalPreferences.setLastMaintenanceDate("2026-09-12")
+        goalPreferences.setNextTestDateOverride(java.time.Instant.parse("2026-12-01T00:00:00Z"))
+
+        goalPreferences.clearTrackingState()
+
+        assertEquals(16, goalPreferences.getGoalHours())
+        assertEquals(-1L, goalPreferences.getLastNotifiedWearDayStart())
+        assertEquals(-1L, goalPreferences.getLastPauseNotifiedSessionId())
+        assertEquals(0L, goalPreferences.getLastPauseNotifiedTime())
+        assertEquals("", goalPreferences.getLastMaintenanceDate())
+        assertEquals(null, goalPreferences.getNextTestDateOverride())
+    }
 }

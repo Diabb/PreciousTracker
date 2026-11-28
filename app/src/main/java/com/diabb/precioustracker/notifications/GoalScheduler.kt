@@ -52,7 +52,7 @@ class GoalScheduler @Inject constructor(
             return
         }
 
-        val delay = remainingMillis + GOAL_CHECK_SAFETY_MARGIN_MS
+        val delay = remainingMillis + CHECK_SAFETY_MARGIN_MS
 
         val workRequest = OneTimeWorkRequestBuilder<MaintenanceWorker>()
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
@@ -68,8 +68,10 @@ class GoalScheduler @Inject constructor(
             return
         }
 
+        val delay = delayMillis + CHECK_SAFETY_MARGIN_MS
+
         val workRequest = OneTimeWorkRequestBuilder<MaintenanceWorker>()
-            .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
+            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
             .setConstraints(criticalConstraints)
             .build()
 
@@ -93,7 +95,7 @@ class GoalScheduler @Inject constructor(
     }
 
     companion object {
-        private const val GOAL_CHECK_SAFETY_MARGIN_MS = 30_000L
+        private const val CHECK_SAFETY_MARGIN_MS = 30_000L
         private const val WORK_MAINTENANCE_PERIODIC = "maintenance_periodic"
         private const val WORK_GOAL_CHECK = "goal_check"
         private const val WORK_PAUSE_REMINDER = "pause_reminder"

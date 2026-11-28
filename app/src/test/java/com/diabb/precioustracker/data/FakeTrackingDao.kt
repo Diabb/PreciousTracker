@@ -34,16 +34,8 @@ class FakeTrackingDao : TrackingDao() {
     override suspend fun getAllActiveSessions(): List<TrackingSession> =
         sessions.value.filter { it.status == SessionStatus.TRACKING || it.status == SessionStatus.PAUSED }
 
-    override fun getActiveSessionFlow(): Flow<TrackingSession?> = 
+    override fun getActiveSessionFlow(): Flow<TrackingSession?> =
         sessions.map { list -> list.find { it.status == SessionStatus.TRACKING || it.status == SessionStatus.PAUSED } }
-
-    override fun getActiveSessionWithSegmentsFlow(): Flow<SessionWithSegments?> = 
-        combine(sessions, segments) { list, segmentList ->
-            val active = list.find { it.status == SessionStatus.TRACKING || it.status == SessionStatus.PAUSED }
-            active?.let { s ->
-                SessionWithSegments(s, segmentList.filter { it.sessionId == s.id })
-            }
-        }
 
     override suspend fun getSessionById(sessionId: Long): TrackingSession? = 
         sessions.value.find { it.id == sessionId }
@@ -67,14 +59,8 @@ class FakeTrackingDao : TrackingDao() {
         deleteSessionById(session.id)
     }
 
-    override fun getSegmentsForSession(sessionId: Long): Flow<List<TrackingSegment>> = 
+    override fun getSegmentsForSession(sessionId: Long): Flow<List<TrackingSegment>> =
         segments.map { list -> list.filter { it.sessionId == sessionId } }
-
-    override fun getRecentSegmentsChronological(since: Instant): Flow<List<TrackingSegment>> = 
-        segments.map { list ->
-            list.filter { it.endedAt == null || it.endedAt!! >= since }
-                .sortedBy { it.startedAt }
-        }
 
     override fun getRecentSessionsWithSegments(since: Instant): Flow<List<SessionWithSegments>> = 
         getAllSessionsWithSegments().map { list ->
@@ -98,8 +84,12 @@ class FakeTrackingDao : TrackingDao() {
     override suspend fun getSegmentsStraddling(now: Instant): List<TrackingSegment> =
         segments.value.filter { it.endedAt != null && it.startedAt < now && it.endedAt > now }
 
-    override fun getSessionsWithSegmentsOverlapping(start: Instant, end: Instant): Flow<List<SessionWithSegments>> = 
-        getAllSessionsWithSegments()
+    override fun getSessionsWithSegmentsOverlapping(start: Instant, end: Instant): Flow<List<SessionWithSegments>> =
+        getAllSessionsWithSegments().map { list ->
+            list.filter { s ->
+                s.session.startedAt < end && (s.session.endedAt == null || s.session.endedAt > start)
+            }
+        }
 
     override fun getSessionWithSegments(sessionId: Long): Flow<SessionWithSegments> = 
         getAllSessionsWithSegments().map { list -> 

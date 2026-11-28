@@ -16,7 +16,6 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import timber.log.Timber
 import java.time.Duration
-import java.time.ZoneId
 
 /**
  * Worker unique regroupant les vérifications de fond pour économiser la batterie sur Wear OS.
@@ -39,7 +38,7 @@ class MaintenanceWorker @AssistedInject constructor(
             val now = timeProvider.now()
 
             val lastMaintenanceDate = goalPreferences.getLastMaintenanceDate()
-            val todayStr = now.atZone(ZoneId.systemDefault()).toLocalDate().toString()
+            val todayStr = now.atZone(timeProvider.zoneId()).toLocalDate().toString()
 
             if (lastMaintenanceDate.isNotEmpty() && lastMaintenanceDate != todayStr) {
                 updateManager.requestAllUpdates()
@@ -66,7 +65,7 @@ class MaintenanceWorker @AssistedInject constructor(
                 if (activeSession?.status == SessionStatus.PAUSED) {
                     val pausedDuration = Duration.between(activeSession.updatedAt, now)
 
-                    if (pausedDuration.toHours() >= PAUSE_WINDOW_HOURS) {
+                    if (pausedDuration >= Duration.ofHours(PAUSE_WINDOW_HOURS)) {
                         val lastNotifiedSessionId = goalPreferences.getLastPauseNotifiedSessionId()
                         val lastNotifiedTime = goalPreferences.getLastPauseNotifiedTime()
                         val pauseStartedAt = activeSession.updatedAt.toEpochMilli()

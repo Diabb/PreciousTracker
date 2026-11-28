@@ -30,10 +30,6 @@ abstract class TrackingDao {
     @Query("SELECT * FROM tracking_sessions WHERE status IN ('TRACKING', 'PAUSED') ORDER BY updatedAt DESC LIMIT 1")
     abstract fun getActiveSessionFlow(): Flow<TrackingSession?>
 
-    @Transaction
-    @Query("SELECT * FROM tracking_sessions WHERE status IN ('TRACKING', 'PAUSED') ORDER BY updatedAt DESC LIMIT 1")
-    abstract fun getActiveSessionWithSegmentsFlow(): Flow<SessionWithSegments?>
-
     @Query("SELECT * FROM tracking_sessions WHERE status IN ('TRACKING', 'PAUSED') ORDER BY updatedAt DESC LIMIT 1")
     abstract suspend fun getActiveSession(): TrackingSession?
 
@@ -54,15 +50,6 @@ abstract class TrackingDao {
 
     @Query("SELECT * FROM tracking_segments WHERE sessionId = :sessionId ORDER BY startedAt ASC")
     abstract fun getSegmentsForSession(sessionId: Long): Flow<List<TrackingSegment>>
-
-    @Query(
-        """
-        SELECT * FROM tracking_segments 
-        WHERE endedAt IS NULL OR endedAt >= :since 
-        ORDER BY startedAt ASC
-        """,
-    )
-    abstract fun getRecentSegmentsChronological(since: Instant): Flow<List<TrackingSegment>>
 
     @Transaction
     @Query(
@@ -88,7 +75,7 @@ abstract class TrackingDao {
         """
         SELECT * FROM tracking_sessions 
         WHERE startedAt < :end 
-        AND (endedAt IS NULL OR endedAt >= :start) 
+        AND (endedAt IS NULL OR endedAt > :start) 
         ORDER BY startedAt ASC
         """,
     )

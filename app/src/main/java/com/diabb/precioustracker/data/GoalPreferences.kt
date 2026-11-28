@@ -125,4 +125,15 @@ class GoalPreferences @Inject constructor(
             if (date == null) it.remove(Keys.NEXT_TEST_OVERRIDE) else it[Keys.NEXT_TEST_OVERRIDE] = date.toEpochMilli()
         }
     }
+
+    /** Réinitialise les métadonnées liées aux données de suivi et au suivi médical. */
+    suspend fun clearTrackingState() {
+        dataStore.edit {
+            it.remove(Keys.LAST_GOAL_NOTIFIED_WEAR_DAY_START)
+            it.remove(Keys.LAST_PAUSE_NOTIF_TIME)
+            it.remove(Keys.LAST_PAUSE_NOTIF_SESSION_ID)
+            it.remove(Keys.LAST_MAINTENANCE_DATE)
+            it.remove(Keys.NEXT_TEST_OVERRIDE)
+        }
+    }
 }

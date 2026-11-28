@@ -126,4 +126,17 @@ class MedicalViewModelTest {
 
         coVerify { goalPreferences.setNextTestDateOverride(null) }
     }
+
+    @Test
+    fun daysUntilNextTestUsesCalendarDayDifference() = runTest(timeout = 5.seconds) {
+        viewModel.daysUntilNextTest.test {
+            assertNull(awaitItem())
+
+            // now = 2026-08-25T12:00:00Z, target = 2026-08-26T00:00:00Z -> 1 calendar day (not 0 from 12h truncation)
+            overrideFlow.value = Instant.parse("2026-08-26T00:00:00Z")
+
+            assertEquals(1L, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }

@@ -131,4 +131,18 @@ class SpermTestDaoTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun deleteAll_removesAllResults() = runTest {
+        val base = Instant.parse("2026-08-25T08:00:00Z")
+        dao.insert(SpermTestResult(date = base, concentrationMillionPerMl = 1.0, mobilityPercent = 10, createdAt = base))
+        dao.insert(SpermTestResult(date = base.plusSeconds(86400), concentrationMillionPerMl = 0.5, mobilityPercent = 5, createdAt = base))
+
+        dao.deleteAll()
+
+        dao.getAll().test {
+            assertTrue(awaitItem().isEmpty())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }
