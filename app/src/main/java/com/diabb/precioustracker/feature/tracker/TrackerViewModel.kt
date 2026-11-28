@@ -7,6 +7,7 @@ import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearEngine
+import com.diabb.precioustracker.core.domain.WearStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -72,7 +73,9 @@ class TrackerViewModel @Inject constructor(
         viewModelScope.launch {
             while (isActive) {
                 delay(TICK_INTERVAL_MS)
-                ticker.value = timeSource.now()
+                if (uiState.value.progress.status == WearStatus.WEARING) {
+                    ticker.value = timeSource.now()
+                }
             }
         }
     }

@@ -28,14 +28,15 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AlertDialog
+import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.Button
-import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.ListHeaderDefaults
 import androidx.wear.compose.material3.MaterialTheme
@@ -85,47 +86,48 @@ fun MedicalScreen(
     val locale = LocalConfiguration.current.locales[0]
     val dateFormatter = remember(locale) { DateTimeFormatter.ofPattern("d MMM yyyy", locale) }
 
-    AlertDialog(
-        visible = pendingDeleteId != null,
-        onDismissRequest = { pendingDeleteId = null },
-        title = {
-            Text(
-                text = stringResource(R.string.medical_delete_title),
-                textAlign = TextAlign.Center,
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val target = pendingDeleteId
-                    pendingDeleteId = null
-                    if (target != null) onAction(MedicalAction.DeleteTest(target))
-                },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
-            ) {
-                Text(text = stringResource(R.string.action_delete))
-            }
-        },
-        dismissButton = {
-            FilledTonalButton(onClick = { pendingDeleteId = null }) {
-                Text(text = stringResource(R.string.action_cancel))
-            }
-        },
-    )
+    if (pendingDeleteId != null) {
+        AlertDialog(
+            visible = true,
+            onDismissRequest = { pendingDeleteId = null },
+            title = {
+                Text(
+                    text = stringResource(R.string.medical_delete_title),
+                    textAlign = TextAlign.Center,
+                )
+            },
+            confirmButton = {
+                AlertDialogDefaults.ConfirmButton(
+                    onClick = {
+                        val target = pendingDeleteId
+                        pendingDeleteId = null
+                        if (target != null) onAction(MedicalAction.DeleteTest(target))
+                    },
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                )
+            },
+            dismissButton = {
+                AlertDialogDefaults.DismissButton(
+                    onClick = { pendingDeleteId = null },
+                )
+            },
+        )
+    }
 
-    AdjustNextTestDialog(
-        visible = showAdjustDialog,
-        hasManualOverride = uiState.hasManualOverride,
-        onDismiss = { showAdjustDialog = false },
-        onShift = { delta -> onAction(MedicalAction.ShiftNextTestDays(delta)) },
-        onResetAuto = {
-            onAction(MedicalAction.ResetNextTestAuto)
-            showAdjustDialog = false
-        },
-    )
+    if (showAdjustDialog) {
+        AdjustNextTestDialog(
+            hasManualOverride = uiState.hasManualOverride,
+            onDismiss = { showAdjustDialog = false },
+            onShift = { delta -> onAction(MedicalAction.ShiftNextTestDays(delta)) },
+            onResetAuto = {
+                onAction(MedicalAction.ResetNextTestAuto)
+                showAdjustDialog = false
+            },
+        )
+    }
 
     ScreenScaffold(
         scrollState = columnState,
@@ -324,14 +326,13 @@ private fun SpermTestCard(
 
 @Composable
 private fun AdjustNextTestDialog(
-    visible: Boolean,
     hasManualOverride: Boolean,
     onDismiss: () -> Unit,
     onShift: (Long) -> Unit,
     onResetAuto: () -> Unit,
 ) {
     AlertDialog(
-        visible = visible,
+        visible = true,
         onDismissRequest = onDismiss,
         title = {
             Text(

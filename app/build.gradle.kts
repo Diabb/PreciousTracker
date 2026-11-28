@@ -62,6 +62,15 @@ android {
                 "proguard-rules.pro",
             )
         }
+        create("staging") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-staging"
+            signingConfig = signingConfigs.getByName("debug")
+            isDebuggable = false
+            isProfileable = true
+            matchingFallbacks += listOf("release")
+        }
     }
 
     compileOptions {
@@ -164,10 +173,12 @@ dependencies {
     implementation(libs.hilt.work)
     ksp(libs.hilt.work.compiler)
 
-    // Debug
+    // Debug (LeakCanary opt-in via -PenableLeakCanary=true to avoid 200ms GC pauses on Wear OS)
     debugImplementation(libs.ui.tooling)
     debugImplementation(libs.ui.test.manifest)
-    debugImplementation(libs.leakcanary.android)
+    if (project.findProperty("enableLeakCanary") == "true") {
+        debugImplementation(libs.leakcanary.android)
+    }
 
     // Unit tests
     testImplementation(libs.junit)

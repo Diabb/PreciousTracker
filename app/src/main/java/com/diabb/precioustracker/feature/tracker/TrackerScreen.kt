@@ -45,16 +45,14 @@ import androidx.wear.compose.foundation.AmbientMode
 import androidx.wear.compose.foundation.AmbientTickEffect
 import androidx.wear.compose.foundation.LocalAmbientModeManager
 import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonSize
-import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.onehandedgesture.LocalOneHandedGestureEnabled
 import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureAction
@@ -111,40 +109,40 @@ fun TrackerScreen(
     var showFinishDialog by remember { mutableStateOf(false) }
     val progress = uiState.progress
 
-    AlertDialog(
-        visible = showFinishDialog && !isAmbient,
-        onDismissRequest = { showFinishDialog = false },
-        title = {
-            Text(
-                text = stringResource(R.string.tracker_finish_confirm_title),
-                textAlign = TextAlign.Center,
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(R.string.tracker_finish_confirm_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    showFinishDialog = false
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onAction(TrackerAction.FinishSession)
-                },
-            ) {
-                Text(text = stringResource(R.string.tracker_action_finish))
-            }
-        },
-        dismissButton = {
-            FilledTonalButton(onClick = { showFinishDialog = false }) {
-                Text(text = stringResource(R.string.action_cancel))
-            }
-        },
-    )
+    if (showFinishDialog && !isAmbient) {
+        AlertDialog(
+            visible = true,
+            onDismissRequest = { showFinishDialog = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.tracker_finish_confirm_title),
+                    textAlign = TextAlign.Center,
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.tracker_finish_confirm_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            },
+            confirmButton = {
+                AlertDialogDefaults.ConfirmButton(
+                    onClick = {
+                        showFinishDialog = false
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onAction(TrackerAction.FinishSession)
+                    },
+                )
+            },
+            dismissButton = {
+                AlertDialogDefaults.DismissButton(
+                    onClick = { showFinishDialog = false },
+                )
+            },
+        )
+    }
 
     val isCompact = LocalConfiguration.current.screenWidthDp < COMPACT_SCREEN_DP
     val centerBottomPadding = when {
@@ -153,44 +151,40 @@ fun TrackerScreen(
         else -> 26.dp
     }
 
-    ScreenScaffold(modifier = modifier) { contentPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
-            contentAlignment = Alignment.Center,
-        ) {
-            PreciousDial(
-                progress = progress.progress,
-                goalHours = progress.goalHours,
-                status = progress.status,
-                isGoalReached = progress.isGoalReached,
-                isAmbient = isAmbient,
-            )
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.Center,
+    ) {
+        PreciousDial(
+            progress = progress.progress,
+            goalHours = progress.goalHours,
+            status = progress.status,
+            isGoalReached = progress.isGoalReached,
+            isAmbient = isAmbient,
+        )
 
-            TrackerCenterContent(
-                uiState = uiState,
-                isAmbient = isAmbient,
-                isCompact = isCompact,
-                onRequestFinish = { showFinishDialog = true },
-                modifier = Modifier
-                    .padding(contentPadding)
-                    .padding(bottom = centerBottomPadding),
-            )
+        TrackerCenterContent(
+            uiState = uiState,
+            isAmbient = isAmbient,
+            isCompact = isCompact,
+            onRequestFinish = { showFinishDialog = true },
+            modifier = Modifier.padding(bottom = centerBottomPadding),
+        )
 
-            if (!isAmbient) {
-                Box(
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                ) {
-                    TrackerPrimaryEdgeButton(
-                        status = progress.status,
-                        isGoalReached = progress.isGoalReached,
-                        onToggle = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onAction(TrackerAction.TogglePrimary)
-                        },
-                    )
-                }
+        if (!isAmbient) {
+            Box(
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                TrackerPrimaryEdgeButton(
+                    status = progress.status,
+                    isGoalReached = progress.isGoalReached,
+                    onToggle = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onAction(TrackerAction.TogglePrimary)
+                    },
+                )
             }
         }
     }

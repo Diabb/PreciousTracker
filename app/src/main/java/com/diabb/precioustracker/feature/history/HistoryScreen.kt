@@ -35,7 +35,7 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.CardDefaults
@@ -43,6 +43,7 @@ import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.ListHeaderDefaults
 import androidx.wear.compose.material3.MaterialTheme
@@ -311,16 +312,21 @@ fun WeeklyBarsChart(
 
         Spacer(modifier = Modifier.height(4.dp))
 
+        val dayInitials = remember(points, locale) {
+            points.map { point ->
+                point.date.dayOfWeek
+                    .getDisplayName(TextStyle.NARROW, locale)
+                    .uppercase(locale)
+            }
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            points.forEach { point ->
-                val dayInitial = point.date.dayOfWeek
-                    .getDisplayName(TextStyle.NARROW, locale)
-                    .uppercase(locale)
+            points.forEachIndexed { index, point ->
                 Text(
-                    text = dayInitial,
+                    text = dayInitials[index],
                     style = MaterialTheme.typography.labelSmall,
                     color = if (point.isToday) {
                         MaterialTheme.colorScheme.primary
@@ -413,36 +419,36 @@ fun DayDetailScreen(
     val locale = LocalConfiguration.current.locales[0]
     val timeFormatter = remember(locale) { DateTimeFormatter.ofPattern("HH:mm", locale) }
 
-    AlertDialog(
-        visible = sessionPendingDelete != null,
-        onDismissRequest = { sessionPendingDelete = null },
-        title = {
-            Text(
-                text = stringResource(R.string.history_delete_session_title),
-                textAlign = TextAlign.Center,
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val target = sessionPendingDelete
-                    sessionPendingDelete = null
-                    if (target != null) onDeleteSession(target)
-                },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
-            ) {
-                Text(text = stringResource(R.string.action_delete))
-            }
-        },
-        dismissButton = {
-            FilledTonalButton(onClick = { sessionPendingDelete = null }) {
-                Text(text = stringResource(R.string.action_cancel))
-            }
-        },
-    )
+    if (sessionPendingDelete != null) {
+        AlertDialog(
+            visible = true,
+            onDismissRequest = { sessionPendingDelete = null },
+            title = {
+                Text(
+                    text = stringResource(R.string.history_delete_session_title),
+                    textAlign = TextAlign.Center,
+                )
+            },
+            confirmButton = {
+                AlertDialogDefaults.ConfirmButton(
+                    onClick = {
+                        val target = sessionPendingDelete
+                        sessionPendingDelete = null
+                        if (target != null) onDeleteSession(target)
+                    },
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                )
+            },
+            dismissButton = {
+                AlertDialogDefaults.DismissButton(
+                    onClick = { sessionPendingDelete = null },
+                )
+            },
+        )
+    }
 
     ScreenScaffold(
         scrollState = columnState,

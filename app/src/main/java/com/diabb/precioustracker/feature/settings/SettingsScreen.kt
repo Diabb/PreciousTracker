@@ -35,22 +35,28 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.ConfirmationDialogDefaults
+import androidx.wear.compose.material3.FailureConfirmationDialog
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.ListHeaderDefaults
 import androidx.wear.compose.material3.ListSubHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.ScrollIndicator
+import androidx.wear.compose.material3.SuccessConfirmationDialog
+import androidx.wear.compose.material3.SuccessConfirmationDialogContent
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TimePicker
 import androidx.wear.compose.material3.TimePickerType
+import androidx.wear.compose.material3.confirmationDialogCurvedText
 import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
@@ -111,17 +117,18 @@ fun SettingsRoute(
         }
     }
 
-    NotificationPermissionDialog(
-        visible = showPermissionRationale,
-        onAllow = {
-            showPermissionRationale = false
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        },
-        onDismiss = {
-            showPermissionRationale = false
-            pendingNotifAction = null
-        },
-    )
+    if (showPermissionRationale) {
+        NotificationPermissionDialog(
+            onAllow = {
+                showPermissionRationale = false
+                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            },
+            onDismiss = {
+                showPermissionRationale = false
+                pendingNotifAction = null
+            },
+        )
+    }
 
     SettingsScreen(
         uiState = uiState,
@@ -156,19 +163,22 @@ fun SettingsScreen(
         return
     }
 
-    ClearAllConfirmDialog(
-        visible = showClearDialog,
-        onConfirm = {
-            showClearDialog = false
-            onAction(SettingsAction.ClearAll)
-        },
-        onDismiss = { showClearDialog = false },
-    )
+    if (showClearDialog) {
+        ClearAllConfirmDialog(
+            onConfirm = {
+                showClearDialog = false
+                onAction(SettingsAction.ClearAll)
+            },
+            onDismiss = { showClearDialog = false },
+        )
+    }
 
-    FeedbackDialog(
-        outcome = feedbackOutcome,
-        onDismiss = onDismissFeedback,
-    )
+    if (feedbackOutcome != null) {
+        FeedbackDialog(
+            outcome = feedbackOutcome,
+            onDismiss = onDismissFeedback,
+        )
+    }
 
     val columnState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
@@ -539,12 +549,11 @@ private fun DataActionButton(
 
 @Composable
 private fun NotificationPermissionDialog(
-    visible: Boolean,
     onAllow: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
-        visible = visible,
+        visible = true,
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -561,26 +570,21 @@ private fun NotificationPermissionDialog(
             )
         },
         confirmButton = {
-            Button(onClick = onAllow) {
-                Text(text = stringResource(R.string.perm_notif_allow))
-            }
+            AlertDialogDefaults.ConfirmButton(onClick = onAllow)
         },
         dismissButton = {
-            FilledTonalButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.perm_notif_later))
-            }
+            AlertDialogDefaults.DismissButton(onClick = onDismiss)
         },
     )
 }
 
 @Composable
 private fun ClearAllConfirmDialog(
-    visible: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
-        visible = visible,
+        visible = true,
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -597,29 +601,28 @@ private fun ClearAllConfirmDialog(
             )
         },
         confirmButton = {
-            Button(
+            AlertDialogDefaults.ConfirmButton(
                 onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(
+                colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError,
                 ),
-            ) {
-                Text(text = stringResource(R.string.action_delete))
-            }
+            )
         },
         dismissButton = {
-            FilledTonalButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.action_cancel))
-            }
+            AlertDialogDefaults.DismissButton(onClick = onDismiss)
         },
     )
 }
 
 @Composable
 private fun FeedbackDialog(
-    outcome: BackupOutcome?,
+    outcome: BackupOutcome,
     onDismiss: () -> Unit,
 ) {
+    val isSuccess = outcome is BackupOutcome.Exported ||
+        outcome is BackupOutcome.Restored ||
+        outcome is BackupOutcome.AlreadyUpToDate
     val message = when (outcome) {
         is BackupOutcome.Exported -> if (outcome.fileName.endsWith(".csv")) {
             stringResource(R.string.settings_feedback_csv_export_ok)
@@ -634,24 +637,23 @@ private fun FeedbackDialog(
         BackupOutcome.NoFileFound -> stringResource(R.string.settings_feedback_no_file)
         BackupOutcome.InvalidFile -> stringResource(R.string.settings_feedback_invalid)
         BackupOutcome.AlreadyUpToDate -> stringResource(R.string.settings_feedback_up_to_date)
-        null -> ""
     }
+    val curvedStyle = ConfirmationDialogDefaults.curvedTextStyle
 
-    AlertDialog(
-        visible = outcome != null,
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = message,
-                textAlign = TextAlign.Center,
-            )
-        },
-        confirmButton = {
-            Button(onClick = onDismiss) {
-                Text(text = stringResource(R.string.action_close))
-            }
-        },
-    )
+    if (isSuccess) {
+        SuccessConfirmationDialog(
+            visible = true,
+            onDismissRequest = onDismiss,
+            curvedText = { confirmationDialogCurvedText(message, curvedStyle) },
+        )
+    } else {
+        FailureConfirmationDialog(
+            visible = true,
+            onDismissRequest = onDismiss,
+            curvedText = { confirmationDialogCurvedText(message, curvedStyle) },
+            content = { ConfirmationDialogDefaults.GenericFailureIcon() },
+        )
+    }
 }
 
 @WearPreviewDevices
@@ -672,6 +674,19 @@ private fun SettingsScreenPreview() {
             feedbackOutcome = null,
             onDismissFeedback = {},
             onAction = {},
+        )
+    }
+}
+
+@WearPreviewDevices
+@Composable
+private fun SettingsBackupFeedbackPreview() {
+    PreciousTheme {
+        val curvedStyle = ConfirmationDialogDefaults.curvedTextStyle
+        SuccessConfirmationDialogContent(
+            curvedText = {
+                confirmationDialogCurvedText("Sauvegardé", curvedStyle)
+            },
         )
     }
 }

@@ -101,7 +101,7 @@ class BackupManager private constructor(
     ) : this(context, sessionDao, spermTestDao, preferences, timeSource, controller, Dispatchers.IO)
 
     private val json = Json {
-        prettyPrint = true
+        prettyPrint = false
         ignoreUnknownKeys = true
     }
 

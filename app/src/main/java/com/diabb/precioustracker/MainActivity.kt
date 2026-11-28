@@ -43,8 +43,8 @@ private const val PAGE_TRACKER = 0
 private const val PAGE_HISTORY = 1
 private const val PAGE_MORE = 2
 private const val PAGER_BEYOND_VIEWPORT_COUNT = 2
-private const val PAGER_SNAP_THRESHOLD = 0.25f
-private const val PAGER_SNAP_STIFFNESS = 3200f
+private const val PAGER_SNAP_THRESHOLD = 0.2f
+private const val PAGER_SNAP_STIFFNESS = 3600f
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
