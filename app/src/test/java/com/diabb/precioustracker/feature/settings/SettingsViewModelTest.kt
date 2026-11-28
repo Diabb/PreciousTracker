@@ -138,10 +138,22 @@ class SettingsViewModelTest {
                 val restored = awaitItem()
                 assertEquals(BackupOutcome.Restored(sessionsImported = 1, spermTestsImported = 0), restored)
 
-                viewModel.onAction(SettingsAction.ClearAll)
-                assertEquals(BackupOutcome.Cleared, awaitItem())
+                // ClearAll without deleting backups preserves the backup file
+                viewModel.onAction(SettingsAction.ClearAll(deleteBackups = false))
+                assertEquals(BackupOutcome.Cleared(backupsDeleted = false), awaitItem())
                 syncSignals.receive()
                 assertTrue(db.sessionDao().getAllSessions().isEmpty())
+
+                viewModel.onAction(SettingsAction.RestoreJson)
+                assertEquals(BackupOutcome.Restored(sessionsImported = 1, spermTestsImported = 0), awaitItem())
+
+                // ClearAll with deleteBackups = true also deletes backup files
+                viewModel.onAction(SettingsAction.ClearAll(deleteBackups = true))
+                assertEquals(BackupOutcome.Cleared(backupsDeleted = true), awaitItem())
+                syncSignals.receive()
+
+                viewModel.onAction(SettingsAction.RestoreJson)
+                assertEquals(BackupOutcome.NoFileFound, awaitItem())
                 cancelAndIgnoreRemainingEvents()
             }
             cancelAndIgnoreRemainingEvents()

@@ -7,4 +7,6 @@ interface ReminderCoordinator {
     )
 
     fun cancelAll()
+
+    fun dismissActiveAlerts() = Unit
 }

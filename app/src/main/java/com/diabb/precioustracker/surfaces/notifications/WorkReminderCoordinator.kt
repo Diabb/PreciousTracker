@@ -21,6 +21,7 @@ import javax.inject.Singleton
 class WorkReminderCoordinator @Inject constructor(
     private val workManager: WorkManager,
     private val timeSource: TimeSource,
+    private val notificationDispatcher: NotificationDispatcher,
 ) : ReminderCoordinator {
 
     override suspend fun syncSchedules(
@@ -36,6 +37,10 @@ class WorkReminderCoordinator @Inject constructor(
         workManager.cancelUniqueWork(WORK_GOAL)
         workManager.cancelUniqueWork(WORK_PAUSE)
         workManager.cancelUniqueWork(WORK_MORNING)
+    }
+
+    override fun dismissActiveAlerts() {
+        notificationDispatcher.dismissAll()
     }
 
     private fun syncGoalWork(progress: ActiveWearProgress, settings: AppSettings) {

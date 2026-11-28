@@ -7,7 +7,6 @@ import com.diabb.precioustracker.core.data.WearSessionEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -48,9 +47,9 @@ class WearEngineTest {
     }
 
     @Test
-    fun `active session flags overtime after 24 hours`() {
+    fun `active session flags overtime after 24 hours and clips progress to current day`() {
         val start = Instant.parse("2026-11-27T07:00:00Z")
-        val now = Instant.parse("2026-11-28T08:00:00Z") // 25h
+        val now = Instant.parse("2026-11-28T08:00:00Z") // 25h elapsed, 8h worn on 2026-11-28
 
         val session = SessionWithSegments(
             session = WearSessionEntity(id = 1L, state = SessionState.ACTIVE, startedAt = start),
@@ -59,9 +58,10 @@ class WearEngineTest {
 
         val result = WearEngine.computeActiveProgress(session, listOf(session), 15, now, utc)
 
-        assertTrue(result.isGoalReached)
+        assertEquals(8 * 3_600_000L, result.wornMillis)
+        assertFalse(result.isGoalReached)
         assertTrue(result.isOvertime24h)
-        assertNull(result.estimatedGoalEnd)
+        assertEquals(Instant.parse("2026-11-28T15:00:00Z"), result.estimatedGoalEnd)
     }
 
     @Test

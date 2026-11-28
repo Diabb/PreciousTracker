@@ -98,13 +98,17 @@ class HistoryViewModel @Inject constructor(
             }
             is HistoryAction.AddManualSession -> viewModelScope.launch {
                 val zone = timeSource.zoneId()
-                val startInstant: Instant = action.date.atTime(action.startTime).atZone(zone).toInstant()
-                val endDate = if (action.endTime.isBefore(action.startTime)) {
-                    action.date.plusDays(1)
-                } else {
-                    action.date
+                val now = timeSource.now()
+                val crossesMidnight = action.endTime.isBefore(action.startTime)
+                var startDate = action.date
+                var endDate = if (crossesMidnight) action.date.plusDays(1) else action.date
+                var endInstant: Instant = endDate.atTime(action.endTime).atZone(zone).toInstant()
+                if (crossesMidnight && endInstant.isAfter(now)) {
+                    startDate = action.date.minusDays(1)
+                    endDate = action.date
+                    endInstant = endDate.atTime(action.endTime).atZone(zone).toInstant()
                 }
-                val endInstant: Instant = endDate.atTime(action.endTime).atZone(zone).toInstant()
+                val startInstant: Instant = startDate.atTime(action.startTime).atZone(zone).toInstant()
                 val result = controller.addManualSession(startInstant, endInstant)
                 if (result == ManualSessionResult.Success) {
                     _events.send(ManualSessionEvent.Saved)

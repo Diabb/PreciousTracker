@@ -42,16 +42,8 @@ object WearEngine {
             SessionState.COMPLETED -> WearStatus.IDLE
         }
 
-        val activeMillis = activeSession.segments.sumOf { seg ->
-            val end = (seg.endedAt ?: now).coerceAtLeast(seg.startedAt)
-            end.toEpochMilli() - seg.startedAt.toEpochMilli()
-        }
-        val activeStartDate = activeSession.session.startedAt.atZone(zone).toLocalDate()
-        val otherCompletedSameDay = allSessions
-            .filter { it.session.id != activeSession.session.id && it.session.state == SessionState.COMPLETED }
-            .let { sumMillisOnDate(it, activeStartDate, now, zone) }
-
-        val wornMillis = activeMillis + otherCompletedSameDay
+        val today = now.atZone(zone).toLocalDate()
+        val wornMillis = sumMillisOnDate(allSessions, today, now, zone)
         val progress = (wornMillis.toFloat() / goalMillis).coerceIn(0f, 1f)
         val isGoalReached = wornMillis >= goalMillis
         val elapsedSinceStart = (now.toEpochMilli() - activeSession.session.startedAt.toEpochMilli()).coerceAtLeast(0L)

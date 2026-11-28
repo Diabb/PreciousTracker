@@ -35,7 +35,7 @@ sealed interface SettingsAction {
     data object RestoreJson : SettingsAction
     data object ExportCsv : SettingsAction
     data object ImportCsv : SettingsAction
-    data object ClearAll : SettingsAction
+    data class ClearAll(val deleteBackups: Boolean = false) : SettingsAction
 }
 
 @HiltViewModel
@@ -82,9 +82,12 @@ class SettingsViewModel @Inject constructor(
             SettingsAction.RestoreJson -> runBackupAction { backupManager.restoreLatestJsonBackup() }
             SettingsAction.ExportCsv -> runBackupAction { backupManager.exportCsvReport() }
             SettingsAction.ImportCsv -> runBackupAction { backupManager.importLatestCsvReport() }
-            SettingsAction.ClearAll -> runBackupAction {
+            is SettingsAction.ClearAll -> runBackupAction {
                 controller.clearAll()
-                BackupOutcome.Cleared
+                if (action.deleteBackups) {
+                    backupManager.deleteAllExportFiles()
+                }
+                BackupOutcome.Cleared(backupsDeleted = action.deleteBackups)
             }
         }
     }

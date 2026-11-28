@@ -94,6 +94,7 @@
     <string name="settings_clear_all">Delete all data</string>
     <string name="settings_clear_all_title">Delete all data?</string>
     <string name="settings_clear_all_desc">Erases all sessions and medical records permanently.</string>
+    <string name="settings_clear_include_backups">Also delete backup files</string>
     <string name="settings_feedback_backup_ok">Saved</string>
     <string name="settings_feedback_restore_ok">Restored %1$d</string>
     <string name="settings_feedback_csv_export_ok">CSV exported</string>
@@ -104,6 +105,7 @@
     <string name="settings_feedback_up_to_date">Already up to date</string>
     <string name="settings_feedback_write_failed">Export failed</string>
     <string name="settings_feedback_cleared">Data deleted</string>
+    <string name="settings_feedback_cleared_with_backups">Data &amp; backups deleted</string>
 
     <!-- Permission dialog -->
     <string name="perm_notif_title">Enable alerts?</string>

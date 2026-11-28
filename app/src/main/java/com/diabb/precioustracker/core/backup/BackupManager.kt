@@ -1,10 +1,6 @@
 package com.diabb.precioustracker.core.backup
 
-import android.content.ContentUris
-import android.content.ContentValues
 import android.content.Context
-import android.os.Environment
-import android.provider.MediaStore
 import androidx.room.withTransaction
 import com.diabb.precioustracker.core.data.PreciousDatabase
 import com.diabb.precioustracker.core.data.PreferencesStore
@@ -25,8 +21,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import timber.log.Timber
-import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -86,23 +80,48 @@ sealed interface BackupOutcome {
     data object AlreadyUpToDate : BackupOutcome
     data object NoFileFound : BackupOutcome
     data object InvalidFile : BackupOutcome
-    data object Cleared : BackupOutcome
+    data class Cleared(val backupsDeleted: Boolean = false) : BackupOutcome
 }
 
 @Singleton
-class BackupManager @Inject constructor(
-    @param:ApplicationContext private val context: Context,
+class BackupManager private constructor(
+    private val fileStore: BackupFileStore,
     private val database: PreciousDatabase,
     private val sessionDao: WearSessionDao,
     private val spermTestDao: SpermTestDao,
     private val preferences: PreferencesStore,
     private val timeSource: TimeSource,
     private val controller: TrackingController,
-    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    private val ioDispatcher: CoroutineDispatcher,
 ) {
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        database: PreciousDatabase,
+        sessionDao: WearSessionDao,
+        spermTestDao: SpermTestDao,
+        preferences: PreferencesStore,
+        timeSource: TimeSource,
+        controller: TrackingController,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+    ) : this(
+        fileStore = BackupFileStore(context),
+        database = database,
+        sessionDao = sessionDao,
+        spermTestDao = spermTestDao,
+        preferences = preferences,
+        timeSource = timeSource,
+        controller = controller,
+        ioDispatcher = ioDispatcher,
+    )
+
     private val json = Json {
         prettyPrint = false
         ignoreUnknownKeys = true
+    }
+
+    suspend fun deleteAllExportFiles() = withContext(ioDispatcher) {
+        fileStore.deleteAllExportFiles()
     }
 
     suspend fun exportJsonBackup(): BackupOutcome = withContext(ioDispatcher) {
@@ -148,7 +167,7 @@ class BackupManager @Inject constructor(
         val stamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.US)
             .format(now.atZone(timeSource.zoneId()))
         val fileName = "$JSON_BACKUP_PREFIX$stamp$JSON_SUFFIX"
-        val saved = saveTextToDocumentsAndAppDir(
+        val saved = fileStore.saveText(
             fileName = fileName,
             mimeType = MIME_JSON,
             content = encoded,
@@ -159,12 +178,13 @@ class BackupManager @Inject constructor(
     }
 
     suspend fun restoreLatestJsonBackup(): BackupOutcome = withContext(ioDispatcher) {
-        val raw = readLatestTextFile(prefix = JSON_BACKUP_PREFIX, suffix = JSON_SUFFIX)
+        val raw = fileStore.readLatestText(prefix = JSON_BACKUP_PREFIX, suffix = JSON_SUFFIX)
             ?: return@withContext BackupOutcome.NoFileFound
         importJsonContent(raw)
     }
 
     suspend fun importJsonContent(rawJson: String): BackupOutcome = withContext(ioDispatcher) {
+        if (rawJson.length > MAX_IMPORT_CHARS) return@withContext BackupOutcome.InvalidFile
         val payload = runCatching { json.decodeFromString<BackupPayloadV1>(rawJson) }.getOrNull()
             ?: return@withContext BackupOutcome.InvalidFile
         if (payload.schemaVersion != 1) return@withContext BackupOutcome.InvalidFile
@@ -232,7 +252,7 @@ class BackupManager @Inject constructor(
         val stamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.US)
             .format(now.atZone(zone))
         val fileName = "$CSV_REPORT_PREFIX$stamp$CSV_SUFFIX"
-        val saved = saveTextToDocumentsAndAppDir(
+        val saved = fileStore.saveText(
             fileName = fileName,
             mimeType = MIME_CSV,
             content = csv,
@@ -243,12 +263,13 @@ class BackupManager @Inject constructor(
     }
 
     suspend fun importLatestCsvReport(): BackupOutcome = withContext(ioDispatcher) {
-        val raw = readLatestTextFile(prefix = CSV_DISCOVERY_PREFIX, suffix = CSV_SUFFIX)
+        val raw = fileStore.readLatestText(prefix = CSV_DISCOVERY_PREFIX, suffix = CSV_SUFFIX)
             ?: return@withContext BackupOutcome.NoFileFound
         importCsvContent(raw)
     }
 
     suspend fun importCsvContent(rawCsv: String): BackupOutcome = withContext(ioDispatcher) {
+        if (rawCsv.length > MAX_IMPORT_CHARS) return@withContext BackupOutcome.InvalidFile
         val zone = timeSource.zoneId()
         val parsed = CsvCodec.parse(rawCsv, zone)
         val hasAnyParsedRow = parsed.days.isNotEmpty() || parsed.spermTests.isNotEmpty()
@@ -425,132 +446,7 @@ class BackupManager @Inject constructor(
         },
     )
 
-    private fun saveTextToDocumentsAndAppDir(
-        fileName: String,
-        mimeType: String,
-        content: String,
-        prefix: String,
-        suffix: String,
-    ): Boolean {
-        val mediaSaved = saveToMediaStore(fileName, mimeType, content)
-        val localSaved = saveToLocalExports(fileName, content, prefix, suffix)
-        return mediaSaved || localSaved
-    }
-
-    private fun saveToMediaStore(fileName: String, mimeType: String, content: String): Boolean {
-        val resolver = context.contentResolver
-        val pendingValues = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-            put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOCUMENTS}/$BACKUP_FOLDER")
-            put(MediaStore.MediaColumns.IS_PENDING, 1)
-        }
-        val uri = runCatching {
-            resolver.insert(MediaStore.Files.getContentUri("external"), pendingValues)
-        }.onFailure { Timber.w(it, "MediaStore insert failed") }.getOrNull() ?: return false
-
-        return runCatching {
-            val stream = resolver.openOutputStream(uri) ?: error("Null output stream for $uri")
-            stream.use { out ->
-                out.write(content.toByteArray(Charsets.UTF_8))
-                out.flush()
-            }
-            val publishedValues = ContentValues().apply {
-                put(MediaStore.MediaColumns.IS_PENDING, 0)
-            }
-            resolver.update(uri, publishedValues, null, null)
-            true
-        }.onFailure { error ->
-            Timber.w(error, "MediaStore backup write failed; falling back to app external files")
-            runCatching { resolver.delete(uri, null, null) }
-        }.getOrDefault(false)
-    }
-
-    private fun saveToLocalExports(
-        fileName: String,
-        content: String,
-        prefix: String,
-        suffix: String,
-    ): Boolean = runCatching {
-        val baseDir = context.getExternalFilesDir(null) ?: error("External files dir unavailable")
-        val dir = File(baseDir, EXPORTS_DIR_NAME)
-        check(dir.exists() || dir.mkdirs()) { "Unable to create exports directory" }
-        check(dir.isDirectory) { "Exports path is not a directory" }
-        File(dir, fileName).writeText(content, Charsets.UTF_8)
-        pruneOldLocalExports(dir, prefix, suffix)
-        true
-    }.onFailure { Timber.w(it, "Local export copy failed") }.getOrDefault(false)
-
-    private fun pruneOldLocalExports(dir: File, prefix: String, suffix: String) {
-        dir.listFiles()
-            ?.filter { it.isFile && it.name.startsWith(prefix) && it.name.endsWith(suffix) }
-            ?.sortedWith(compareByDescending<File> { it.lastModified() }.thenByDescending { it.name })
-            ?.drop(MAX_LOCAL_EXPORTS)
-            ?.forEach { old -> runCatching { old.delete() } }
-    }
-
-    private fun readLatestTextFile(prefix: String, suffix: String): String? {
-        val mediaCandidate = readLatestFromMediaStore(prefix, suffix)
-        val localCandidate = readLatestFromLocalExports(prefix, suffix)
-        return listOfNotNull(mediaCandidate, localCandidate)
-            .maxByOrNull { it.modifiedEpochMs }
-            ?.content
-    }
-
-    private fun readLatestFromLocalExports(prefix: String, suffix: String): TextCandidate? {
-        val candidates = listOfNotNull(
-            context.getExternalFilesDir(null)?.let { File(it, EXPORTS_DIR_NAME) },
-            context.getExternalFilesDir(null),
-        )
-        return candidates
-            .flatMap { dir -> dir.listFiles()?.toList().orEmpty() }
-            .filter { it.isFile && it.name.startsWith(prefix) && it.name.endsWith(suffix) }
-            .sortedWith(compareByDescending<File> { it.lastModified() }.thenByDescending { it.name })
-            .firstNotNullOfOrNull { file ->
-                runCatching { file.readText(Charsets.UTF_8) }
-                    .getOrNull()
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let { TextCandidate(content = it, modifiedEpochMs = file.lastModified()) }
-            }
-    }
-
-    private fun readLatestFromMediaStore(prefix: String, suffix: String): TextCandidate? = runCatching {
-        val collection = MediaStore.Files.getContentUri("external")
-        val projection = arrayOf(
-            MediaStore.MediaColumns._ID,
-            MediaStore.MediaColumns.DISPLAY_NAME,
-            MediaStore.MediaColumns.DATE_MODIFIED,
-        )
-        val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
-        val selectionArgs = arrayOf("$prefix%$suffix")
-        val sortOrder = "${MediaStore.MediaColumns.DATE_MODIFIED} DESC, ${MediaStore.MediaColumns._ID} DESC"
-        var found: TextCandidate? = null
-        context.contentResolver.query(collection, projection, selection, selectionArgs, sortOrder)?.use { cursor ->
-            val idCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
-            val dateCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
-            while (cursor.moveToNext() && found == null) {
-                val id = cursor.getLong(idCol)
-                val modifiedEpochMs = cursor.getLong(dateCol) * MILLIS_PER_SECOND
-                val uri = ContentUris.withAppendedId(collection, id)
-                val text = runCatching {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                }.getOrNull()
-                if (!text.isNullOrBlank()) {
-                    found = TextCandidate(content = text, modifiedEpochMs = modifiedEpochMs)
-                }
-            }
-        }
-        found
-    }.onFailure { Timber.w(it, "MediaStore query failed") }.getOrNull()
-
-    private data class TextCandidate(
-        val content: String,
-        val modifiedEpochMs: Long,
-    )
-
     companion object {
-        private const val BACKUP_FOLDER = "PreciousTracker"
-        private const val EXPORTS_DIR_NAME = "exports"
         private const val JSON_BACKUP_PREFIX = "precious_backup_"
         private const val JSON_SUFFIX = ".json"
         private const val CSV_REPORT_PREFIX = "precious_daily_report_"
@@ -563,9 +459,8 @@ class BackupManager @Inject constructor(
         private const val MAX_MINUTE = 59
         private const val MAX_CONCENTRATION = 500.0
         private const val MAX_MOBILITY = 100
-        private const val MAX_LOCAL_EXPORTS = 5
+        private const val MAX_IMPORT_CHARS = BackupFileStore.DEFAULT_MAX_IMPORT_BYTES
         private const val SECONDS_PER_MINUTE = 60L
-        private const val MILLIS_PER_SECOND = 1_000L
 
         fun forTesting(
             context: Context,
@@ -576,8 +471,9 @@ class BackupManager @Inject constructor(
             timeSource: TimeSource,
             controller: TrackingController,
             ioDispatcher: CoroutineDispatcher,
+            maxImportBytes: Int = BackupFileStore.DEFAULT_MAX_IMPORT_BYTES,
         ): BackupManager = BackupManager(
-            context = context,
+            fileStore = BackupFileStore(context, maxImportBytes = maxImportBytes),
             database = database,
             sessionDao = sessionDao,
             spermTestDao = spermTestDao,

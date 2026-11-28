@@ -63,6 +63,7 @@ import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.CheckboxButton
 import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.CompactButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
@@ -237,9 +238,9 @@ fun SettingsScreen(
 
     if (showClearDialog) {
         ClearAllConfirmDialog(
-            onConfirm = {
+            onConfirm = { deleteBackups ->
                 showClearDialog = false
-                onAction(SettingsAction.ClearAll)
+                onAction(SettingsAction.ClearAll(deleteBackups = deleteBackups))
             },
             onDismiss = { showClearDialog = false },
         )
@@ -743,12 +744,16 @@ private fun NotificationSettingsDialog(
 
 @Composable
 private fun ClearAllConfirmDialog(
-    onConfirm: () -> Unit,
+    onConfirm: (deleteBackups: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var deleteBackups by remember { mutableStateOf(false) }
+    val dialogTransformSpec = rememberTransformationSpec()
+
     AlertDialog(
         visible = true,
         onDismissRequest = onDismiss,
+        transformationSpec = dialogTransformSpec,
         title = {
             Text(
                 text = stringResource(R.string.settings_clear_all_title),
@@ -765,7 +770,7 @@ private fun ClearAllConfirmDialog(
         },
         confirmButton = {
             AlertDialogDefaults.ConfirmButton(
-                onClick = onConfirm,
+                onClick = { onConfirm(deleteBackups) },
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError,
@@ -775,7 +780,25 @@ private fun ClearAllConfirmDialog(
         dismissButton = {
             AlertDialogDefaults.DismissButton(onClick = onDismiss)
         },
-    )
+    ) {
+        item(key = "clear_include_backups") {
+            CheckboxButton(
+                checked = deleteBackups,
+                onCheckedChange = { deleteBackups = it },
+                transformation = SurfaceTransformation(dialogTransformSpec),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .transformedHeight(this, dialogTransformSpec)
+                    .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_clear_include_backups),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -840,7 +863,11 @@ private fun FeedbackToastPill(
         BackupOutcome.NoFileFound -> stringResource(R.string.settings_feedback_no_file)
         BackupOutcome.InvalidFile -> stringResource(R.string.settings_feedback_invalid)
         BackupOutcome.AlreadyUpToDate -> stringResource(R.string.settings_feedback_up_to_date)
-        BackupOutcome.Cleared -> stringResource(R.string.settings_feedback_cleared)
+        is BackupOutcome.Cleared -> if (outcome.backupsDeleted) {
+            stringResource(R.string.settings_feedback_cleared_with_backups)
+        } else {
+            stringResource(R.string.settings_feedback_cleared)
+        }
     }
 
     Row(

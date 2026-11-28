@@ -30,6 +30,7 @@ class NotificationDispatcher @Inject constructor(
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
                 description = context.getString(R.string.notif_channel_goal_desc)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
             },
             NotificationChannel(
                 CHANNEL_PAUSE,
@@ -37,6 +38,7 @@ class NotificationDispatcher @Inject constructor(
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
                 description = context.getString(R.string.notif_channel_pause_desc)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
             },
             NotificationChannel(
                 CHANNEL_MORNING,
@@ -44,6 +46,7 @@ class NotificationDispatcher @Inject constructor(
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
                 description = context.getString(R.string.notif_channel_morning_desc)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
             },
         )
         channels.forEach(manager::createNotificationChannel)
@@ -57,6 +60,7 @@ class NotificationDispatcher @Inject constructor(
             .setContentTitle(context.getString(R.string.notif_goal_title))
             .setContentText(context.getString(R.string.notif_goal_body, goalHours))
             .setContentIntent(openAppIntent())
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
@@ -72,6 +76,7 @@ class NotificationDispatcher @Inject constructor(
             .setContentTitle(context.getString(R.string.notif_pause_title))
             .setContentText(context.getString(R.string.notif_pause_body))
             .setContentIntent(openAppIntent())
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .addAction(R.drawable.ic_play, context.getString(R.string.tracker_action_resume), resumeAction)
             .setAutoCancel(true)
             .build()
@@ -87,6 +92,7 @@ class NotificationDispatcher @Inject constructor(
             .setContentTitle(context.getString(R.string.notif_morning_title))
             .setContentText(context.getString(R.string.notif_morning_body))
             .setContentIntent(openAppIntent())
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .addAction(R.drawable.ic_play, context.getString(R.string.tracker_action_start), startAction)
             .setAutoCancel(true)
             .build()

@@ -314,6 +314,27 @@ class BackupManagerTest {
     }
 
     @Test
+    fun `restoreLatestJsonBackup ignores files exceeding maxImportBytes`() = runTest {
+        val exportDir = File(context.getExternalFilesDir(null), "exports").apply { mkdirs() }
+        File(exportDir, "precious_backup_20261128_120000.json").writeText("x".repeat(512))
+
+        val boundedManager = BackupManager.forTesting(
+            context = context,
+            database = db,
+            sessionDao = db.sessionDao(),
+            spermTestDao = db.spermTestDao(),
+            preferences = prefs,
+            timeSource = timeSource,
+            controller = controller,
+            ioDispatcher = dispatcher,
+            maxImportBytes = 128,
+        )
+
+        assertEquals(BackupOutcome.NoFileFound, boundedManager.restoreLatestJsonBackup())
+        assertEquals(BackupOutcome.InvalidFile, boundedManager.importJsonContent("x".repeat(3 * 1024 * 1024)))
+    }
+
+    @Test
     fun `invalid json returns InvalidFile`() = runTest {
         assertEquals(BackupOutcome.InvalidFile, backupManager.importJsonContent("{not valid json"))
     }

@@ -84,6 +84,7 @@ class TrackingController @Inject constructor(
 
     suspend fun deleteSession(sessionId: Long) {
         sessionDao.deleteSession(sessionId)
+        reminders.dismissActiveAlerts()
         syncAfterMutation()
     }
 
@@ -141,6 +142,7 @@ class TrackingController @Inject constructor(
         spermTestDao.deleteAll()
         preferences.clearOverrides()
         reminders.cancelAll()
+        reminders.dismissActiveAlerts()
         surfaceSync.requestRefresh()
     }
 
