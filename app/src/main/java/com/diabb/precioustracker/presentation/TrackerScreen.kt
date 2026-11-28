@@ -4,14 +4,12 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import com.diabb.precioustracker.presentation.theme.Motion
+import com.diabb.precioustracker.presentation.theme.rememberReducedMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -93,21 +91,24 @@ fun TrackerScreen(
     }
 
     val estimatedEnd = uiState.estimatedEndAt
-    val estimatedEndTimeText by remember(estimatedEnd, uiState.now) {
-        derivedStateOf { estimatedEnd.formatEstimatedEndTime(uiState.now) }
+    val nextDayFormat = stringResource(R.string.tracker_next_day_suffix)
+    val estimatedEndTimeText by remember(estimatedEnd, uiState.now, nextDayFormat) {
+        derivedStateOf { estimatedEnd.formatEstimatedEndTime(uiState.now, nextDayFormat) }
     }
 
     val successColor = LocalSuccessColors.current.success
+    val reduceMotion = rememberReducedMotion()
+    val noAnim = isAmbient || reduceMotion
 
     val animatedProgress by animateFloatAsState(
         targetValue = uiState.progress,
-        animationSpec = if (isAmbient) snap() else Motion.gentleSpring,
+        animationSpec = if (noAnim) snap() else Motion.gentleSpring,
         label = "progress",
     )
 
     val ringAlpha by animateFloatAsState(
         targetValue = if (isAmbient) 0.3f else if (uiState.isTracking) 1.0f else 0.4f,
-        animationSpec = if (isAmbient) snap() else Motion.defaultSpring,
+        animationSpec = if (noAnim) snap() else Motion.defaultSpring,
         label = "ring_alpha",
     )
 
@@ -143,6 +144,7 @@ fun TrackerScreen(
                         estimatedEndTimeText = estimatedEndTimeText,
                         successColor = successColor,
                         isAmbient = isAmbient,
+                        noAnim = noAnim,
                     )
                 }
 
@@ -151,8 +153,8 @@ fun TrackerScreen(
                         item {
                             AnimatedVisibility(
                                 visible = uiState.isSessionTooLong,
-                                enter = fadeIn(animationSpec = Motion.defaultSpring) + expandVertically(animationSpec = spring()),
-                                exit = fadeOut(animationSpec = Motion.defaultSpring) + shrinkVertically(animationSpec = spring()),
+                                enter = fadeIn(animationSpec = if (noAnim) snap() else Motion.defaultSpring),
+                                exit = fadeOut(animationSpec = if (noAnim) snap() else Motion.defaultSpring),
                             ) {
                                 TrackerSessionTooLongCard()
                             }
@@ -163,6 +165,7 @@ fun TrackerScreen(
                         TrackerActionButtons(
                             uiState = uiState,
                             viewModel = viewModel,
+                            noAnim = noAnim,
                         )
                     }
 
@@ -212,6 +215,7 @@ private fun TrackerHeroHeader(
     estimatedEndTimeText: String?,
     successColor: Color,
     isAmbient: Boolean,
+    noAnim: Boolean,
 ) {
     val isGoalReached = uiState.isGoalReached
     val progressPercentage = (uiState.progress * 100).toInt()
@@ -235,7 +239,17 @@ private fun TrackerHeroHeader(
                 contentDescription = "$a11yProgress. $a11yWearTime. $statusText"
             },
     ) {
-        AnimatedContent(targetState = durationText, label = "time_anim") { targetTime ->
+        AnimatedContent(
+            targetState = durationText,
+            transitionSpec = {
+                if (noAnim) {
+                    fadeIn(snap()) togetherWith fadeOut(snap())
+                } else {
+                    fadeIn(Motion.defaultSpring) togetherWith fadeOut(Motion.defaultSpring)
+                }
+            },
+            label = "time_anim",
+        ) { targetTime ->
             Text(
                 text = targetTime,
                 style = MaterialTheme.typography.displayLarge,
@@ -247,6 +261,8 @@ private fun TrackerHeroHeader(
                     MaterialTheme.colorScheme.onSurface
                 },
                 textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
             )
         }
 
@@ -254,7 +270,7 @@ private fun TrackerHeroHeader(
             AnimatedContent(
                 targetState = statusText,
                 transitionSpec = {
-                    if (isAmbient) {
+                    if (noAnim) {
                         fadeIn(snap()) togetherWith fadeOut(snap())
                     } else {
                         fadeIn(Motion.defaultSpring) togetherWith fadeOut(Motion.defaultSpring)
@@ -317,6 +333,7 @@ private fun TrackerSessionTooLongCard() {
 private fun TrackerActionButtons(
     uiState: TrackingUiState,
     viewModel: TrackerViewModel,
+    noAnim: Boolean,
 ) {
     val haptic = LocalHapticFeedback.current
     val stopLabel = stringResource(R.string.tracker_action_stop)
@@ -327,7 +344,17 @@ private fun TrackerActionButtons(
         else -> "idle"
     }
 
-    AnimatedContent(targetState = actionState, label = "action_buttons_anim") { state ->
+    AnimatedContent(
+        targetState = actionState,
+        transitionSpec = {
+            if (noAnim) {
+                fadeIn(snap()) togetherWith fadeOut(snap())
+            } else {
+                fadeIn(Motion.defaultSpring) togetherWith fadeOut(Motion.defaultSpring)
+            }
+        },
+        label = "action_buttons_anim",
+    ) { state ->
         Column(
             modifier = Modifier.fillMaxWidth(0.9f).padding(top = 2.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -459,11 +486,15 @@ private fun TrackerNavigationRow(
     }
 }
 
-private fun Instant?.formatEstimatedEndTime(now: Instant): String? =
+private fun Instant?.formatEstimatedEndTime(now: Instant, nextDayFormat: String): String? =
     this?.let { end ->
         val zone = ZoneId.systemDefault()
         val endZoned = end.atZone(zone)
         val nowZoned = now.atZone(zone)
         val timeStr = String.format(Locale.getDefault(), "%02d:%02d", endZoned.hour, endZoned.minute)
-        if (endZoned.toLocalDate() != nowZoned.toLocalDate()) "$timeStr (+1j)" else timeStr
+        if (endZoned.toLocalDate() != nowZoned.toLocalDate()) {
+            String.format(Locale.getDefault(), nextDayFormat, timeStr)
+        } else {
+            timeStr
+        }
     }

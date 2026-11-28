@@ -6,16 +6,18 @@ import androidx.wear.compose.material3.Typography
 
 /**
  * Typographie centrale Wear OS Material 3 pour PreciousTracker.
+ * Chiffres tabulaires ("tnum") sur le compteur principal pour éviter le tremblement horizontal.
  */
 val AppTypography = Typography().run {
     copy(
         displayLarge = displayLarge.copy(
-            fontSize = 50.sp,
+            fontSize = 46.sp,
             fontWeight = FontWeight.Black,
             letterSpacing = (-1).sp,
+            fontFeatureSettings = "tnum",
         ),
         labelSmall = labelSmall.copy(
-            fontSize = 11.sp,
+            fontSize = 12.sp,
         ),
     )
 }

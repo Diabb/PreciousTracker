@@ -1,8 +1,5 @@
 package com.diabb.precioustracker.presentation
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.snap
-import com.diabb.precioustracker.presentation.theme.Motion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,11 +41,13 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.CompactButton
+import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
@@ -221,23 +220,15 @@ private fun HistoryListContent(
 
                 if (history.isEmpty()) {
                     item {
-                        Crossfade(
-                            targetState = history.isEmpty(),
-                            animationSpec = if (isAmbient) snap() else Motion.defaultSpring,
-                            label = "history_empty_crossfade",
-                        ) { isEmpty ->
-                            if (isEmpty) {
-                                Text(
-                                    text = stringResource(R.string.history_no_data),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 16.dp),
-                                )
-                            }
-                        }
+                        Text(
+                            text = stringResource(R.string.history_no_data),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth(0.9f)
+                                .padding(vertical = 16.dp),
+                        )
                     }
                 } else {
                     items(history, key = { it.date.toString() }) { summary ->
@@ -344,8 +335,34 @@ private fun HistoryDetailContent(
 ) {
     val scrollState = rememberScalingLazyListState()
     val focusRequester = remember { FocusRequester() }
+    var sessionToDeleteId by remember { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    AlertDialog(
+        visible = sessionToDeleteId != null,
+        onDismissRequest = { sessionToDeleteId = null },
+        title = { Text(stringResource(R.string.history_delete_confirm), textAlign = TextAlign.Center) },
+        confirmButton = {
+            Button(
+                onClick = {
+                    sessionToDeleteId?.let(onDeleteSession)
+                    sessionToDeleteId = null
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+            ) {
+                Text(stringResource(R.string.history_confirm_yes))
+            }
+        },
+        dismissButton = {
+            FilledTonalButton(onClick = { sessionToDeleteId = null }) {
+                Text(stringResource(R.string.history_confirm_no))
+            }
+        },
+    )
 
     ScreenScaffold(scrollState = scrollState) { padding ->
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -374,7 +391,7 @@ private fun HistoryDetailContent(
                         now = now,
                         timeFormatter = timeFormatter,
                         isAmbient = isAmbient,
-                        onDeleteSession = onDeleteSession,
+                        onRequestDelete = { sessionToDeleteId = sessionSummary.sessionId },
                     )
                 }
             }
@@ -400,7 +417,11 @@ private fun SessionDayTimeline(
             val segStart = seg.startedAt.atZone(zone)
             val segEnd = (seg.endedAt ?: now).atZone(zone)
             val startFrac = ((segStart.hour * 3600 + segStart.minute * 60 + segStart.second) / 86400f).coerceIn(0f, 1f)
-            val endFrac = ((segEnd.hour * 3600 + segEnd.minute * 60 + segEnd.second) / 86400f).coerceIn(0f, 1f)
+            val endFrac = if (segEnd.toLocalDate().isAfter(segStart.toLocalDate())) {
+                1f
+            } else {
+                ((segEnd.hour * 3600 + segEnd.minute * 60 + segEnd.second) / 86400f).coerceIn(0f, 1f)
+            }
             val widthFrac = (endFrac - startFrac).coerceAtLeast(0.02f)
 
             val leftPadding = totalWidth * startFrac
@@ -423,7 +444,7 @@ private fun HistorySessionCard(
     now: Instant,
     timeFormatter: DateTimeFormatter,
     isAmbient: Boolean,
-    onDeleteSession: (Long) -> Unit,
+    onRequestDelete: () -> Unit,
 ) {
     val hasActiveSegment = sessionSummary.segments.any { it.endedAt == null }
     val totalMillis = if (hasActiveSegment) {
@@ -431,7 +452,6 @@ private fun HistorySessionCard(
     } else {
         sessionSummary.totalMillis
     }
-    var showConfirmDelete by remember { mutableStateOf(false) }
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -464,49 +484,17 @@ private fun HistorySessionCard(
             }
 
             if (!isAmbient) {
-                if (showConfirmDelete) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CompactButton(
-                            onClick = {
-                                onDeleteSession(sessionSummary.sessionId)
-                                showConfirmDelete = false
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.history_confirm_yes),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                        CompactButton(
-                            onClick = { showConfirmDelete = false },
-                            colors = ButtonDefaults.filledTonalButtonColors(),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.history_confirm_no),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
-                } else {
-                    CompactButton(
-                        onClick = { showConfirmDelete = true },
-                        colors = ButtonDefaults.filledTonalButtonColors(),
-                        modifier = Modifier.padding(top = 2.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = stringResource(R.string.history_delete_button),
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                    }
+                CompactButton(
+                    onClick = onRequestDelete,
+                    colors = ButtonDefaults.filledTonalButtonColors(),
+                    modifier = Modifier.padding(top = 2.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = stringResource(R.string.history_delete_button),
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
         }

@@ -5,41 +5,49 @@
     <string name="tracker_status_ready">READY</string>
     <string name="tracker_status_active">TRACKING ACTIVE</string>
     <string name="tracker_status_paused">PAUSED</string>
-    <string name="tracker_goal_reached">GOAL REACHED!</string>
+    <string name="tracker_goal_reached">GOAL REACHED</string>
     <string name="tracker_estimated_end">End: %1$s</string>
+    <string name="tracker_next_day_suffix">%1$s (+1d)</string>
     <string name="tracker_session_too_long_title">Session &gt; 24h</string>
     <string name="tracker_session_too_long_desc">Check your current tracking.</string>
-    <string name="tracker_action_start">START</string>
-    <string name="tracker_action_pause">PAUSE</string>
-    <string name="tracker_action_resume">RESUME</string>
-    <string name="tracker_action_stop">STOP</string>
+    <string name="tracker_action_start">Start</string>
+    <string name="tracker_action_pause">Pause</string>
+    <string name="tracker_action_resume">Resume</string>
+    <string name="tracker_action_stop">Stop</string>
     <string name="tracker_nav_history">History</string>
     <string name="tracker_nav_settings">Settings</string>
 
+    <!-- Common Actions -->
+    <string name="action_cancel">Cancel</string>
+
     <!-- History Screen -->
-    <string name="history_title">HISTORY</string>
-    <string name="history_streak">Current streak: %1$d days</string>
+    <string name="history_title">History</string>
+    <string name="history_streak">Streak: %1$d days</string>
     <string name="history_date_pattern">EEEE, MMMM d</string>
-    <string name="history_no_data">No data</string>
-    <string name="history_today">TODAY</string>
-    <string name="history_yesterday">YESTERDAY</string>
+    <string name="history_no_data">No sessions yet.\nStart tracking or add one manually.</string>
+    <string name="history_today">Today</string>
+    <string name="history_yesterday">Yesterday</string>
     <string name="history_delete_button">Delete</string>
-    <string name="history_confirm_yes">YES</string>
-    <string name="history_confirm_no">NO</string>
+    <string name="history_delete_confirm">Delete this session?</string>
+    <string name="history_confirm_yes">Delete</string>
+    <string name="history_confirm_no">Cancel</string>
 
     <!-- Settings Screen -->
-    <string name="settings_title">SETTINGS</string>
-    <string name="settings_goal_label">GOAL</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_goal_label">Goal</string>
     <string name="settings_goal_hours_format">%1$dh</string>
-    <string name="settings_notif_label">NOTIFICATIONS</string>
+    <string name="settings_notif_label">Notifications</string>
     <string name="settings_notif_goal_reached">Goal reached</string>
     <string name="settings_notif_pause_reminder">Pause reminder</string>
     <string name="settings_notif_start_reminder">Morning reminder</string>
     <string name="settings_start_reminder_time">Reminder time</string>
-    <string name="settings_data_label">DATA</string>
+    <string name="settings_data_label">Data</string>
     <string name="settings_export_no_data">Nothing to export</string>
+    <string name="settings_export_success">CSV export saved</string>
     <string name="settings_export_csv">Export CSV</string>
     <string name="settings_delete_all">Delete all</string>
+    <string name="settings_delete_all_title">Delete all data?</string>
+    <string name="settings_delete_all_confirm">Erases all history and medical results. This cannot be undone.</string>
 
     <!-- Notifications -->
     <string name="notif_channel_goal_name">Tracking goals</string>
@@ -58,16 +66,19 @@
     <string name="notif_action_resume">Resume</string>
     <string name="notif_action_view_history">View history</string>
 
-    <!-- Export -->
+    <!-- Accessibility -->
     <string name="a11y_wear_time">Wear time: %1$d hours %2$d minutes</string>
     <string name="a11y_progress_percentage">Progress: %1$d percent</string>
     <string name="a11y_nav_history">Show history</string>
     <string name="a11y_nav_settings">Show settings</string>
     <string name="a11y_decrease_goal">Decrease goal</string>
     <string name="a11y_increase_goal">Increase goal</string>
+    <string name="a11y_decrease_field">Decrease %1$s. Current value: %2$s</string>
+    <string name="a11y_increase_field">Increase %1$s. Current value: %2$s</string>
     <string name="a11y_session_too_long">Alert: Session over 24 hours. Check your tracking.</string>
 
     <!-- Tile Accessibility -->
+    <string name="tile_label">Precious Progress</string>
     <string name="tile_title">PRECIOUS</string>
     <string name="tile_a11y_start">Start tracking</string>
     <string name="tile_a11y_pause">Pause tracking</string>
@@ -76,26 +87,27 @@
     <!-- Permissions UX -->
     <string name="perm_notif_title">Enable alerts?</string>
     <string name="perm_notif_desc">Receive a vibrating alert as soon as your daily goal is reached or if you forget to put your Precious back on.</string>
-    <string name="perm_notif_ok">ALLOW</string>
-    <string name="perm_notif_cancel">LATER</string>
+    <string name="perm_notif_ok">Continue</string>
+    <string name="perm_notif_cancel">Later</string>
 
     <!-- Manual Entry -->
-    <string name="manual_title">MANUAL ENTRY</string>
-    <string name="manual_step_day">1. Select day</string>
+    <string name="manual_title">Manual entry</string>
+    <string name="manual_step_day">Select day</string>
     <string name="manual_day_before_yesterday">2 days ago</string>
     <string name="manual_other_day">Other day</string>
-    <string name="manual_step_start">2. Start time</string>
-    <string name="manual_step_end">3. End time</string>
+    <string name="manual_step_start">Start time</string>
+    <string name="manual_step_end">End time</string>
     <string name="manual_error_range">End time must be after start time.</string>
+    <string name="manual_error_future">End time cannot be in the future.</string>
     <string name="manual_error_overlap">This period overlaps with an existing session.</string>
     <string name="manual_error_generic">An error occurred while saving.</string>
-    <string name="manual_retry">RETRY</string>
+    <string name="manual_retry">Retry</string>
     <string name="a11y_add_manual">Add manual session</string>
 
     <!-- Medical Tracking -->
-    <string name="medical_title">MEDICAL TRACKING</string>
+    <string name="medical_title">Medical tracking</string>
     <string name="medical_next_test">Next test in %1$d d</string>
-    <string name="medical_no_data">No tests recorded</string>
+    <string name="medical_no_data">No tests recorded.\nTap New test to get started.</string>
     <string name="medical_add">New test</string>
     <string name="medical_concentration">Concentration (M/mL)</string>
     <string name="medical_mobility">Mobility (%)</string>
@@ -108,10 +120,13 @@
     <string name="medical_delete_confirm">Delete this spermogram result?</string>
     <string name="tracker_nav_medical">Medical</string>
     <string name="complication_label">PreciousTracker</string>
+    <string name="complication_a11y_tracked">%1$s tracked</string>
     <string name="medical_adjust_title">Adjust next test</string>
+    <string name="medical_adjust_minus_days">-7d</string>
+    <string name="medical_adjust_plus_days">+7d</string>
     <string name="medical_reset_auto">Reset (Auto)</string>
     <string name="medical_close">Close</string>
-    <string name="medical_test_overdue">Recommended test overdue!</string>
+    <string name="medical_test_overdue">Recommended test overdue</string>
     <string name="medical_no_reference_test">No reference test</string>
     <string name="medical_concentration_format">Conc: %1$s M/mL</string>
     <string name="medical_mobility_format">Mobility: %1$d%%</string>

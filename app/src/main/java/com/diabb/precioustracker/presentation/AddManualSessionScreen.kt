@@ -44,6 +44,7 @@ import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TimePicker
 import androidx.wear.compose.material3.TimePickerType
@@ -173,12 +174,13 @@ private fun StepSelectDay(
     onShowDatePicker: () -> Unit,
 ) {
     val scrollState = rememberScalingLazyListState()
-    ScalingLazyColumn(
-        state = scrollState,
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
+    ScreenScaffold(scrollState = scrollState) { padding ->
+        ScalingLazyColumn(
+            state = scrollState,
+            modifier = Modifier.fillMaxSize().padding(padding),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
         item {
             ListHeader {
                 Text(
@@ -276,6 +278,7 @@ private fun StepSelectDay(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -329,6 +332,7 @@ private fun StepError(
         Spacer(modifier = Modifier.height(8.dp))
         val errorMsg = when (errorType) {
             is AddManualSessionUseCase.Result.Overlap -> stringResource(R.string.manual_error_overlap)
+            is AddManualSessionUseCase.Result.FutureEnd -> stringResource(R.string.manual_error_future)
             is AddManualSessionUseCase.Result.InvalidRange -> stringResource(R.string.manual_error_range)
             else -> stringResource(R.string.manual_error_generic)
         }

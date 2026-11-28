@@ -101,7 +101,8 @@ class AddSpermTestAccessibilityTest {
             }
         }
 
-        composeTestRule.onNodeWithText("0.0 M/mL", substring = true)
+        val expectedConcentration = String.format(java.util.Locale.getDefault(), "%.1f M/mL", 0.0)
+        composeTestRule.onNodeWithText(expectedConcentration, substring = true)
             .assertIsDisplayed()
         composeTestRule.onNodeWithText("0 %", substring = true)
             .assertIsDisplayed()

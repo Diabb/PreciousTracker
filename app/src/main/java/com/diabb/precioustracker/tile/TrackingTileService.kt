@@ -37,7 +37,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
@@ -48,7 +48,7 @@ import javax.inject.Inject
  */
 @AndroidEntryPoint
 class TrackingTileService : TileService() {
-    private val serviceJob = Job()
+    private val serviceJob = SupervisorJob()
     private val serviceScope = CoroutineScope(Dispatchers.IO + serviceJob)
 
     @Inject lateinit var toggleTrackingUseCase: ToggleTrackingUseCase
@@ -109,8 +109,9 @@ class TrackingTileService : TileService() {
                                     allowDynamicTheme = true,
                                     defaultColorScheme = customColorScheme,
                                 ) {
-                                    val statusColor = if (isGoalReached) colorScheme.tertiary else colorScheme.onSurface
-                                    val percentColor = if (isGoalReached) colorScheme.tertiary else colorScheme.onSurfaceVariant
+                                    val successColor = AppColors.Success.toArgb().argb
+                                    val statusColor = if (isGoalReached) successColor else colorScheme.onSurface
+                                    val percentColor = if (isGoalReached) successColor else colorScheme.onSurfaceVariant
                                     LayoutElementBuilders.Box.Builder()
                                         .addContent(circularProgressIndicator(staticProgress = progress))
                                         .addContent(

@@ -18,7 +18,7 @@ object AppColors {
     val OnSecondaryContainer = Color(0xFFF4C0D1)
 
     val Tertiary = Color(0xFFD4537E)
-    val OnTertiary = Color(0xFF4B1528)
+    val OnTertiary = Color(0xFF2E0816)
     val TertiaryContainer = Color(0xFF72243E)
     val OnTertiaryContainer = Color(0xFFF4C0D1)
 

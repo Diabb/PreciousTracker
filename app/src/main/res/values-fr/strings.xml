@@ -5,41 +5,49 @@
     <string name="tracker_status_ready">PRÊT</string>
     <string name="tracker_status_active">SUIVI EN COURS</string>
     <string name="tracker_status_paused">EN PAUSE</string>
-    <string name="tracker_goal_reached">OBJECTIF ATTEINT !</string>
+    <string name="tracker_goal_reached">OBJECTIF ATTEINT</string>
     <string name="tracker_estimated_end">Fin : %1$s</string>
+    <string name="tracker_next_day_suffix">%1$s (+1j)</string>
     <string name="tracker_session_too_long_title">Session &gt; 24h</string>
     <string name="tracker_session_too_long_desc">Vérifiez votre suivi actuel.</string>
-    <string name="tracker_action_start">DÉMARRER</string>
-    <string name="tracker_action_pause">PAUSE</string>
-    <string name="tracker_action_resume">REPRENDRE</string>
-    <string name="tracker_action_stop">STOP</string>
+    <string name="tracker_action_start">Démarrer</string>
+    <string name="tracker_action_pause">Pause</string>
+    <string name="tracker_action_resume">Reprendre</string>
+    <string name="tracker_action_stop">Arrêter</string>
     <string name="tracker_nav_history">Historique</string>
     <string name="tracker_nav_settings">Réglages</string>
 
+    <!-- Common Actions -->
+    <string name="action_cancel">Annuler</string>
+
     <!-- History Screen -->
-    <string name="history_title">HISTORIQUE</string>
-    <string name="history_streak">Série en cours : %1$d jours</string>
+    <string name="history_title">Historique</string>
+    <string name="history_streak">Série : %1$d jours</string>
     <string name="history_date_pattern">EEEE d MMMM</string>
-    <string name="history_no_data">Aucune donnée</string>
-    <string name="history_today">AUJOURD\'HUI</string>
-    <string name="history_yesterday">HIER</string>
+    <string name="history_no_data">Aucune session.\nDémarrez le suivi ou ajoutez-en une.</string>
+    <string name="history_today">Aujourd\'hui</string>
+    <string name="history_yesterday">Hier</string>
     <string name="history_delete_button">Supprimer</string>
-    <string name="history_confirm_yes">OUI</string>
-    <string name="history_confirm_no">NON</string>
+    <string name="history_delete_confirm">Supprimer cette session ?</string>
+    <string name="history_confirm_yes">Supprimer</string>
+    <string name="history_confirm_no">Annuler</string>
 
     <!-- Settings Screen -->
-    <string name="settings_title">RÉGLAGES</string>
-    <string name="settings_goal_label">OBJECTIF</string>
+    <string name="settings_title">Réglages</string>
+    <string name="settings_goal_label">Objectif</string>
     <string name="settings_goal_hours_format">%1$dh</string>
-    <string name="settings_notif_label">NOTIFICATIONS</string>
+    <string name="settings_notif_label">Notifications</string>
     <string name="settings_notif_goal_reached">Objectif atteint</string>
     <string name="settings_notif_pause_reminder">Rappel de pause</string>
     <string name="settings_notif_start_reminder">Rappel du matin</string>
     <string name="settings_start_reminder_time">Heure du rappel</string>
-    <string name="settings_data_label">DONNÉES</string>
+    <string name="settings_data_label">Données</string>
     <string name="settings_export_no_data">Rien à exporter</string>
+    <string name="settings_export_success">Export CSV enregistré</string>
     <string name="settings_export_csv">Exporter CSV</string>
     <string name="settings_delete_all">Supprimer tout</string>
+    <string name="settings_delete_all_title">Tout supprimer ?</string>
+    <string name="settings_delete_all_confirm">Efface tout l\'historique et les résultats médicaux. Cette action est irréversible.</string>
 
     <!-- Notifications -->
     <string name="notif_channel_goal_name">Objectifs de suivi</string>
@@ -58,16 +66,19 @@
     <string name="notif_action_resume">Reprendre</string>
     <string name="notif_action_view_history">Voir l\'historique</string>
 
-    <!-- Export -->
+    <!-- Accessibility -->
     <string name="a11y_wear_time">Temps de port : %1$d heures %2$d minutes</string>
     <string name="a11y_progress_percentage">Progression : %1$d pour cent</string>
     <string name="a11y_nav_history">Afficher l\'historique</string>
     <string name="a11y_nav_settings">Afficher les réglages</string>
     <string name="a11y_decrease_goal">Diminuer l\'objectif</string>
     <string name="a11y_increase_goal">Augmenter l\'objectif</string>
+    <string name="a11y_decrease_field">Diminuer %1$s. Valeur actuelle : %2$s</string>
+    <string name="a11y_increase_field">Augmenter %1$s. Valeur actuelle : %2$s</string>
     <string name="a11y_session_too_long">Alerte : Session de plus de 24 heures. Vérifiez votre suivi.</string>
 
     <!-- Tile Accessibility -->
+    <string name="tile_label">Progression Précieuse</string>
     <string name="tile_title">PRECIOUS</string>
     <string name="tile_a11y_start">Démarrer le suivi</string>
     <string name="tile_a11y_pause">Mettre en pause le suivi</string>
@@ -76,26 +87,27 @@
     <!-- Permissions UX -->
     <string name="perm_notif_title">Activer les alertes ?</string>
     <string name="perm_notif_desc">Recevez une alerte vibrante dès que votre objectif quotidien est atteint ou si vous oubliez de remettre votre Précieux.</string>
-    <string name="perm_notif_ok">AUTORISER</string>
-    <string name="perm_notif_cancel">PLUS TARD</string>
+    <string name="perm_notif_ok">Continuer</string>
+    <string name="perm_notif_cancel">Plus tard</string>
 
     <!-- Ajout Manuel -->
-    <string name="manual_title">AJOUT MANUEL</string>
-    <string name="manual_step_day">1. Choisir le jour</string>
+    <string name="manual_title">Ajout manuel</string>
+    <string name="manual_step_day">Choisir le jour</string>
     <string name="manual_day_before_yesterday">Avant-hier</string>
     <string name="manual_other_day">Autre jour</string>
-    <string name="manual_step_start">2. Heure de début</string>
-    <string name="manual_step_end">3. Heure de fin</string>
+    <string name="manual_step_start">Heure de début</string>
+    <string name="manual_step_end">Heure de fin</string>
     <string name="manual_error_range">L\'heure de fin doit être après le début.</string>
+    <string name="manual_error_future">L\'heure de fin ne peut pas être dans le futur.</string>
     <string name="manual_error_overlap">Cette période chevauche une session existante.</string>
     <string name="manual_error_generic">Une erreur est survenue lors de l\'enregistrement.</string>
-    <string name="manual_retry">RÉESSAYER</string>
+    <string name="manual_retry">Réessayer</string>
     <string name="a11y_add_manual">Ajouter une session manuelle</string>
 
     <!-- Suivi Médical (Spermogrammes) -->
-    <string name="medical_title">SUIVI MÉDICAL</string>
+    <string name="medical_title">Suivi médical</string>
     <string name="medical_next_test">Prochain test dans %1$d j</string>
-    <string name="medical_no_data">Aucun test enregistré</string>
+    <string name="medical_no_data">Aucun test enregistré.\nAppuyez sur Nouveau test pour commencer.</string>
     <string name="medical_add">Nouveau test</string>
     <string name="medical_concentration">Concentration (M/mL)</string>
     <string name="medical_mobility">Mobilité (%)</string>
@@ -108,10 +120,13 @@
     <string name="medical_delete_confirm">Supprimer ce résultat de spermogramme ?</string>
     <string name="tracker_nav_medical">Médical</string>
     <string name="complication_label">PreciousTracker</string>
+    <string name="complication_a11y_tracked">%1$s suivi</string>
     <string name="medical_adjust_title">Ajuster prochain test</string>
+    <string name="medical_adjust_minus_days">-7j</string>
+    <string name="medical_adjust_plus_days">+7j</string>
     <string name="medical_reset_auto">Réinitialiser (Auto)</string>
     <string name="medical_close">Fermer</string>
-    <string name="medical_test_overdue">Test recommandé dépassé !</string>
+    <string name="medical_test_overdue">Test recommandé dépassé</string>
     <string name="medical_no_reference_test">Aucun test de référence</string>
     <string name="medical_concentration_format">Conc. : %1$s M/mL</string>
     <string name="medical_mobility_format">Mobilité : %1$d%%</string>

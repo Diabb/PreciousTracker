@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -38,12 +40,14 @@ import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.diabb.precioustracker.R
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToLong
 
 @Composable
 fun AddSpermTestScreen(
@@ -70,63 +74,95 @@ fun AddSpermTestScreen(
         return
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        ScalingLazyColumn(
-            state = scrollState,
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item {
-                ListHeader {
-                    Text(
-                        text = stringResource(R.string.medical_add),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+    ScreenScaffold(scrollState = scrollState) { padding ->
+        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            ScalingLazyColumn(
+                state = scrollState,
+                modifier = Modifier.fillMaxSize().padding(padding),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item {
+                    ListHeader {
+                        Text(
+                            text = stringResource(R.string.medical_add),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+
+                item {
+                    SpermTestDateSelector(
+                        selectedDate = selectedDate,
+                        onShowDatePicker = { showDatePicker = true },
+                        dateFormatter = dateFormatter,
                     )
                 }
-            }
 
-            item {
-                SpermTestDateSelector(
-                    selectedDate = selectedDate,
-                    onShowDatePicker = { showDatePicker = true },
-                    dateFormatter = dateFormatter,
-                )
-            }
+                item {
+                    SpermTestFieldStepper(
+                        label = stringResource(R.string.medical_concentration),
+                        valueText = String.format(Locale.getDefault(), "%.1f M/mL", concentration),
+                        onDecrement = { concentration = previousConcentration(concentration) },
+                        onIncrement = { concentration = nextConcentration(concentration) },
+                    )
+                }
 
-            item {
-                SpermTestFieldStepper(
-                    label = stringResource(R.string.medical_concentration),
-                    valueText = "$concentration M/mL",
-                    onDecrement = { concentration = (concentration - 5.0).coerceAtLeast(0.0) },
-                    onIncrement = { concentration = (concentration + 5.0).coerceAtMost(200.0) },
-                )
-            }
+                item {
+                    SpermTestFieldStepper(
+                        label = stringResource(R.string.medical_mobility),
+                        valueText = "$mobility %",
+                        onDecrement = { mobility = (mobility - 5).coerceAtLeast(0) },
+                        onIncrement = { mobility = (mobility + 5).coerceAtMost(100) },
+                    )
+                }
 
-            item {
-                SpermTestFieldStepper(
-                    label = stringResource(R.string.medical_mobility),
-                    valueText = "$mobility %",
-                    onDecrement = { mobility = (mobility - 5).coerceAtLeast(0) },
-                    onIncrement = { mobility = (mobility + 5).coerceAtMost(100) },
-                )
+                item {
+                    SpermTestSaveButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            scope.launch {
+                                viewModel.addResult(selectedDate, concentration, mobility)
+                                onDone()
+                            }
+                        },
+                    )
+                }
+                item { Spacer(modifier = Modifier.height(24.dp)) }
             }
-
-            item {
-                SpermTestSaveButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        scope.launch {
-                            viewModel.addResult(selectedDate, concentration, mobility)
-                            onDone()
-                        }
-                    },
-                )
-            }
-            item { Spacer(modifier = Modifier.height(24.dp)) }
         }
     }
+}
+
+private const val MAX_CONCENTRATION = 200.0
+private const val FINE_STEP_THRESHOLD = 2.0
+private const val MEDIUM_STEP_THRESHOLD = 5.0
+private const val LARGE_STEP_THRESHOLD = 15.0
+private const val FINE_STEP = 0.1
+private const val MEDIUM_STEP = 0.5
+private const val LARGE_STEP = 1.0
+private const val COARSE_STEP = 5.0
+private const val TENTHS_FACTOR = 10.0
+
+private fun nextConcentration(current: Double): Double {
+    val step = when {
+        current < FINE_STEP_THRESHOLD -> FINE_STEP
+        current < MEDIUM_STEP_THRESHOLD -> MEDIUM_STEP
+        current < LARGE_STEP_THRESHOLD -> LARGE_STEP
+        else -> COARSE_STEP
+    }
+    return (((current + step) * TENTHS_FACTOR).roundToLong() / TENTHS_FACTOR).coerceAtMost(MAX_CONCENTRATION)
+}
+
+private fun previousConcentration(current: Double): Double {
+    val step = when {
+        current <= FINE_STEP_THRESHOLD -> FINE_STEP
+        current <= MEDIUM_STEP_THRESHOLD -> MEDIUM_STEP
+        current <= LARGE_STEP_THRESHOLD -> LARGE_STEP
+        else -> COARSE_STEP
+    }
+    return (((current - step) * TENTHS_FACTOR).roundToLong() / TENTHS_FACTOR).coerceAtLeast(0.0)
 }
 
 @Composable
@@ -178,6 +214,8 @@ private fun SpermTestFieldStepper(
     onIncrement: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val a11yDecrement = stringResource(R.string.a11y_decrease_field, label, valueText)
+    val a11yIncrement = stringResource(R.string.a11y_increase_field, label, valueText)
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
         Text(
             text = label,
@@ -193,7 +231,9 @@ private fun SpermTestFieldStepper(
             Button(
                 onClick = onDecrement,
                 colors = ButtonDefaults.filledTonalButtonColors(),
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier
+                    .size(44.dp)
+                    .semantics { contentDescription = a11yDecrement },
             ) {
                 Text(
                     text = stringResource(R.string.stepper_decrement),
@@ -210,7 +250,9 @@ private fun SpermTestFieldStepper(
             Button(
                 onClick = onIncrement,
                 colors = ButtonDefaults.filledTonalButtonColors(),
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier
+                    .size(44.dp)
+                    .semantics { contentDescription = a11yIncrement },
             ) {
                 Text(
                     text = stringResource(R.string.stepper_increment),

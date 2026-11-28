@@ -1,18 +1,14 @@
 package com.diabb.precioustracker.presentation
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.lifecycleScope
@@ -23,6 +19,10 @@ import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
+import com.diabb.precioustracker.data.SessionStatus
+import com.diabb.precioustracker.data.TrackingRepository
+import com.diabb.precioustracker.domain.usecase.ResumeTrackingUseCase
+import com.diabb.precioustracker.domain.usecase.StartTrackingUseCase
 import com.diabb.precioustracker.notifications.GoalHelper
 import com.diabb.precioustracker.notifications.StartReminderScheduler
 import com.diabb.precioustracker.presentation.theme.PreciousTrackerTheme
@@ -38,14 +38,13 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var goalHelper: GoalHelper
     @Inject lateinit var startReminderScheduler: StartReminderScheduler
+    @Inject lateinit var repository: TrackingRepository
+    @Inject lateinit var startTrackingUseCase: StartTrackingUseCase
+    @Inject lateinit var resumeTrackingUseCase: ResumeTrackingUseCase
 
     private lateinit var ambientObserver: AmbientLifecycleObserver
     private val isAmbientMode = mutableStateOf(false)
     private val currentIntent = mutableStateOf<Intent?>(null)
-
-    private val notificationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { /* résultat ignoré : permission optionnelle */ }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -64,13 +63,6 @@ class MainActivity : ComponentActivity() {
         lifecycle.addObserver(ambientObserver)
 
         goalHelper.createNotificationChannel()
-
-        val granted = ContextCompat.checkSelfPermission(
-            this, Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
 
         lifecycleScope.launch {
             startReminderScheduler.schedule()
@@ -91,6 +83,25 @@ class MainActivity : ComponentActivity() {
         val isAmbient by isAmbientMode
         val activeIntent by currentIntent
 
+        LaunchedEffect(activeIntent) {
+            val action = activeIntent?.getStringExtra("notification_action")
+            if (action != null) {
+                when (action) {
+                    "start_tracking" -> startTrackingUseCase()
+                    "resume_tracking" -> {
+                        repository.getActiveSession()
+                            ?.takeIf { it.status == SessionStatus.PAUSED }
+                            ?.let { resumeTrackingUseCase(it.id) }
+                    }
+                    "view_history" -> navController.navigate("history") {
+                        launchSingleTop = true
+                    }
+                }
+                activeIntent?.removeExtra("notification_action")
+                currentIntent.value = null
+            }
+        }
+
         PreciousTrackerTheme {
             AppScaffold {
                 SwipeDismissableNavHost(navController = navController, startDestination = "tracker") {
@@ -99,18 +110,6 @@ class MainActivity : ComponentActivity() {
                         DisposableEffect(isAmbient) {
                             trackerViewModel.setScreenVisible(!isAmbient)
                             onDispose { trackerViewModel.setScreenVisible(false) }
-                        }
-
-                        LaunchedEffect(activeIntent) {
-                            val action = activeIntent?.getStringExtra("notification_action")
-                            if (action != null) {
-                                when (action) {
-                                    "start_tracking" -> trackerViewModel.startTracking()
-                                    "resume_tracking" -> trackerViewModel.resumeTracking()
-                                    "view_history" -> navController.navigate("history")
-                                }
-                                activeIntent?.removeExtra("notification_action")
-                            }
                         }
 
                         TrackerScreen(
