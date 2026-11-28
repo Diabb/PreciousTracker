@@ -13,24 +13,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
-      - name: Vérifier les emails de commit (anti-fuite de données perso)
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            RANGE="origin/${{ github.base_ref }}..HEAD"
-          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ] && [ -n "${{ github.event.before }}" ]; then
-            RANGE="${{ github.event.before }}..HEAD"
-          else
-            RANGE="-n 20 HEAD"
-          fi
-          bad=$(git log --format='%ae' $RANGE | sort -u | grep -Ev '@users\.noreply\.github\.com$|@mistral\.ai$|@github\.com$' || true)
-          if [ -n "$bad" ]; then
-            echo "::error::Email(s) de commit non autorisé(s) détecté(s) : $bad"
-            echo "Configurez : git config user.email \"5625277+Diabb@users.noreply.github.com\""
-            exit 1
-          fi
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5

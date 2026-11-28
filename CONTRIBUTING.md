@@ -24,15 +24,13 @@ Ne commitez **jamais** :
 
 ---
 
-## 🔒 Confidentialité des métadonnées Git
+## 🔒 Confidentialité des métadonnées Git (conseil)
 
-Aucune adresse email personnelle ne doit figurer dans les commits. Configurez votre identité Git avec votre adresse `noreply` GitHub :
+L'historique Git de ce dépôt est public. Si vous souhaitez ne pas exposer votre adresse email personnelle dans vos commits, pensez à configurer votre adresse `noreply` GitHub :
 
 ```bash
 git config user.email "<id>+<login>@users.noreply.github.com"
 ```
-
-La CI rejette automatiquement tout commit utilisant une adresse email personnelle.
 
 ---
 
