@@ -45,26 +45,14 @@ private class DialLayerCacheKey {
     var palette: RuneFirePalette? = null
     var quantizedProgress: Int = -1
 
-    fun matches(
-        size: Size,
-        ambient: Boolean,
-        goal: Int,
-        runePalette: RuneFirePalette,
-        qProgress: Int,
-    ): Boolean = width == size.width &&
+    fun matches(size: Size, ambient: Boolean, goal: Int, runePalette: RuneFirePalette, qProgress: Int): Boolean = width == size.width &&
         height == size.height &&
         isAmbient == ambient &&
         goalHours == goal &&
         palette == runePalette &&
         quantizedProgress == qProgress
 
-    fun update(
-        size: Size,
-        ambient: Boolean,
-        goal: Int,
-        runePalette: RuneFirePalette,
-        qProgress: Int,
-    ) {
+    fun update(size: Size, ambient: Boolean, goal: Int, runePalette: RuneFirePalette, qProgress: Int) {
         width = size.width
         height = size.height
         isAmbient = ambient
@@ -84,21 +72,14 @@ private class DialLayerCacheKey {
  * de balayage du pager, un seul `drawLayer` est exécuté par frame.
  */
 @Composable
-fun PreciousDial(
-    progress: Float,
-    goalHours: Int,
-    status: WearStatus,
-    isGoalReached: Boolean,
-    isAmbient: Boolean,
-    modifier: Modifier = Modifier,
-) {
+fun PreciousDial(progress: Float, goalHours: Int, status: WearStatus, isGoalReached: Boolean, isAmbient: Boolean, modifier: Modifier = Modifier) {
     val reducedMotion = rememberReducedMotion()
     val clampedProgress = progress.coerceIn(0f, 1f)
     // Kept as State<Float> so animation ticks only invalidate the Draw phase, never Composition.
     val animatedProgressState = animateFloatAsState(
         targetValue = clampedProgress,
         animationSpec = if (isAmbient || reducedMotion) snap() else PreciousMotion.dialSpec(),
-        label = "dial_progress",
+        label = "dial_progress"
     )
 
     val colorScheme = MaterialTheme.colorScheme
@@ -108,7 +89,7 @@ fun PreciousDial(
             colorScheme = colorScheme,
             extended = extended,
             status = status,
-            isGoalReached = isGoalReached,
+            isGoalReached = isGoalReached
         )
     }
 
@@ -142,13 +123,13 @@ fun PreciousDial(
                                     minDim = minDim,
                                     goalHours = safeGoalHours,
                                     progress = currentProgress,
-                                    colorScheme = colorScheme,
+                                    colorScheme = colorScheme
                                 )
                             } else if (cachedRing != null) {
                                 drawCachedElvishRing(
                                     ring = cachedRing,
                                     progress = currentProgress,
-                                    palette = runePalette,
+                                    palette = runePalette
                                 )
                             }
                         }
@@ -156,46 +137,36 @@ fun PreciousDial(
                     }
                     drawLayer(dialLayer)
                 }
-            },
+            }
     )
 }
 
-private fun resolveRuneFirePalette(
-    colorScheme: ColorScheme,
-    extended: PreciousExtendedColors,
-    status: WearStatus,
-    isGoalReached: Boolean,
-): RuneFirePalette = when {
-    isGoalReached -> RuneFirePalette(
-        dormant = extended.dormantRune,
-        core = extended.sageCore,
-        innerFire = extended.sage,
-        outerBloom = extended.sageDeep,
-        hasFireGlow = true,
-    )
-    status == WearStatus.PAUSED -> RuneFirePalette(
-        dormant = extended.dormantRune,
-        core = extended.ochre,
-        innerFire = extended.goldDeep,
-        outerBloom = extended.goldDeep,
-        hasFireGlow = false,
-    )
-    else -> RuneFirePalette(
-        dormant = extended.dormantRune,
-        core = extended.emberCore,
-        innerFire = colorScheme.primary,
-        outerBloom = extended.moltenEmber,
-        hasFireGlow = true,
-    )
-}
+private fun resolveRuneFirePalette(colorScheme: ColorScheme, extended: PreciousExtendedColors, status: WearStatus, isGoalReached: Boolean): RuneFirePalette =
+    when {
+        isGoalReached -> RuneFirePalette(
+            dormant = extended.dormantRune,
+            core = extended.sageCore,
+            innerFire = extended.sage,
+            outerBloom = extended.sageDeep,
+            hasFireGlow = true
+        )
+        status == WearStatus.PAUSED -> RuneFirePalette(
+            dormant = extended.dormantRune,
+            core = extended.ochre,
+            innerFire = extended.goldDeep,
+            outerBloom = extended.goldDeep,
+            hasFireGlow = false
+        )
+        else -> RuneFirePalette(
+            dormant = extended.dormantRune,
+            core = extended.emberCore,
+            innerFire = colorScheme.primary,
+            outerBloom = extended.moltenEmber,
+            hasFireGlow = true
+        )
+    }
 
-private fun DrawScope.drawAmbientRing(
-    center: Offset,
-    minDim: Float,
-    goalHours: Int,
-    progress: Float,
-    colorScheme: ColorScheme,
-) {
+private fun DrawScope.drawAmbientRing(center: Offset, minDim: Float, goalHours: Int, progress: Float, colorScheme: ColorScheme) {
     val strokeWidth = 1.5.dp.toPx()
     val inset = 10.dp.toPx() + strokeWidth / 2f
     val diameter = minDim - inset * 2f
@@ -213,7 +184,7 @@ private fun DrawScope.drawAmbientRing(
         useCenter = false,
         topLeft = topLeft,
         size = arcSize,
-        style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
     )
 
     val sweep = AMBIENT_SWEEP_ANGLE * progress
@@ -225,7 +196,7 @@ private fun DrawScope.drawAmbientRing(
             useCenter = false,
             topLeft = topLeft,
             size = arcSize,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
         )
     }
 
@@ -236,7 +207,7 @@ private fun DrawScope.drawAmbientRing(
         goalHours = goalHours,
         progress = progress,
         awakenedColor = mono,
-        inactiveColor = monoTrack,
+        inactiveColor = monoTrack
     )
 }
 
@@ -247,7 +218,7 @@ private fun DrawScope.drawAmbientTicks(
     goalHours: Int,
     progress: Float,
     awakenedColor: Color,
-    inactiveColor: Color,
+    inactiveColor: Color
 ) {
     val tickOuter = arcRadius - strokeWidth / 2f - 2.5.dp.toPx()
     val minorLength = 2.5.dp.toPx()
@@ -268,7 +239,7 @@ private fun DrawScope.drawAmbientTicks(
             start = Offset(center.x + (tickOuter - length) * cosA, center.y + (tickOuter - length) * sinA),
             end = Offset(center.x + tickOuter * cosA, center.y + tickOuter * sinA),
             strokeWidth = if (isMajor) tickStroke * 1.25f else tickStroke,
-            cap = StrokeCap.Round,
+            cap = StrokeCap.Round
         )
     }
 }
@@ -281,19 +252,19 @@ private fun PreciousDialActivePreview() {
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.Center
         ) {
             PreciousDial(
                 progress = 0.58f,
                 goalHours = 15,
                 status = WearStatus.WEARING,
                 isGoalReached = false,
-                isAmbient = false,
+                isAmbient = false
             )
             Text(
                 text = "08:42",
                 style = MaterialTheme.typography.displayLarge,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = MaterialTheme.colorScheme.onBackground
             )
         }
     }
@@ -307,19 +278,19 @@ private fun PreciousDialGoalReachedPreview() {
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.Center
         ) {
             PreciousDial(
                 progress = 1f,
                 goalHours = 15,
                 status = WearStatus.WEARING,
                 isGoalReached = true,
-                isAmbient = false,
+                isAmbient = false
             )
             Text(
                 text = "15:04",
                 style = MaterialTheme.typography.displayLarge,
-                color = LocalPreciousColors.current.sage,
+                color = LocalPreciousColors.current.sage
             )
         }
     }

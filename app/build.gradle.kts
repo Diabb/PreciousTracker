@@ -67,7 +67,7 @@ android {
                 if (requiresReleaseSigning && releaseSigning.storeFile == null) {
                     throw GradleException(
                         "Build release sans keystore : définissez KEYSTORE_PATH, KEYSTORE_PASSWORD, " +
-                            "KEY_ALIAS et KEY_PASSWORD (ou utilisez assembleDebug).",
+                            "KEY_ALIAS et KEY_PASSWORD (ou utilisez assembleDebug)."
                     )
                 }
             }
@@ -156,13 +156,12 @@ val syncRobolectricSdk =
 
 private class RobolectricOfflineArgs(
     @get:Internal
-    val depsDir: Provider<Directory>,
+    val depsDir: Provider<Directory>
 ) : CommandLineArgumentProvider {
-    override fun asArguments(): Iterable<String> =
-        listOf(
-            "-Drobolectric.offline=true",
-            "-Drobolectric.dependency.dir=${depsDir.get().asFile.absolutePath}",
-        )
+    override fun asArguments(): Iterable<String> = listOf(
+        "-Drobolectric.offline=true",
+        "-Drobolectric.dependency.dir=${depsDir.get().asFile.absolutePath}"
+    )
 }
 
 tasks.withType<Test>().configureEach {

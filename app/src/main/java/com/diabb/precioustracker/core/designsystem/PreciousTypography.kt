@@ -13,34 +13,34 @@ val PreciousTypography: Typography = run {
             lineHeight = 48.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-1.0).sp,
-            fontFeatureSettings = "tnum",
+            fontFeatureSettings = "tnum"
         ),
         displayMedium = base.displayMedium.copy(
             fontWeight = FontWeight.SemiBold,
-            fontFeatureSettings = "tnum",
+            fontFeatureSettings = "tnum"
         ),
         titleLarge = base.titleLarge.copy(
             fontWeight = FontWeight.SemiBold,
-            fontFeatureSettings = "tnum",
+            fontFeatureSettings = "tnum"
         ),
         titleMedium = base.titleMedium.copy(
             fontWeight = FontWeight.Medium,
-            fontFeatureSettings = "tnum",
+            fontFeatureSettings = "tnum"
         ),
         labelLarge = base.labelLarge.copy(
             fontWeight = FontWeight.SemiBold,
-            fontFeatureSettings = "tnum",
+            fontFeatureSettings = "tnum"
         ),
         labelMedium = base.labelMedium.copy(
             fontWeight = FontWeight.Medium,
-            fontFeatureSettings = "tnum",
+            fontFeatureSettings = "tnum"
         ),
         labelSmall = TextStyle(
             fontFamily = base.labelSmall.fontFamily,
             fontSize = 12.sp,
             lineHeight = 16.sp,
             fontWeight = FontWeight.Medium,
-            fontFeatureSettings = "tnum",
-        ),
+            fontFeatureSettings = "tnum"
+        )
     )
 }

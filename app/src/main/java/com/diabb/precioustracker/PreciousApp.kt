@@ -6,15 +6,17 @@ import androidx.work.Configuration
 import com.diabb.precioustracker.core.di.DefaultDispatcher
 import com.diabb.precioustracker.surfaces.notifications.NotificationDispatcher
 import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import javax.inject.Inject
 
 @HiltAndroidApp
-class PreciousApp : Application(), Configuration.Provider {
+class PreciousApp :
+    Application(),
+    Configuration.Provider {
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
 

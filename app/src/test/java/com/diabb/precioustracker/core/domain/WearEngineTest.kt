@@ -4,14 +4,14 @@ import com.diabb.precioustracker.core.data.SessionState
 import com.diabb.precioustracker.core.data.SessionWithSegments
 import com.diabb.precioustracker.core.data.WearSegmentEntity
 import com.diabb.precioustracker.core.data.WearSessionEntity
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 
 class WearEngineTest {
     private val utc = ZoneId.of("UTC")
@@ -27,8 +27,8 @@ class WearEngineTest {
             session = WearSessionEntity(id = 1L, state = SessionState.ACTIVE, startedAt = start),
             segments = listOf(
                 WearSegmentEntity(id = 1L, sessionId = 1L, startedAt = start, endedAt = pauseAt),
-                WearSegmentEntity(id = 2L, sessionId = 1L, startedAt = resumeAt, endedAt = null),
-            ),
+                WearSegmentEntity(id = 2L, sessionId = 1L, startedAt = resumeAt, endedAt = null)
+            )
         )
 
         val result = WearEngine.computeActiveProgress(
@@ -36,7 +36,7 @@ class WearEngineTest {
             allSessions = listOf(session),
             goalHours = 15,
             now = now,
-            zone = utc,
+            zone = utc
         )
 
         assertEquals(WearStatus.WEARING, result.status)
@@ -53,7 +53,7 @@ class WearEngineTest {
 
         val session = SessionWithSegments(
             session = WearSessionEntity(id = 1L, state = SessionState.ACTIVE, startedAt = start),
-            segments = listOf(WearSegmentEntity(id = 1L, sessionId = 1L, startedAt = start, endedAt = null)),
+            segments = listOf(WearSegmentEntity(id = 1L, sessionId = 1L, startedAt = start, endedAt = null))
         )
 
         val result = WearEngine.computeActiveProgress(session, listOf(session), 15, now, utc)
@@ -71,7 +71,7 @@ class WearEngineTest {
 
         val session = SessionWithSegments(
             session = WearSessionEntity(id = 1L, state = SessionState.COMPLETED, startedAt = start, endedAt = end),
-            segments = listOf(WearSegmentEntity(id = 1L, sessionId = 1L, startedAt = start, endedAt = end)),
+            segments = listOf(WearSegmentEntity(id = 1L, sessionId = 1L, startedAt = start, endedAt = end))
         )
 
         val days = WearEngine.computeDailySummaries(listOf(session), goalHours = 12, now = end, zone = utc)
@@ -94,7 +94,7 @@ class WearEngineTest {
             DaySummary(today.minusDays(1), 15 * 3_600_000L, goalReached = true),
             DaySummary(today.minusDays(2), 16 * 3_600_000L, goalReached = true),
             DaySummary(today.minusDays(3), 10 * 3_600_000L, goalReached = false),
-            DaySummary(today.minusDays(4), 15 * 3_600_000L, goalReached = true),
+            DaySummary(today.minusDays(4), 15 * 3_600_000L, goalReached = true)
         )
 
         assertEquals(2, WearEngine.computeStreak(summaries, today))
@@ -121,16 +121,16 @@ class WearEngineTest {
                 id = 1L,
                 state = SessionState.COMPLETED,
                 startedAt = Instant.parse("2026-11-28T08:00:00Z"),
-                endedAt = Instant.parse("2026-11-28T12:00:00Z"),
+                endedAt = Instant.parse("2026-11-28T12:00:00Z")
             ),
             segments = listOf(
                 WearSegmentEntity(
                     id = 1L,
                     sessionId = 1L,
                     startedAt = Instant.parse("2026-11-28T08:00:00Z"),
-                    endedAt = Instant.parse("2026-11-28T12:00:00Z"),
-                ),
-            ),
+                    endedAt = Instant.parse("2026-11-28T12:00:00Z")
+                )
+            )
         )
         val now = Instant.parse("2026-11-28T20:00:00Z")
 
@@ -139,16 +139,16 @@ class WearEngineTest {
                 Instant.parse("2026-11-28T11:00:00Z"),
                 Instant.parse("2026-11-28T14:00:00Z"),
                 listOf(existing),
-                now,
-            ),
+                now
+            )
         )
         assertFalse(
             WearEngine.hasOverlap(
                 Instant.parse("2026-11-28T12:00:00Z"),
                 Instant.parse("2026-11-28T15:00:00Z"),
                 listOf(existing),
-                now,
-            ),
+                now
+            )
         )
     }
 

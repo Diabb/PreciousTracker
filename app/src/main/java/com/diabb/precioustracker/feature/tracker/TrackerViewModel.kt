@@ -10,6 +10,9 @@ import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Instant
+import java.time.ZoneId
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
@@ -28,15 +31,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.time.ZoneId
-import javax.inject.Inject
 
 @Immutable
 data class TrackerUiState(
     val progress: ActiveWearProgress = ActiveWearProgress(),
     val now: Instant = Instant.EPOCH,
-    val zoneId: ZoneId = ZoneId.systemDefault(),
+    val zoneId: ZoneId = ZoneId.systemDefault()
 )
 
 sealed interface TrackerAction {
@@ -46,14 +46,11 @@ sealed interface TrackerAction {
 }
 
 @HiltViewModel
-class TrackerViewModel @Inject constructor(
-    private val controller: TrackingController,
-    private val timeSource: TimeSource,
-) : ViewModel() {
+class TrackerViewModel @Inject constructor(private val controller: TrackingController, private val timeSource: TimeSource) : ViewModel() {
 
     private val manualTicks = MutableSharedFlow<Unit>(
         extraBufferCapacity = 1,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -62,12 +59,12 @@ class TrackerViewModel @Inject constructor(
             .map { it?.session?.state == SessionState.ACTIVE }
             .distinctUntilChanged()
             .flatMapLatest { wearing -> if (wearing) periodicTicks() else flowOf(Unit) },
-        manualTicks,
+        manualTicks
     ).map { timeSource.now() }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(),
-            initialValue = timeSource.now(),
+            initialValue = timeSource.now()
         )
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -83,7 +80,7 @@ class TrackerViewModel @Inject constructor(
         controller.activeSessionFlow,
         todaySessions,
         controller.settingsFlow,
-        ticker,
+        ticker
     ) { active, today, settings, now ->
         val zone = timeSource.zoneId()
         TrackerUiState(
@@ -92,16 +89,16 @@ class TrackerViewModel @Inject constructor(
                 allSessions = today,
                 goalHours = settings.goalHours,
                 now = now,
-                zone = zone,
+                zone = zone
             ),
             now = now,
-            zoneId = zone,
+            zoneId = zone
         )
     }.flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-            initialValue = TrackerUiState(now = timeSource.now(), zoneId = timeSource.zoneId()),
+            initialValue = TrackerUiState(now = timeSource.now(), zoneId = timeSource.zoneId())
         )
 
     fun onAction(action: TrackerAction) {

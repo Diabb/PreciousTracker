@@ -8,14 +8,15 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.diabb.precioustracker.FakeTimeSource
 import com.diabb.precioustracker.MainDispatcherRule
-import com.diabb.precioustracker.core.data.PreferencesStore
 import com.diabb.precioustracker.core.data.PreciousDatabase
+import com.diabb.precioustracker.core.data.PreferencesStore
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.AppSettings
 import com.diabb.precioustracker.core.domain.ReminderCoordinator
 import com.diabb.precioustracker.core.domain.SurfaceSync
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearStatus
+import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.test.TestScope
@@ -31,7 +32,6 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -58,7 +58,7 @@ class TrackerViewModelTest {
         syncSignals = Channel(Channel.UNLIMITED)
         val dataStore = PreferenceDataStoreFactory.create(
             scope = TestScope(UnconfinedTestDispatcher()),
-            produceFile = { File(tempFolder.newFolder(), "tracker_vm.preferences_pb") },
+            produceFile = { File(tempFolder.newFolder(), "tracker_vm.preferences_pb") }
         )
         val prefs = PreferencesStore.forTesting(dataStore)
         controller = TrackingController(
@@ -74,7 +74,7 @@ class TrackerViewModelTest {
                 override fun requestRefresh() {
                     syncSignals.trySend(Unit)
                 }
-            },
+            }
         )
         viewModel = TrackerViewModel(controller, timeSource)
         viewModelStore = ViewModelStore().apply { put("tracker", viewModel) }
@@ -120,38 +120,35 @@ class TrackerViewModelTest {
     }
 
     @Test
-    fun `periodic ticker emits while subscribed and stops when unsubscribed`() =
-        runTest(mainDispatcherRule.dispatcher) {
-            viewModel.uiState.test {
-                awaitItem()
-                viewModel.onAction(TrackerAction.TogglePrimary)
-                syncSignals.receive()
-                awaitUntil { it.progress.status == WearStatus.WEARING }
+    fun `periodic ticker emits while subscribed and stops when unsubscribed`() = runTest(mainDispatcherRule.dispatcher) {
+        viewModel.uiState.test {
+            awaitItem()
+            viewModel.onAction(TrackerAction.TogglePrimary)
+            syncSignals.receive()
+            awaitUntil { it.progress.status == WearStatus.WEARING }
 
-                timeSource.advanceMinutes(10)
-                testScheduler.advanceTimeBy(TrackerViewModel.TICK_INTERVAL_MS)
-                val ticked = awaitUntil { it.progress.wornMillis == 10 * 60_000L }
-                assertEquals(10 * 60_000L, ticked.progress.wornMillis)
-                cancelAndIgnoreRemainingEvents()
-            }
-
-            testScheduler.advanceTimeBy(TrackerViewModel.STOP_TIMEOUT_MS + 1_000L)
-            val snapshotWhileUnsubscribed = viewModel.uiState.value.now
-
-            timeSource.advanceHours(1)
-            testScheduler.advanceTimeBy(TrackerViewModel.TICK_INTERVAL_MS * 4)
-            assertEquals(snapshotWhileUnsubscribed, viewModel.uiState.value.now)
-
-            viewModel.uiState.test {
-                val resumed = awaitUntil { it.now == timeSource.now() }
-                assertEquals(70 * 60_000L, resumed.progress.wornMillis)
-                cancelAndIgnoreRemainingEvents()
-            }
+            timeSource.advanceMinutes(10)
+            testScheduler.advanceTimeBy(TrackerViewModel.TICK_INTERVAL_MS)
+            val ticked = awaitUntil { it.progress.wornMillis == 10 * 60_000L }
+            assertEquals(10 * 60_000L, ticked.progress.wornMillis)
+            cancelAndIgnoreRemainingEvents()
         }
 
-    private suspend fun ReceiveTurbine<TrackerUiState>.awaitUntil(
-        predicate: (TrackerUiState) -> Boolean,
-    ): TrackerUiState {
+        testScheduler.advanceTimeBy(TrackerViewModel.STOP_TIMEOUT_MS + 1_000L)
+        val snapshotWhileUnsubscribed = viewModel.uiState.value.now
+
+        timeSource.advanceHours(1)
+        testScheduler.advanceTimeBy(TrackerViewModel.TICK_INTERVAL_MS * 4)
+        assertEquals(snapshotWhileUnsubscribed, viewModel.uiState.value.now)
+
+        viewModel.uiState.test {
+            val resumed = awaitUntil { it.now == timeSource.now() }
+            assertEquals(70 * 60_000L, resumed.progress.wornMillis)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private suspend fun ReceiveTurbine<TrackerUiState>.awaitUntil(predicate: (TrackerUiState) -> Boolean): TrackerUiState {
         while (true) {
             val item = awaitItem()
             if (predicate(item)) return item

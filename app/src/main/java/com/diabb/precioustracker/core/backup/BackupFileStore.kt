@@ -5,27 +5,15 @@ import android.content.ContentValues
 import android.content.Context
 import android.os.Environment
 import android.provider.MediaStore
-import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
+import timber.log.Timber
 
-internal data class TextCandidate(
-    val content: String,
-    val modifiedEpochMs: Long,
-)
+internal data class TextCandidate(val content: String, val modifiedEpochMs: Long)
 
-internal class BackupFileStore(
-    private val context: Context,
-    private val maxImportBytes: Int = DEFAULT_MAX_IMPORT_BYTES,
-) {
-    fun saveText(
-        fileName: String,
-        mimeType: String,
-        content: String,
-        prefix: String,
-        suffix: String,
-    ): Boolean {
+internal class BackupFileStore(private val context: Context, private val maxImportBytes: Int = DEFAULT_MAX_IMPORT_BYTES) {
+    fun saveText(fileName: String, mimeType: String, content: String, prefix: String, suffix: String): Boolean {
         val mediaSaved = saveToMediaStore(fileName, mimeType, content, prefix, suffix)
         val localSaved = saveToLocalExports(fileName, content, prefix, suffix)
         return mediaSaved || localSaved
@@ -44,13 +32,7 @@ internal class BackupFileStore(
         deleteFromLocalExports()
     }
 
-    private fun saveToMediaStore(
-        fileName: String,
-        mimeType: String,
-        content: String,
-        prefix: String,
-        suffix: String,
-    ): Boolean {
+    private fun saveToMediaStore(fileName: String, mimeType: String, content: String, prefix: String, suffix: String): Boolean {
         val resolver = context.contentResolver
         val pendingValues = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
@@ -109,12 +91,7 @@ internal class BackupFileStore(
         }.onFailure { Timber.w(it, "MediaStore prune failed") }
     }
 
-    private fun saveToLocalExports(
-        fileName: String,
-        content: String,
-        prefix: String,
-        suffix: String,
-    ): Boolean = runCatching {
+    private fun saveToLocalExports(fileName: String, content: String, prefix: String, suffix: String): Boolean = runCatching {
         val baseDir = context.getExternalFilesDir(null) ?: error("External files dir unavailable")
         val dir = File(baseDir, EXPORTS_DIR_NAME)
         check(dir.exists() || dir.mkdirs()) { "Unable to create exports directory" }
@@ -135,7 +112,7 @@ internal class BackupFileStore(
     private fun readLatestFromLocalExports(prefix: String, suffix: String): TextCandidate? {
         val candidates = listOfNotNull(
             context.getExternalFilesDir(null)?.let { File(it, EXPORTS_DIR_NAME) },
-            context.getExternalFilesDir(null),
+            context.getExternalFilesDir(null)
         )
         return candidates
             .flatMap { dir -> dir.listFiles()?.toList().orEmpty() }
@@ -155,7 +132,7 @@ internal class BackupFileStore(
             MediaStore.MediaColumns._ID,
             MediaStore.MediaColumns.DISPLAY_NAME,
             MediaStore.MediaColumns.DATE_MODIFIED,
-            MediaStore.MediaColumns.SIZE,
+            MediaStore.MediaColumns.SIZE
         )
         val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
         val selectionArgs = arrayOf("$prefix%$suffix")

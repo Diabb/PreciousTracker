@@ -8,6 +8,7 @@ import com.diabb.precioustracker.core.backup.BackupOutcome
 import com.diabb.precioustracker.core.domain.AppSettings
 import com.diabb.precioustracker.core.domain.TrackingController
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,13 +18,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @Immutable
-data class SettingsUiState(
-    val settings: AppSettings = AppSettings(),
-    val isBusy: Boolean = false,
-)
+data class SettingsUiState(val settings: AppSettings = AppSettings(), val isBusy: Boolean = false)
 
 sealed interface SettingsAction {
     data class SetGoalHours(val hours: Int) : SettingsAction
@@ -39,26 +36,23 @@ sealed interface SettingsAction {
 }
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(
-    private val controller: TrackingController,
-    private val backupManager: BackupManager,
-) : ViewModel() {
+class SettingsViewModel @Inject constructor(private val controller: TrackingController, private val backupManager: BackupManager) : ViewModel() {
     private val busyFlow = MutableStateFlow(false)
     private val _feedback = Channel<BackupOutcome>(Channel.BUFFERED)
     val feedback: Flow<BackupOutcome> = _feedback.receiveAsFlow()
 
     val uiState: StateFlow<SettingsUiState> = combine(
         controller.settingsFlow,
-        busyFlow,
+        busyFlow
     ) { settings, isBusy ->
         SettingsUiState(
             settings = settings,
-            isBusy = isBusy,
+            isBusy = isBusy
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-        initialValue = SettingsUiState(),
+        initialValue = SettingsUiState()
     )
 
     fun onAction(action: SettingsAction) {

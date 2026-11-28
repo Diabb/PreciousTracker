@@ -31,7 +31,7 @@ internal fun ReminderToggleItem(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     transformation: SurfaceTransformation,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier
 ) {
     SwitchButton(
         checked = checked,
@@ -42,18 +42,14 @@ internal fun ReminderToggleItem(
             Text(
                 text = label,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                overflow = TextOverflow.Ellipsis
             )
-        },
+        }
     )
 }
 
 @Composable
-internal fun GoalStepperRow(
-    goalHours: Int,
-    onDecrement: () -> Unit,
-    onIncrement: () -> Unit,
-) {
+internal fun GoalStepperRow(goalHours: Int, onDecrement: () -> Unit, onIncrement: () -> Unit) {
     val a11yDec = stringResource(R.string.a11y_decrease_goal)
     val a11yInc = stringResource(R.string.a11y_increase_goal)
     Row(
@@ -61,51 +57,45 @@ internal fun GoalStepperRow(
             .fillMaxWidth()
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        horizontalArrangement = Arrangement.SpaceEvenly
     ) {
         FilledTonalIconButton(
             onClick = onDecrement,
             enabled = goalHours > MIN_GOAL_HOURS,
             modifier = Modifier
                 .size(38.dp)
-                .semantics { contentDescription = a11yDec },
+                .semantics { contentDescription = a11yDec }
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_remove),
                 contentDescription = null,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(16.dp)
             )
         }
         Text(
             text = stringResource(R.string.settings_goal_hours, goalHours),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.testTag(SettingsTestTags.GOAL_VALUE),
+            modifier = Modifier.testTag(SettingsTestTags.GOAL_VALUE)
         )
         FilledTonalIconButton(
             onClick = onIncrement,
             enabled = goalHours < MAX_GOAL_HOURS,
             modifier = Modifier
                 .size(38.dp)
-                .semantics { contentDescription = a11yInc },
+                .semantics { contentDescription = a11yInc }
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_add),
                 contentDescription = null,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(16.dp)
             )
         }
     }
 }
 
 @Composable
-internal fun DataActionButton(
-    label: String,
-    iconRes: Int,
-    onClick: () -> Unit,
-    transformation: SurfaceTransformation,
-    modifier: Modifier = Modifier,
-) {
+internal fun DataActionButton(label: String, iconRes: Int, onClick: () -> Unit, transformation: SurfaceTransformation, modifier: Modifier = Modifier) {
     FilledTonalButton(
         onClick = onClick,
         transformation = transformation,
@@ -115,14 +105,14 @@ internal fun DataActionButton(
                 painter = painterResource(iconRes),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(18.dp)
             )
-        },
+        }
     ) {
         Text(
             text = label,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

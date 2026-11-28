@@ -2,13 +2,13 @@ package com.diabb.precioustracker.core.backup
 
 import com.diabb.precioustracker.core.data.SpermTestEntity
 import com.diabb.precioustracker.core.domain.DaySummary
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneOffset
 
 class CsvCodecTest {
     @Test
@@ -18,8 +18,8 @@ class CsvCodecTest {
                 DaySummary(
                     date = LocalDate.of(2026, 11, 28),
                     totalMillis = 900 * 60_000L,
-                    goalReached = true,
-                ),
+                    goalReached = true
+                )
             ),
             goalHours = 15,
             tests = listOf(
@@ -27,10 +27,10 @@ class CsvCodecTest {
                     date = Instant.parse("2026-11-20T12:00:00Z"),
                     concentrationMillionPerMl = 0.5,
                     mobilityPercent = 15,
-                    note = "Should not appear",
-                ),
+                    note = "Should not appear"
+                )
             ),
-            zone = ZoneOffset.UTC,
+            zone = ZoneOffset.UTC
         )
 
         assertTrue(csv.startsWith("\uFEFF"))

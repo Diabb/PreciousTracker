@@ -6,8 +6,8 @@ import android.content.ContextWrapper
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import com.diabb.precioustracker.FakeTimeSource
-import com.diabb.precioustracker.core.data.PreferencesStore
 import com.diabb.precioustracker.core.data.PreciousDatabase
+import com.diabb.precioustracker.core.data.PreferencesStore
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.AppSettings
 import com.diabb.precioustracker.core.domain.ReminderCoordinator
@@ -15,6 +15,8 @@ import com.diabb.precioustracker.core.domain.SurfaceSync
 import com.diabb.precioustracker.core.domain.TrackingController
 import io.mockk.every
 import io.mockk.mockk
+import java.io.File
+import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -31,8 +33,6 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.File
-import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -57,7 +57,7 @@ class BackupManagerTest {
         dispatcher = UnconfinedTestDispatcher()
         val dataStore = PreferenceDataStoreFactory.create(
             scope = TestScope(dispatcher),
-            produceFile = { File(tempFolder.newFolder(), "backup_prefs.preferences_pb") },
+            produceFile = { File(tempFolder.newFolder(), "backup_prefs.preferences_pb") }
         )
         prefs = PreferencesStore.forTesting(dataStore)
         controller = TrackingController(
@@ -71,7 +71,7 @@ class BackupManagerTest {
             },
             surfaceSync = object : SurfaceSync {
                 override fun requestRefresh() = Unit
-            },
+            }
         )
         backupManager = BackupManager.forTesting(
             context = context,
@@ -81,7 +81,7 @@ class BackupManagerTest {
             preferences = prefs,
             timeSource = timeSource,
             controller = controller,
-            ioDispatcher = dispatcher,
+            ioDispatcher = dispatcher
         )
     }
 
@@ -104,7 +104,7 @@ class BackupManagerTest {
         controller.addSpermTest(
             date = Instant.parse("2026-10-01T12:00:00Z"),
             concentrationMillionPerMl = 0.7,
-            mobilityPercent = 15,
+            mobilityPercent = 15
         )
 
         val exported = backupManager.exportJsonBackup()
@@ -133,7 +133,7 @@ class BackupManagerTest {
         controller.addSpermTest(
             date = Instant.parse("2026-10-15T12:00:00Z"),
             concentrationMillionPerMl = 0.5,
-            mobilityPercent = 10,
+            mobilityPercent = 10
         )
 
         val exported = backupManager.exportCsvReport()
@@ -184,42 +184,42 @@ class BackupManagerTest {
                 pauseNotifEnabled = true,
                 morningNotifEnabled = false,
                 morningHour = 25,
-                morningMinute = 90,
+                morningMinute = 90
             ),
             sessions = listOf(
                 BackupSession(
                     startedAtEpochMs = existingStart,
                     endedAtEpochMs = existingEnd,
                     isManual = true,
-                    segments = listOf(BackupSegment(existingStart, existingEnd)),
+                    segments = listOf(BackupSegment(existingStart, existingEnd))
                 ),
                 BackupSession(
                     startedAtEpochMs = validStart,
                     endedAtEpochMs = validEnd,
                     isManual = true,
-                    segments = listOf(BackupSegment(validStart, validEnd)),
-                ),
+                    segments = listOf(BackupSegment(validStart, validEnd))
+                )
             ),
             spermTests = listOf(
                 BackupSpermTest(
                     dateEpochMs = Instant.parse("2026-10-01T12:00:00Z").toEpochMilli(),
                     concentrationMillionPerMl = -1.0,
                     mobilityPercent = 20,
-                    note = "ignored",
+                    note = "ignored"
                 ),
                 BackupSpermTest(
                     dateEpochMs = Instant.parse("2026-10-02T12:00:00Z").toEpochMilli(),
                     concentrationMillionPerMl = 1.2,
                     mobilityPercent = 150,
-                    note = "ignored",
+                    note = "ignored"
                 ),
                 BackupSpermTest(
                     dateEpochMs = Instant.parse("2026-10-03T12:00:00Z").toEpochMilli(),
                     concentrationMillionPerMl = 1.2,
                     mobilityPercent = 35,
-                    note = "should be stripped",
-                ),
-            ),
+                    note = "should be stripped"
+                )
+            )
         )
 
         val outcome = backupManager.importJsonContent(Json.encodeToString(payload))
@@ -269,7 +269,7 @@ class BackupManagerTest {
             preferences = prefs,
             timeSource = timeSource,
             controller = controller,
-            ioDispatcher = dispatcher,
+            ioDispatcher = dispatcher
         )
 
         assertEquals(BackupOutcome.WriteFailed, failingManager.exportJsonBackup())
@@ -287,16 +287,16 @@ class BackupManagerTest {
                 pauseNotifEnabled = false,
                 morningNotifEnabled = true,
                 morningHour = 7,
-                morningMinute = 45,
+                morningMinute = 45
             ),
             sessions = emptyList(),
             spermTests = listOf(
                 BackupSpermTest(
                     dateEpochMs = Instant.parse("2026-10-10T12:00:00Z").toEpochMilli(),
                     concentrationMillionPerMl = 0.8,
-                    mobilityPercent = 25,
-                ),
-            ),
+                    mobilityPercent = 25
+                )
+            )
         )
         val validFile = File(exportDir, "precious_backup_20261128_090000.json").apply {
             writeText(Json.encodeToString(payload))
@@ -327,7 +327,7 @@ class BackupManagerTest {
             timeSource = timeSource,
             controller = controller,
             ioDispatcher = dispatcher,
-            maxImportBytes = 128,
+            maxImportBytes = 128
         )
 
         assertEquals(BackupOutcome.NoFileFound, boundedManager.restoreLatestJsonBackup())

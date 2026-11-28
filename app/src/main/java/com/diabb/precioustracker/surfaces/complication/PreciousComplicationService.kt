@@ -23,14 +23,13 @@ class PreciousComplicationService : SuspendingComplicationDataSourceService() {
     @Inject
     lateinit var controller: TrackingController
 
-    override fun getPreviewData(type: ComplicationType): ComplicationData? =
-        buildComplication(
-            type = type,
-            text = "8h42",
-            value = 8.7f,
-            max = 15f,
-            tapAction = null,
-        )
+    override fun getPreviewData(type: ComplicationType): ComplicationData? = buildComplication(
+        type = type,
+        text = "8h42",
+        value = 8.7f,
+        max = 15f,
+        tapAction = null
+    )
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
         val progress = controller.currentProgressSnapshot()
@@ -41,17 +40,11 @@ class PreciousComplicationService : SuspendingComplicationDataSourceService() {
             text = formatted,
             value = hours,
             max = progress.goalHours.toFloat(),
-            tapAction = launchAppPendingIntent(),
+            tapAction = launchAppPendingIntent()
         )
     }
 
-    private fun buildComplication(
-        type: ComplicationType,
-        text: String,
-        value: Float,
-        max: Float,
-        tapAction: PendingIntent?,
-    ): ComplicationData? {
+    private fun buildComplication(type: ComplicationType, text: String, value: Float, max: Float, tapAction: PendingIntent?): ComplicationData? {
         val description = PlainComplicationText.Builder(getString(R.string.complication_a11y, text)).build()
         val label = PlainComplicationText.Builder(text).build()
         val icon = MonochromaticImage.Builder(Icon.createWithResource(this, R.drawable.ic_precious)).build()
@@ -66,7 +59,7 @@ class PreciousComplicationService : SuspendingComplicationDataSourceService() {
                 value = value,
                 min = 0f,
                 max = max.coerceAtLeast(1f),
-                contentDescription = description,
+                contentDescription = description
             )
                 .setText(label)
                 .setMonochromaticImage(icon)
@@ -85,7 +78,7 @@ class PreciousComplicationService : SuspendingComplicationDataSourceService() {
             this,
             0,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }
 

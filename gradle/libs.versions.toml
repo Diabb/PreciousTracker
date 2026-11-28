@@ -33,7 +33,7 @@ robolectricSdk35 = "15-robolectric-12650502-i7"
 androidxTestCore = "1.6.1"
 androidxTestExtJunit = "1.2.1"
 detekt = "1.23.8"
-ktlint = "12.1.2"
+ktlint = "14.2.0"
 
 [libraries]
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }

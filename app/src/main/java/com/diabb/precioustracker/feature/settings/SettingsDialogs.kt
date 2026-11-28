@@ -23,17 +23,14 @@ import androidx.wear.compose.material3.lazy.transformedHeight
 import com.diabb.precioustracker.R
 
 @Composable
-internal fun NotificationPermissionDialog(
-    onAllow: () -> Unit,
-    onDismiss: () -> Unit,
-) {
+internal fun NotificationPermissionDialog(onAllow: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         visible = true,
         onDismissRequest = onDismiss,
         title = {
             Text(
                 text = stringResource(R.string.perm_notif_title),
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Center
             )
         },
         text = {
@@ -41,7 +38,7 @@ internal fun NotificationPermissionDialog(
                 text = stringResource(R.string.perm_notif_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Center
             )
         },
         confirmButton = {
@@ -49,22 +46,19 @@ internal fun NotificationPermissionDialog(
         },
         dismissButton = {
             AlertDialogDefaults.DismissButton(onClick = onDismiss)
-        },
+        }
     )
 }
 
 @Composable
-internal fun NotificationSettingsDialog(
-    onOpenSettings: () -> Unit,
-    onDismiss: () -> Unit,
-) {
+internal fun NotificationSettingsDialog(onOpenSettings: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         visible = true,
         onDismissRequest = onDismiss,
         title = {
             Text(
                 text = stringResource(R.string.perm_notif_settings_title),
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Center
             )
         },
         text = {
@@ -72,7 +66,7 @@ internal fun NotificationSettingsDialog(
                 text = stringResource(R.string.perm_notif_settings_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Center
             )
         },
         confirmButton = {
@@ -80,15 +74,12 @@ internal fun NotificationSettingsDialog(
         },
         dismissButton = {
             AlertDialogDefaults.DismissButton(onClick = onDismiss)
-        },
+        }
     )
 }
 
 @Composable
-internal fun ClearAllConfirmDialog(
-    onConfirm: (deleteBackups: Boolean) -> Unit,
-    onDismiss: () -> Unit,
-) {
+internal fun ClearAllConfirmDialog(onConfirm: (deleteBackups: Boolean) -> Unit, onDismiss: () -> Unit) {
     var deleteBackups by remember { mutableStateOf(false) }
     val dialogTransformSpec = rememberTransformationSpec()
 
@@ -99,7 +90,7 @@ internal fun ClearAllConfirmDialog(
         title = {
             Text(
                 text = stringResource(R.string.settings_clear_all_title),
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Center
             )
         },
         text = {
@@ -107,7 +98,7 @@ internal fun ClearAllConfirmDialog(
                 text = stringResource(R.string.settings_clear_all_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Center
             )
         },
         confirmButton = {
@@ -115,13 +106,13 @@ internal fun ClearAllConfirmDialog(
                 onClick = { onConfirm(deleteBackups) },
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
+                    contentColor = MaterialTheme.colorScheme.onError
+                )
             )
         },
         dismissButton = {
             AlertDialogDefaults.DismissButton(onClick = onDismiss)
-        },
+        }
     ) {
         item(key = "clear_include_backups") {
             CheckboxButton(
@@ -131,12 +122,12 @@ internal fun ClearAllConfirmDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .transformedHeight(this, dialogTransformSpec)
-                    .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+                    .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
             ) {
                 Text(
                     text = stringResource(R.string.settings_clear_include_backups),
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

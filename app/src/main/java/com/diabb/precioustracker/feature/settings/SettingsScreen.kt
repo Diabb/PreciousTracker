@@ -51,9 +51,7 @@ import com.diabb.precioustracker.core.domain.AppSettings
 import java.time.LocalTime
 
 @Composable
-fun SettingsRoute(
-    viewModel: SettingsViewModel = hiltViewModel(),
-) {
+fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
@@ -78,7 +76,7 @@ fun SettingsRoute(
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
+        contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         val action = pendingNotifAction
         if (granted) {
@@ -88,7 +86,7 @@ fun SettingsRoute(
             val canShowRationale = activity != null &&
                 ActivityCompat.shouldShowRequestPermissionRationale(
                     activity,
-                    Manifest.permission.POST_NOTIFICATIONS,
+                    Manifest.permission.POST_NOTIFICATIONS
                 )
             if (!canShowRationale) {
                 showOpenSettingsDialog = true
@@ -119,7 +117,7 @@ fun SettingsRoute(
             onDismiss = {
                 showPermissionRationale = false
                 pendingNotifAction = null
-            },
+            }
         )
     }
 
@@ -135,7 +133,7 @@ fun SettingsRoute(
             onDismiss = {
                 showOpenSettingsDialog = false
                 pendingNotifAction = null
-            },
+            }
         )
     }
 
@@ -143,15 +141,14 @@ fun SettingsRoute(
         uiState = uiState,
         feedbackOutcome = feedbackOutcome,
         onDismissFeedback = { feedbackOutcome = null },
-        onAction = onActionWithPermission,
+        onAction = onActionWithPermission
     )
 }
 
-private fun Context.hasNotificationPermission(): Boolean =
-    ContextCompat.checkSelfPermission(
-        this,
-        Manifest.permission.POST_NOTIFICATIONS,
-    ) == PackageManager.PERMISSION_GRANTED
+private fun Context.hasNotificationPermission(): Boolean = ContextCompat.checkSelfPermission(
+    this,
+    Manifest.permission.POST_NOTIFICATIONS
+) == PackageManager.PERMISSION_GRANTED
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -165,7 +162,7 @@ fun SettingsScreen(
     feedbackOutcome: BackupOutcome?,
     onDismissFeedback: () -> Unit,
     onAction: (SettingsAction) -> Unit,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier
 ) {
     val settings = uiState.settings
     var showTimePicker by remember { mutableStateOf(false) }
@@ -179,7 +176,7 @@ fun SettingsScreen(
                 showTimePicker = false
                 onAction(SettingsAction.SetMorningTime(picked.hour, picked.minute))
             },
-            modifier = modifier,
+            modifier = modifier
         )
         return
     }
@@ -190,7 +187,7 @@ fun SettingsScreen(
                 showClearDialog = false
                 onAction(SettingsAction.ClearAll(deleteBackups = deleteBackups))
             },
-            onDismiss = { showClearDialog = false },
+            onDismiss = { showClearDialog = false }
         )
     }
 
@@ -204,11 +201,11 @@ fun SettingsScreen(
             if (!LocalScrollCaptureInProgress.current) {
                 ScrollIndicator(state = columnState)
             }
-        },
+        }
     ) { contentPadding ->
         TransformingLazyColumn(
             state = columnState,
-            contentPadding = contentPadding,
+            contentPadding = contentPadding
         ) {
             item(key = "settings_header") {
                 ListHeader(
@@ -216,11 +213,11 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .transformedHeight(this, transformationSpec)
                         .minimumVerticalContentPadding(ListHeaderDefaults.minimumTopListContentPadding),
-                    transformation = SurfaceTransformation(transformationSpec),
+                    transformation = SurfaceTransformation(transformationSpec)
                 ) {
                     Text(
                         text = stringResource(R.string.settings_title),
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -228,21 +225,21 @@ fun SettingsScreen(
             settingsGoalSection(
                 goalHours = settings.goalHours,
                 transformationSpec = transformationSpec,
-                onSetGoal = { onAction(SettingsAction.SetGoalHours(it)) },
+                onSetGoal = { onAction(SettingsAction.SetGoalHours(it)) }
             )
 
             settingsRemindersSection(
                 settings = settings,
                 transformationSpec = transformationSpec,
                 onAction = onAction,
-                onEditMorningTime = { showTimePicker = true },
+                onEditMorningTime = { showTimePicker = true }
             )
 
             settingsDataSection(
                 isBusy = uiState.isBusy,
                 transformationSpec = transformationSpec,
                 onAction = onAction,
-                onRequestClearAll = { showClearDialog = true },
+                onRequestClearAll = { showClearDialog = true }
             )
         }
 
@@ -251,7 +248,7 @@ fun SettingsScreen(
             onDismiss = onDismissFeedback,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 18.dp, start = 16.dp, end = 16.dp),
+                .padding(bottom = 18.dp, start = 16.dp, end = 16.dp)
         )
     }
 }
@@ -268,12 +265,12 @@ private fun SettingsScreenPreview() {
                     pauseNotifEnabled = true,
                     morningNotifEnabled = true,
                     morningHour = 8,
-                    morningMinute = 15,
-                ),
+                    morningMinute = 15
+                )
             ),
             feedbackOutcome = null,
             onDismissFeedback = {},
-            onAction = {},
+            onAction = {}
         )
     }
 }

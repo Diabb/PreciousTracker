@@ -7,11 +7,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Locale
 
-internal data class ParsedCsvData(
-    val recognizedHeader: Boolean,
-    val days: List<Pair<LocalDate, Long>>,
-    val spermTests: List<SpermTestEntity>,
-)
+internal data class ParsedCsvData(val recognizedHeader: Boolean, val days: List<Pair<LocalDate, Long>>, val spermTests: List<SpermTestEntity>)
 
 internal object CsvCodec {
     private const val UTF8_BOM = "\uFEFF"
@@ -25,12 +21,7 @@ internal object CsvCodec {
 
     private enum class CsvSection { DAYS, SPERM }
 
-    fun encode(
-        days: List<DaySummary>,
-        goalHours: Int,
-        tests: List<SpermTestEntity>,
-        zone: ZoneId,
-    ): String = buildString {
+    fun encode(days: List<DaySummary>, goalHours: Int, tests: List<SpermTestEntity>, zone: ZoneId): String = buildString {
         append(UTF8_BOM)
         appendLine("Date,Duration (min),Duration (h),Goal (h),Goal Reached")
         days.sortedBy { it.date }.forEach { day ->
@@ -43,8 +34,8 @@ internal object CsvCodec {
                     minutes.toString(),
                     hoursStr,
                     goalHours.toString(),
-                    reached,
-                ).joinToString(",") { escapeField(it) },
+                    reached
+                ).joinToString(",") { escapeField(it) }
             )
         }
         if (tests.isNotEmpty()) {
@@ -97,7 +88,7 @@ internal object CsvCodec {
         return ParsedCsvData(
             recognizedHeader = recognizedHeader,
             days = days,
-            spermTests = tests,
+            spermTests = tests
         )
     }
 
@@ -191,7 +182,7 @@ internal object CsvCodec {
                 date = date.atTime(LocalTime.NOON).atZone(zone).toInstant(),
                 concentrationMillionPerMl = conc,
                 mobilityPercent = mob,
-                note = "",
+                note = ""
             )
         } else {
             null

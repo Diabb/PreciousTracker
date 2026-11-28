@@ -11,10 +11,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         WearSessionEntity::class,
         WearSegmentEntity::class,
-        SpermTestEntity::class,
+        SpermTestEntity::class
     ],
     version = 1,
-    exportSchema = true,
+    exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class PreciousDatabase : RoomDatabase() {
@@ -24,23 +24,21 @@ abstract class PreciousDatabase : RoomDatabase() {
     companion object {
         private const val DATABASE_NAME = "precious_v2.db"
 
-        fun create(context: Context): PreciousDatabase =
-            Room.databaseBuilder(
-                context.applicationContext,
-                PreciousDatabase::class.java,
-                DATABASE_NAME,
-            )
-                .addCallback(singleActiveSessionCallback())
-                .build()
+        fun create(context: Context): PreciousDatabase = Room.databaseBuilder(
+            context.applicationContext,
+            PreciousDatabase::class.java,
+            DATABASE_NAME
+        )
+            .addCallback(singleActiveSessionCallback())
+            .build()
 
-        fun createInMemory(context: Context): PreciousDatabase =
-            Room.inMemoryDatabaseBuilder(
-                context.applicationContext,
-                PreciousDatabase::class.java,
-            )
-                .allowMainThreadQueries()
-                .addCallback(singleActiveSessionCallback())
-                .build()
+        fun createInMemory(context: Context): PreciousDatabase = Room.inMemoryDatabaseBuilder(
+            context.applicationContext,
+            PreciousDatabase::class.java
+        )
+            .allowMainThreadQueries()
+            .addCallback(singleActiveSessionCallback())
+            .build()
 
         private fun singleActiveSessionCallback() = object : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
@@ -56,7 +54,7 @@ abstract class PreciousDatabase : RoomDatabase() {
                             SELECT 1 FROM wear_sessions WHERE state IN ('ACTIVE', 'PAUSED')
                         );
                     END
-                    """.trimIndent(),
+                    """.trimIndent()
                 )
                 db.execSQL(
                     """
@@ -70,7 +68,7 @@ abstract class PreciousDatabase : RoomDatabase() {
                             WHERE state IN ('ACTIVE', 'PAUSED') AND id != NEW.id
                         );
                     END
-                    """.trimIndent(),
+                    """.trimIndent()
                 )
             }
         }

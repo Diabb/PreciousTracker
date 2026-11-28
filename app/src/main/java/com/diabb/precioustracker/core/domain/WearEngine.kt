@@ -2,12 +2,12 @@ package com.diabb.precioustracker.core.domain
 
 import com.diabb.precioustracker.core.data.SessionState
 import com.diabb.precioustracker.core.data.SessionWithSegments
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.toImmutableList
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 
 object WearEngine {
     const val MILLIS_PER_HOUR = 3_600_000L
@@ -20,7 +20,7 @@ object WearEngine {
         allSessions: List<SessionWithSegments>,
         goalHours: Int,
         now: Instant,
-        zone: ZoneId,
+        zone: ZoneId
     ): ActiveWearProgress {
         val goalMillis = goalHours.coerceAtLeast(1) * MILLIS_PER_HOUR
         if (activeSession == null) {
@@ -32,7 +32,7 @@ object WearEngine {
                 wornMillis = todayMillis,
                 goalHours = goalHours,
                 progress = progress,
-                isGoalReached = todayMillis >= goalMillis,
+                isGoalReached = todayMillis >= goalMillis
             )
         }
 
@@ -68,16 +68,11 @@ object WearEngine {
             isOvertime24h = isOvertime24h,
             estimatedGoalEnd = estimatedGoalEnd,
             pausedSince = pausedSince,
-            activeSessionId = activeSession.session.id,
+            activeSessionId = activeSession.session.id
         )
     }
 
-    fun computeDailySummaries(
-        sessions: List<SessionWithSegments>,
-        goalHours: Int,
-        now: Instant,
-        zone: ZoneId,
-    ): ImmutableList<DaySummary> {
+    fun computeDailySummaries(sessions: List<SessionWithSegments>, goalHours: Int, now: Instant, zone: ZoneId): ImmutableList<DaySummary> {
         val goalMillis = goalHours.coerceAtLeast(1) * MILLIS_PER_HOUR
         val buckets = linkedMapOf<LocalDate, MutableMap<Long, MutableList<SegmentSummary>>>()
         val manualFlags = mutableMapOf<Long, Boolean>()
@@ -95,8 +90,8 @@ object WearEngine {
                     list.add(
                         SegmentSummary(
                             startedAt = clippedStart,
-                            endedAt = if (isOpenTail) null else clippedEnd,
-                        ),
+                            endedAt = if (isOpenTail) null else clippedEnd
+                        )
                     )
                 }
             }
@@ -114,7 +109,7 @@ object WearEngine {
                         sessionId = sessionId,
                         totalMillis = total,
                         isManual = manualFlags[sessionId] ?: false,
-                        segments = ordered.toImmutableList(),
+                        segments = ordered.toImmutableList()
                     )
                 }.sortedByDescending { it.segments.firstOrNull()?.startedAt ?: Instant.EPOCH }
 
@@ -123,16 +118,13 @@ object WearEngine {
                     date = date,
                     totalMillis = dayTotal,
                     goalReached = dayTotal >= goalMillis,
-                    sessions = sessionSummaries.toImmutableList(),
+                    sessions = sessionSummaries.toImmutableList()
                 )
             }
             .toImmutableList()
     }
 
-    fun computeStreak(
-        dailySummaries: List<DaySummary>,
-        today: LocalDate,
-    ): Int {
+    fun computeStreak(dailySummaries: List<DaySummary>, today: LocalDate): Int {
         val metDates = dailySummaries.asSequence()
             .filter { it.goalReached }
             .map { it.date }
@@ -146,11 +138,7 @@ object WearEngine {
         return streak
     }
 
-    fun computeLast7Days(
-        dailySummaries: List<DaySummary>,
-        goalHours: Int,
-        today: LocalDate,
-    ): ImmutableList<DayBarPoint> {
+    fun computeLast7Days(dailySummaries: List<DaySummary>, goalHours: Int, today: LocalDate): ImmutableList<DayBarPoint> {
         val goalMillis = (goalHours.coerceAtLeast(1) * MILLIS_PER_HOUR).toFloat()
         val byDate = dailySummaries.associateBy { it.date }
         return (CHART_DAYS - 1 downTo 0).map { daysAgo ->
@@ -161,27 +149,19 @@ object WearEngine {
                 date = date,
                 progress = (millis / goalMillis).coerceIn(0f, 1f),
                 goalReached = summary?.goalReached ?: false,
-                isToday = daysAgo == 0,
+                isToday = daysAgo == 0
             )
         }.toImmutableList()
     }
 
-    fun hasOverlap(
-        start: Instant,
-        end: Instant,
-        existingSessions: List<SessionWithSegments>,
-        now: Instant,
-    ): Boolean = existingSessions.any { entry ->
+    fun hasOverlap(start: Instant, end: Instant, existingSessions: List<SessionWithSegments>, now: Instant): Boolean = existingSessions.any { entry ->
         entry.segments.any { seg ->
             val segEnd = (seg.endedAt ?: now).coerceAtLeast(seg.startedAt)
             start < segEnd && end > seg.startedAt
         }
     }
 
-    fun computeNextTestDate(
-        tests: List<SpermTest>,
-        override: Instant?,
-    ): Instant? {
+    fun computeNextTestDate(tests: List<SpermTest>, override: Instant?): Instant? {
         if (override != null) return override
         val latest = tests.maxByOrNull { it.date } ?: return null
         return latest.date.plus(SPERM_CYCLE_DAYS, ChronoUnit.DAYS)
@@ -194,12 +174,7 @@ object WearEngine {
         return ChronoUnit.DAYS.between(today, targetDate)
     }
 
-    private fun sumMillisOnDate(
-        sessions: List<SessionWithSegments>,
-        date: LocalDate,
-        now: Instant,
-        zone: ZoneId,
-    ): Long {
+    private fun sumMillisOnDate(sessions: List<SessionWithSegments>, date: LocalDate, now: Instant, zone: ZoneId): Long {
         val dayStart = date.atStartOfDay(zone).toInstant()
         val dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant()
         return sessions.sumOf { entry ->
@@ -216,17 +191,9 @@ object WearEngine {
         }
     }
 
-    private data class DaySlice(
-        val date: LocalDate,
-        val start: Instant,
-        val end: Instant,
-    )
+    private data class DaySlice(val date: LocalDate, val start: Instant, val end: Instant)
 
-    private fun splitAcrossDays(
-        start: Instant,
-        end: Instant,
-        zone: ZoneId,
-    ): List<DaySlice> {
+    private fun splitAcrossDays(start: Instant, end: Instant, zone: ZoneId): List<DaySlice> {
         val slices = mutableListOf<DaySlice>()
         var cursor = start
         var date = start.atZone(zone).toLocalDate()

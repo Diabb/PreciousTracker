@@ -17,7 +17,7 @@ class GoalReachedWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val controller: TrackingController,
     private val preferences: PreferencesStore,
-    private val notifications: NotificationDispatcher,
+    private val notifications: NotificationDispatcher
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val settings = preferences.getSettings()
@@ -36,7 +36,7 @@ class PauseReminderWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val controller: TrackingController,
     private val preferences: PreferencesStore,
-    private val notifications: NotificationDispatcher,
+    private val notifications: NotificationDispatcher
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val settings = preferences.getSettings()
@@ -55,7 +55,7 @@ class MorningReminderWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val controller: TrackingController,
     private val preferences: PreferencesStore,
-    private val notifications: NotificationDispatcher,
+    private val notifications: NotificationDispatcher
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val settings = preferences.getSettings()

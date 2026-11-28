@@ -36,26 +36,17 @@ import com.diabb.precioustracker.feature.MoreTestTags
 import com.diabb.precioustracker.feature.medical.MedicalViewModel
 
 @Composable
-fun MoreRoute(
-    onOpenMedical: () -> Unit,
-    onOpenSettings: () -> Unit,
-    medicalViewModel: MedicalViewModel = hiltViewModel(),
-) {
+fun MoreRoute(onOpenMedical: () -> Unit, onOpenSettings: () -> Unit, medicalViewModel: MedicalViewModel = hiltViewModel()) {
     val medicalState by medicalViewModel.uiState.collectAsStateWithLifecycle()
     MoreScreen(
         daysUntilNextTest = medicalState.daysUntilNextTest,
         onOpenMedical = onOpenMedical,
-        onOpenSettings = onOpenSettings,
+        onOpenSettings = onOpenSettings
     )
 }
 
 @Composable
-fun MoreScreen(
-    daysUntilNextTest: Long?,
-    onOpenMedical: () -> Unit,
-    onOpenSettings: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun MoreScreen(daysUntilNextTest: Long?, onOpenMedical: () -> Unit, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     val scrollState = rememberScrollState()
     val secondaryLabel = when {
         daysUntilNextTest == null -> stringResource(R.string.hub_medical_none)
@@ -70,7 +61,7 @@ fun MoreScreen(
             if (scrollState.maxValue > 0 && !LocalScrollCaptureInProgress.current) {
                 ScrollIndicator(state = scrollState)
             }
-        },
+        }
     ) { contentPadding ->
         Column(
             modifier = Modifier
@@ -80,13 +71,13 @@ fun MoreScreen(
                 .padding(contentPadding)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.Center
         ) {
             Text(
                 text = stringResource(R.string.hub_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
+                maxLines = 1
             )
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -101,21 +92,21 @@ fun MoreScreen(
                         painter = painterResource(R.drawable.ic_science),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(20.dp)
                     )
                 },
                 secondaryLabel = {
                     Text(
                         text = secondaryLabel,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        overflow = TextOverflow.Ellipsis
                     )
-                },
+                }
             ) {
                 Text(
                     text = stringResource(R.string.hub_medical),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
@@ -131,14 +122,14 @@ fun MoreScreen(
                         painter = painterResource(R.drawable.ic_settings),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(20.dp)
                     )
-                },
+                }
             ) {
                 Text(
                     text = stringResource(R.string.hub_settings),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -152,7 +143,7 @@ private fun MoreScreenPreview() {
         MoreScreen(
             daysUntilNextTest = 34L,
             onOpenMedical = {},
-            onOpenSettings = {},
+            onOpenSettings = {}
         )
     }
 }

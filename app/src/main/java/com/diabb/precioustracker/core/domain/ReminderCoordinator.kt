@@ -1,10 +1,7 @@
 package com.diabb.precioustracker.core.domain
 
 interface ReminderCoordinator {
-    suspend fun syncSchedules(
-        progress: ActiveWearProgress,
-        settings: AppSettings,
-    )
+    suspend fun syncSchedules(progress: ActiveWearProgress, settings: AppSettings)
 
     fun cancelAll()
 

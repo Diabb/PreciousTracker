@@ -8,8 +8,8 @@ import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.diabb.precioustracker.FakeTimeSource
-import com.diabb.precioustracker.core.data.PreferencesStore
 import com.diabb.precioustracker.core.data.PreciousDatabase
+import com.diabb.precioustracker.core.data.PreferencesStore
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.AppSettings
 import com.diabb.precioustracker.core.domain.ReminderCoordinator
@@ -18,6 +18,7 @@ import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.surfaces.notifications.NotificationDispatcher
 import io.mockk.mockk
 import io.mockk.verify
+import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -31,7 +32,6 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -49,34 +49,31 @@ class ReminderWorkersTest {
     private var reminderSyncCount = 0
 
     private val workerFactory = object : WorkerFactory() {
-        override fun createWorker(
-            appContext: Context,
-            workerClassName: String,
-            workerParameters: WorkerParameters,
-        ): ListenableWorker? = when (workerClassName) {
-            GoalReachedWorker::class.java.name -> GoalReachedWorker(
-                appContext,
-                workerParameters,
-                controller,
-                prefs,
-                notifications,
-            )
-            PauseReminderWorker::class.java.name -> PauseReminderWorker(
-                appContext,
-                workerParameters,
-                controller,
-                prefs,
-                notifications,
-            )
-            MorningReminderWorker::class.java.name -> MorningReminderWorker(
-                appContext,
-                workerParameters,
-                controller,
-                prefs,
-                notifications,
-            )
-            else -> null
-        }
+        override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker? =
+            when (workerClassName) {
+                GoalReachedWorker::class.java.name -> GoalReachedWorker(
+                    appContext,
+                    workerParameters,
+                    controller,
+                    prefs,
+                    notifications
+                )
+                PauseReminderWorker::class.java.name -> PauseReminderWorker(
+                    appContext,
+                    workerParameters,
+                    controller,
+                    prefs,
+                    notifications
+                )
+                MorningReminderWorker::class.java.name -> MorningReminderWorker(
+                    appContext,
+                    workerParameters,
+                    controller,
+                    prefs,
+                    notifications
+                )
+                else -> null
+            }
     }
 
     @Before
@@ -86,7 +83,7 @@ class ReminderWorkersTest {
         timeSource = FakeTimeSource()
         val dataStore = PreferenceDataStoreFactory.create(
             scope = TestScope(UnconfinedTestDispatcher()),
-            produceFile = { File(tempFolder.newFolder(), "worker_prefs.preferences_pb") },
+            produceFile = { File(tempFolder.newFolder(), "worker_prefs.preferences_pb") }
         )
         prefs = PreferencesStore.forTesting(dataStore)
         notifications = mockk(relaxed = true)
@@ -105,7 +102,7 @@ class ReminderWorkersTest {
             },
             surfaceSync = object : SurfaceSync {
                 override fun requestRefresh() = Unit
-            },
+            }
         )
     }
 

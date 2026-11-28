@@ -71,18 +71,16 @@ import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.DurationFormat
 import com.diabb.precioustracker.core.domain.WearStatus
 import com.diabb.precioustracker.feature.TrackerTestTags
-import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.launch
 
 private const val COMPACT_SCREEN_DP = 210
 private const val AMBIENT_CLOCK_ALPHA = 0.72f
 private const val AMBIENT_SUBTITLE_ALPHA = 0.55f
 
 @Composable
-fun TrackerRoute(
-    viewModel: TrackerViewModel = hiltViewModel(),
-) {
+fun TrackerRoute(viewModel: TrackerViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val ambientManager = LocalAmbientModeManager.current
     val isAmbient = ambientManager?.currentAmbientMode is AmbientMode.Ambient
@@ -94,17 +92,12 @@ fun TrackerRoute(
     TrackerScreen(
         uiState = uiState,
         isAmbient = isAmbient,
-        onAction = viewModel::onAction,
+        onAction = viewModel::onAction
     )
 }
 
 @Composable
-fun TrackerScreen(
-    uiState: TrackerUiState,
-    isAmbient: Boolean,
-    onAction: (TrackerAction) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (TrackerAction) -> Unit, modifier: Modifier = Modifier) {
     val haptic = LocalHapticFeedback.current
     var showFinishDialog by remember { mutableStateOf(false) }
     val progress = uiState.progress
@@ -116,7 +109,7 @@ fun TrackerScreen(
             title = {
                 Text(
                     text = stringResource(R.string.tracker_finish_confirm_title),
-                    textAlign = TextAlign.Center,
+                    textAlign = TextAlign.Center
                 )
             },
             text = {
@@ -124,7 +117,7 @@ fun TrackerScreen(
                     text = stringResource(R.string.tracker_finish_confirm_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
+                    textAlign = TextAlign.Center
                 )
             },
             confirmButton = {
@@ -133,14 +126,14 @@ fun TrackerScreen(
                         showFinishDialog = false
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onAction(TrackerAction.FinishSession)
-                    },
+                    }
                 )
             },
             dismissButton = {
                 AlertDialogDefaults.DismissButton(
-                    onClick = { showFinishDialog = false },
+                    onClick = { showFinishDialog = false }
                 )
-            },
+            }
         )
     }
 
@@ -155,14 +148,14 @@ fun TrackerScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.Center
     ) {
         PreciousDial(
             progress = progress.progress,
             goalHours = progress.goalHours,
             status = progress.status,
             isGoalReached = progress.isGoalReached,
-            isAmbient = isAmbient,
+            isAmbient = isAmbient
         )
 
         TrackerCenterContent(
@@ -170,12 +163,12 @@ fun TrackerScreen(
             isAmbient = isAmbient,
             isCompact = isCompact,
             onRequestFinish = { showFinishDialog = true },
-            modifier = Modifier.padding(bottom = centerBottomPadding),
+            modifier = Modifier.padding(bottom = centerBottomPadding)
         )
 
         if (!isAmbient) {
             Box(
-                modifier = Modifier.align(Alignment.BottomCenter),
+                modifier = Modifier.align(Alignment.BottomCenter)
             ) {
                 TrackerPrimaryEdgeButton(
                     status = progress.status,
@@ -183,7 +176,7 @@ fun TrackerScreen(
                     onToggle = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onAction(TrackerAction.TogglePrimary)
-                    },
+                    }
                 )
             }
         }
@@ -191,20 +184,14 @@ fun TrackerScreen(
 }
 
 @Composable
-private fun TrackerCenterContent(
-    uiState: TrackerUiState,
-    isAmbient: Boolean,
-    isCompact: Boolean,
-    onRequestFinish: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun TrackerCenterContent(uiState: TrackerUiState, isAmbient: Boolean, isCompact: Boolean, onRequestFinish: () -> Unit, modifier: Modifier = Modifier) {
     val progress = uiState.progress
     val extended = LocalPreciousColors.current
     val clockText = DurationFormat.formatClock(progress.wornMillis)
     val a11yClock = stringResource(
         R.string.a11y_wear_duration,
         DurationFormat.hoursOf(progress.wornMillis),
-        DurationFormat.minutesOf(progress.wornMillis),
+        DurationFormat.minutesOf(progress.wornMillis)
     )
 
     val clockColor = when {
@@ -225,7 +212,7 @@ private fun TrackerCenterContent(
     Column(
         modifier = modifier.padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Center
     ) {
         Text(
             text = clockText,
@@ -239,7 +226,7 @@ private fun TrackerCenterContent(
             softWrap = false,
             modifier = Modifier
                 .testTag(TrackerTestTags.CLOCK_TEXT)
-                .semantics { contentDescription = a11yClock },
+                .semantics { contentDescription = a11yClock }
         )
 
         Spacer(modifier = Modifier.height(2.dp))
@@ -250,7 +237,7 @@ private fun TrackerCenterContent(
                 fadeIn(tween(PreciousMotion.STATE_FADE_MS)) togetherWith
                     fadeOut(tween(PreciousMotion.STATE_FADE_MS))
             },
-            label = "tracker_subtitle",
+            label = "tracker_subtitle"
         ) { text ->
             Text(
                 text = text,
@@ -259,7 +246,7 @@ private fun TrackerCenterContent(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.testTag(TrackerTestTags.SUBTITLE_TEXT),
+                modifier = Modifier.testTag(TrackerTestTags.SUBTITLE_TEXT)
             )
         }
 
@@ -270,17 +257,17 @@ private fun TrackerCenterContent(
                 onClick = onRequestFinish,
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 ),
                 modifier = Modifier
                     .size(if (isCompact) 32.dp else 36.dp)
                     .testTag(TrackerTestTags.FINISH_BUTTON)
-                    .semantics { contentDescription = a11yFinish },
+                    .semantics { contentDescription = a11yFinish }
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_stop),
                     contentDescription = null,
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(14.dp)
                 )
             }
         }
@@ -288,16 +275,12 @@ private fun TrackerCenterContent(
 }
 
 @Composable
-private fun TrackerPrimaryEdgeButton(
-    status: WearStatus,
-    isGoalReached: Boolean,
-    onToggle: () -> Unit,
-) {
+private fun TrackerPrimaryEdgeButton(status: WearStatus, isGoalReached: Boolean, onToggle: () -> Unit) {
     val extended = LocalPreciousColors.current
     val interactionSource = remember { MutableInteractionSource() }
     val gestureConfig = rememberOneHandedGestureConfiguration(
         action = OneHandedGestureAction.Primary,
-        gestureId = "tracker_primary_toggle",
+        gestureId = "tracker_primary_toggle"
     )
     val indicatorState = remember { OneHandedGestureClickIndicatorState() }
     val scope = rememberCoroutineScope()
@@ -322,15 +305,15 @@ private fun TrackerPrimaryEdgeButton(
     val buttonColors = when {
         isGoalReached && status == WearStatus.WEARING -> ButtonDefaults.buttonColors(
             containerColor = extended.sage,
-            contentColor = extended.onSage,
+            contentColor = extended.onSage
         )
         status == WearStatus.WEARING -> ButtonDefaults.filledTonalButtonColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
+            contentColor = MaterialTheme.colorScheme.onSurface
         )
         else -> ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
         )
     }
 
@@ -352,28 +335,28 @@ private fun TrackerPrimaryEdgeButton(
                             scope.launch { indicatorState.showIndicator() }
                         }
                     },
-                    onGesture = onToggle,
-                ),
+                    onGesture = onToggle
+                )
         ) {
             OneHandedGestureClickIndicator(
                 gestureConfiguration = gestureConfig,
-                state = indicatorState,
+                state = indicatorState
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
+                    horizontalArrangement = Arrangement.Center
                 ) {
                     Icon(
                         painter = painterResource(iconRes),
                         contentDescription = null,
-                        modifier = Modifier.size(14.dp),
+                        modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -382,11 +365,7 @@ private fun TrackerPrimaryEdgeButton(
 }
 
 @Composable
-private fun resolveTrackerSubtitle(
-    progress: ActiveWearProgress,
-    now: Instant,
-    zoneId: ZoneId,
-): String = when {
+private fun resolveTrackerSubtitle(progress: ActiveWearProgress, now: Instant, zoneId: ZoneId): String = when {
     progress.isOvertime24h -> stringResource(R.string.tracker_overtime_alert)
     progress.isGoalReached -> stringResource(R.string.tracker_goal_reached_subtitle)
     progress.status == WearStatus.PAUSED -> stringResource(R.string.tracker_paused_subtitle)
@@ -417,13 +396,13 @@ private fun TrackerScreenWearingPreview() {
                     wornMillis = (8 * 60 + 42) * 60_000L,
                     goalHours = 15,
                     progress = 8.7f / 15f,
-                    estimatedGoalEnd = now.plusSeconds(6 * 3600 + 18 * 60),
+                    estimatedGoalEnd = now.plusSeconds(6 * 3600 + 18 * 60)
                 ),
                 now = now,
-                zoneId = ZoneId.of("UTC"),
+                zoneId = ZoneId.of("UTC")
             ),
             isAmbient = false,
-            onAction = {},
+            onAction = {}
         )
     }
 }
@@ -440,13 +419,13 @@ private fun TrackerScreenGoalReachedPreview() {
                     wornMillis = (15 * 60 + 4) * 60_000L,
                     goalHours = 15,
                     progress = 1f,
-                    isGoalReached = true,
+                    isGoalReached = true
                 ),
                 now = now,
-                zoneId = ZoneId.of("UTC"),
+                zoneId = ZoneId.of("UTC")
             ),
             isAmbient = false,
-            onAction = {},
+            onAction = {}
         )
     }
 }
@@ -462,13 +441,13 @@ private fun TrackerScreenAmbientPreview() {
                     status = WearStatus.WEARING,
                     wornMillis = (8 * 60 + 42) * 60_000L,
                     goalHours = 15,
-                    progress = 8.7f / 15f,
+                    progress = 8.7f / 15f
                 ),
                 now = now,
-                zoneId = ZoneId.of("UTC"),
+                zoneId = ZoneId.of("UTC")
             ),
             isAmbient = true,
-            onAction = {},
+            onAction = {}
         )
     }
 }

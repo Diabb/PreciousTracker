@@ -8,13 +8,16 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.diabb.precioustracker.FakeTimeSource
 import com.diabb.precioustracker.MainDispatcherRule
-import com.diabb.precioustracker.core.data.PreferencesStore
 import com.diabb.precioustracker.core.data.PreciousDatabase
+import com.diabb.precioustracker.core.data.PreferencesStore
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.AppSettings
 import com.diabb.precioustracker.core.domain.ReminderCoordinator
 import com.diabb.precioustracker.core.domain.SurfaceSync
 import com.diabb.precioustracker.core.domain.TrackingController
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -30,9 +33,6 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.File
-import java.time.Instant
-import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -57,7 +57,7 @@ class MedicalViewModelTest {
         timeSource = FakeTimeSource(current = Instant.parse("2026-11-28T12:00:00Z"))
         val dataStore = PreferenceDataStoreFactory.create(
             scope = TestScope(UnconfinedTestDispatcher()),
-            produceFile = { File(tempFolder.newFolder(), "medical_vm.preferences_pb") },
+            produceFile = { File(tempFolder.newFolder(), "medical_vm.preferences_pb") }
         )
         val prefs = PreferencesStore.forTesting(dataStore)
         controller = TrackingController(
@@ -71,7 +71,7 @@ class MedicalViewModelTest {
             },
             surfaceSync = object : SurfaceSync {
                 override fun requestRefresh() = Unit
-            },
+            }
         )
         viewModel = MedicalViewModel(controller, timeSource)
         viewModelStore = ViewModelStore().apply { put("medical", viewModel) }
@@ -92,8 +92,8 @@ class MedicalViewModelTest {
                 MedicalAction.AddTest(
                     date = LocalDate.of(2026, 11, 1),
                     concentrationMillionPerMl = 0.8,
-                    mobilityPercent = 20,
-                ),
+                    mobilityPercent = 20
+                )
             )
             val afterAdd = awaitUntil { it.tests.size == 1 }
             assertEquals(63L, afterAdd.daysUntilNextTest)
@@ -114,9 +114,7 @@ class MedicalViewModelTest {
         }
     }
 
-    private suspend fun ReceiveTurbine<MedicalUiState>.awaitUntil(
-        predicate: (MedicalUiState) -> Boolean,
-    ): MedicalUiState {
+    private suspend fun ReceiveTurbine<MedicalUiState>.awaitUntil(predicate: (MedicalUiState) -> Boolean): MedicalUiState {
         while (true) {
             val item = awaitItem()
             if (predicate(item)) return item

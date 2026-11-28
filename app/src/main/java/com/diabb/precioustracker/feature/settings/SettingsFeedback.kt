@@ -39,8 +39,8 @@ import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.backup.BackupOutcome
 import com.diabb.precioustracker.core.designsystem.LocalPreciousColors
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
-import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
 
 private const val FEEDBACK_TOAST_DURATION_MS = 1_800L
 private const val FEEDBACK_FADE_IN_MS = 140
@@ -48,11 +48,7 @@ private const val FEEDBACK_FADE_OUT_MS = 180
 private const val FEEDBACK_BORDER_ALPHA = 0.45f
 
 @Composable
-internal fun FeedbackToastOverlay(
-    outcome: BackupOutcome?,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+internal fun FeedbackToastOverlay(outcome: BackupOutcome?, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val haptic = LocalHapticFeedback.current
     var lastOutcome by remember { mutableStateOf(outcome) }
     if (outcome != null) {
@@ -63,7 +59,7 @@ internal fun FeedbackToastOverlay(
         if (outcome != null) {
             val isOk = outcome.isPositiveOutcome()
             haptic.performHapticFeedback(
-                if (isOk) HapticFeedbackType.Confirm else HapticFeedbackType.Reject,
+                if (isOk) HapticFeedbackType.Confirm else HapticFeedbackType.Reject
             )
             delay(FEEDBACK_TOAST_DURATION_MS.milliseconds)
             onDismiss()
@@ -74,22 +70,18 @@ internal fun FeedbackToastOverlay(
         visible = outcome != null,
         enter = fadeIn(tween(FEEDBACK_FADE_IN_MS)),
         exit = fadeOut(tween(FEEDBACK_FADE_OUT_MS)),
-        modifier = modifier,
+        modifier = modifier
     ) {
         val displayed = lastOutcome ?: return@AnimatedVisibility
         FeedbackToastPill(
             outcome = displayed,
-            onDismiss = onDismiss,
+            onDismiss = onDismiss
         )
     }
 }
 
 @Composable
-private fun FeedbackToastPill(
-    outcome: BackupOutcome,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun FeedbackToastPill(outcome: BackupOutcome, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val extended = LocalPreciousColors.current
     val isSuccess = outcome.isPositiveOutcome()
     val accent = if (isSuccess) extended.sage else MaterialTheme.colorScheme.error
@@ -102,7 +94,7 @@ private fun FeedbackToastPill(
         }
         is BackupOutcome.Restored -> stringResource(
             R.string.settings_feedback_restore_ok,
-            outcome.sessionsImported + outcome.spermTestsImported,
+            outcome.sessionsImported + outcome.spermTestsImported
         )
         BackupOutcome.NothingToExport -> stringResource(R.string.settings_feedback_no_data)
         BackupOutcome.WriteFailed -> stringResource(R.string.settings_feedback_write_failed)
@@ -124,13 +116,13 @@ private fun FeedbackToastPill(
             .clickable(onClick = onDismiss)
             .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
+        horizontalArrangement = Arrangement.Center
     ) {
         Icon(
             painter = painterResource(iconRes),
             contentDescription = null,
             tint = accent,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(16.dp)
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
@@ -138,16 +130,15 @@ private fun FeedbackToastPill(
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
 
-private fun BackupOutcome.isPositiveOutcome(): Boolean =
-    this is BackupOutcome.Exported ||
-        this is BackupOutcome.Restored ||
-        this is BackupOutcome.AlreadyUpToDate ||
-        this is BackupOutcome.Cleared
+private fun BackupOutcome.isPositiveOutcome(): Boolean = this is BackupOutcome.Exported ||
+    this is BackupOutcome.Restored ||
+    this is BackupOutcome.AlreadyUpToDate ||
+    this is BackupOutcome.Cleared
 
 @WearPreviewDevices
 @Composable
@@ -156,14 +147,14 @@ private fun SettingsBackupFeedbackPreview() {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
+                .background(MaterialTheme.colorScheme.background)
         ) {
             FeedbackToastPill(
                 outcome = BackupOutcome.Exported("precious_backup.json"),
                 onDismiss = {},
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 18.dp),
+                    .padding(bottom = 18.dp)
             )
         }
     }

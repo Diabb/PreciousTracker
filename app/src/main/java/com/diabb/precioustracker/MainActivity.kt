@@ -72,18 +72,16 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PreciousAppRoot(
-    preferencesStore: PreferencesStore,
-) {
+private fun PreciousAppRoot(preferencesStore: PreferencesStore) {
     val context = LocalContext.current
     val notifPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
+        contract = ActivityResultContracts.RequestPermission()
     ) { /* User choice respected; Settings still allows re-enabling later. */ }
 
     LaunchedEffect(preferencesStore) {
         val granted = ContextCompat.checkSelfPermission(
             context,
-            Manifest.permission.POST_NOTIFICATIONS,
+            Manifest.permission.POST_NOTIFICATIONS
         ) == PackageManager.PERMISSION_GRANTED
         if (!granted && !preferencesStore.hasRequestedLaunchPermissions()) {
             preferencesStore.markLaunchPermissionsRequested()
@@ -107,7 +105,7 @@ private fun PreciousAppRoot(
                     },
                     entryDecorators = listOf(
                         rememberSaveableStateHolderNavEntryDecorator(),
-                        rememberViewModelStoreNavEntryDecorator(),
+                        rememberViewModelStoreNavEntryDecorator()
                     ),
                     sceneStrategies = listOf(swipeDismissableSceneStrategy),
                     entryProvider = entryProvider {
@@ -116,7 +114,7 @@ private fun PreciousAppRoot(
                                 onOpenDay = { date -> backStack.add(DayDetailNavKey(date.toString())) },
                                 onAddSession = { backStack.add(AddSessionNavKey) },
                                 onOpenMedical = { backStack.add(MedicalNavKey) },
-                                onOpenSettings = { backStack.add(SettingsNavKey) },
+                                onOpenSettings = { backStack.add(SettingsNavKey) }
                             )
                         }
                         entry<DayDetailNavKey> { key ->
@@ -126,25 +124,25 @@ private fun PreciousAppRoot(
                             AddSessionRoute(
                                 onFinished = {
                                     if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
-                                },
+                                }
                             )
                         }
                         entry<MedicalNavKey> {
                             MedicalRoute(
-                                onAddTest = { backStack.add(AddSpermTestNavKey) },
+                                onAddTest = { backStack.add(AddSpermTestNavKey) }
                             )
                         }
                         entry<AddSpermTestNavKey> {
                             AddSpermTestRoute(
                                 onFinished = {
                                     if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
-                                },
+                                }
                             )
                         }
                         entry<SettingsNavKey> {
                             SettingsRoute()
                         }
-                    },
+                    }
                 )
             }
         }
@@ -152,41 +150,36 @@ private fun PreciousAppRoot(
 }
 
 @Composable
-private fun HomePagerScreen(
-    onOpenDay: (java.time.LocalDate) -> Unit,
-    onAddSession: () -> Unit,
-    onOpenMedical: () -> Unit,
-    onOpenSettings: () -> Unit,
-) {
+private fun HomePagerScreen(onOpenDay: (java.time.LocalDate) -> Unit, onAddSession: () -> Unit, onOpenMedical: () -> Unit, onOpenSettings: () -> Unit) {
     val pagerState = rememberPagerState(initialPage = PAGE_TRACKER) { HOME_PAGE_COUNT }
     val flingBehavior = PagerDefaults.snapFlingBehavior(
         state = pagerState,
         snapPositionalThreshold = PAGER_SNAP_THRESHOLD,
         snapAnimationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = PAGER_SNAP_STIFFNESS,
-        ),
+            stiffness = PAGER_SNAP_STIFFNESS
+        )
     )
 
     HorizontalPagerScaffold(
         pagerState = pagerState,
-        pageIndicatorAnimationSpec = PagerScaffoldDefaults.FadeOutAnimationSpec,
+        pageIndicatorAnimationSpec = PagerScaffoldDefaults.FadeOutAnimationSpec
     ) {
         HorizontalPager(
             state = pagerState,
             beyondViewportPageCount = PAGER_BEYOND_VIEWPORT_COUNT,
             flingBehavior = flingBehavior,
-            key = { it },
+            key = { it }
         ) { page ->
             when (page) {
                 PAGE_TRACKER -> TrackerRoute()
                 PAGE_HISTORY -> HistoryRoute(
                     onOpenDay = onOpenDay,
-                    onAddSession = onAddSession,
+                    onAddSession = onAddSession
                 )
                 PAGE_MORE -> MoreRoute(
                     onOpenMedical = onOpenMedical,
-                    onOpenSettings = onOpenSettings,
+                    onOpenSettings = onOpenSettings
                 )
             }
         }

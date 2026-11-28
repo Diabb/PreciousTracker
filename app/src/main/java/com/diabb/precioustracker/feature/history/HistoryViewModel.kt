@@ -10,6 +10,11 @@ import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import javax.inject.Inject
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
@@ -22,11 +27,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
-import javax.inject.Inject
 
 @Immutable
 data class HistoryUiState(
@@ -35,16 +35,12 @@ data class HistoryUiState(
     val streak: Int = 0,
     val goalHours: Int = 15,
     val today: LocalDate = LocalDate.now(),
-    val zoneId: ZoneId = ZoneId.systemDefault(),
+    val zoneId: ZoneId = ZoneId.systemDefault()
 )
 
 sealed interface HistoryAction {
     data class DeleteSession(val sessionId: Long) : HistoryAction
-    data class AddManualSession(
-        val date: LocalDate,
-        val startTime: LocalTime,
-        val endTime: LocalTime,
-    ) : HistoryAction
+    data class AddManualSession(val date: LocalDate, val startTime: LocalTime, val endTime: LocalTime) : HistoryAction
 }
 
 sealed interface ManualSessionEvent {
@@ -53,16 +49,13 @@ sealed interface ManualSessionEvent {
 }
 
 @HiltViewModel
-class HistoryViewModel @Inject constructor(
-    private val controller: TrackingController,
-    private val timeSource: TimeSource,
-) : ViewModel() {
+class HistoryViewModel @Inject constructor(private val controller: TrackingController, private val timeSource: TimeSource) : ViewModel() {
     private val _events = Channel<ManualSessionEvent>(Channel.BUFFERED)
     val events: Flow<ManualSessionEvent> = _events.receiveAsFlow()
 
     val uiState: StateFlow<HistoryUiState> = combine(
         controller.allSessionsFlow,
-        controller.settingsFlow,
+        controller.settingsFlow
     ) { sessions, settings ->
         val now = timeSource.now()
         val zone = timeSource.zoneId()
@@ -71,7 +64,7 @@ class HistoryViewModel @Inject constructor(
             sessions = sessions,
             goalHours = settings.goalHours,
             now = now,
-            zone = zone,
+            zone = zone
         )
         HistoryUiState(
             days = summaries,
@@ -79,7 +72,7 @@ class HistoryViewModel @Inject constructor(
             streak = WearEngine.computeStreak(summaries, today),
             goalHours = settings.goalHours,
             today = today,
-            zoneId = zone,
+            zoneId = zone
         )
     }.flowOn(Dispatchers.Default)
         .stateIn(
@@ -87,8 +80,8 @@ class HistoryViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
             initialValue = HistoryUiState(
                 today = timeSource.now().atZone(timeSource.zoneId()).toLocalDate(),
-                zoneId = timeSource.zoneId(),
-            ),
+                zoneId = timeSource.zoneId()
+            )
         )
 
     fun onAction(action: HistoryAction) {
