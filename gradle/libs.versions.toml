@@ -30,7 +30,7 @@ coroutinesTest = "1.9.0"
 robolectric = "4.14.1"
 androidxTestCore = "1.6.1"
 androidxTestExtJunit = "1.2.1"
-detekt = "1.23.7"
+detekt = "1.23.8"
 ktlint = "12.1.2"
 
 [libraries]
