@@ -10,7 +10,7 @@ Pour en savoir plus sur le projet, la démarche et les aspects pratiques, vous p
 
 ## 📌 Statut du Projet
 
-**Version actuelle :** `0.3.0` (Bêta / Pre-release)  
+**Version actuelle :** `0.4.0` (Bêta / Pre-release)  
 L'application est fonctionnelle, testée et déployable sur montre physique Wear OS (Samsung Galaxy Watch, Pixel Watch, TicWatch, etc.).
 
 ---
@@ -81,11 +81,11 @@ export KEY_PASSWORD=<votre_mot_de_passe>
 ```
 L'APK signé est dans `app/build/outputs/apk/release/app-release.apk`.
 
-### F-Droid
-
-F-Droid build et signe lui-même les APK à partir des sources. Aucun keystore n'est requis pour le build F-Droid (signature optionnelle). La commande `./gradlew :app:assembleRelease` sans variables d'environnement produit un APK non signé, reproductible.
-
-⚠️ **Divergence de signature** : un APK F-Droid et un APK GitHub sont signés avec des clés différentes. Android considère ces installations comme des applications distinctes. Désinstaller l'une avant d'installer l'autre. Les mises à jour ne peuvent se faire qu'au sein du même canal (GitHub→GitHub, F-Droid→F-Droid).
+Pour la signature automatique dans GitHub Actions (`.github/workflows/release.yml`), configurez les secrets suivants dans le dépôt :
+- `KEYSTORE_BASE64` : contenu du keystore encodé en Base64 (`base64 -w 0 precious-tracker-release.keystore`)
+- `KEYSTORE_PASSWORD`
+- `KEY_ALIAS` (`precious-tracker`)
+- `KEY_PASSWORD`
 
 ---
 
