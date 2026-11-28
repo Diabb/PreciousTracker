@@ -33,7 +33,6 @@ private const val DIAL_SWEEP_ANGLE = 250f
 private const val AMBIENT_ALPHA = 0.55f
 private const val AMBIENT_TRACK_ALPHA = 0.22f
 private const val DEG_TO_RAD = (PI / 180.0).toFloat()
-private const val INSCRIPTION_SLANT_RAD = 0.28f
 
 private data class DialPalette(
     val start: Color,
@@ -90,16 +89,37 @@ fun PreciousDial(
 
         drawRingTrack(topLeft, arcSize, diameter, strokeWidth, palette, isAmbient)
 
-        drawEngravedMarks(
-            center = center,
-            arcRadius = radius,
-            strokeWidth = strokeWidth,
-            goalHours = goalHours.coerceAtLeast(1),
-            progress = animatedProgress,
-            awakenedColor = palette.tip,
-            inactiveColor = palette.inactiveTick,
-            isAmbient = isAmbient,
-        )
+        if (isAmbient) {
+            drawAmbientTicks(
+                center = center,
+                arcRadius = radius,
+                strokeWidth = strokeWidth,
+                goalHours = goalHours.coerceAtLeast(1),
+                progress = animatedProgress,
+                awakenedColor = palette.tip,
+                inactiveColor = palette.inactiveTick,
+            )
+        } else {
+            drawOuterHourNotches(
+                center = center,
+                arcRadius = radius,
+                strokeWidth = strokeWidth,
+                goalHours = goalHours.coerceAtLeast(1),
+                progress = animatedProgress,
+                awakenedColor = palette.tip,
+                inactiveColor = palette.inactiveTick,
+            )
+            drawElvishRingInscription(
+                center = center,
+                glyphRadius = radius - strokeWidth / 2f - 6.8.dp.toPx(),
+                startAngleDeg = DIAL_START_ANGLE,
+                sweepAngleDeg = DIAL_SWEEP_ANGLE,
+                progress = animatedProgress,
+                awakenedColor = palette.tip,
+                fireGlowColor = palette.glow,
+                dormantColor = palette.inactiveTick.copy(alpha = 0.62f),
+            )
+        }
 
         val sweep = DIAL_SWEEP_ANGLE * animatedProgress
         if (sweep > 0.5f) {
@@ -282,7 +302,7 @@ private fun DrawScope.drawLeadingTip(
     )
 }
 
-private fun DrawScope.drawEngravedMarks(
+private fun DrawScope.drawOuterHourNotches(
     center: Offset,
     arcRadius: Float,
     strokeWidth: Float,
@@ -290,12 +310,38 @@ private fun DrawScope.drawEngravedMarks(
     progress: Float,
     awakenedColor: Color,
     inactiveColor: Color,
-    isAmbient: Boolean,
 ) {
-    val markOuter = arcRadius - strokeWidth / 2f - 2.5.dp.toPx()
-    val minorLength = if (isAmbient) 2.5.dp.toPx() else 3.8.dp.toPx()
-    val majorLength = if (isAmbient) 4.dp.toPx() else 6.2.dp.toPx()
-    val markStroke = if (isAmbient) 1.dp.toPx() else 1.25.dp.toPx()
+    val notchRadius = arcRadius + strokeWidth / 2f + 2.5.dp.toPx()
+    for (hour in 0..goalHours) {
+        val isMajor = hour == 0 || hour == goalHours || (goalHours >= 10 && hour % 5 == 0)
+        val fraction = hour.toFloat() / goalHours.toFloat()
+        val angleRad = (DIAL_START_ANGLE + DIAL_SWEEP_ANGLE * fraction) * DEG_TO_RAD
+        val reached = fraction <= progress + 0.001f && progress > 0f
+        val dotColor = if (reached) awakenedColor.copy(alpha = 0.9f) else inactiveColor
+        drawCircle(
+            color = dotColor,
+            radius = if (isMajor) 1.35.dp.toPx() else 0.75.dp.toPx(),
+            center = Offset(
+                x = center.x + notchRadius * cos(angleRad),
+                y = center.y + notchRadius * sin(angleRad),
+            ),
+        )
+    }
+}
+
+private fun DrawScope.drawAmbientTicks(
+    center: Offset,
+    arcRadius: Float,
+    strokeWidth: Float,
+    goalHours: Int,
+    progress: Float,
+    awakenedColor: Color,
+    inactiveColor: Color,
+) {
+    val tickOuter = arcRadius - strokeWidth / 2f - 2.5.dp.toPx()
+    val minorLength = 2.5.dp.toPx()
+    val majorLength = 4.dp.toPx()
+    val tickStroke = 1.dp.toPx()
 
     for (hour in 0..goalHours) {
         val fraction = hour.toFloat() / goalHours.toFloat()
@@ -303,33 +349,16 @@ private fun DrawScope.drawEngravedMarks(
         val isMajor = hour == 0 || hour == goalHours || (goalHours >= 10 && hour % 5 == 0)
         val length = if (isMajor) majorLength else minorLength
         val reached = fraction <= progress + 0.001f && progress > 0f
-        val markColor = if (reached) awakenedColor.copy(alpha = 0.92f) else inactiveColor
-
-        val slant = if (isAmbient) 0f else INSCRIPTION_SLANT_RAD
-        val outerX = center.x + markOuter * cos(angleRad)
-        val outerY = center.y + markOuter * sin(angleRad)
-        val innerX = center.x + (markOuter - length) * cos(angleRad + slant * 0.14f)
-        val innerY = center.y + (markOuter - length) * sin(angleRad + slant * 0.14f)
-
+        val tickColor = if (reached) awakenedColor else inactiveColor
+        val cosA = cos(angleRad)
+        val sinA = sin(angleRad)
         drawLine(
-            color = markColor,
-            start = Offset(innerX, innerY),
-            end = Offset(outerX, outerY),
-            strokeWidth = if (isMajor) markStroke * 1.35f else markStroke,
+            color = tickColor,
+            start = Offset(center.x + (tickOuter - length) * cosA, center.y + (tickOuter - length) * sinA),
+            end = Offset(center.x + tickOuter * cosA, center.y + tickOuter * sinA),
+            strokeWidth = if (isMajor) tickStroke * 1.25f else tickStroke,
             cap = StrokeCap.Round,
         )
-
-        if (!isAmbient && isMajor && reached) {
-            val dotRadius = markOuter - length - 2.5.dp.toPx()
-            drawCircle(
-                color = awakenedColor.copy(alpha = 0.8f),
-                radius = 1.dp.toPx(),
-                center = Offset(
-                    x = center.x + dotRadius * cos(angleRad),
-                    y = center.y + dotRadius * sin(angleRad),
-                ),
-            )
-        }
     }
 }
 
