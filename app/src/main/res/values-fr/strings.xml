@@ -3,17 +3,17 @@
 
     <!-- Tracker -->
     <string name="tracker_ready_subtitle">Objectif %1$dh</string>
-    <string name="tracker_paused_subtitle">En pause</string>
-    <string name="tracker_goal_reached_subtitle">Objectif atteint</string>
+    <string name="tracker_paused_subtitle">Anneau retiré</string>
+    <string name="tracker_goal_reached_subtitle">Anneau forgé</string>
     <string name="tracker_estimated_end">Fin vers %1$s</string>
     <string name="tracker_estimated_end_tomorrow">Fin %1$s (+1j)</string>
     <string name="tracker_overtime_alert">Actif depuis &gt; 24h</string>
-    <string name="tracker_action_start">Démarrer</string>
+    <string name="tracker_action_start">Porter</string>
     <string name="tracker_action_pause">Pause</string>
     <string name="tracker_action_resume">Reprendre</string>
     <string name="tracker_action_finish">Terminer</string>
-    <string name="tracker_finish_confirm_title">Terminer la session ?</string>
-    <string name="tracker_finish_confirm_desc">Enregistre la durée portée et remet le cadran à zéro.</string>
+    <string name="tracker_finish_confirm_title">Clore la journée ?</string>
+    <string name="tracker_finish_confirm_desc">Consigne le temps porté et apaise l\'Anneau.</string>
     <string name="tracker_gesture_start">Démarrer le suivi</string>
     <string name="tracker_gesture_pause">Mettre en pause</string>
     <string name="tracker_gesture_resume">Reprendre le suivi</string>
@@ -90,7 +90,7 @@
     <string name="settings_clear_all">Tout supprimer</string>
     <string name="settings_clear_all_title">Tout supprimer ?</string>
     <string name="settings_clear_all_desc">Efface définitivement toutes les sessions et résultats médicaux.</string>
-    <string name="settings_feedback_backup_ok">Sauvegarde enregistrée</string>
+    <string name="settings_feedback_backup_ok">En sécurité</string>
     <string name="settings_feedback_restore_ok">%1$d sessions restaurées</string>
     <string name="settings_feedback_csv_export_ok">CSV exporté</string>
     <string name="settings_feedback_csv_import_ok">%1$d jours importés</string>
@@ -112,15 +112,15 @@
     <string name="notif_channel_pause_desc">Alerte après 2 heures de pause</string>
     <string name="notif_channel_morning_name">Rappel du matin</string>
     <string name="notif_channel_morning_desc">Rappel quotidien pour démarrer le port</string>
-    <string name="notif_goal_title">Objectif atteint</string>
-    <string name="notif_goal_body">Vous avez complété %1$d heures de port aujourd\'hui.</string>
-    <string name="notif_pause_title">Rappel de port</string>
-    <string name="notif_pause_body">En pause depuis plus de 2 heures. Pensez à reprendre.</string>
-    <string name="notif_morning_title">Rappel du matin</string>
-    <string name="notif_morning_body">Prêt à démarrer votre suivi du jour.</string>
+    <string name="notif_goal_title">L\'Anneau est forgé</string>
+    <string name="notif_goal_body">%1$d heures de port accomplies aujourd\'hui.</string>
+    <string name="notif_pause_title">Le Précieux attend</string>
+    <string name="notif_pause_body">Retiré depuis plus de 2 heures. Pensez à le remettre.</string>
+    <string name="notif_morning_title">Nouveau jour</string>
+    <string name="notif_morning_body">Votre Précieux est prêt pour la journée.</string>
 
     <!-- Surfaces -->
-    <string name="tile_label">Cadran Précieux</string>
+    <string name="tile_label">L\'Anneau</string>
     <string name="complication_label">PreciousTracker</string>
     <string name="complication_a11y">%1$s porté</string>
 

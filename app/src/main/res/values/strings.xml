@@ -3,17 +3,17 @@
 
     <!-- Tracker -->
     <string name="tracker_ready_subtitle">Goal %1$dh</string>
-    <string name="tracker_paused_subtitle">Paused</string>
-    <string name="tracker_goal_reached_subtitle">Goal reached</string>
+    <string name="tracker_paused_subtitle">Ring set aside</string>
+    <string name="tracker_goal_reached_subtitle">Ring forged</string>
     <string name="tracker_estimated_end">Ends at %1$s</string>
     <string name="tracker_estimated_end_tomorrow">Ends %1$s (+1d)</string>
     <string name="tracker_overtime_alert">Active over 24h</string>
-    <string name="tracker_action_start">Start</string>
+    <string name="tracker_action_start">Wear</string>
     <string name="tracker_action_pause">Pause</string>
     <string name="tracker_action_resume">Resume</string>
     <string name="tracker_action_finish">Finish</string>
-    <string name="tracker_finish_confirm_title">Finish session?</string>
-    <string name="tracker_finish_confirm_desc">Logs today\'s wear duration and resets the dial.</string>
+    <string name="tracker_finish_confirm_title">Finish day?</string>
+    <string name="tracker_finish_confirm_desc">Logs today\'s wear duration and rests the Ring.</string>
     <string name="tracker_gesture_start">Start wear tracking</string>
     <string name="tracker_gesture_pause">Pause wear tracking</string>
     <string name="tracker_gesture_resume">Resume wear tracking</string>
@@ -90,7 +90,7 @@
     <string name="settings_clear_all">Delete all data</string>
     <string name="settings_clear_all_title">Delete all data?</string>
     <string name="settings_clear_all_desc">Erases all sessions and medical records permanently.</string>
-    <string name="settings_feedback_backup_ok">Backup saved</string>
+    <string name="settings_feedback_backup_ok">Kept safe</string>
     <string name="settings_feedback_restore_ok">Restored %1$d sessions</string>
     <string name="settings_feedback_csv_export_ok">CSV exported</string>
     <string name="settings_feedback_csv_import_ok">Imported %1$d days</string>
@@ -112,15 +112,15 @@
     <string name="notif_channel_pause_desc">Alert when paused for over 2 hours</string>
     <string name="notif_channel_morning_name">Morning reminder</string>
     <string name="notif_channel_morning_desc">Daily reminder to start wearing</string>
-    <string name="notif_goal_title">Goal reached</string>
-    <string name="notif_goal_body">You completed %1$d hours of wear today.</string>
-    <string name="notif_pause_title">Wear reminder</string>
-    <string name="notif_pause_body">Paused for over 2 hours. Remember to resume.</string>
-    <string name="notif_morning_title">Morning reminder</string>
-    <string name="notif_morning_body">Ready to start today\'s wear session.</string>
+    <string name="notif_goal_title">The Ring is forged</string>
+    <string name="notif_goal_body">%1$d hours of wear completed today.</string>
+    <string name="notif_pause_title">Your Precious awaits</string>
+    <string name="notif_pause_body">Set aside for over 2 hours. Remember to wear it again.</string>
+    <string name="notif_morning_title">New day</string>
+    <string name="notif_morning_body">Your Precious is ready for today.</string>
 
     <!-- Surfaces -->
-    <string name="tile_label">Precious Dial</string>
+    <string name="tile_label">The Ring</string>
     <string name="complication_label">PreciousTracker</string>
     <string name="complication_a11y">%1$s worn</string>
 

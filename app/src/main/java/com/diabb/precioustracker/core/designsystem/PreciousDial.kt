@@ -12,11 +12,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
+import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
@@ -30,10 +33,24 @@ private const val DIAL_SWEEP_ANGLE = 250f
 private const val AMBIENT_ALPHA = 0.55f
 private const val AMBIENT_TRACK_ALPHA = 0.22f
 private const val DEG_TO_RAD = (PI / 180.0).toFloat()
+private const val INSCRIPTION_SLANT_RAD = 0.28f
+
+private data class DialPalette(
+    val start: Color,
+    val active: Color,
+    val tip: Color,
+    val glow: Color,
+    val track: Color,
+    val inactiveTick: Color,
+    val markerCore: Color,
+    val useGradient: Boolean,
+)
 
 /**
- * Cadran horloger périmétrique : graduations horaires physiques, repère d'objectif,
- * arc de progression et curseur de position. Bascule en filaire monochrome en mode Ambient.
+ * Cadran « Anneau Forgé » : bandeau métallique périmétrique à double filet,
+ * gravures calligraphiques obliques qui s'éveillent au passage de la chaleur,
+ * dégradé or fondu → braise dorée (ou éclat sauge Lothlórien à l'objectif)
+ * et bascule filaire monochrome en mode Ambient.
  */
 @Composable
 fun PreciousDial(
@@ -52,28 +69,16 @@ fun PreciousDial(
         label = "dial_progress",
     )
 
-    val extended = LocalPreciousColors.current
-    val colorScheme = MaterialTheme.colorScheme
-    val activeColor = when {
-        isAmbient -> colorScheme.onSurface.copy(alpha = AMBIENT_ALPHA)
-        isGoalReached -> extended.sage
-        status == WearStatus.PAUSED -> extended.ochre
-        else -> colorScheme.primary
-    }
-    val trackColor = if (isAmbient) {
-        colorScheme.onSurface.copy(alpha = AMBIENT_TRACK_ALPHA)
-    } else {
-        extended.dialTrack
-    }
-    val inactiveTickColor = if (isAmbient) {
-        colorScheme.onSurface.copy(alpha = AMBIENT_TRACK_ALPHA)
-    } else {
-        extended.dialTickInactive
-    }
-    val markerCenterColor = colorScheme.background
+    val palette = resolveDialPalette(
+        colorScheme = MaterialTheme.colorScheme,
+        extended = LocalPreciousColors.current,
+        status = status,
+        isGoalReached = isGoalReached,
+        isAmbient = isAmbient,
+    )
 
     Canvas(modifier = modifier.fillMaxSize()) {
-        val strokeWidth = if (isAmbient) 1.5.dp.toPx() else 5.dp.toPx()
+        val strokeWidth = if (isAmbient) 1.5.dp.toPx() else 5.5.dp.toPx()
         val inset = 9.dp.toPx() + strokeWidth / 2f
         val diameter = size.minDimension - inset * 2f
         if (diameter <= 0f) return@Canvas
@@ -83,80 +88,214 @@ fun PreciousDial(
         val center = Offset(size.width / 2f, size.height / 2f)
         val radius = diameter / 2f
 
-        // Background track arc
-        drawArc(
-            color = trackColor,
-            startAngle = DIAL_START_ANGLE,
-            sweepAngle = DIAL_SWEEP_ANGLE,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-        )
+        drawRingTrack(topLeft, arcSize, diameter, strokeWidth, palette, isAmbient)
 
-        // Physical hourly tick marks nested just inside the bezel arc
-        drawHourTicks(
+        drawEngravedMarks(
             center = center,
             arcRadius = radius,
             strokeWidth = strokeWidth,
             goalHours = goalHours.coerceAtLeast(1),
             progress = animatedProgress,
-            activeColor = activeColor,
-            inactiveColor = inactiveTickColor,
+            awakenedColor = palette.tip,
+            inactiveColor = palette.inactiveTick,
             isAmbient = isAmbient,
         )
 
-        // Active progress arc
         val sweep = DIAL_SWEEP_ANGLE * animatedProgress
         if (sweep > 0.5f) {
-            drawArc(
-                color = activeColor,
-                startAngle = DIAL_START_ANGLE,
-                sweepAngle = sweep,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-            )
+            drawForgedArc(topLeft, arcSize, center, sweep, strokeWidth, palette, isAmbient)
         }
 
-        // Tactile watch-hand position pip on the active tip (interactive mode only)
         val isInteractiveActive = !isAmbient && status != WearStatus.IDLE
         val isPartiallyFilled = animatedProgress > 0f && animatedProgress < 1f
         if (isInteractiveActive && isPartiallyFilled) {
-            val tipRad = (DIAL_START_ANGLE + sweep) * DEG_TO_RAD
-            val tip = Offset(
-                x = center.x + radius * cos(tipRad),
-                y = center.y + radius * sin(tipRad),
-            )
-            drawCircle(
-                color = activeColor,
-                radius = 4.5.dp.toPx(),
-                center = tip,
-            )
-            drawCircle(
-                color = markerCenterColor,
-                radius = 1.75.dp.toPx(),
-                center = tip,
-            )
+            drawLeadingTip(center, radius, sweep, palette)
         }
     }
 }
 
-private fun DrawScope.drawHourTicks(
+private fun resolveDialPalette(
+    colorScheme: ColorScheme,
+    extended: PreciousExtendedColors,
+    status: WearStatus,
+    isGoalReached: Boolean,
+    isAmbient: Boolean,
+): DialPalette = when {
+    isAmbient -> {
+        val mono = colorScheme.onSurface.copy(alpha = AMBIENT_ALPHA)
+        val monoTrack = colorScheme.onSurface.copy(alpha = AMBIENT_TRACK_ALPHA)
+        DialPalette(
+            start = mono,
+            active = mono,
+            tip = mono,
+            glow = Color.Transparent,
+            track = monoTrack,
+            inactiveTick = monoTrack,
+            markerCore = colorScheme.background,
+            useGradient = false,
+        )
+    }
+    isGoalReached -> DialPalette(
+        start = extended.sageDeep,
+        active = extended.sage,
+        tip = extended.sageBright,
+        glow = extended.sageGlow,
+        track = extended.dialTrack,
+        inactiveTick = extended.dialTickInactive,
+        markerCore = colorScheme.background,
+        useGradient = true,
+    )
+    status == WearStatus.PAUSED -> DialPalette(
+        start = extended.ochre,
+        active = extended.ochre,
+        tip = extended.ochre,
+        glow = Color.Transparent,
+        track = extended.dialTrack,
+        inactiveTick = extended.dialTickInactive,
+        markerCore = colorScheme.background,
+        useGradient = false,
+    )
+    else -> DialPalette(
+        start = extended.goldDeep,
+        active = colorScheme.primary,
+        tip = extended.emberGold,
+        glow = extended.forgeGlow,
+        track = extended.dialTrack,
+        inactiveTick = extended.dialTickInactive,
+        markerCore = colorScheme.background,
+        useGradient = true,
+    )
+}
+
+private fun DrawScope.drawRingTrack(
+    topLeft: Offset,
+    arcSize: Size,
+    diameter: Float,
+    strokeWidth: Float,
+    palette: DialPalette,
+    isAmbient: Boolean,
+) {
+    drawArc(
+        color = palette.track,
+        startAngle = DIAL_START_ANGLE,
+        sweepAngle = DIAL_SWEEP_ANGLE,
+        useCenter = false,
+        topLeft = topLeft,
+        size = arcSize,
+        style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+    )
+    if (!isAmbient) {
+        val rimOffset = strokeWidth / 2f + 1.dp.toPx()
+        val rimDiameter = diameter + rimOffset * 2f
+        drawArc(
+            color = palette.inactiveTick.copy(alpha = 0.55f),
+            startAngle = DIAL_START_ANGLE,
+            sweepAngle = DIAL_SWEEP_ANGLE,
+            useCenter = false,
+            topLeft = Offset((size.width - rimDiameter) / 2f, (size.height - rimDiameter) / 2f),
+            size = Size(rimDiameter, rimDiameter),
+            style = Stroke(width = 0.85.dp.toPx(), cap = StrokeCap.Round),
+        )
+    }
+}
+
+private fun DrawScope.drawForgedArc(
+    topLeft: Offset,
+    arcSize: Size,
+    center: Offset,
+    sweep: Float,
+    strokeWidth: Float,
+    palette: DialPalette,
+    isAmbient: Boolean,
+) {
+    if (!isAmbient && palette.glow != Color.Transparent) {
+        drawArc(
+            color = palette.glow,
+            startAngle = DIAL_START_ANGLE,
+            sweepAngle = sweep,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = strokeWidth * 2.1f, cap = StrokeCap.Round),
+        )
+    }
+    if (!palette.useGradient) {
+        drawArc(
+            color = palette.active,
+            startAngle = DIAL_START_ANGLE,
+            sweepAngle = sweep,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+        )
+        return
+    }
+    val sweepFraction = (sweep / 360f).coerceIn(0.02f, 0.98f)
+    val arcBrush = Brush.sweepGradient(
+        0.0f to palette.start,
+        (sweepFraction * 0.62f) to palette.active,
+        sweepFraction to palette.tip,
+        1.0f to palette.start,
+        center = center,
+    )
+    rotate(degrees = DIAL_START_ANGLE, pivot = center) {
+        drawArc(
+            brush = arcBrush,
+            startAngle = 0f,
+            sweepAngle = sweep,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+        )
+    }
+}
+
+private fun DrawScope.drawLeadingTip(
+    center: Offset,
+    radius: Float,
+    sweep: Float,
+    palette: DialPalette,
+) {
+    val tipRad = (DIAL_START_ANGLE + sweep) * DEG_TO_RAD
+    val tip = Offset(
+        x = center.x + radius * cos(tipRad),
+        y = center.y + radius * sin(tipRad),
+    )
+    if (palette.glow != Color.Transparent) {
+        drawCircle(
+            color = palette.glow,
+            radius = 7.5.dp.toPx(),
+            center = tip,
+        )
+    }
+    drawCircle(
+        color = palette.tip,
+        radius = 4.2.dp.toPx(),
+        center = tip,
+    )
+    drawCircle(
+        color = palette.markerCore,
+        radius = 1.6.dp.toPx(),
+        center = tip,
+    )
+}
+
+private fun DrawScope.drawEngravedMarks(
     center: Offset,
     arcRadius: Float,
     strokeWidth: Float,
     goalHours: Int,
     progress: Float,
-    activeColor: Color,
+    awakenedColor: Color,
     inactiveColor: Color,
     isAmbient: Boolean,
 ) {
-    val tickOuter = arcRadius - strokeWidth / 2f - 2.5.dp.toPx()
-    val minorLength = if (isAmbient) 2.5.dp.toPx() else 3.5.dp.toPx()
-    val majorLength = if (isAmbient) 4.dp.toPx() else 6.dp.toPx()
-    val tickStroke = if (isAmbient) 1.dp.toPx() else 1.25.dp.toPx()
+    val markOuter = arcRadius - strokeWidth / 2f - 2.5.dp.toPx()
+    val minorLength = if (isAmbient) 2.5.dp.toPx() else 3.8.dp.toPx()
+    val majorLength = if (isAmbient) 4.dp.toPx() else 6.2.dp.toPx()
+    val markStroke = if (isAmbient) 1.dp.toPx() else 1.25.dp.toPx()
 
     for (hour in 0..goalHours) {
         val fraction = hour.toFloat() / goalHours.toFloat()
@@ -164,17 +303,33 @@ private fun DrawScope.drawHourTicks(
         val isMajor = hour == 0 || hour == goalHours || (goalHours >= 10 && hour % 5 == 0)
         val length = if (isMajor) majorLength else minorLength
         val reached = fraction <= progress + 0.001f && progress > 0f
-        val tickColor = if (reached) activeColor.copy(alpha = 0.85f) else inactiveColor
+        val markColor = if (reached) awakenedColor.copy(alpha = 0.92f) else inactiveColor
 
-        val cosA = cos(angleRad)
-        val sinA = sin(angleRad)
+        val slant = if (isAmbient) 0f else INSCRIPTION_SLANT_RAD
+        val outerX = center.x + markOuter * cos(angleRad)
+        val outerY = center.y + markOuter * sin(angleRad)
+        val innerX = center.x + (markOuter - length) * cos(angleRad + slant * 0.14f)
+        val innerY = center.y + (markOuter - length) * sin(angleRad + slant * 0.14f)
+
         drawLine(
-            color = tickColor,
-            start = Offset(center.x + (tickOuter - length) * cosA, center.y + (tickOuter - length) * sinA),
-            end = Offset(center.x + tickOuter * cosA, center.y + tickOuter * sinA),
-            strokeWidth = if (isMajor) tickStroke * 1.3f else tickStroke,
+            color = markColor,
+            start = Offset(innerX, innerY),
+            end = Offset(outerX, outerY),
+            strokeWidth = if (isMajor) markStroke * 1.35f else markStroke,
             cap = StrokeCap.Round,
         )
+
+        if (!isAmbient && isMajor && reached) {
+            val dotRadius = markOuter - length - 2.5.dp.toPx()
+            drawCircle(
+                color = awakenedColor.copy(alpha = 0.8f),
+                radius = 1.dp.toPx(),
+                center = Offset(
+                    x = center.x + dotRadius * cos(angleRad),
+                    y = center.y + dotRadius * sin(angleRad),
+                ),
+            )
+        }
     }
 }
 
