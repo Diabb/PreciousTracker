@@ -13,14 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Today
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,10 +26,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.Button
@@ -63,7 +59,7 @@ fun AddManualSessionScreen(
     viewModel: HistoryViewModel,
     onDone: () -> Unit,
 ) {
-    val nowInstant by viewModel.now.collectAsState()
+    val nowInstant by viewModel.now.collectAsStateWithLifecycle()
     val today = nowInstant.atZone(ZoneId.systemDefault()).toLocalDate()
 
     var day by remember { mutableStateOf(value = today) }
@@ -206,7 +202,7 @@ private fun StepSelectDay(
                 onClick = { onDaySelected(today) },
                 icon = {
                     Icon(
-                        imageVector = Icons.Default.Today,
+                        painter = painterResource(R.drawable.ic_today),
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
                     )
@@ -225,7 +221,7 @@ private fun StepSelectDay(
                 onClick = { onDaySelected(today.minusDays(1)) },
                 icon = {
                     Icon(
-                        imageVector = Icons.Default.History,
+                        painter = painterResource(R.drawable.ic_history),
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
                     )
@@ -244,7 +240,7 @@ private fun StepSelectDay(
                 onClick = { onDaySelected(today.minusDays(2)) },
                 icon = {
                     Icon(
-                        imageVector = Icons.Default.History,
+                        painter = painterResource(R.drawable.ic_history),
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
                     )
@@ -263,7 +259,7 @@ private fun StepSelectDay(
                 onClick = onShowDatePicker,
                 icon = {
                     Icon(
-                        imageVector = Icons.Default.CalendarToday,
+                        painter = painterResource(R.drawable.ic_calendar),
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
                     )
@@ -324,7 +320,7 @@ private fun StepError(
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            imageVector = Icons.Default.Error,
+            painter = painterResource(R.drawable.ic_error),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.error,
             modifier = Modifier.size(32.dp),

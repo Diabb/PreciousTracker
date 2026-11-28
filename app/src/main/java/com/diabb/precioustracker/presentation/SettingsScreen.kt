@@ -14,19 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Adjust
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.FileUpload
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Science
+import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,8 +23,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -124,7 +114,7 @@ fun SettingsScreen(
     var pendingNotifToggle by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var showTimePicker by remember { mutableStateOf(false) }
 
-    val settings by viewModel.settingsState.collectAsState()
+    val settings by viewModel.settingsState.collectAsStateWithLifecycle()
     val goalValueText = stringResource(R.string.settings_goal_hours_format, settings.goalHours)
     val a11yDecrease = "${stringResource(R.string.a11y_decrease_goal)}. $goalValueText"
     val a11yIncrease = "${stringResource(R.string.a11y_increase_goal)}. $goalValueText"
@@ -211,7 +201,7 @@ fun SettingsScreen(
             item(key = "goal_header") {
                 SettingsSectionHeader(
                     title = stringResource(R.string.settings_goal_label),
-                    icon = Icons.Default.Adjust,
+                    iconRes = R.drawable.ic_target,
                 )
             }
 
@@ -373,7 +363,7 @@ private fun ScalingLazyListScope.settingsNotificationSection(
     item(key = "notif_header") {
         SettingsSectionHeader(
             title = stringResource(R.string.settings_notif_label),
-            icon = Icons.Default.Notifications,
+            iconRes = R.drawable.ic_notifications,
             modifier = Modifier.padding(top = 6.dp),
         )
     }
@@ -426,7 +416,7 @@ private fun ScalingLazyListScope.settingsNotificationSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    Icon(imageVector = Icons.Default.AccessTime, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(painter = painterResource(R.drawable.ic_clock), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(text = "$reminderLabel : $timeText", style = MaterialTheme.typography.bodySmall)
                 }
@@ -445,7 +435,7 @@ private fun ScalingLazyListScope.settingsDataSection(
     item(key = "data_header") {
         SettingsSectionHeader(
             title = stringResource(R.string.settings_data_label),
-            icon = Icons.Default.Folder,
+            iconRes = R.drawable.ic_folder,
             modifier = Modifier.padding(top = 6.dp),
         )
     }
@@ -455,7 +445,7 @@ private fun ScalingLazyListScope.settingsDataSection(
             onClick = onNavigateToMedical,
             icon = {
                 Icon(
-                    imageVector = Icons.Default.Science,
+                    painter = painterResource(R.drawable.ic_science),
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                 )
@@ -474,7 +464,7 @@ private fun ScalingLazyListScope.settingsDataSection(
     item(key = "data_export") {
         SettingsActionButton(
             label = stringResource(R.string.settings_export_csv),
-            icon = Icons.Default.FileDownload,
+            iconRes = R.drawable.ic_export,
             isLoading = csvState.isExporting,
             enabled = !csvState.isBusy,
             onClick = onExportCsv,
@@ -484,7 +474,7 @@ private fun ScalingLazyListScope.settingsDataSection(
     item(key = "data_import") {
         SettingsActionButton(
             label = stringResource(R.string.settings_import_csv),
-            icon = Icons.Default.FileUpload,
+            iconRes = R.drawable.ic_import,
             isLoading = csvState.isImporting,
             enabled = !csvState.isBusy,
             onClick = onImportCsv,
@@ -513,7 +503,7 @@ private fun ScalingLazyListScope.settingsDataSection(
             enabled = !csvState.isBusy,
             icon = {
                 Icon(
-                    imageVector = Icons.Default.Delete,
+                    painter = painterResource(R.drawable.ic_delete),
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                 )
@@ -536,7 +526,7 @@ private fun ScalingLazyListScope.settingsDataSection(
 @Composable
 private fun SettingsSectionHeader(
     title: String,
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -545,7 +535,7 @@ private fun SettingsSectionHeader(
         modifier = modifier.padding(vertical = 2.dp),
     ) {
         Icon(
-            imageVector = icon,
+            painter = painterResource(iconRes),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(16.dp),
@@ -575,7 +565,7 @@ private fun SettingsGoalControls(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingsGoalAdjustButton(
-            iconVector = Icons.Default.Remove,
+            iconRes = R.drawable.ic_remove,
             a11yLabel = a11yDecrease,
             enabled = !isExporting,
             onClick = onDecrease,
@@ -588,7 +578,7 @@ private fun SettingsGoalControls(
         )
 
         SettingsGoalAdjustButton(
-            iconVector = Icons.Default.Add,
+            iconRes = R.drawable.ic_add,
             a11yLabel = a11yIncrease,
             enabled = !isExporting,
             onClick = onIncrease,
@@ -598,7 +588,7 @@ private fun SettingsGoalControls(
 
 @Composable
 private fun SettingsGoalAdjustButton(
-    iconVector: ImageVector,
+    @DrawableRes iconRes: Int,
     a11yLabel: String,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -609,14 +599,14 @@ private fun SettingsGoalAdjustButton(
         modifier = Modifier.size(44.dp).semantics { contentDescription = a11yLabel },
         colors = ButtonDefaults.filledTonalButtonColors(),
     ) {
-        Icon(imageVector = iconVector, contentDescription = null, modifier = Modifier.size(20.dp))
+        Icon(painter = painterResource(iconRes), contentDescription = null, modifier = Modifier.size(20.dp))
     }
 }
 
 @Composable
 private fun SettingsActionButton(
     label: String,
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     isLoading: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -629,7 +619,7 @@ private fun SettingsActionButton(
                 CircularProgressIndicator(modifier = Modifier.size(20.dp))
             } else {
                 Icon(
-                    imageVector = icon,
+                    painter = painterResource(iconRes),
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                 )

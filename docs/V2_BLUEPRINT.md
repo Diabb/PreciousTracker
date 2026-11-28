@@ -1,0 +1,64 @@
+# PreciousTracker v2 — Plan Directeur (Branche `v2/redesign`)
+
+- **Branche active :** `v2/redesign` (créée depuis `feature/datastore` — la v0.4.0 reste 100 % intacte sur `feature/datastore`).
+- **Scope validé :** Lots **1 à 5** (Watch v2 complète). Pas d'export PDF ; module compagnon téléphone `:mobile` reporté à plus tard.
+- **Identité visuelle validée :** **Cadran Horloger** (*Obsidian `#000000` + Ambre `#E6A14A` + Sauge `#72C894`*).
+- **Base Room :** Compatibilité transparente avec `tracker_database` (v2) pour préserver 100 % des données existantes lors de la mise à jour Release.
+
+---
+
+## 1. Direction Produit & Identité Graphique (« Cadran Horloger »)
+
+### Thèse design
+PreciousTracker n'est ni un tracker sportif criard ni un formulaire hospitalier. C'est un **instrument quotidien intime, calme et rigoureux** : un cadran horloger sur fond noir OLED absolu, réchauffé par un ambre brossé (*« le Précieux »* / chaleur active) qui bascule en sauge minérale apaisée dès que l'objectif de port est atteint.
+
+### Système de tokens couleur (WCAG vérifié)
+
+| Rôle | Token | Hex | Contraste vérifié | Usage unique |
+|---|---|---|---|---|
+| Fond OLED | `Obsidian` | `#000000` | — | Fond d'écran principal, mode Ambient |
+| Surface élevée | `WarmCharcoal` | `#161412` | — | Boutons tonals, cartes de liste |
+| Surface conteneur | `DeepBronze` | `#24201B` | — | Conteneurs secondaires, piste d'arc |
+| Texte principal | `Alabaster` | `#F5EFE6` | **18.2:1** sur `#000000` / **15.9:1** sur `#161412` | Temps, titres, valeurs |
+| Texte secondaire | `WarmStone` | `#B8AEA1` | **9.4:1** sur `#000000` / **8.2:1** sur `#161412` | Métadonnées, sous-titres |
+| Accent actif | `PreciousAmber` | `#E6A14A` | **9.8:1** sur `#000000` | Suivi actif, arc de progression, CTA principal |
+| Texte sur accent | `OnPreciousAmber` | `#1A1004` | **8.9:1** sur `#E6A14A` | Icône / libellé sur CTA actif |
+| Signal objectif atteint | `MineralSage` | `#72C894` | **10.7:1** sur `#000000` | Objectif atteint (app + tuile + complication) |
+| Texte sur succès | `OnMineralSage` | `#072112` | **9.2:1** sur `#72C894` | Badge / bouton état atteint |
+| Signal pause / alerte | `MutedOchre` | `#D49A5E` | **8.3:1** sur `#000000` | État en pause, rappel |
+| Signal destructif | `SoftCrimson` | `#E06B6B` | **6.4:1** sur `#000000` | Suppression, erreur |
+| Texte sur destructif | `OnSoftCrimson` | `#2B0808` | **5.7:1** sur `#E06B6B` | Confirmation destructive |
+
+### Discipline visuelle & typographique (`frontend-design` + `ui-ux-pro-max` + `apple-design`)
+- **Élément signature — `PreciousDial` (Cadran Horloger 15h)** :
+  - Arc périmétrique épousant la lunette ronde de la montre, gradué par **encoches horaires physiques** (une graduation par heure d'objectif), **repère d'objectif** et **marqueur de position actuelle**.
+  - Progression lisse ambre → sauge à 100 %, sans halo néon ni anneaux décoratifs superposés.
+  - Compteur central `displayLarge` (`46.sp`, `fontFeatureSettings = "tnum"` chiffres tabulaires, mono-ligne).
+  - **Zéro eyebrow ALL-CAPS / point médian (`A · B`)** : l'état actif est porté par la couleur du cadran et le CTA ; seule l'information utile s'affiche en casse de phrase sobre (`Fin vers 21:00`, ou `En pause` uniquement à l'arrêt).
+  - Un seul geste principal en bas d'écran via **`EdgeButton`** (Démarrer / Pause / Reprendre), doublé par **`OneHandedGesture`** (Wear Compose M3 `1.7.2`).
+- **Zéro emoji structurel** : aucun emoji/symbole dans les textes et notifications (`✓`, etc.) — uniquement des `VectorDrawable` XML.
+- **Système d'icônes unifié** : ~18 `VectorDrawable` XML calibrés sur grille `24x24`, trait uniforme `1.75.dp` (`round`), tokens de taille `16.dp` / `20.dp` / `24.dp`, cibles tactiles ≥ `48.dp`.
+- **Mode Ambient (`LocalAmbientModeManager`)** : cadran filaire monochrome (`1.5.dp`), zéro surface remplie, zéro animation.
+- **Écrans secondaires sobres** : `TransformingLazyColumn` + `SurfaceTransformation` + `ListHeader` + `EdgeButton`.
+
+---
+
+## 2. Architecture & Standards Jetpack Compose
+
+- **SDK & Stack** : `compileSdk = 37`, `minSdk = 34`, `targetSdk = 35`, Wear Compose M3 / Foundation / Navigation3 / Tooling `1.7.2`, `lifecycle-runtime-compose`, `kotlinx-serialization-json`, `kotlinx-collections-immutable`.
+- **UDF stricte `Route` / `Screen`** : `XxxRoute(viewModel)` (stateful) + `XxxScreen(uiState, onEvent)` (stateless) avec `sealed interface UiState` `@Immutable`.
+- **Collecte lifecycle-aware** : `collectAsStateWithLifecycle()` partout (zéro `collectAsState()`).
+- **Événements one-shot par `Channel`** : navigation et retours utilisateur via `Channel` + `receiveAsFlow()`.
+- **Tests UI résilients** : `Modifier.testTag` stables sur les contrôles critiques + `rememberSaveable` / `derivedStateOf`.
+- **Build `.debug` isolée** : `applicationIdSuffix = ".debug"` pour tester la v2 côte à côte sur la montre sans toucher aux données Release.
+- **Rétrocompatibilité Room** : conservation de `tracker_database` (v2) + tests `MigrationTestHelper` sur `app/schemas/`.
+
+---
+
+## 3. Lots d'exécution
+
+1. **Lot 1 — Fondations Gradle, SDK 37, Nav3, Icônes XML & `.debug`**
+2. **Lot 2 — Architecture `core/` : `TrackingController`, `WearDayEngine` & Backup JSON `MediaStore`**
+3. **Lot 3 — Design System Horloger (`core/designsystem/`) & `PreciousDial`**
+4. **Lot 4 — Refonte des écrans & Navigation 3 (`feature/*`)**
+5. **Lot 5 — Surfaces système (Tuile, Complication, Icône `canvas-design`) & Déploiement montre**

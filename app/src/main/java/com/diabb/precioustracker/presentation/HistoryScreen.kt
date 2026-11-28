@@ -15,15 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,10 +27,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -75,10 +70,10 @@ fun HistoryScreen(
     onNavigateToDetail: (LocalDate) -> Unit,
     onAddManual: () -> Unit,
 ) {
-    val history by viewModel.historyState.collectAsState()
-    val now by viewModel.now.collectAsState()
-    val goalHours by viewModel.goalHours.collectAsState()
-    val currentStreak by viewModel.currentStreak.collectAsState()
+    val history by viewModel.historyState.collectAsStateWithLifecycle()
+    val now by viewModel.now.collectAsStateWithLifecycle()
+    val goalHours by viewModel.goalHours.collectAsStateWithLifecycle()
+    val currentStreak by viewModel.currentStreak.collectAsStateWithLifecycle()
     val successColor = LocalSuccessColors.current.success
 
     val datePattern = stringResource(R.string.history_date_pattern)
@@ -106,8 +101,8 @@ fun HistoryDetailScreen(
     isAmbient: Boolean,
     dateString: String,
 ) {
-    val history by viewModel.historyState.collectAsState()
-    val now by viewModel.now.collectAsState()
+    val history by viewModel.historyState.collectAsStateWithLifecycle()
+    val now by viewModel.now.collectAsStateWithLifecycle()
     val date = remember(dateString) { LocalDate.parse(dateString) }
 
     val datePattern = stringResource(R.string.history_date_pattern)
@@ -176,7 +171,7 @@ private fun HistoryListContent(
                             modifier = Modifier.padding(vertical = 2.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Add,
+                                painter = painterResource(R.drawable.ic_add),
                                 contentDescription = a11yAdd,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -200,7 +195,7 @@ private fun HistoryListContent(
                                     .padding(vertical = 4.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.LocalFireDepartment,
+                                    painter = painterResource(R.drawable.ic_flame),
                                     contentDescription = null,
                                     tint = if (isAmbient) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp),
@@ -289,14 +284,14 @@ private fun HistoryDayRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isGoalReached) {
                     Icon(
-                        imageVector = Icons.Default.Check,
+                        painter = painterResource(R.drawable.ic_check),
                         contentDescription = null,
                         tint = if (isAmbient) MaterialTheme.colorScheme.onSurface else successColor,
                         modifier = Modifier.size(16.dp).padding(end = 4.dp),
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Default.RadioButtonUnchecked,
+                        painter = painterResource(R.drawable.ic_circle_outline),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp).padding(end = 4.dp),
@@ -490,7 +485,7 @@ private fun HistorySessionCard(
                     modifier = Modifier.padding(top = 2.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Delete,
+                        painter = painterResource(R.drawable.ic_delete),
                         contentDescription = stringResource(R.string.history_delete_button),
                         modifier = Modifier.size(16.dp),
                         tint = MaterialTheme.colorScheme.error,

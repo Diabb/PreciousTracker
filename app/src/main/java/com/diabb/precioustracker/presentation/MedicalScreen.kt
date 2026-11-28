@@ -12,15 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Science
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,12 +22,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -63,9 +58,9 @@ fun MedicalScreen(
     viewModel: MedicalViewModel,
     onAddTest: () -> Unit,
 ) {
-    val results by viewModel.results.collectAsState()
-    val daysUntilNext by viewModel.daysUntilNextTest.collectAsState()
-    val nextTestDate by viewModel.nextTestDate.collectAsState()
+    val results by viewModel.results.collectAsStateWithLifecycle()
+    val daysUntilNext by viewModel.daysUntilNextTest.collectAsStateWithLifecycle()
+    val nextTestDate by viewModel.nextTestDate.collectAsStateWithLifecycle()
     val scrollState = rememberScalingLazyListState()
     val focusRequester = remember { FocusRequester() }
 
@@ -169,7 +164,7 @@ fun MedicalScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Science,
+                                    painter = painterResource(R.drawable.ic_science),
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                                     modifier = Modifier.size(32.dp),
@@ -205,7 +200,7 @@ private fun MedicalAddTestButton(onClick: () -> Unit) {
         onClick = onClick,
         icon = {
             Icon(
-                imageVector = Icons.Default.Add,
+                painter = painterResource(R.drawable.ic_add),
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
             )
@@ -257,7 +252,7 @@ private fun MedicalResultCard(
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Icon(
-                    imageVector = Icons.Default.Delete,
+                    painter = painterResource(R.drawable.ic_delete),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(18.dp),
@@ -313,7 +308,7 @@ private fun MedicalNextTestCard(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
-                imageVector = if (isUrgent) Icons.Default.Notifications else Icons.Default.Schedule,
+                painter = painterResource(if (isUrgent) R.drawable.ic_notifications else R.drawable.ic_clock),
                 contentDescription = null,
                 tint = if (isUrgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.size(24.dp),

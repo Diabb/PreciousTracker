@@ -22,15 +22,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -82,7 +79,7 @@ fun TrackerScreen(
     onNavigateToHistory: () -> Unit,
     onNavigateToSettings: () -> Unit,
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberScalingLazyListState()
     val focusRequester = remember { FocusRequester() }
 
@@ -468,7 +465,7 @@ private fun TrackerNavigationRow(
             modifier = Modifier.padding(end = 4.dp).semantics { contentDescription = a11yNavHistory },
         ) {
             Icon(
-                imageVector = Icons.Default.History,
+                painter = painterResource(R.drawable.ic_history),
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
             )
@@ -478,7 +475,7 @@ private fun TrackerNavigationRow(
             modifier = Modifier.padding(start = 4.dp).semantics { contentDescription = a11yNavSettings },
         ) {
             Icon(
-                imageVector = Icons.Default.Settings,
+                painter = painterResource(R.drawable.ic_settings),
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
             )

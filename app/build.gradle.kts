@@ -4,6 +4,7 @@ import org.gradle.api.GradleException
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     alias(libs.plugins.detekt)
@@ -12,7 +13,7 @@ plugins {
 
 android {
     namespace = "com.diabb.precioustracker"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.diabb.precioustracker"
@@ -39,6 +40,10 @@ android {
         }
     }
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -79,6 +84,10 @@ android {
         unitTests {
             isIncludeAndroidResources = true
         }
+    }
+    sourceSets {
+        getByName("test").assets.directories.add("$projectDir/schemas")
+        getByName("androidTest").assets.directories.add("$projectDir/schemas")
     }
 }
 
@@ -126,7 +135,12 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
-    implementation(libs.compose.material.icons.extended)
+    implementation(libs.wear.compose.navigation3)
+    implementation(libs.wear.compose.ui.tooling)
+    implementation(libs.navigation3.runtime)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.lifecycle.viewmodel.navigation3)
+    implementation(libs.ui.tooling.preview)
     implementation(libs.core.splashscreen)
     implementation(libs.protolayout)
     implementation(libs.protolayout.material3)
@@ -137,6 +151,8 @@ dependencies {
     implementation(libs.work.runtime.ktx)
     implementation(libs.datastore.preferences)
     implementation(libs.concurrent.futures.ktx)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.collections.immutable)
     implementation(libs.timber)
 
     // Room
@@ -152,6 +168,7 @@ dependencies {
     ksp(libs.hilt.work.compiler)
 
     // Debug
+    debugImplementation(libs.ui.tooling)
     debugImplementation(libs.ui.test.manifest)
     debugImplementation(libs.leakcanary.android)
 
@@ -164,9 +181,11 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.work.testing)
+    testImplementation(libs.room.testing)
 
     // Instrumented tests
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.ui.test.junit4)
     androidTestImplementation(libs.mockk.android)
+    androidTestImplementation(libs.room.testing)
 }
