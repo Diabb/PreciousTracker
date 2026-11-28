@@ -77,4 +77,48 @@ class PreciousDatabaseTest {
         dao.deleteSession(id)
         assertTrue(dao.getAllSessions().isEmpty())
     }
+
+    @Test
+    fun `getSessionsEndingAfter excludes prior completed sessions and keeps active or cross-midnight ones`() = runTest {
+        val dayStart = Instant.parse("2026-11-28T00:00:00Z")
+        dao.insertCompletedSession(
+            startedAt = Instant.parse("2026-11-26T08:00:00Z"),
+            endedAt = Instant.parse("2026-11-26T23:00:00Z"),
+            isManual = true,
+        )
+        val crossMidnightId = dao.insertCompletedSession(
+            startedAt = Instant.parse("2026-11-27T20:00:00Z"),
+            endedAt = Instant.parse("2026-11-28T02:00:00Z"),
+            isManual = true,
+        )
+        val activeOldStartId = dao.startNewSession(Instant.parse("2026-11-27T23:00:00Z"))
+
+        val matchingIds = dao.getSessionsEndingAfter(dayStart).map { it.session.id }.toSet()
+        assertEquals(setOf(crossMidnightId, activeOldStartId), matchingIds)
+    }
+
+    @Test
+    fun `getSessionsOverlapping returns only candidates intersecting window`() = runTest {
+        dao.insertCompletedSession(
+            startedAt = Instant.parse("2026-11-28T06:00:00Z"),
+            endedAt = Instant.parse("2026-11-28T08:00:00Z"),
+            isManual = true,
+        )
+        val overlappingId = dao.insertCompletedSession(
+            startedAt = Instant.parse("2026-11-28T09:00:00Z"),
+            endedAt = Instant.parse("2026-11-28T12:00:00Z"),
+            isManual = true,
+        )
+        dao.insertCompletedSession(
+            startedAt = Instant.parse("2026-11-28T13:00:00Z"),
+            endedAt = Instant.parse("2026-11-28T15:00:00Z"),
+            isManual = true,
+        )
+
+        val hits = dao.getSessionsOverlapping(
+            start = Instant.parse("2026-11-28T08:00:00Z"),
+            end = Instant.parse("2026-11-28T13:00:00Z"),
+        )
+        assertEquals(listOf(overlappingId), hits.map { it.session.id })
+    }
 }

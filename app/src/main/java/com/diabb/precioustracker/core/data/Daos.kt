@@ -27,6 +27,22 @@ interface WearSessionDao {
     @Query("SELECT * FROM wear_sessions ORDER BY startedAt DESC")
     suspend fun getAllSessions(): List<SessionWithSegments>
 
+    @Transaction
+    @Query("SELECT * FROM wear_sessions WHERE endedAt IS NULL OR endedAt > :since ORDER BY startedAt DESC")
+    fun observeSessionsEndingAfter(since: Instant): Flow<List<SessionWithSegments>>
+
+    @Transaction
+    @Query("SELECT * FROM wear_sessions WHERE endedAt IS NULL OR endedAt > :since ORDER BY startedAt DESC")
+    suspend fun getSessionsEndingAfter(since: Instant): List<SessionWithSegments>
+
+    @Transaction
+    @Query(
+        "SELECT * FROM wear_sessions " +
+            "WHERE startedAt < :end AND (endedAt IS NULL OR endedAt > :start) " +
+            "ORDER BY startedAt DESC",
+    )
+    suspend fun getSessionsOverlapping(start: Instant, end: Instant): List<SessionWithSegments>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertSession(session: WearSessionEntity): Long
 

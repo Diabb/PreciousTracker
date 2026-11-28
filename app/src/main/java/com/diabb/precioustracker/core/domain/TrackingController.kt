@@ -2,12 +2,14 @@ package com.diabb.precioustracker.core.domain
 
 import com.diabb.precioustracker.core.data.PreferencesStore
 import com.diabb.precioustracker.core.data.SessionState
+import com.diabb.precioustracker.core.data.SessionWithSegments
 import com.diabb.precioustracker.core.data.SpermTestDao
 import com.diabb.precioustracker.core.data.SpermTestEntity
 import com.diabb.precioustracker.core.data.WearSessionDao
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Instant
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -34,6 +36,9 @@ class TrackingController @Inject constructor(
             )
         }
     }
+
+    fun todaySessionsFlow(dayStart: Instant): Flow<List<SessionWithSegments>> =
+        sessionDao.observeSessionsEndingAfter(dayStart)
 
     suspend fun start() {
         sessionDao.startNewSession(timeSource.now())
@@ -72,7 +77,12 @@ class TrackingController @Inject constructor(
         val result = when {
             !end.isAfter(start) -> ManualSessionResult.InvalidRange
             end.isAfter(now) -> ManualSessionResult.FutureEnd
-            WearEngine.hasOverlap(start, end, sessionDao.getAllSessions(), now) -> ManualSessionResult.Overlap
+            WearEngine.hasOverlap(
+                start = start,
+                end = end,
+                existingSessions = sessionDao.getSessionsOverlapping(start, end),
+                now = now,
+            ) -> ManualSessionResult.Overlap
             else -> {
                 sessionDao.insertCompletedSession(startedAt = start, endedAt = end, isManual = true)
                 syncAfterMutation()
@@ -147,28 +157,35 @@ class TrackingController @Inject constructor(
     }
 
     suspend fun syncAfterMutation() {
+        val now = timeSource.now()
+        val zone = timeSource.zoneId()
         val settings = preferences.getSettings()
         val active = sessionDao.getActiveSession()
-        val all = sessionDao.getAllSessions()
+        val todaySessions = sessionDao.getSessionsEndingAfter(startOfLocalDay(now, zone))
         val progress = WearEngine.computeActiveProgress(
             activeSession = active,
-            allSessions = all,
+            allSessions = todaySessions,
             goalHours = settings.goalHours,
-            now = timeSource.now(),
-            zone = timeSource.zoneId(),
+            now = now,
+            zone = zone,
         )
         reminders.syncSchedules(progress, settings)
         surfaceSync.requestRefresh()
     }
 
     suspend fun currentProgressSnapshot(): ActiveWearProgress {
+        val now = timeSource.now()
+        val zone = timeSource.zoneId()
         val settings = preferences.getSettings()
         return WearEngine.computeActiveProgress(
             activeSession = sessionDao.getActiveSession(),
-            allSessions = sessionDao.getAllSessions(),
+            allSessions = sessionDao.getSessionsEndingAfter(startOfLocalDay(now, zone)),
             goalHours = settings.goalHours,
-            now = timeSource.now(),
-            zone = timeSource.zoneId(),
+            now = now,
+            zone = zone,
         )
     }
+
+    private fun startOfLocalDay(now: Instant, zone: ZoneId): Instant =
+        now.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant()
 }

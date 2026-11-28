@@ -119,6 +119,36 @@ class TrackerViewModelTest {
         }
     }
 
+    @Test
+    fun `periodic ticker emits while subscribed and stops when unsubscribed`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            viewModel.uiState.test {
+                awaitItem()
+                viewModel.onAction(TrackerAction.TogglePrimary)
+                syncSignals.receive()
+                awaitUntil { it.progress.status == WearStatus.WEARING }
+
+                timeSource.advanceMinutes(10)
+                testScheduler.advanceTimeBy(TrackerViewModel.TICK_INTERVAL_MS)
+                val ticked = awaitUntil { it.progress.wornMillis == 10 * 60_000L }
+                assertEquals(10 * 60_000L, ticked.progress.wornMillis)
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            testScheduler.advanceTimeBy(TrackerViewModel.STOP_TIMEOUT_MS + 1_000L)
+            val snapshotWhileUnsubscribed = viewModel.uiState.value.now
+
+            timeSource.advanceHours(1)
+            testScheduler.advanceTimeBy(TrackerViewModel.TICK_INTERVAL_MS * 4)
+            assertEquals(snapshotWhileUnsubscribed, viewModel.uiState.value.now)
+
+            viewModel.uiState.test {
+                val resumed = awaitUntil { it.now == timeSource.now() }
+                assertEquals(70 * 60_000L, resumed.progress.wornMillis)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
     private suspend fun ReceiveTurbine<TrackerUiState>.awaitUntil(
         predicate: (TrackerUiState) -> Boolean,
     ): TrackerUiState {

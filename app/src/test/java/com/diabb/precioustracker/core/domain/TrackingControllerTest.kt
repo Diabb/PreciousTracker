@@ -112,4 +112,15 @@ class TrackingControllerTest {
             controller.addManualSession(start.plusSeconds(1800), end.plusSeconds(1800)),
         )
     }
+
+    @Test
+    fun `currentProgressSnapshot counts only current local day across multi-day session`() = runTest {
+        controller.start()
+        timeSource.advanceHours(30)
+        val progress = controller.currentProgressSnapshot()
+        val expectedTodayHours = timeSource.now().atZone(timeSource.zoneId()).hour
+        assertEquals(WearStatus.WEARING, progress.status)
+        assertEquals(true, progress.isOvertime24h)
+        assertEquals(expectedTodayHours * 3_600_000L, progress.wornMillis)
+    }
 }
