@@ -1,29 +1,36 @@
 package com.diabb.precioustracker.core.backup
 
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.room.withTransaction
+import com.diabb.precioustracker.core.data.PreciousDatabase
 import com.diabb.precioustracker.core.data.PreferencesStore
+import com.diabb.precioustracker.core.data.SessionState
+import com.diabb.precioustracker.core.data.SessionWithSegments
 import com.diabb.precioustracker.core.data.SpermTestDao
 import com.diabb.precioustracker.core.data.SpermTestEntity
+import com.diabb.precioustracker.core.data.WearSegmentEntity
 import com.diabb.precioustracker.core.data.WearSessionDao
+import com.diabb.precioustracker.core.data.WearSessionEntity
+import com.diabb.precioustracker.core.di.IoDispatcher
 import com.diabb.precioustracker.core.domain.AppSettings
 import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearEngine
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.inject.Inject
@@ -74,32 +81,25 @@ data class BackupSpermTest(
 sealed interface BackupOutcome {
     data class Exported(val fileName: String) : BackupOutcome
     data object NothingToExport : BackupOutcome
+    data object WriteFailed : BackupOutcome
     data class Restored(val sessionsImported: Int, val spermTestsImported: Int) : BackupOutcome
     data object AlreadyUpToDate : BackupOutcome
     data object NoFileFound : BackupOutcome
     data object InvalidFile : BackupOutcome
+    data object Cleared : BackupOutcome
 }
 
 @Singleton
-class BackupManager private constructor(
-    private val context: Context,
+class BackupManager @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val database: PreciousDatabase,
     private val sessionDao: WearSessionDao,
     private val spermTestDao: SpermTestDao,
     private val preferences: PreferencesStore,
     private val timeSource: TimeSource,
     private val controller: TrackingController,
-    private val ioDispatcher: CoroutineDispatcher,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
-    @Inject
-    constructor(
-        @ApplicationContext context: Context,
-        sessionDao: WearSessionDao,
-        spermTestDao: SpermTestDao,
-        preferences: PreferencesStore,
-        timeSource: TimeSource,
-        controller: TrackingController,
-    ) : this(context, sessionDao, spermTestDao, preferences, timeSource, controller, Dispatchers.IO)
-
     private val json = Json {
         prettyPrint = false
         ignoreUnknownKeys = true
@@ -141,20 +141,25 @@ class BackupManager private constructor(
                     dateEpochMs = test.date.toEpochMilli(),
                     concentrationMillionPerMl = test.concentrationMillionPerMl,
                     mobilityPercent = test.mobilityPercent,
-                    note = test.note,
                 )
             },
         )
         val encoded = json.encodeToString(payload)
         val stamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.US)
             .format(now.atZone(timeSource.zoneId()))
-        val fileName = "precious_backup_$stamp.json"
-        saveTextToDocumentsAndAppDir(fileName, MIME_JSON, encoded)
-        BackupOutcome.Exported(fileName)
+        val fileName = "$JSON_BACKUP_PREFIX$stamp$JSON_SUFFIX"
+        val saved = saveTextToDocumentsAndAppDir(
+            fileName = fileName,
+            mimeType = MIME_JSON,
+            content = encoded,
+            prefix = JSON_BACKUP_PREFIX,
+            suffix = JSON_SUFFIX,
+        )
+        if (saved) BackupOutcome.Exported(fileName) else BackupOutcome.WriteFailed
     }
 
     suspend fun restoreLatestJsonBackup(): BackupOutcome = withContext(ioDispatcher) {
-        val raw = readLatestTextFile(prefix = "precious_backup_", suffix = ".json")
+        val raw = readLatestTextFile(prefix = JSON_BACKUP_PREFIX, suffix = JSON_SUFFIX)
             ?: return@withContext BackupOutcome.NoFileFound
         importJsonContent(raw)
     }
@@ -164,52 +169,52 @@ class BackupManager private constructor(
             ?: return@withContext BackupOutcome.InvalidFile
         if (payload.schemaVersion != 1) return@withContext BackupOutcome.InvalidFile
 
-        preferences.applySettings(
-            AppSettings(
-                goalHours = payload.settings.goalHours,
-                goalNotifEnabled = payload.settings.goalNotifEnabled,
-                pauseNotifEnabled = payload.settings.pauseNotifEnabled,
-                morningNotifEnabled = payload.settings.morningNotifEnabled,
-                morningHour = payload.settings.morningHour,
-                morningMinute = payload.settings.morningMinute,
-                nextTestOverride = payload.settings.nextTestOverrideEpochMs?.let(Instant::ofEpochMilli),
-            ),
-        )
-
-        val existingStartKeys = sessionDao.getAllSessions()
-            .map { it.session.startedAt.toEpochMilli() }
-            .toHashSet()
+        val now = timeSource.now()
+        val sanitizedSettings = payload.settings.toSanitizedAppSettings()
         var importedSessions = 0
-        for (session in payload.sessions) {
-            if (importBackupSession(session, existingStartKeys)) {
-                importedSessions++
+        var importedTests = 0
+
+        database.withTransaction {
+            val existingSessions = sessionDao.getAllSessions().toMutableList()
+            val existingStartKeys = existingSessions
+                .map { it.session.startedAt.toEpochMilli() }
+                .toHashSet()
+            for (session in payload.sessions) {
+                if (importBackupSession(session, existingStartKeys, existingSessions, now)) {
+                    importedSessions++
+                }
+            }
+
+            val existingTestKeys = spermTestDao.getAll()
+                .map { it.date.toEpochMilli() to it.concentrationMillionPerMl }
+                .toHashSet()
+            for (test in payload.spermTests) {
+                val entity = validateBackupSpermTest(test)
+                val key = entity?.let { test.dateEpochMs to it.concentrationMillionPerMl }
+                if (entity != null && key != null && key !in existingTestKeys) {
+                    spermTestDao.insert(entity)
+                    existingTestKeys.add(key)
+                    importedTests++
+                }
             }
         }
 
-        val existingTestKeys = spermTestDao.getAll()
-            .map { it.date.toEpochMilli() to it.concentrationMillionPerMl }
-            .toHashSet()
-        var importedTests = 0
-        for (test in payload.spermTests) {
-            val key = test.dateEpochMs to test.concentrationMillionPerMl
-            if (key in existingTestKeys) continue
-            spermTestDao.insert(
-                SpermTestEntity(
-                    date = Instant.ofEpochMilli(test.dateEpochMs),
-                    concentrationMillionPerMl = test.concentrationMillionPerMl,
-                    mobilityPercent = test.mobilityPercent,
-                    note = test.note,
-                ),
-            )
-            existingTestKeys.add(key)
-            importedTests++
+        val previousSettings = preferences.getSettings()
+        val settingsChanged = previousSettings != sanitizedSettings
+        if (settingsChanged) {
+            preferences.applySettings(sanitizedSettings)
         }
 
-        if (importedSessions == 0 && importedTests == 0) {
-            BackupOutcome.AlreadyUpToDate
-        } else {
-            controller.syncAfterMutation()
-            BackupOutcome.Restored(importedSessions, importedTests)
+        when {
+            importedSessions > 0 || importedTests > 0 -> {
+                controller.syncAfterMutation()
+                BackupOutcome.Restored(importedSessions, importedTests)
+            }
+            settingsChanged -> {
+                controller.syncAfterMutation()
+                BackupOutcome.AlreadyUpToDate
+            }
+            else -> BackupOutcome.AlreadyUpToDate
         }
     }
 
@@ -222,44 +227,64 @@ class BackupManager private constructor(
         val zone = timeSource.zoneId()
         val settings = preferences.getSettings()
         val days = WearEngine.computeDailySummaries(sessions, settings.goalHours, now, zone)
-        val csv = buildCsv(days, settings.goalHours, tests, zone)
+        val csv = CsvCodec.encode(days, settings.goalHours, tests, zone)
 
         val stamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.US)
             .format(now.atZone(zone))
-        val fileName = "precious_daily_report_$stamp.csv"
-        saveTextToDocumentsAndAppDir(fileName, MIME_CSV, csv)
-        BackupOutcome.Exported(fileName)
+        val fileName = "$CSV_REPORT_PREFIX$stamp$CSV_SUFFIX"
+        val saved = saveTextToDocumentsAndAppDir(
+            fileName = fileName,
+            mimeType = MIME_CSV,
+            content = csv,
+            prefix = CSV_DISCOVERY_PREFIX,
+            suffix = CSV_SUFFIX,
+        )
+        if (saved) BackupOutcome.Exported(fileName) else BackupOutcome.WriteFailed
     }
 
     suspend fun importLatestCsvReport(): BackupOutcome = withContext(ioDispatcher) {
-        val raw = readLatestTextFile(prefix = "precious_", suffix = ".csv")
+        val raw = readLatestTextFile(prefix = CSV_DISCOVERY_PREFIX, suffix = CSV_SUFFIX)
             ?: return@withContext BackupOutcome.NoFileFound
         importCsvContent(raw)
     }
 
     suspend fun importCsvContent(rawCsv: String): BackupOutcome = withContext(ioDispatcher) {
         val zone = timeSource.zoneId()
-        val lines = rawCsv.removePrefix("\uFEFF").lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
-        if (lines.isEmpty()) return@withContext BackupOutcome.InvalidFile
+        val parsed = CsvCodec.parse(rawCsv, zone)
+        val hasAnyParsedRow = parsed.days.isNotEmpty() || parsed.spermTests.isNotEmpty()
+        if (!parsed.recognizedHeader && !hasAnyParsedRow) {
+            return@withContext BackupOutcome.InvalidFile
+        }
 
-        val existingDates = WearEngine.computeDailySummaries(
-            sessions = sessionDao.getAllSessions(),
-            goalHours = preferences.getSettings().goalHours,
-            now = timeSource.now(),
-            zone = zone,
-        ).map { it.date }.toHashSet()
-
+        val now = timeSource.now()
+        val goalHours = preferences.getSettings().goalHours
         var importedDays = 0
         var importedTests = 0
-        var section = CsvSection.DAYS
 
-        for (line in lines) {
-            val lower = line.lowercase(Locale.ROOT)
-            when {
-                lower.startsWith("date,") && lower.contains("concentration") -> section = CsvSection.SPERM
-                lower.startsWith("date,") -> section = CsvSection.DAYS
-                section == CsvSection.DAYS -> if (importCsvDayLine(line, existingDates, zone)) importedDays++
-                section == CsvSection.SPERM -> if (importCsvSpermLine(line, zone)) importedTests++
+        database.withTransaction {
+            val existingSessions = sessionDao.getAllSessions().toMutableList()
+            val existingDates = WearEngine.computeDailySummaries(
+                sessions = existingSessions,
+                goalHours = goalHours,
+                now = now,
+                zone = zone,
+            ).map { it.date }.toHashSet()
+
+            for ((date, minutes) in parsed.days) {
+                if (importCsvDay(date, minutes, existingDates, existingSessions, now, zone)) {
+                    importedDays++
+                }
+            }
+
+            val existingTestDates = spermTestDao.getAll()
+                .map { it.date.atZone(zone).toLocalDate() }
+                .toHashSet()
+            for (test in parsed.spermTests) {
+                val testDate = test.date.atZone(zone).toLocalDate()
+                if (testDate in existingTestDates) continue
+                spermTestDao.insert(test)
+                existingTestDates.add(testDate)
+                importedTests++
             }
         }
 
@@ -271,177 +296,280 @@ class BackupManager private constructor(
         }
     }
 
-    private suspend fun importBackupSession(
-        session: BackupSession,
-        existingStartKeys: MutableSet<Long>,
-    ): Boolean {
-        if (session.startedAtEpochMs in existingStartKeys) return false
-        val validSegments = session.segments.mapNotNull { seg ->
-            val endMs = seg.endedAtEpochMs ?: session.endedAtEpochMs ?: return@mapNotNull null
-            if (endMs <= seg.startedAtEpochMs) return@mapNotNull null
-            Instant.ofEpochMilli(seg.startedAtEpochMs) to Instant.ofEpochMilli(endMs)
-        }
-        if (validSegments.isEmpty()) return false
-        val start = validSegments.minOf { it.first }
-        val end = validSegments.maxOf { it.second }
-        sessionDao.insertCompletedSession(
-            startedAt = start,
-            endedAt = end,
-            isManual = session.isManual,
-            segments = validSegments,
-        )
-        existingStartKeys.add(session.startedAtEpochMs)
-        return true
-    }
+    private fun BackupSettings.toSanitizedAppSettings(): AppSettings = AppSettings(
+        goalHours = goalHours.coerceIn(PreferencesStore.MIN_GOAL_HOURS, PreferencesStore.MAX_GOAL_HOURS),
+        goalNotifEnabled = goalNotifEnabled,
+        pauseNotifEnabled = pauseNotifEnabled,
+        morningNotifEnabled = morningNotifEnabled,
+        morningHour = morningHour.coerceIn(0, MAX_HOUR),
+        morningMinute = morningMinute.coerceIn(0, MAX_MINUTE),
+        nextTestOverride = nextTestOverrideEpochMs?.takeIf { it > 0L }?.let(Instant::ofEpochMilli),
+    )
 
-    private suspend fun importCsvDayLine(
-        line: String,
-        existingDates: MutableSet<LocalDate>,
-        zone: java.time.ZoneId,
-    ): Boolean {
-        val parsed = parseDayCsvRow(line) ?: return false
-        if (parsed.first in existingDates) return false
-        val start = parsed.first.atTime(LocalTime.of(IMPORT_START_HOUR, 0)).atZone(zone).toInstant()
-        val end = start.plusSeconds(parsed.second * SECONDS_PER_MINUTE)
-        sessionDao.insertCompletedSession(startedAt = start, endedAt = end, isManual = true)
-        existingDates.add(parsed.first)
-        return true
-    }
-
-    private suspend fun importCsvSpermLine(
-        line: String,
-        zone: java.time.ZoneId,
-    ): Boolean {
-        val parsed = parseSpermCsvRow(line, zone) ?: return false
-        val parsedDate = parsed.date.atZone(zone).toLocalDate()
-        val exists = spermTestDao.getAll().any {
-            it.date.atZone(zone).toLocalDate() == parsedDate
-        }
-        if (!exists) {
-            spermTestDao.insert(parsed)
-        }
-        return !exists
-    }
-
-    private fun buildCsv(
-        days: List<com.diabb.precioustracker.core.domain.DaySummary>,
-        goalHours: Int,
-        tests: List<SpermTestEntity>,
-        zone: java.time.ZoneId,
-    ): String = buildString {
-        appendLine("Date,Duration (min),Duration (h),Goal (h),Goal Reached")
-        days.sortedBy { it.date }.forEach { day ->
-            val minutes = day.totalMillis / MILLIS_PER_MINUTE
-            val hoursStr = String.format(Locale.US, "%.2f", minutes / MINUTES_PER_HOUR_DOUBLE)
-            val reached = if (day.goalReached) "YES" else "NO"
-            appendLine("${day.date},$minutes,$hoursStr,$goalHours,$reached")
-        }
-        if (tests.isNotEmpty()) {
-            appendLine()
-            appendLine("Date,Concentration (M/mL),Mobility (%)")
-            tests.sortedBy { it.date }.forEach { test ->
-                val date = test.date.atZone(zone).toLocalDate()
-                val conc = test.concentrationMillionPerMl?.let { String.format(Locale.US, "%.2f", it) } ?: ""
-                val mob = test.mobilityPercent?.toString() ?: ""
-                appendLine("$date,$conc,$mob")
-            }
-        }
-    }
-
-    private fun parseDayCsvRow(line: String): Pair<LocalDate, Long>? {
-        val parts = line.split(",")
-        val date = parts.getOrNull(0)?.trim()?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        val minutes = parts.getOrNull(1)?.trim()?.toLongOrNull()?.takeIf { it > 0L }
-        return if (date != null && minutes != null) date to minutes else null
-    }
-
-    private fun parseSpermCsvRow(line: String, zone: java.time.ZoneId): SpermTestEntity? {
-        val parts = line.split(",")
-        val date = parts.takeIf { it.size >= MIN_SPERM_CSV_COLUMNS }
-            ?.get(0)?.trim()?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        val conc = parts.getOrNull(1)?.trim()?.toDoubleOrNull()
-        val mob = parts.getOrNull(2)?.trim()?.toIntOrNull()
-        return if (date != null && (conc != null || mob != null)) {
+    private fun validateBackupSpermTest(test: BackupSpermTest): SpermTestEntity? {
+        if (test.dateEpochMs <= 0L) return null
+        val conc = test.concentrationMillionPerMl
+        val mob = test.mobilityPercent
+        val concValid = conc == null || (conc.isFinite() && conc in 0.0..MAX_CONCENTRATION)
+        val mobValid = mob == null || mob in 0..MAX_MOBILITY
+        val hasMetric = conc != null || mob != null
+        return if (concValid && mobValid && hasMetric) {
             SpermTestEntity(
-                date = date.atTime(LocalTime.NOON).atZone(zone).toInstant(),
+                date = Instant.ofEpochMilli(test.dateEpochMs),
                 concentrationMillionPerMl = conc,
                 mobilityPercent = mob,
+                note = "",
             )
         } else {
             null
         }
     }
 
-    private fun saveTextToDocumentsAndAppDir(fileName: String, mimeType: String, content: String) {
-        val values = ContentValues().apply {
+    private suspend fun importBackupSession(
+        session: BackupSession,
+        existingStartKeys: MutableSet<Long>,
+        existingSessions: MutableList<SessionWithSegments>,
+        now: Instant,
+    ): Boolean {
+        val validSegments = if (session.startedAtEpochMs > 0L && session.startedAtEpochMs !in existingStartKeys) {
+            validateSegments(session)
+        } else {
+            null
+        }
+        val start = validSegments?.minOf { it.first }
+        val end = validSegments?.maxOf { it.second }
+        if (validSegments == null || start == null || end == null) return false
+
+        val inserted = if (!WearEngine.hasOverlap(start, end, existingSessions, now)) {
+            val sessionId = sessionDao.insertCompletedSession(
+                startedAt = start,
+                endedAt = end,
+                isManual = session.isManual,
+                segments = validSegments,
+            )
+            existingStartKeys.add(session.startedAtEpochMs)
+            existingSessions.add(
+                buildSessionWithSegments(
+                    sessionId = sessionId,
+                    start = start,
+                    end = end,
+                    isManual = session.isManual,
+                    segments = validSegments,
+                ),
+            )
+            true
+        } else {
+            false
+        }
+        return inserted
+    }
+
+    private fun validateSegments(session: BackupSession): List<Pair<Instant, Instant>>? {
+        val sorted = session.segments.mapNotNull { seg ->
+            val endMs = seg.endedAtEpochMs ?: session.endedAtEpochMs
+            if (seg.startedAtEpochMs <= 0L || endMs == null || endMs <= seg.startedAtEpochMs) {
+                null
+            } else {
+                Instant.ofEpochMilli(seg.startedAtEpochMs) to Instant.ofEpochMilli(endMs)
+            }
+        }.sortedBy { it.first }
+
+        if (sorted.isEmpty()) return null
+        val hasInternalOverlap = sorted.zipWithNext().any { (prev, next) -> next.first < prev.second }
+        return if (hasInternalOverlap) null else sorted
+    }
+
+    private suspend fun importCsvDay(
+        date: LocalDate,
+        minutes: Long,
+        existingDates: MutableSet<LocalDate>,
+        existingSessions: MutableList<SessionWithSegments>,
+        now: Instant,
+        zone: ZoneId,
+    ): Boolean {
+        if (date in existingDates) return false
+        val start = date.atTime(LocalTime.of(IMPORT_START_HOUR, 0)).atZone(zone).toInstant()
+        val end = start.plusSeconds(minutes * SECONDS_PER_MINUTE)
+        if (WearEngine.hasOverlap(start, end, existingSessions, now)) return false
+
+        val sessionId = sessionDao.insertCompletedSession(startedAt = start, endedAt = end, isManual = true)
+        existingDates.add(date)
+        existingSessions.add(
+            buildSessionWithSegments(
+                sessionId = sessionId,
+                start = start,
+                end = end,
+                isManual = true,
+                segments = listOf(start to end),
+            ),
+        )
+        return true
+    }
+
+    private fun buildSessionWithSegments(
+        sessionId: Long,
+        start: Instant,
+        end: Instant,
+        isManual: Boolean,
+        segments: List<Pair<Instant, Instant>>,
+    ): SessionWithSegments = SessionWithSegments(
+        session = WearSessionEntity(
+            id = sessionId,
+            startedAt = start,
+            endedAt = end,
+            state = SessionState.COMPLETED,
+            isManual = isManual,
+        ),
+        segments = segments.map { (segStart, segEnd) ->
+            WearSegmentEntity(sessionId = sessionId, startedAt = segStart, endedAt = segEnd)
+        },
+    )
+
+    private fun saveTextToDocumentsAndAppDir(
+        fileName: String,
+        mimeType: String,
+        content: String,
+        prefix: String,
+        suffix: String,
+    ): Boolean {
+        val mediaSaved = saveToMediaStore(fileName, mimeType, content)
+        val localSaved = saveToLocalExports(fileName, content, prefix, suffix)
+        return mediaSaved || localSaved
+    }
+
+    private fun saveToMediaStore(fileName: String, mimeType: String, content: String): Boolean {
+        val resolver = context.contentResolver
+        val pendingValues = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
             put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
             put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOCUMENTS}/$BACKUP_FOLDER")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        runCatching {
-            val uri = context.contentResolver.insert(MediaStore.Files.getContentUri("external"), values)
-            if (uri != null) {
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(content.toByteArray(Charsets.UTF_8))
-                }
-            }
-        }.onFailure { Timber.w(it, "MediaStore backup write failed; falling back to app external files") }
+        val uri = runCatching {
+            resolver.insert(MediaStore.Files.getContentUri("external"), pendingValues)
+        }.onFailure { Timber.w(it, "MediaStore insert failed") }.getOrNull() ?: return false
 
-        runCatching {
-            val dir = File(context.getExternalFilesDir(null), "exports").apply { mkdirs() }
-            File(dir, fileName).writeText(content, Charsets.UTF_8)
-        }.onFailure { Timber.w(it, "Local export copy failed") }
+        return runCatching {
+            val stream = resolver.openOutputStream(uri) ?: error("Null output stream for $uri")
+            stream.use { out ->
+                out.write(content.toByteArray(Charsets.UTF_8))
+                out.flush()
+            }
+            val publishedValues = ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+            }
+            resolver.update(uri, publishedValues, null, null)
+            true
+        }.onFailure { error ->
+            Timber.w(error, "MediaStore backup write failed; falling back to app external files")
+            runCatching { resolver.delete(uri, null, null) }
+        }.getOrDefault(false)
+    }
+
+    private fun saveToLocalExports(
+        fileName: String,
+        content: String,
+        prefix: String,
+        suffix: String,
+    ): Boolean = runCatching {
+        val baseDir = context.getExternalFilesDir(null) ?: error("External files dir unavailable")
+        val dir = File(baseDir, EXPORTS_DIR_NAME)
+        check(dir.exists() || dir.mkdirs()) { "Unable to create exports directory" }
+        check(dir.isDirectory) { "Exports path is not a directory" }
+        File(dir, fileName).writeText(content, Charsets.UTF_8)
+        pruneOldLocalExports(dir, prefix, suffix)
+        true
+    }.onFailure { Timber.w(it, "Local export copy failed") }.getOrDefault(false)
+
+    private fun pruneOldLocalExports(dir: File, prefix: String, suffix: String) {
+        dir.listFiles()
+            ?.filter { it.isFile && it.name.startsWith(prefix) && it.name.endsWith(suffix) }
+            ?.sortedWith(compareByDescending<File> { it.lastModified() }.thenByDescending { it.name })
+            ?.drop(MAX_LOCAL_EXPORTS)
+            ?.forEach { old -> runCatching { old.delete() } }
     }
 
     private fun readLatestTextFile(prefix: String, suffix: String): String? {
-        val mediaContent = readLatestFromMediaStore(prefix, suffix)
-        if (mediaContent != null) return mediaContent
-
-        val candidates = listOfNotNull(
-            context.getExternalFilesDir(null)?.let { File(it, "exports") },
-            context.getExternalFilesDir(null),
-        )
-        val latest = candidates
-            .flatMap { dir -> dir.listFiles()?.toList().orEmpty() }
-            .filter { it.isFile && it.name.startsWith(prefix) && it.name.endsWith(suffix) }
-            .maxByOrNull { it.lastModified() }
-            ?: return null
-        return runCatching { latest.readText(Charsets.UTF_8) }.getOrNull()
+        val mediaCandidate = readLatestFromMediaStore(prefix, suffix)
+        val localCandidate = readLatestFromLocalExports(prefix, suffix)
+        return listOfNotNull(mediaCandidate, localCandidate)
+            .maxByOrNull { it.modifiedEpochMs }
+            ?.content
     }
 
-    private fun readLatestFromMediaStore(prefix: String, suffix: String): String? = runCatching {
+    private fun readLatestFromLocalExports(prefix: String, suffix: String): TextCandidate? {
+        val candidates = listOfNotNull(
+            context.getExternalFilesDir(null)?.let { File(it, EXPORTS_DIR_NAME) },
+            context.getExternalFilesDir(null),
+        )
+        return candidates
+            .flatMap { dir -> dir.listFiles()?.toList().orEmpty() }
+            .filter { it.isFile && it.name.startsWith(prefix) && it.name.endsWith(suffix) }
+            .sortedWith(compareByDescending<File> { it.lastModified() }.thenByDescending { it.name })
+            .firstNotNullOfOrNull { file ->
+                runCatching { file.readText(Charsets.UTF_8) }
+                    .getOrNull()
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { TextCandidate(content = it, modifiedEpochMs = file.lastModified()) }
+            }
+    }
+
+    private fun readLatestFromMediaStore(prefix: String, suffix: String): TextCandidate? = runCatching {
         val collection = MediaStore.Files.getContentUri("external")
         val projection = arrayOf(
             MediaStore.MediaColumns._ID,
             MediaStore.MediaColumns.DISPLAY_NAME,
             MediaStore.MediaColumns.DATE_MODIFIED,
         )
-        val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?"
+        val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
         val selectionArgs = arrayOf("$prefix%$suffix")
-        val sortOrder = "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
+        val sortOrder = "${MediaStore.MediaColumns.DATE_MODIFIED} DESC, ${MediaStore.MediaColumns._ID} DESC"
+        var found: TextCandidate? = null
         context.contentResolver.query(collection, projection, selection, selectionArgs, sortOrder)?.use { cursor ->
-            if (!cursor.moveToFirst()) return@use null
             val idCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
-            val id = cursor.getLong(idCol)
-            val uri = android.content.ContentUris.withAppendedId(collection, id)
-            context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+            val dateCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+            while (cursor.moveToNext() && found == null) {
+                val id = cursor.getLong(idCol)
+                val modifiedEpochMs = cursor.getLong(dateCol) * MILLIS_PER_SECOND
+                val uri = ContentUris.withAppendedId(collection, id)
+                val text = runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                }.getOrNull()
+                if (!text.isNullOrBlank()) {
+                    found = TextCandidate(content = text, modifiedEpochMs = modifiedEpochMs)
+                }
+            }
         }
+        found
     }.onFailure { Timber.w(it, "MediaStore query failed") }.getOrNull()
 
-    private enum class CsvSection { DAYS, SPERM }
+    private data class TextCandidate(
+        val content: String,
+        val modifiedEpochMs: Long,
+    )
 
     companion object {
         private const val BACKUP_FOLDER = "PreciousTracker"
+        private const val EXPORTS_DIR_NAME = "exports"
+        private const val JSON_BACKUP_PREFIX = "precious_backup_"
+        private const val JSON_SUFFIX = ".json"
+        private const val CSV_REPORT_PREFIX = "precious_daily_report_"
+        private const val CSV_DISCOVERY_PREFIX = "precious_"
+        private const val CSV_SUFFIX = ".csv"
         private const val MIME_JSON = "application/json"
         private const val MIME_CSV = "text/csv"
         private const val IMPORT_START_HOUR = 8
-        private const val MIN_SPERM_CSV_COLUMNS = 3
+        private const val MAX_HOUR = 23
+        private const val MAX_MINUTE = 59
+        private const val MAX_CONCENTRATION = 500.0
+        private const val MAX_MOBILITY = 100
+        private const val MAX_LOCAL_EXPORTS = 5
         private const val SECONDS_PER_MINUTE = 60L
-        private const val MILLIS_PER_MINUTE = 60_000L
-        private const val MINUTES_PER_HOUR_DOUBLE = 60.0
+        private const val MILLIS_PER_SECOND = 1_000L
 
         fun forTesting(
             context: Context,
+            database: PreciousDatabase,
             sessionDao: WearSessionDao,
             spermTestDao: SpermTestDao,
             preferences: PreferencesStore,
@@ -450,6 +578,7 @@ class BackupManager private constructor(
             ioDispatcher: CoroutineDispatcher,
         ): BackupManager = BackupManager(
             context = context,
+            database = database,
             sessionDao = sessionDao,
             spermTestDao = spermTestDao,
             preferences = preferences,

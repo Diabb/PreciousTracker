@@ -102,6 +102,8 @@
     <string name="settings_feedback_no_file">No file found</string>
     <string name="settings_feedback_invalid">Invalid file</string>
     <string name="settings_feedback_up_to_date">Already up to date</string>
+    <string name="settings_feedback_write_failed">Export failed</string>
+    <string name="settings_feedback_cleared">Data deleted</string>
 
     <!-- Permission dialog -->
     <string name="perm_notif_title">Enable alerts?</string>

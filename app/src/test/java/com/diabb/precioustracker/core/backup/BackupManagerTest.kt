@@ -1,6 +1,8 @@
 package com.diabb.precioustracker.core.backup
 
+import android.content.ContentResolver
 import android.content.Context
+import android.content.ContextWrapper
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import com.diabb.precioustracker.FakeTimeSource
@@ -11,10 +13,14 @@ import com.diabb.precioustracker.core.domain.AppSettings
 import com.diabb.precioustracker.core.domain.ReminderCoordinator
 import com.diabb.precioustracker.core.domain.SurfaceSync
 import com.diabb.precioustracker.core.domain.TrackingController
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -40,6 +46,7 @@ class BackupManagerTest {
     private lateinit var prefs: PreferencesStore
     private lateinit var timeSource: FakeTimeSource
     private lateinit var controller: TrackingController
+    private lateinit var dispatcher: TestDispatcher
     private lateinit var backupManager: BackupManager
 
     @Before
@@ -47,7 +54,7 @@ class BackupManagerTest {
         context = ApplicationProvider.getApplicationContext()
         db = PreciousDatabase.createInMemory(context)
         timeSource = FakeTimeSource()
-        val dispatcher = UnconfinedTestDispatcher()
+        dispatcher = UnconfinedTestDispatcher()
         val dataStore = PreferenceDataStoreFactory.create(
             scope = TestScope(dispatcher),
             produceFile = { File(tempFolder.newFolder(), "backup_prefs.preferences_pb") },
@@ -68,6 +75,7 @@ class BackupManagerTest {
         )
         backupManager = BackupManager.forTesting(
             context = context,
+            database = db,
             sessionDao = db.sessionDao(),
             spermTestDao = db.spermTestDao(),
             preferences = prefs,
@@ -79,6 +87,7 @@ class BackupManagerTest {
 
     @After
     fun tearDown() {
+        File(context.getExternalFilesDir(null), "exports").deleteRecursively()
         db.close()
     }
 
@@ -117,22 +126,191 @@ class BackupManagerTest {
     }
 
     @Test
-    fun `csv import restores daily durations and sperm tests`() = runTest {
-        val sampleCsv = """
-            Date,Duration (min),Duration (h),Goal (h),Goal Reached
-            2026-11-26,900,15.00,15,YES
-            2026-11-27,720,12.00,15,NO
+    fun `csv export writes utf8 bom and csv import restores daily durations and sperm tests`() = runTest {
+        controller.start()
+        timeSource.advanceHours(5)
+        controller.finish()
+        controller.addSpermTest(
+            date = Instant.parse("2026-10-15T12:00:00Z"),
+            concentrationMillionPerMl = 0.5,
+            mobilityPercent = 10,
+        )
 
-            Date,Concentration (M/mL),Mobility (%)
-            2026-10-15,0.50,10
+        val exported = backupManager.exportCsvReport()
+        assertTrue(exported is BackupOutcome.Exported)
+        val fileName = (exported as BackupOutcome.Exported).fileName
+        val savedCsv = File(File(context.getExternalFilesDir(null), "exports"), fileName).readText()
+        assertTrue(savedCsv.startsWith("\uFEFF"))
+
+        controller.clearAll()
+        val result = backupManager.importCsvContent(savedCsv)
+        assertEquals(BackupOutcome.Restored(sessionsImported = 1, spermTestsImported = 1), result)
+        assertEquals(BackupOutcome.AlreadyUpToDate, backupManager.importCsvContent(savedCsv))
+    }
+
+    @Test
+    fun `csv import skips invalid text and accepts semicolon french decimals`() = runTest {
+        assertEquals(BackupOutcome.InvalidFile, backupManager.importCsvContent("just some random text"))
+
+        val frenchCsv = """
+            Date;Duration (min);Duration (h);Goal (h);Goal Reached
+            2026-11-26;900;15,00;15;YES
+
+            Date;Concentration (M/mL);Mobility (%)
+            2026-10-15;0,50;10
         """.trimIndent()
 
-        val result = backupManager.importCsvContent(sampleCsv)
-        assertEquals(BackupOutcome.Restored(sessionsImported = 2, spermTestsImported = 1), result)
-        assertEquals(2, db.sessionDao().getAllSessions().size)
-        assertEquals(1, db.spermTestDao().getAll().size)
+        val result = backupManager.importCsvContent(frenchCsv)
+        assertEquals(BackupOutcome.Restored(sessionsImported = 1, spermTestsImported = 1), result)
+        assertEquals(0.5, db.spermTestDao().getAll().single().concentrationMillionPerMl!!, 0.001)
+    }
 
-        assertEquals(BackupOutcome.AlreadyUpToDate, backupManager.importCsvContent(sampleCsv))
+    @Test
+    fun `json import skips overlapping sessions and out of range sperm tests`() = runTest {
+        controller.start() // 2026-11-28T09:00:00Z
+        timeSource.advanceHours(4) // 13:00:00Z
+        controller.finish()
+
+        val existingStart = Instant.parse("2026-11-28T10:00:00Z").toEpochMilli()
+        val existingEnd = Instant.parse("2026-11-28T12:00:00Z").toEpochMilli()
+        val validStart = Instant.parse("2026-11-27T10:00:00Z").toEpochMilli()
+        val validEnd = Instant.parse("2026-11-27T14:00:00Z").toEpochMilli()
+
+        val payload = BackupPayloadV1(
+            exportedAtEpochMs = timeSource.now().toEpochMilli(),
+            settings = BackupSettings(
+                goalHours = 99,
+                goalNotifEnabled = true,
+                pauseNotifEnabled = true,
+                morningNotifEnabled = false,
+                morningHour = 25,
+                morningMinute = 90,
+            ),
+            sessions = listOf(
+                BackupSession(
+                    startedAtEpochMs = existingStart,
+                    endedAtEpochMs = existingEnd,
+                    isManual = true,
+                    segments = listOf(BackupSegment(existingStart, existingEnd)),
+                ),
+                BackupSession(
+                    startedAtEpochMs = validStart,
+                    endedAtEpochMs = validEnd,
+                    isManual = true,
+                    segments = listOf(BackupSegment(validStart, validEnd)),
+                ),
+            ),
+            spermTests = listOf(
+                BackupSpermTest(
+                    dateEpochMs = Instant.parse("2026-10-01T12:00:00Z").toEpochMilli(),
+                    concentrationMillionPerMl = -1.0,
+                    mobilityPercent = 20,
+                    note = "ignored",
+                ),
+                BackupSpermTest(
+                    dateEpochMs = Instant.parse("2026-10-02T12:00:00Z").toEpochMilli(),
+                    concentrationMillionPerMl = 1.2,
+                    mobilityPercent = 150,
+                    note = "ignored",
+                ),
+                BackupSpermTest(
+                    dateEpochMs = Instant.parse("2026-10-03T12:00:00Z").toEpochMilli(),
+                    concentrationMillionPerMl = 1.2,
+                    mobilityPercent = 35,
+                    note = "should be stripped",
+                ),
+            ),
+        )
+
+        val outcome = backupManager.importJsonContent(Json.encodeToString(payload))
+        assertEquals(BackupOutcome.Restored(sessionsImported = 1, spermTestsImported = 1), outcome)
+        assertEquals(24, prefs.getSettings().goalHours)
+        assertEquals(23, prefs.getSettings().morningHour)
+        assertEquals(59, prefs.getSettings().morningMinute)
+        assertEquals("", db.spermTestDao().getAll().single().note)
+    }
+
+    @Test
+    fun `json export prunes local exports to 5 most recent files`() = runTest {
+        controller.start()
+        timeSource.advanceHours(1)
+        controller.finish()
+
+        repeat(7) {
+            timeSource.advanceHours(1)
+            val result = backupManager.exportJsonBackup()
+            assertTrue(result is BackupOutcome.Exported)
+        }
+
+        val exportDir = File(context.getExternalFilesDir(null), "exports")
+        val jsonFiles = exportDir.listFiles { f -> f.name.startsWith("precious_backup_") && f.name.endsWith(".json") }
+        assertEquals(5, jsonFiles?.size)
+    }
+
+    @Test
+    fun `export returns WriteFailed when storage locations are unavailable`() = runTest {
+        controller.start()
+        timeSource.advanceHours(1)
+        controller.finish()
+
+        val blockingFile = tempFolder.newFile("not_a_dir")
+        val failingResolver = mockk<ContentResolver>(relaxed = true) {
+            every { insert(any(), any()) } returns null
+        }
+        val failingContext = object : ContextWrapper(context) {
+            override fun getContentResolver(): ContentResolver = failingResolver
+            override fun getExternalFilesDir(type: String?): File = blockingFile
+        }
+        val failingManager = BackupManager.forTesting(
+            context = failingContext,
+            database = db,
+            sessionDao = db.sessionDao(),
+            spermTestDao = db.spermTestDao(),
+            preferences = prefs,
+            timeSource = timeSource,
+            controller = controller,
+            ioDispatcher = dispatcher,
+        )
+
+        assertEquals(BackupOutcome.WriteFailed, failingManager.exportJsonBackup())
+        assertEquals(BackupOutcome.WriteFailed, failingManager.exportCsvReport())
+    }
+
+    @Test
+    fun `restoreLatestJsonBackup skips blank files and picks latest valid file`() = runTest {
+        val exportDir = File(context.getExternalFilesDir(null), "exports").apply { mkdirs() }
+        val payload = BackupPayloadV1(
+            exportedAtEpochMs = timeSource.now().toEpochMilli(),
+            settings = BackupSettings(
+                goalHours = 14,
+                goalNotifEnabled = true,
+                pauseNotifEnabled = false,
+                morningNotifEnabled = true,
+                morningHour = 7,
+                morningMinute = 45,
+            ),
+            sessions = emptyList(),
+            spermTests = listOf(
+                BackupSpermTest(
+                    dateEpochMs = Instant.parse("2026-10-10T12:00:00Z").toEpochMilli(),
+                    concentrationMillionPerMl = 0.8,
+                    mobilityPercent = 25,
+                ),
+            ),
+        )
+        val validFile = File(exportDir, "precious_backup_20261128_090000.json").apply {
+            writeText(Json.encodeToString(payload))
+            setLastModified(1_000_000L)
+        }
+        File(exportDir, "precious_backup_20261128_100000.json").apply {
+            writeText("   ")
+            setLastModified(2_000_000L)
+        }
+        assertTrue(validFile.exists())
+
+        val outcome = backupManager.restoreLatestJsonBackup()
+        assertEquals(BackupOutcome.Restored(sessionsImported = 0, spermTestsImported = 1), outcome)
+        assertEquals(14, prefs.getSettings().goalHours)
     }
 
     @Test

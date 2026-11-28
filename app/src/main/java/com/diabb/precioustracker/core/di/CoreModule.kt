@@ -26,6 +26,10 @@ import javax.inject.Singleton
 @Retention(AnnotationRetention.BINARY)
 annotation class DefaultDispatcher
 
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class IoDispatcher
+
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseProvidersModule {
@@ -49,6 +53,11 @@ object DatabaseProvidersModule {
     @DefaultDispatcher
     @Suppress("InjectDispatcher")
     fun provideDefaultDispatcher(): CoroutineDispatcher = Dispatchers.Default
+
+    @Provides
+    @IoDispatcher
+    @Suppress("InjectDispatcher")
+    fun provideIoDispatcher(): CoroutineDispatcher = Dispatchers.IO
 }
 
 @Module

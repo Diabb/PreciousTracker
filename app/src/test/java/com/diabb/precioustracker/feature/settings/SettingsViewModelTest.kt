@@ -82,6 +82,7 @@ class SettingsViewModelTest {
         )
         backupManager = BackupManager.forTesting(
             context = context,
+            database = db,
             sessionDao = db.sessionDao(),
             spermTestDao = db.spermTestDao(),
             preferences = prefs,
@@ -136,13 +137,15 @@ class SettingsViewModelTest {
                 viewModel.onAction(SettingsAction.RestoreJson)
                 val restored = awaitItem()
                 assertEquals(BackupOutcome.Restored(sessionsImported = 1, spermTestsImported = 0), restored)
+
+                viewModel.onAction(SettingsAction.ClearAll)
+                assertEquals(BackupOutcome.Cleared, awaitItem())
+                syncSignals.receive()
+                assertTrue(db.sessionDao().getAllSessions().isEmpty())
                 cancelAndIgnoreRemainingEvents()
             }
             cancelAndIgnoreRemainingEvents()
         }
-        viewModel.onAction(SettingsAction.ClearAll)
-        syncSignals.receive()
-        assertTrue(db.sessionDao().getAllSessions().isEmpty())
     }
 
     private suspend fun ReceiveTurbine<SettingsUiState>.awaitUntil(

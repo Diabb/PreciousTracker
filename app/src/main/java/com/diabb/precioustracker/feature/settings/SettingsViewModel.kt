@@ -82,13 +82,9 @@ class SettingsViewModel @Inject constructor(
             SettingsAction.RestoreJson -> runBackupAction { backupManager.restoreLatestJsonBackup() }
             SettingsAction.ExportCsv -> runBackupAction { backupManager.exportCsvReport() }
             SettingsAction.ImportCsv -> runBackupAction { backupManager.importLatestCsvReport() }
-            SettingsAction.ClearAll -> viewModelScope.launch {
-                busyFlow.value = true
-                try {
-                    controller.clearAll()
-                } finally {
-                    busyFlow.value = false
-                }
+            SettingsAction.ClearAll -> runBackupAction {
+                controller.clearAll()
+                BackupOutcome.Cleared
             }
         }
     }

@@ -836,9 +836,11 @@ private fun FeedbackToastPill(
             outcome.sessionsImported + outcome.spermTestsImported,
         )
         BackupOutcome.NothingToExport -> stringResource(R.string.settings_feedback_no_data)
+        BackupOutcome.WriteFailed -> stringResource(R.string.settings_feedback_write_failed)
         BackupOutcome.NoFileFound -> stringResource(R.string.settings_feedback_no_file)
         BackupOutcome.InvalidFile -> stringResource(R.string.settings_feedback_invalid)
         BackupOutcome.AlreadyUpToDate -> stringResource(R.string.settings_feedback_up_to_date)
+        BackupOutcome.Cleared -> stringResource(R.string.settings_feedback_cleared)
     }
 
     Row(
@@ -871,7 +873,8 @@ private fun FeedbackToastPill(
 private fun BackupOutcome.isPositiveOutcome(): Boolean =
     this is BackupOutcome.Exported ||
         this is BackupOutcome.Restored ||
-        this is BackupOutcome.AlreadyUpToDate
+        this is BackupOutcome.AlreadyUpToDate ||
+        this is BackupOutcome.Cleared
 
 @WearPreviewDevices
 @Composable

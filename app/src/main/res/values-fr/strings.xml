@@ -102,6 +102,8 @@
     <string name="settings_feedback_no_file">Aucun fichier</string>
     <string name="settings_feedback_invalid">Fichier invalide</string>
     <string name="settings_feedback_up_to_date">Déjà à jour</string>
+    <string name="settings_feedback_write_failed">Échec de sauvegarde</string>
+    <string name="settings_feedback_cleared">Données supprimées</string>
 
     <!-- Permission dialog -->
     <string name="perm_notif_title">Activer les alertes ?</string>
