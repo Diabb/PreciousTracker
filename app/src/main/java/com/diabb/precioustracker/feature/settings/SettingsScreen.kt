@@ -4,13 +4,25 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,8 +31,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalScrollCaptureInProgress
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -41,8 +56,6 @@ import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.CompactButtonDefaults
-import androidx.wear.compose.material3.ConfirmationDialogDefaults
-import androidx.wear.compose.material3.FailureConfirmationDialog
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
@@ -53,27 +66,30 @@ import androidx.wear.compose.material3.ListSubHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.ScrollIndicator
-import androidx.wear.compose.material3.SuccessConfirmationDialog
-import androidx.wear.compose.material3.SuccessConfirmationDialogContent
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TimePicker
 import androidx.wear.compose.material3.TimePickerType
-import androidx.wear.compose.material3.confirmationDialogCurvedText
 import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.backup.BackupOutcome
+import com.diabb.precioustracker.core.designsystem.LocalPreciousColors
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.domain.AppSettings
 import com.diabb.precioustracker.feature.SettingsTestTags
+import kotlinx.coroutines.delay
 import java.time.LocalTime
 
 private const val MIN_GOAL_HOURS = 1
 private const val MAX_GOAL_HOURS = 24
+private const val FEEDBACK_TOAST_DURATION_MS = 1_800L
+private const val FEEDBACK_FADE_IN_MS = 140
+private const val FEEDBACK_FADE_OUT_MS = 180
+private const val FEEDBACK_BORDER_ALPHA = 0.45f
 
 @Composable
 fun SettingsRoute(
@@ -177,13 +193,6 @@ fun SettingsScreen(
         )
     }
 
-    if (feedbackOutcome != null) {
-        FeedbackDialog(
-            outcome = feedbackOutcome,
-            onDismiss = onDismissFeedback,
-        )
-    }
-
     val columnState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
 
@@ -235,6 +244,14 @@ fun SettingsScreen(
                 onRequestClearAll = { showClearDialog = true },
             )
         }
+
+        FeedbackToastOverlay(
+            outcome = feedbackOutcome,
+            onDismiss = onDismissFeedback,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 18.dp, start = 16.dp, end = 16.dp),
+        )
     }
 }
 
@@ -679,13 +696,52 @@ private fun ClearAllConfirmDialog(
 }
 
 @Composable
-private fun FeedbackDialog(
+private fun FeedbackToastOverlay(
+    outcome: BackupOutcome?,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    var lastOutcome by remember { mutableStateOf(outcome) }
+    if (outcome != null) {
+        lastOutcome = outcome
+    }
+
+    LaunchedEffect(outcome) {
+        if (outcome != null) {
+            val isOk = outcome.isPositiveOutcome()
+            haptic.performHapticFeedback(
+                if (isOk) HapticFeedbackType.Confirm else HapticFeedbackType.Reject,
+            )
+            delay(FEEDBACK_TOAST_DURATION_MS)
+            onDismiss()
+        }
+    }
+
+    AnimatedVisibility(
+        visible = outcome != null,
+        enter = fadeIn(tween(FEEDBACK_FADE_IN_MS)),
+        exit = fadeOut(tween(FEEDBACK_FADE_OUT_MS)),
+        modifier = modifier,
+    ) {
+        val displayed = lastOutcome ?: return@AnimatedVisibility
+        FeedbackToastPill(
+            outcome = displayed,
+            onDismiss = onDismiss,
+        )
+    }
+}
+
+@Composable
+private fun FeedbackToastPill(
     outcome: BackupOutcome,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val isSuccess = outcome is BackupOutcome.Exported ||
-        outcome is BackupOutcome.Restored ||
-        outcome is BackupOutcome.AlreadyUpToDate
+    val extended = LocalPreciousColors.current
+    val isSuccess = outcome.isPositiveOutcome()
+    val accent = if (isSuccess) extended.sage else MaterialTheme.colorScheme.error
+    val iconRes = if (isSuccess) R.drawable.ic_check else R.drawable.ic_error
     val message = when (outcome) {
         is BackupOutcome.Exported -> if (outcome.fileName.endsWith(".csv")) {
             stringResource(R.string.settings_feedback_csv_export_ok)
@@ -701,23 +757,38 @@ private fun FeedbackDialog(
         BackupOutcome.InvalidFile -> stringResource(R.string.settings_feedback_invalid)
         BackupOutcome.AlreadyUpToDate -> stringResource(R.string.settings_feedback_up_to_date)
     }
-    val curvedStyle = ConfirmationDialogDefaults.curvedTextStyle
 
-    if (isSuccess) {
-        SuccessConfirmationDialog(
-            visible = true,
-            onDismissRequest = onDismiss,
-            curvedText = { confirmationDialogCurvedText(message, curvedStyle) },
+    Row(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(1.dp, accent.copy(alpha = FEEDBACK_BORDER_ALPHA), CircleShape)
+            .clickable(onClick = onDismiss)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(16.dp),
         )
-    } else {
-        FailureConfirmationDialog(
-            visible = true,
-            onDismissRequest = onDismiss,
-            curvedText = { confirmationDialogCurvedText(message, curvedStyle) },
-            content = { ConfirmationDialogDefaults.GenericFailureIcon() },
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = message,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
+
+private fun BackupOutcome.isPositiveOutcome(): Boolean =
+    this is BackupOutcome.Exported ||
+        this is BackupOutcome.Restored ||
+        this is BackupOutcome.AlreadyUpToDate
 
 @WearPreviewDevices
 @Composable
@@ -745,12 +816,19 @@ private fun SettingsScreenPreview() {
 @Composable
 private fun SettingsBackupFeedbackPreview() {
     PreciousTheme {
-        val curvedStyle = ConfirmationDialogDefaults.curvedTextStyle
-        SuccessConfirmationDialogContent(
-            curvedText = {
-                confirmationDialogCurvedText("Sauvegardé", curvedStyle)
-            },
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        ) {
+            FeedbackToastPill(
+                outcome = BackupOutcome.Exported("precious_backup.json"),
+                onDismiss = {},
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 18.dp),
+            )
+        }
     }
 }
 
