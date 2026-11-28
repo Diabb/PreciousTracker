@@ -1,18 +1,21 @@
 package com.diabb.precioustracker.core.designsystem
 
+import android.graphics.Matrix
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 
 private const val DEG_TO_RAD = (PI / 180.0).toFloat()
@@ -52,20 +55,42 @@ internal data class RuneFirePalette(
     val hasFireGlow: Boolean,
 )
 
+internal class CachedElvishGlyph(
+    val globalFraction: Float,
+    val bodyPath: Path,
+    val stemFillPath: Path,
+    val stemAxisPath: Path,
+    val dotCoords: FloatArray,
+    val lineCoords: FloatArray,
+)
+
+internal class CachedElvishRing(
+    val glyphs: Array<CachedElvishGlyph>,
+    val styles: RuneStrokeStyles,
+    val dotRadius: Float,
+)
+
+internal class RuneStrokeStyles(
+    val body: Stroke,
+    val innerAura: Stroke,
+    val outerBloom: Stroke,
+    val stemAura: Stroke,
+    val stemBloom: Stroke,
+    val tehtaWidth: Float,
+)
+
 /**
- * Dessine l'inscription elfique de l'Anneau Unique (Tengwar italique à longues hampes
- * effilées vers le centre et signes diacritiques tehtar) directement comme cadran de
- * progression : aucune barre — ce sont les runes elles-mêmes qui s'embrasent
- * progressivement au fil du temps de port.
+ * Pré-calcule une seule fois par taille d'écran l'ensemble des glyphes elfiques déjà
+ * transformés en coordonnées finales : zéro allocation Path/Stroke/Array et zéro
+ * trigonométrie dans la boucle de rendu.
  */
-internal fun DrawScope.drawElvishRingDial(
+internal fun Density.buildCachedElvishRing(
     center: Offset,
     glyphRadius: Float,
-    progress: Float,
-    palette: RuneFirePalette,
-) {
+): CachedElvishRing {
     val glyphHeight = (glyphRadius * 0.122f).coerceIn(9.8.dp.toPx(), 12.6.dp.toPx())
     val bodyStroke = (glyphHeight * 0.132f).coerceIn(1.30.dp.toPx(), 1.75.dp.toPx())
+    val dotRadius = (glyphHeight * 0.062f).coerceAtLeast(0.75.dp.toPx())
 
     val styles = RuneStrokeStyles(
         body = Stroke(width = bodyStroke, cap = StrokeCap.Round, join = StrokeJoin.Round),
@@ -73,14 +98,15 @@ internal fun DrawScope.drawElvishRingDial(
         outerBloom = Stroke(width = bodyStroke * 4.8f, cap = StrokeCap.Round, join = StrokeJoin.Round),
         stemAura = Stroke(width = bodyStroke * 1.9f, cap = StrokeCap.Round, join = StrokeJoin.Round),
         stemBloom = Stroke(width = bodyStroke * 3.6f, cap = StrokeCap.Round, join = StrokeJoin.Round),
-        tehtaStroke = Stroke(width = (bodyStroke * 0.72f).coerceAtLeast(0.85.dp.toPx()), cap = StrokeCap.Round),
+        tehtaWidth = (bodyStroke * 0.72f).coerceAtLeast(0.85.dp.toPx()),
     )
 
-    val bodyPath = Path()
-    val stemFillPath = Path()
-    val stemAxisPath = Path()
+    val glyphs = ArrayList<CachedElvishGlyph>(LEFT_VERSE_SLOTS.size + RIGHT_VERSE_SLOTS.size)
+    val matrix = Matrix()
+    val pointBuf = FloatArray(2)
 
-    drawVerseHalf(
+    appendVerseHalf(
+        out = glyphs,
         slots = LEFT_VERSE_SLOTS,
         arcStartDeg = LEFT_ARC_START_DEG,
         arcEndDeg = LEFT_ARC_END_DEG,
@@ -88,15 +114,11 @@ internal fun DrawScope.drawElvishRingDial(
         center = center,
         glyphRadius = glyphRadius,
         glyphHeight = glyphHeight,
-        progress = progress,
-        palette = palette,
-        styles = styles,
-        bodyPath = bodyPath,
-        stemFillPath = stemFillPath,
-        stemAxisPath = stemAxisPath,
+        matrix = matrix,
+        pointBuf = pointBuf,
     )
-
-    drawVerseHalf(
+    appendVerseHalf(
+        out = glyphs,
         slots = RIGHT_VERSE_SLOTS,
         arcStartDeg = RIGHT_ARC_START_DEG,
         arcEndDeg = RIGHT_ARC_END_DEG,
@@ -104,26 +126,93 @@ internal fun DrawScope.drawElvishRingDial(
         center = center,
         glyphRadius = glyphRadius,
         glyphHeight = glyphHeight,
-        progress = progress,
-        palette = palette,
+        matrix = matrix,
+        pointBuf = pointBuf,
+    )
+
+    return CachedElvishRing(
+        glyphs = glyphs.toTypedArray(),
         styles = styles,
-        bodyPath = bodyPath,
-        stemFillPath = stemFillPath,
-        stemAxisPath = stemAxisPath,
+        dotRadius = dotRadius,
     )
 }
 
-private data class RuneStrokeStyles(
-    val body: Stroke,
-    val innerAura: Stroke,
-    val outerBloom: Stroke,
-    val stemAura: Stroke,
-    val stemBloom: Stroke,
-    val tehtaStroke: Stroke,
-)
+/**
+ * Dessine l'inscription elfique pré-calculée : aucune allocation dans la boucle de rendu.
+ */
+internal fun DrawScope.drawCachedElvishRing(
+    ring: CachedElvishRing,
+    progress: Float,
+    palette: RuneFirePalette,
+) {
+    val glyphs = ring.glyphs
+    val styles = ring.styles
+    val dotR = ring.dotRadius
+    val dotGlowR = dotR * 2.2f
+
+    for (i in glyphs.indices) {
+        val glyph = glyphs[i]
+        val ignition = computeRuneIgnition(glyph.globalFraction, progress)
+        val isLeadingFlame = progress > 0.005f && progress < 0.995f && ignition in 0.12f..0.96f
+        val coreColor = lerp(palette.dormant, palette.core, ignition)
+
+        var tehtaGlow = Color.Transparent
+        if (ignition > 0.04f && palette.hasFireGlow) {
+            val flareBoost = if (isLeadingFlame) {
+                1f + sin(ignition * PI).toFloat() * 0.42f
+            } else {
+                1f
+            }
+            val bloomAlpha = (0.28f * ignition * flareBoost).coerceAtMost(0.50f)
+            val innerAlpha = (0.58f * ignition * flareBoost).coerceAtMost(0.84f)
+            val bloomColor = palette.outerBloom.copy(alpha = bloomAlpha)
+            val innerColor = palette.innerFire.copy(alpha = innerAlpha)
+            tehtaGlow = palette.innerFire.copy(alpha = 0.42f * ignition)
+
+            drawPath(path = glyph.bodyPath, color = bloomColor, style = styles.outerBloom)
+            if (!glyph.stemAxisPath.isEmpty) {
+                drawPath(path = glyph.stemAxisPath, color = bloomColor, style = styles.stemBloom)
+            }
+            drawPath(path = glyph.bodyPath, color = innerColor, style = styles.innerAura)
+            if (!glyph.stemAxisPath.isEmpty) {
+                drawPath(path = glyph.stemAxisPath, color = innerColor, style = styles.stemAura)
+            }
+        }
+
+        drawPath(path = glyph.bodyPath, color = coreColor, style = styles.body)
+        if (!glyph.stemFillPath.isEmpty) {
+            drawPath(path = glyph.stemFillPath, color = coreColor, style = Fill)
+        }
+
+        val dots = glyph.dotCoords
+        var d = 0
+        while (d < dots.size) {
+            val centerPt = Offset(dots[d], dots[d + 1])
+            if (tehtaGlow != Color.Transparent) {
+                drawCircle(color = tehtaGlow, radius = dotGlowR, center = centerPt)
+            }
+            drawCircle(color = coreColor, radius = dotR, center = centerPt)
+            d += 2
+        }
+
+        val lines = glyph.lineCoords
+        var l = 0
+        while (l < lines.size) {
+            drawLine(
+                color = coreColor,
+                start = Offset(lines[l], lines[l + 1]),
+                end = Offset(lines[l + 2], lines[l + 3]),
+                strokeWidth = styles.tehtaWidth,
+                cap = StrokeCap.Round,
+            )
+            l += 4
+        }
+    }
+}
 
 @Suppress("LongParameterList")
-private fun DrawScope.drawVerseHalf(
+private fun appendVerseHalf(
+    out: MutableList<CachedElvishGlyph>,
     slots: IntArray,
     arcStartDeg: Float,
     arcEndDeg: Float,
@@ -131,12 +220,8 @@ private fun DrawScope.drawVerseHalf(
     center: Offset,
     glyphRadius: Float,
     glyphHeight: Float,
-    progress: Float,
-    palette: RuneFirePalette,
-    styles: RuneStrokeStyles,
-    bodyPath: Path,
-    stemFillPath: Path,
-    stemAxisPath: Path,
+    matrix: Matrix,
+    pointBuf: FloatArray,
 ) {
     val count = slots.size
     val arcSpan = arcEndDeg - arcStartDeg
@@ -151,13 +236,9 @@ private fun DrawScope.drawVerseHalf(
         val gx = center.x + glyphRadius * cos(angleRad)
         val gy = center.y + glyphRadius * sin(angleRad)
 
-        val globalFraction = fractionOffset + localT * 0.5f
-        val ignition = computeRuneIgnition(globalFraction, progress)
-        val isLeadingFlame = progress > 0.005f && progress < 0.995f && ignition in 0.12f..0.96f
-
-        bodyPath.reset()
-        stemFillPath.reset()
-        stemAxisPath.reset()
+        val bodyPath = Path()
+        val stemFillPath = Path()
+        val stemAxisPath = Path()
         buildElvishGlyph(
             type = glyphType,
             h = glyphHeight,
@@ -166,129 +247,83 @@ private fun DrawScope.drawVerseHalf(
             stemAxisPath = stemAxisPath,
         )
 
-        withTransform({
-            translate(left = gx, top = gy)
-            rotate(degrees = angleDeg + RIGHT_ANGLE_DEG, pivot = Offset.Zero)
-        }) {
-            renderGlyphWithFire(
-                glyphType = glyphType,
-                h = glyphHeight,
-                ignition = ignition,
-                isLeadingFlame = isLeadingFlame,
-                palette = palette,
-                styles = styles,
+        matrix.reset()
+        matrix.postRotate(angleDeg + RIGHT_ANGLE_DEG)
+        matrix.postTranslate(gx, gy)
+
+        bodyPath.asAndroidPath().transform(matrix)
+        if (!stemFillPath.isEmpty) {
+            stemFillPath.asAndroidPath().transform(matrix)
+        }
+        if (!stemAxisPath.isEmpty) {
+            stemAxisPath.asAndroidPath().transform(matrix)
+        }
+
+        val (dots, lines) = buildTransformedTehtar(glyphType, glyphHeight, matrix, pointBuf)
+        out.add(
+            CachedElvishGlyph(
+                globalFraction = fractionOffset + localT * 0.5f,
                 bodyPath = bodyPath,
                 stemFillPath = stemFillPath,
                 stemAxisPath = stemAxisPath,
-            )
-        }
+                dotCoords = dots,
+                lineCoords = lines,
+            ),
+        )
     }
+}
+
+private fun buildTransformedTehtar(
+    glyphType: Int,
+    h: Float,
+    matrix: Matrix,
+    buf: FloatArray,
+): Pair<FloatArray, FloatArray> = when (glyphType) {
+    0, 3, 6 -> {
+        val dots = FloatArray(6)
+        mapPoint(matrix, buf, 0.06f * h, -0.58f * h, dots, 0)
+        mapPoint(matrix, buf, -0.13f * h, -0.44f * h, dots, 2)
+        mapPoint(matrix, buf, 0.23f * h, -0.44f * h, dots, 4)
+        dots to EMPTY_FLOAT_ARRAY
+    }
+    1, 4, 7 -> {
+        val lines = FloatArray(8)
+        mapPoint(matrix, buf, -0.08f * h, -0.48f * h, lines, 0)
+        mapPoint(matrix, buf, 0.06f * h, -0.62f * h, lines, 2)
+        mapPoint(matrix, buf, 0.10f * h, -0.44f * h, lines, 4)
+        mapPoint(matrix, buf, 0.24f * h, -0.58f * h, lines, 6)
+        EMPTY_FLOAT_ARRAY to lines
+    }
+    2, 5 -> {
+        val dots = FloatArray(2)
+        mapPoint(matrix, buf, 0.10f * h, -0.52f * h, dots, 0)
+        dots to EMPTY_FLOAT_ARRAY
+    }
+    else -> EMPTY_FLOAT_ARRAY to EMPTY_FLOAT_ARRAY
+}
+
+private val EMPTY_FLOAT_ARRAY = FloatArray(0)
+
+@Suppress("LongParameterList")
+private fun mapPoint(
+    matrix: Matrix,
+    buf: FloatArray,
+    x: Float,
+    y: Float,
+    dest: FloatArray,
+    destOffset: Int,
+) {
+    buf[0] = x
+    buf[1] = y
+    matrix.mapPoints(buf)
+    dest[destOffset] = buf[0]
+    dest[destOffset + 1] = buf[1]
 }
 
 private fun computeRuneIgnition(glyphFraction: Float, progress: Float): Float = when {
     progress <= 0.001f -> 0f
     progress >= 0.999f -> 1f
     else -> ((progress - glyphFraction) / FLAME_WAVE_WINDOW + 0.45f).coerceIn(0f, 1f)
-}
-
-@Suppress("LongParameterList")
-private fun DrawScope.renderGlyphWithFire(
-    glyphType: Int,
-    h: Float,
-    ignition: Float,
-    isLeadingFlame: Boolean,
-    palette: RuneFirePalette,
-    styles: RuneStrokeStyles,
-    bodyPath: Path,
-    stemFillPath: Path,
-    stemAxisPath: Path,
-) {
-    val coreColor = lerp(palette.dormant, palette.core, ignition)
-
-    if (ignition > 0.04f && palette.hasFireGlow) {
-        val flareBoost = if (isLeadingFlame) {
-            1f + sin(ignition * PI).toFloat() * 0.42f
-        } else {
-            1f
-        }
-        val bloomAlpha = (0.28f * ignition * flareBoost).coerceAtMost(0.50f)
-        val innerAlpha = (0.58f * ignition * flareBoost).coerceAtMost(0.84f)
-        val bloomColor = palette.outerBloom.copy(alpha = bloomAlpha)
-        val innerColor = palette.innerFire.copy(alpha = innerAlpha)
-
-        // Wide fiery outer bloom
-        drawPath(path = bodyPath, color = bloomColor, style = styles.outerBloom)
-        if (!stemAxisPath.isEmpty) {
-            drawPath(path = stemAxisPath, color = bloomColor, style = styles.stemBloom)
-        }
-        // Bright molten inner aura
-        drawPath(path = bodyPath, color = innerColor, style = styles.innerAura)
-        if (!stemAxisPath.isEmpty) {
-            drawPath(path = stemAxisPath, color = innerColor, style = styles.stemAura)
-        }
-    }
-
-    // Razor-sharp calligraphic body & tapered needle stems
-    drawPath(path = bodyPath, color = coreColor, style = styles.body)
-    if (!stemFillPath.isEmpty) {
-        drawPath(path = stemFillPath, color = coreColor, style = Fill)
-    }
-
-    drawTehtaMarks(
-        glyphType = glyphType,
-        h = h,
-        color = coreColor,
-        glowColor = if (ignition > 0.04f && palette.hasFireGlow) {
-            palette.innerFire.copy(alpha = 0.42f * ignition)
-        } else {
-            Color.Transparent
-        },
-        stroke = styles.tehtaStroke,
-    )
-}
-
-private fun DrawScope.drawTehtaMarks(
-    glyphType: Int,
-    h: Float,
-    color: Color,
-    glowColor: Color,
-    stroke: Stroke,
-) {
-    val dotR = (h * 0.062f).coerceAtLeast(0.75.dp.toPx())
-    when (glyphType) {
-        // Classic triple-dot pyramid ("a" tehta)
-        0, 3, 6 -> {
-            val dots = arrayOf(
-                Offset(0.06f * h, -0.58f * h),
-                Offset(-0.13f * h, -0.44f * h),
-                Offset(0.23f * h, -0.44f * h),
-            )
-            for (pt in dots) {
-                if (glowColor != Color.Transparent) {
-                    drawCircle(color = glowColor, radius = dotR * 2.2f, center = pt)
-                }
-                drawCircle(color = color, radius = dotR, center = pt)
-            }
-        }
-        // Double acute flame flicks (prominent in the Ring inscription)
-        1, 4, 7 -> {
-            val p1Start = Offset(-0.08f * h, -0.48f * h)
-            val p1End = Offset(0.06f * h, -0.62f * h)
-            val p2Start = Offset(0.10f * h, -0.44f * h)
-            val p2End = Offset(0.24f * h, -0.58f * h)
-            drawLine(color = color, start = p1Start, end = p1End, strokeWidth = stroke.width, cap = StrokeCap.Round)
-            drawLine(color = color, start = p2Start, end = p2End, strokeWidth = stroke.width, cap = StrokeCap.Round)
-        }
-        // Single bright vowel dot / curl above
-        2, 5 -> {
-            val pt = Offset(0.10f * h, -0.52f * h)
-            if (glowColor != Color.Transparent) {
-                drawCircle(color = glowColor, radius = dotR * 2.2f, center = pt)
-            }
-            drawCircle(color = color, radius = dotR, center = pt)
-        }
-        else -> Unit
-    }
 }
 
 private fun buildElvishGlyph(
@@ -312,10 +347,6 @@ private fun buildElvishGlyph(
     }
 }
 
-/**
- * Adds a sleek calligraphic needle stem tapering from a bold shoulder to a razor point
- * sweeping inward toward the center of the watch face (matching Tolkien's One Ring script).
- */
 private fun addTaperedNeedle(
     stemFillPath: Path,
     stemAxisPath: Path,
@@ -325,11 +356,10 @@ private fun addTaperedNeedle(
 ) {
     val dx = tip.x - shoulder.x
     val dy = tip.y - shoulder.y
-    val len = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat().coerceAtLeast(1f)
+    val len = hypot(dx.toDouble(), dy.toDouble()).toFloat().coerceAtLeast(1f)
     val nx = -dy / len
     val ny = dx / len
 
-    // Slight graceful S-bow midpoint
     val midX = shoulder.x + dx * 0.45f + nx * baseHalfWidth * 0.35f
     val midY = shoulder.y + dy * 0.45f + ny * baseHalfWidth * 0.35f
 
@@ -352,19 +382,16 @@ private fun addTaperedNeedle(
     stemFillPath.close()
 }
 
-// 0: Ornate curled Ring-verse initial spiral ("Ash" / "Agh") + sweeping inward quill
 private fun buildCapitalScrollGlyph(
     h: Float,
     body: Path,
     stemFill: Path,
     stemAxis: Path,
 ) {
-    // Dramatic upper spiral curl
     body.moveTo(-0.34f * h, -0.34f * h)
     body.cubicTo(-0.18f * h, -0.58f * h, 0.24f * h, -0.54f * h, 0.26f * h, -0.22f * h)
     body.cubicTo(0.28f * h, 0.08f * h, -0.06f * h, 0.24f * h, -0.22f * h, 0.08f * h)
     body.cubicTo(-0.32f * h, -0.04f * h, -0.14f * h, -0.24f * h, 0.08f * h, -0.14f * h)
-    // Flowing cursive exit into next rune
     body.moveTo(0.14f * h, -0.08f * h)
     body.quadraticTo(0.34f * h, 0.04f * h, 0.48f * h, -0.08f * h)
 
@@ -377,7 +404,6 @@ private fun buildCapitalScrollGlyph(
     )
 }
 
-// 1: Silme-inspired curved flame hook + long diagonal lance
 private fun buildSilmeFlameGlyph(
     h: Float,
     body: Path,
@@ -398,7 +424,6 @@ private fun buildSilmeFlameGlyph(
     )
 }
 
-// 2: Tinco-inspired tall slanted lance + crisp cursive forward arch
 private fun buildTincoLanceGlyph(
     h: Float,
     body: Path,
@@ -419,7 +444,6 @@ private fun buildTincoLanceGlyph(
     )
 }
 
-// 3: Iconic Tengwar double-arch (Ando / Umbar) with dramatic long inward stem
 private fun buildAndoDoubleArchGlyph(
     h: Float,
     body: Path,
@@ -441,7 +465,6 @@ private fun buildAndoDoubleArchGlyph(
     )
 }
 
-// 4: Parma-inspired closed italic bowl + sharp inward quill
 private fun buildParmaLoopGlyph(
     h: Float,
     body: Path,
@@ -464,7 +487,6 @@ private fun buildParmaLoopGlyph(
     )
 }
 
-// 5: Súle-inspired soaring upper flourish + inward diagonal needle
 private fun buildSuleFlourishGlyph(
     h: Float,
     body: Path,
@@ -486,7 +508,6 @@ private fun buildSuleFlourishGlyph(
     )
 }
 
-// 6: Rómen-inspired cursive wave sweeping into an inward-curled tail
 private fun buildRomenWaveGlyph(
     h: Float,
     body: Path,
@@ -508,7 +529,6 @@ private fun buildRomenWaveGlyph(
     )
 }
 
-// 7: Lambe-inspired graceful wide hanging cursive loop
 private fun buildLambeHangingGlyph(
     h: Float,
     body: Path,
@@ -530,7 +550,6 @@ private fun buildLambeHangingGlyph(
     )
 }
 
-// 8: Calma-inspired reversed italic bowl + razor needle stem
 private fun buildCalmaNeedleGlyph(
     h: Float,
     body: Path,
@@ -553,7 +572,6 @@ private fun buildCalmaNeedleGlyph(
     )
 }
 
-// 9: Graceful Ring-verse closing scroll flourish + subtle trailing stem
 private fun buildTerminalFlourishGlyph(
     h: Float,
     body: Path,

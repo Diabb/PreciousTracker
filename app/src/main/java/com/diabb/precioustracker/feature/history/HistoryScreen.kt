@@ -1,6 +1,5 @@
 package com.diabb.precioustracker.feature.history
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -101,6 +101,11 @@ fun HistoryScreen(
     val columnState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
     val visibleDays = remember(uiState.days) { uiState.days.take(RECENT_DAY_LIMIT) }
+    val locale = LocalConfiguration.current.locales[0]
+    val datePattern = stringResource(R.string.history_date_pattern)
+    val dateFormatter = remember(datePattern, locale) { DateTimeFormatter.ofPattern(datePattern, locale) }
+    val todayLabel = stringResource(R.string.history_today)
+    val yesterdayLabel = stringResource(R.string.history_yesterday)
 
     ScreenScaffold(
         scrollState = columnState,
@@ -139,7 +144,7 @@ fun HistoryScreen(
             state = columnState,
             contentPadding = contentPadding,
         ) {
-            item(key = "history_header") {
+            item(key = "history_header", contentType = "header") {
                 ListHeader(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -155,7 +160,7 @@ fun HistoryScreen(
             }
 
             if (uiState.streak > 0) {
-                item(key = "history_streak") {
+                item(key = "history_streak", contentType = "streak") {
                     StreakBadge(
                         streak = uiState.streak,
                         modifier = Modifier
@@ -166,7 +171,7 @@ fun HistoryScreen(
             }
 
             if (uiState.last7Days.isNotEmpty()) {
-                item(key = "history_chart") {
+                item(key = "history_chart", contentType = "chart") {
                     WeeklyBarsChart(
                         points = uiState.last7Days,
                         modifier = Modifier
@@ -177,7 +182,7 @@ fun HistoryScreen(
             }
 
             if (visibleDays.isEmpty()) {
-                item(key = "history_empty") {
+                item(key = "history_empty", contentType = "empty") {
                     Text(
                         text = stringResource(R.string.history_empty),
                         style = MaterialTheme.typography.bodyMedium,
@@ -192,11 +197,17 @@ fun HistoryScreen(
             } else {
                 items(
                     items = visibleDays,
-                    key = { it.date.toString() },
+                    key = { it.date.toEpochDay() },
+                    contentType = { "day_row" },
                 ) { day ->
+                    val dateLabel = when (day.date) {
+                        uiState.today -> todayLabel
+                        uiState.today.minusDays(1) -> yesterdayLabel
+                        else -> day.date.format(dateFormatter)
+                    }
                     DaySummaryRow(
                         day = day,
-                        today = uiState.today,
+                        dateLabel = dateLabel,
                         onClick = { onOpenDay(day.date) },
                         transformation = SurfaceTransformation(transformationSpec),
                         modifier = Modifier
@@ -250,46 +261,53 @@ fun WeeklyBarsChart(
     val locale = LocalConfiguration.current.locales[0]
 
     Column(modifier = modifier) {
-        Canvas(
+        Spacer(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
-        ) {
-            val count = points.size.coerceAtLeast(1)
-            val slotWidth = size.width / count
-            val barWidth = slotWidth * BAR_SLOT_RATIO
-            val corner = CornerRadius(BAR_CORNER_RADIUS_DP.dp.toPx(), BAR_CORNER_RADIUS_DP.dp.toPx())
+                .height(48.dp)
+                .drawWithCache {
+                    val corner = CornerRadius(BAR_CORNER_RADIUS_DP.dp.toPx(), BAR_CORNER_RADIUS_DP.dp.toPx())
+                    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(DASH_INTERVAL, DASH_INTERVAL))
+                    val strokePx = 1.dp.toPx()
 
-            drawLine(
-                color = outlineColor,
-                start = Offset(0f, 1.dp.toPx()),
-                end = Offset(size.width, 1.dp.toPx()),
-                strokeWidth = 1.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(DASH_INTERVAL, DASH_INTERVAL)),
-            )
+                    onDrawBehind {
+                        val count = points.size.coerceAtLeast(1)
+                        val slotWidth = size.width / count
+                        val barWidth = slotWidth * BAR_SLOT_RATIO
 
-            points.forEachIndexed { index, point ->
-                val left = index * slotWidth + (slotWidth - barWidth) / 2f
-                val heightFraction = if (point.progress > 0f) {
-                    point.progress.coerceIn(BAR_MIN_FRACTION, 1f)
-                } else {
-                    BAR_MIN_FRACTION
-                }
-                val barHeight = size.height * heightFraction
-                val top = size.height - barHeight
-                val barColor = when {
-                    point.goalReached -> sageColor
-                    point.progress > 0f -> primaryColor
-                    else -> trackColor.copy(alpha = EMPTY_BAR_ALPHA)
-                }
-                drawRoundRect(
-                    color = barColor,
-                    topLeft = Offset(left, top),
-                    size = Size(barWidth, barHeight),
-                    cornerRadius = corner,
-                )
-            }
-        }
+                        drawLine(
+                            color = outlineColor,
+                            start = Offset(0f, strokePx),
+                            end = Offset(size.width, strokePx),
+                            strokeWidth = strokePx,
+                            pathEffect = dashEffect,
+                        )
+
+                        for (index in points.indices) {
+                            val point = points[index]
+                            val left = index * slotWidth + (slotWidth - barWidth) / 2f
+                            val heightFraction = if (point.progress > 0f) {
+                                point.progress.coerceIn(BAR_MIN_FRACTION, 1f)
+                            } else {
+                                BAR_MIN_FRACTION
+                            }
+                            val barHeight = size.height * heightFraction
+                            val top = size.height - barHeight
+                            val barColor = when {
+                                point.goalReached -> sageColor
+                                point.progress > 0f -> primaryColor
+                                else -> trackColor.copy(alpha = EMPTY_BAR_ALPHA)
+                            }
+                            drawRoundRect(
+                                color = barColor,
+                                topLeft = Offset(left, top),
+                                size = Size(barWidth, barHeight),
+                                cornerRadius = corner,
+                            )
+                        }
+                    }
+                },
+        )
 
         Spacer(modifier = Modifier.height(4.dp))
 
@@ -320,13 +338,12 @@ fun WeeklyBarsChart(
 @Composable
 private fun DaySummaryRow(
     day: DaySummary,
-    today: LocalDate,
+    dateLabel: String,
     onClick: () -> Unit,
     transformation: SurfaceTransformation,
     modifier: Modifier = Modifier,
 ) {
     val extended = LocalPreciousColors.current
-    val dateLabel = formatDayLabel(day.date, today)
     val durationLabel = DurationFormat.formatClock(day.totalMillis)
 
     FilledTonalButton(

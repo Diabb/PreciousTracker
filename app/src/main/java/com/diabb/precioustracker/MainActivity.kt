@@ -3,6 +3,8 @@ package com.diabb.precioustracker
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -12,9 +14,9 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import androidx.wear.compose.foundation.LocalAmbientModeManager
 import androidx.wear.compose.foundation.pager.HorizontalPager
+import androidx.wear.compose.foundation.pager.PagerDefaults
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.foundation.rememberAmbientModeManager
-import androidx.wear.compose.material3.AnimatedPage
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.HorizontalPagerScaffold
 import androidx.wear.compose.material3.PagerScaffoldDefaults
@@ -40,6 +42,9 @@ private const val HOME_PAGE_COUNT = 3
 private const val PAGE_TRACKER = 0
 private const val PAGE_HISTORY = 1
 private const val PAGE_MORE = 2
+private const val PAGER_BEYOND_VIEWPORT_COUNT = 2
+private const val PAGER_SNAP_THRESHOLD = 0.25f
+private const val PAGER_SNAP_STIFFNESS = 3200f
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -118,24 +123,35 @@ private fun HomePagerScreen(
     onOpenSettings: () -> Unit,
 ) {
     val pagerState = rememberPagerState(initialPage = PAGE_TRACKER) { HOME_PAGE_COUNT }
+    val flingBehavior = PagerDefaults.snapFlingBehavior(
+        state = pagerState,
+        snapPositionalThreshold = PAGER_SNAP_THRESHOLD,
+        snapAnimationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = PAGER_SNAP_STIFFNESS,
+        ),
+    )
 
     HorizontalPagerScaffold(
         pagerState = pagerState,
         pageIndicatorAnimationSpec = PagerScaffoldDefaults.FadeOutAnimationSpec,
     ) {
-        HorizontalPager(state = pagerState) { page ->
-            AnimatedPage(pageIndex = page, pagerState = pagerState) {
-                when (page) {
-                    PAGE_TRACKER -> TrackerRoute()
-                    PAGE_HISTORY -> HistoryRoute(
-                        onOpenDay = onOpenDay,
-                        onAddSession = onAddSession,
-                    )
-                    PAGE_MORE -> MoreRoute(
-                        onOpenMedical = onOpenMedical,
-                        onOpenSettings = onOpenSettings,
-                    )
-                }
+        HorizontalPager(
+            state = pagerState,
+            beyondViewportPageCount = PAGER_BEYOND_VIEWPORT_COUNT,
+            flingBehavior = flingBehavior,
+            key = { it },
+        ) { page ->
+            when (page) {
+                PAGE_TRACKER -> TrackerRoute()
+                PAGE_HISTORY -> HistoryRoute(
+                    onOpenDay = onOpenDay,
+                    onAddSession = onAddSession,
+                )
+                PAGE_MORE -> MoreRoute(
+                    onOpenMedical = onOpenMedical,
+                    onOpenSettings = onOpenSettings,
+                )
             }
         }
     }

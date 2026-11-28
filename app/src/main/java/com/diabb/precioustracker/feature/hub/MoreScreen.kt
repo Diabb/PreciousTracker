@@ -70,7 +70,7 @@ fun MoreScreen(
             state = columnState,
             contentPadding = contentPadding,
         ) {
-            item(key = "more_header") {
+            item(key = "more_header", contentType = "header") {
                 ListHeader(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -85,7 +85,7 @@ fun MoreScreen(
                 }
             }
 
-            item(key = "more_medical") {
+            item(key = "more_medical", contentType = "action") {
                 val secondaryLabel = when {
                     daysUntilNextTest == null -> stringResource(R.string.hub_medical_none)
                     daysUntilNextTest < 0 -> stringResource(R.string.hub_medical_overdue)
@@ -123,7 +123,7 @@ fun MoreScreen(
                 }
             }
 
-            item(key = "more_settings") {
+            item(key = "more_settings", contentType = "action") {
                 FilledTonalButton(
                     onClick = onOpenSettings,
                     transformation = SurfaceTransformation(transformationSpec),

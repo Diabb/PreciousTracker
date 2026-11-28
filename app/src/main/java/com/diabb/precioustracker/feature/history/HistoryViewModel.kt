@@ -12,11 +12,13 @@ import com.diabb.precioustracker.core.domain.WearEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -79,14 +81,15 @@ class HistoryViewModel @Inject constructor(
             today = today,
             zoneId = zone,
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-        initialValue = HistoryUiState(
-            today = timeSource.now().atZone(timeSource.zoneId()).toLocalDate(),
-            zoneId = timeSource.zoneId(),
-        ),
-    )
+    }.flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            initialValue = HistoryUiState(
+                today = timeSource.now().atZone(timeSource.zoneId()).toLocalDate(),
+                zoneId = timeSource.zoneId(),
+            ),
+        )
 
     fun onAction(action: HistoryAction) {
         when (action) {

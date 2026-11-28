@@ -2,20 +2,23 @@ package com.diabb.precioustracker.core.designsystem
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
@@ -24,6 +27,7 @@ import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import com.diabb.precioustracker.core.domain.WearStatus
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private const val AMBIENT_START_ANGLE = 138f
@@ -31,12 +35,53 @@ private const val AMBIENT_SWEEP_ANGLE = 264f
 private const val AMBIENT_ALPHA = 0.55f
 private const val AMBIENT_TRACK_ALPHA = 0.22f
 private const val DEG_TO_RAD = (PI / 180.0).toFloat()
+private const val PROGRESS_QUANTIZATION = 500f
+
+private class DialLayerCacheKey {
+    var width: Float = -1f
+    var height: Float = -1f
+    var isAmbient: Boolean = false
+    var goalHours: Int = -1
+    var palette: RuneFirePalette? = null
+    var quantizedProgress: Int = -1
+
+    fun matches(
+        size: Size,
+        ambient: Boolean,
+        goal: Int,
+        runePalette: RuneFirePalette,
+        qProgress: Int,
+    ): Boolean = width == size.width &&
+        height == size.height &&
+        isAmbient == ambient &&
+        goalHours == goal &&
+        palette == runePalette &&
+        quantizedProgress == qProgress
+
+    fun update(
+        size: Size,
+        ambient: Boolean,
+        goal: Int,
+        runePalette: RuneFirePalette,
+        qProgress: Int,
+    ) {
+        width = size.width
+        height = size.height
+        isAmbient = ambient
+        goalHours = goal
+        palette = runePalette
+        quantizedProgress = qProgress
+    }
+}
 
 /**
  * Cadran « Runes de l'Anneau » : aucune barre classique — l'inscription elfique
  * courbée forme directement le cercle périmétrique et s'embrase progressivement en or
  * incandescent (ou en éclat sauge Lothlórien à l'objectif) au fil du temps de port.
- * En mode Ambient, bascule vers un arc filaire monochrome ultra-sobre (économie OLED).
+ *
+ * Optimisé GPU : les 32 glyphes sont pré-transformés une fois par taille dans
+ * [drawWithCache] et enregistrés dans un `GraphicsLayer` matériel ; durant les gestes
+ * de balayage du pager, un seul `drawLayer` est exécuté par frame.
  */
 @Composable
 fun PreciousDial(
@@ -49,7 +94,8 @@ fun PreciousDial(
 ) {
     val reducedMotion = rememberReducedMotion()
     val clampedProgress = progress.coerceIn(0f, 1f)
-    val animatedProgress by animateFloatAsState(
+    // Kept as State<Float> so animation ticks only invalidate the Draw phase, never Composition.
+    val animatedProgressState = animateFloatAsState(
         targetValue = clampedProgress,
         animationSpec = if (isAmbient || reducedMotion) snap() else PreciousMotion.dialSpec(),
         label = "dial_progress",
@@ -57,42 +103,61 @@ fun PreciousDial(
 
     val colorScheme = MaterialTheme.colorScheme
     val extended = LocalPreciousColors.current
-    val runePalette = resolveRuneFirePalette(
-        colorScheme = colorScheme,
-        extended = extended,
-        status = status,
-        isGoalReached = isGoalReached,
-    )
-
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val minDim = size.minDimension
-        if (minDim <= 0f) return@Canvas
-        val center = Offset(size.width / 2f, size.height / 2f)
-
-        if (isAmbient) {
-            drawAmbientRing(
-                center = center,
-                minDim = minDim,
-                goalHours = goalHours.coerceAtLeast(1),
-                progress = animatedProgress,
-                colorScheme = colorScheme,
-            )
-            return@Canvas
-        }
-
-        // Runes sit right near the circular watch rim, leaving clean outer clearance for tehtar
-        // and generous obsidian breathing space around the central timer.
-        val rimMargin = 11.5.dp.toPx()
-        val glyphRadius = (minDim / 2f) - rimMargin
-        if (glyphRadius <= 0f) return@Canvas
-
-        drawElvishRingDial(
-            center = center,
-            glyphRadius = glyphRadius,
-            progress = animatedProgress,
-            palette = runePalette,
+    val runePalette = remember(colorScheme.primary, extended, status, isGoalReached) {
+        resolveRuneFirePalette(
+            colorScheme = colorScheme,
+            extended = extended,
+            status = status,
+            isGoalReached = isGoalReached,
         )
     }
+
+    val dialLayer = rememberGraphicsLayer()
+    val layerCacheKey = remember { DialLayerCacheKey() }
+    val safeGoalHours = goalHours.coerceAtLeast(1)
+
+    Spacer(
+        modifier = modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val minDim = size.minDimension
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val glyphRadius = (minDim / 2f) - 11.5.dp.toPx()
+                val cachedRing = if (glyphRadius > 0f) {
+                    buildCachedElvishRing(center = center, glyphRadius = glyphRadius)
+                } else {
+                    null
+                }
+
+                onDrawBehind {
+                    if (minDim <= 0f) return@onDrawBehind
+                    val currentProgress = animatedProgressState.value
+                    val qProgress = (currentProgress * PROGRESS_QUANTIZATION).roundToInt()
+
+                    if (!layerCacheKey.matches(size, isAmbient, safeGoalHours, runePalette, qProgress)) {
+                        dialLayer.record {
+                            if (isAmbient) {
+                                drawAmbientRing(
+                                    center = center,
+                                    minDim = minDim,
+                                    goalHours = safeGoalHours,
+                                    progress = currentProgress,
+                                    colorScheme = colorScheme,
+                                )
+                            } else if (cachedRing != null) {
+                                drawCachedElvishRing(
+                                    ring = cachedRing,
+                                    progress = currentProgress,
+                                    palette = runePalette,
+                                )
+                            }
+                        }
+                        layerCacheKey.update(size, isAmbient, safeGoalHours, runePalette, qProgress)
+                    }
+                    drawLayer(dialLayer)
+                }
+            },
+    )
 }
 
 private fun resolveRuneFirePalette(
