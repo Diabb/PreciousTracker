@@ -1,12 +1,19 @@
 package com.diabb.precioustracker
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -21,6 +28,7 @@ import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.HorizontalPagerScaffold
 import androidx.wear.compose.material3.PagerScaffoldDefaults
 import androidx.wear.compose.navigation3.rememberSwipeDismissableSceneStrategy
+import com.diabb.precioustracker.core.data.PreferencesStore
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.feature.history.AddSessionRoute
 import com.diabb.precioustracker.feature.history.DayDetailRoute
@@ -37,6 +45,7 @@ import com.diabb.precioustracker.navigation.HomeRoute
 import com.diabb.precioustracker.navigation.MedicalNavKey
 import com.diabb.precioustracker.navigation.SettingsNavKey
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 private const val HOME_PAGE_COUNT = 3
 private const val PAGE_TRACKER = 0
@@ -48,17 +57,38 @@ private const val PAGER_SNAP_STIFFNESS = 3600f
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject
+    lateinit var preferencesStore: PreferencesStore
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         setContent {
-            PreciousAppRoot()
+            PreciousAppRoot(preferencesStore = preferencesStore)
         }
     }
 }
 
 @Composable
-private fun PreciousAppRoot() {
+private fun PreciousAppRoot(
+    preferencesStore: PreferencesStore,
+) {
+    val context = LocalContext.current
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { /* User choice respected; Settings still allows re-enabling later. */ }
+
+    LaunchedEffect(preferencesStore) {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted && !preferencesStore.hasRequestedLaunchPermissions()) {
+            preferencesStore.markLaunchPermissionsRequested()
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     val ambientModeManager = rememberAmbientModeManager()
     val backStack = rememberNavBackStack(HomeRoute)
     val swipeDismissableSceneStrategy = rememberSwipeDismissableSceneStrategy<NavKey>()

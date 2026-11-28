@@ -83,6 +83,10 @@
     <string name="settings_notif_morning">Morning reminder</string>
     <string name="settings_morning_time">Time: %1$s</string>
     <string name="settings_section_data">Backup &amp; data</string>
+    <string name="settings_backup_export_label">Export</string>
+    <string name="settings_backup_import_label">Import</string>
+    <string name="settings_format_json">JSON</string>
+    <string name="settings_format_csv">CSV</string>
     <string name="settings_backup_json">Export JSON</string>
     <string name="settings_restore_json">Import JSON</string>
     <string name="settings_export_csv">Export CSV</string>

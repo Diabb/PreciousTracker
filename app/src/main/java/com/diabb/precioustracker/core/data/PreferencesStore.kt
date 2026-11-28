@@ -94,6 +94,17 @@ class PreferencesStore private constructor(
         dataStore.edit { it.remove(KEY_NEXT_TEST_OVERRIDE_MS) }
     }
 
+    suspend fun hasRequestedLaunchPermissions(): Boolean = dataStore.data
+        .catch { cause ->
+            if (cause is IOException) emit(emptyPreferences()) else throw cause
+        }
+        .map { it[KEY_LAUNCH_PERMISSIONS_REQUESTED] ?: false }
+        .first()
+
+    suspend fun markLaunchPermissionsRequested() {
+        dataStore.edit { it[KEY_LAUNCH_PERMISSIONS_REQUESTED] = true }
+    }
+
     private fun Preferences.toAppSettings(): AppSettings = AppSettings(
         goalHours = (this[KEY_GOAL_HOURS] ?: DEFAULT_GOAL_HOURS).coerceIn(MIN_GOAL_HOURS, MAX_GOAL_HOURS),
         goalNotifEnabled = this[KEY_GOAL_NOTIF] ?: true,
@@ -119,6 +130,7 @@ class PreferencesStore private constructor(
         private val KEY_MORNING_HOUR = intPreferencesKey("morning_hour")
         private val KEY_MORNING_MINUTE = intPreferencesKey("morning_minute")
         private val KEY_NEXT_TEST_OVERRIDE_MS = longPreferencesKey("next_test_override_ms")
+        private val KEY_LAUNCH_PERMISSIONS_REQUESTED = booleanPreferencesKey("launch_permissions_requested")
 
         fun forTesting(dataStore: DataStore<Preferences>): PreferencesStore = PreferencesStore(dataStore)
     }

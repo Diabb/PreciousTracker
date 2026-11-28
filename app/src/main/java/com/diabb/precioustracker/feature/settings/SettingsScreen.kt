@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -37,6 +39,8 @@ import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.CompactButton
+import androidx.wear.compose.material3.CompactButtonDefaults
 import androidx.wear.compose.material3.ConfirmationDialogDefaults
 import androidx.wear.compose.material3.FailureConfirmationDialog
 import androidx.wear.compose.material3.FilledTonalButton
@@ -324,7 +328,6 @@ private fun TransformingLazyColumnScope.settingsRemindersSection(
             DataActionButton(
                 label = stringResource(R.string.settings_morning_time, formattedTime),
                 iconRes = R.drawable.ic_clock,
-                enabled = true,
                 onClick = onEditMorningTime,
                 transformation = SurfaceTransformation(transformationSpec),
                 modifier = Modifier
@@ -354,65 +357,41 @@ private fun TransformingLazyColumnScope.settingsDataSection(
         }
     }
 
-    item(key = "backup_json") {
-        DataActionButton(
-            label = stringResource(R.string.settings_backup_json),
-            iconRes = R.drawable.ic_folder,
-            enabled = !isBusy,
-            onClick = { onAction(SettingsAction.ExportJson) },
-            transformation = SurfaceTransformation(transformationSpec),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(SettingsTestTags.BACKUP_JSON)
-                .transformedHeight(this, transformationSpec)
-                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
-        )
-    }
-
-    item(key = "restore_json") {
-        DataActionButton(
-            label = stringResource(R.string.settings_restore_json),
-            iconRes = R.drawable.ic_import,
-            enabled = !isBusy,
-            onClick = { onAction(SettingsAction.RestoreJson) },
-            transformation = SurfaceTransformation(transformationSpec),
-            modifier = Modifier
-                .fillMaxWidth()
-                .transformedHeight(this, transformationSpec)
-                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
-        )
-    }
-
-    item(key = "export_csv") {
-        DataActionButton(
-            label = stringResource(R.string.settings_export_csv),
+    item(key = "backup_export_row") {
+        BackupActionRow(
+            caption = stringResource(R.string.settings_backup_export_label),
             iconRes = R.drawable.ic_export,
             enabled = !isBusy,
-            onClick = { onAction(SettingsAction.ExportCsv) },
-            transformation = SurfaceTransformation(transformationSpec),
-            modifier = Modifier
-                .fillMaxWidth()
-                .transformedHeight(this, transformationSpec)
-                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+            jsonAction = BackupButtonSpec(
+                a11y = stringResource(R.string.settings_backup_json),
+                tag = SettingsTestTags.BACKUP_JSON,
+                onClick = { onAction(SettingsAction.ExportJson) },
+            ),
+            csvAction = BackupButtonSpec(
+                a11y = stringResource(R.string.settings_export_csv),
+                onClick = { onAction(SettingsAction.ExportCsv) },
+            ),
         )
     }
 
-    item(key = "import_csv") {
-        DataActionButton(
-            label = stringResource(R.string.settings_import_csv),
+    item(key = "backup_import_row") {
+        BackupActionRow(
+            caption = stringResource(R.string.settings_backup_import_label),
             iconRes = R.drawable.ic_import,
             enabled = !isBusy,
-            onClick = { onAction(SettingsAction.ImportCsv) },
-            transformation = SurfaceTransformation(transformationSpec),
-            modifier = Modifier
-                .fillMaxWidth()
-                .transformedHeight(this, transformationSpec)
-                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+            jsonAction = BackupButtonSpec(
+                a11y = stringResource(R.string.settings_restore_json),
+                onClick = { onAction(SettingsAction.RestoreJson) },
+            ),
+            csvAction = BackupButtonSpec(
+                a11y = stringResource(R.string.settings_import_csv),
+                onClick = { onAction(SettingsAction.ImportCsv) },
+            ),
         )
     }
 
     item(key = "clear_all") {
-        FilledTonalButton(
+        CompactButton(
             onClick = onRequestClearAll,
             enabled = !isBusy,
             colors = ButtonDefaults.filledTonalButtonColors(
@@ -421,26 +400,112 @@ private fun TransformingLazyColumnScope.settingsDataSection(
             ),
             transformation = SurfaceTransformation(transformationSpec),
             modifier = Modifier
-                .fillMaxWidth()
                 .testTag(SettingsTestTags.CLEAR_ALL)
-                .transformedHeight(this, transformationSpec)
-                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+                .transformedHeight(this, transformationSpec),
             icon = {
                 Icon(
                     painter = painterResource(R.drawable.ic_delete),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(CompactButtonDefaults.ExtraSmallIconSize),
                 )
             },
+            label = {
+                Text(
+                    text = stringResource(R.string.settings_clear_all),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+        )
+    }
+}
+
+private data class BackupButtonSpec(
+    val a11y: String,
+    val tag: String? = null,
+    val onClick: () -> Unit,
+)
+
+@Composable
+private fun BackupActionRow(
+    caption: String,
+    iconRes: Int,
+    enabled: Boolean,
+    jsonAction: BackupButtonSpec,
+    csvAction: BackupButtonSpec,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = caption,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = stringResource(R.string.settings_clear_all),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            val jsonModifier = Modifier
+                .weight(1f)
+                .semantics { contentDescription = jsonAction.a11y }
+                .let { mod -> if (jsonAction.tag != null) mod.testTag(jsonAction.tag) else mod }
+            CompactFormatButton(
+                formatLabel = stringResource(R.string.settings_format_json),
+                iconRes = iconRes,
+                enabled = enabled,
+                onClick = jsonAction.onClick,
+                modifier = jsonModifier,
+            )
+            CompactFormatButton(
+                formatLabel = stringResource(R.string.settings_format_csv),
+                iconRes = iconRes,
+                enabled = enabled,
+                onClick = csvAction.onClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { contentDescription = csvAction.a11y },
             )
         }
     }
+}
+
+@Composable
+private fun CompactFormatButton(
+    formatLabel: String,
+    iconRes: Int,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    CompactButton(
+        onClick = onClick,
+        enabled = enabled,
+        colors = ButtonDefaults.filledTonalButtonColors(),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+        modifier = modifier,
+        icon = {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(CompactButtonDefaults.ExtraSmallIconSize),
+            )
+        },
+        label = {
+            Text(
+                text = formatLabel,
+                maxLines = 1,
+                softWrap = false,
+            )
+        },
+    )
 }
 
 @Composable
@@ -520,14 +585,12 @@ private fun GoalStepperRow(
 private fun DataActionButton(
     label: String,
     iconRes: Int,
-    enabled: Boolean,
     onClick: () -> Unit,
     transformation: SurfaceTransformation,
     modifier: Modifier = Modifier,
 ) {
     FilledTonalButton(
         onClick = onClick,
-        enabled = enabled,
         transformation = transformation,
         modifier = modifier,
         icon = {
@@ -688,5 +751,60 @@ private fun SettingsBackupFeedbackPreview() {
                 confirmationDialogCurvedText("Sauvegardé", curvedStyle)
             },
         )
+    }
+}
+
+@WearPreviewDevices
+@Composable
+private fun SettingsBackupSectionPreview() {
+    PreciousTheme {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_section_data),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            BackupActionRow(
+                caption = stringResource(R.string.settings_backup_export_label),
+                iconRes = R.drawable.ic_export,
+                enabled = true,
+                jsonAction = BackupButtonSpec(a11y = "Exporter JSON", onClick = {}),
+                csvAction = BackupButtonSpec(a11y = "Exporter CSV", onClick = {}),
+            )
+            BackupActionRow(
+                caption = stringResource(R.string.settings_backup_import_label),
+                iconRes = R.drawable.ic_import,
+                enabled = true,
+                jsonAction = BackupButtonSpec(a11y = "Importer JSON", onClick = {}),
+                csvAction = BackupButtonSpec(a11y = "Importer CSV", onClick = {}),
+            )
+            CompactButton(
+                onClick = {},
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ),
+                icon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_delete),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(CompactButtonDefaults.ExtraSmallIconSize),
+                    )
+                },
+                label = {
+                    Text(
+                        text = stringResource(R.string.settings_clear_all),
+                        maxLines = 1,
+                    )
+                },
+            )
+        }
     }
 }
