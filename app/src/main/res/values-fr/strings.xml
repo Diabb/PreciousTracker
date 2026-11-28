@@ -45,6 +45,12 @@
     <string name="settings_export_no_data">Rien à exporter</string>
     <string name="settings_export_success">Export CSV enregistré</string>
     <string name="settings_export_csv">Exporter CSV</string>
+    <string name="settings_import_csv">Importer CSV</string>
+    <string name="settings_import_no_file">Aucun CSV dans exports/</string>
+    <string name="settings_import_invalid">Fichier CSV invalide</string>
+    <string name="settings_import_up_to_date">Données déjà importées</string>
+    <string name="settings_import_success_days">Importé : %1$d j</string>
+    <string name="settings_import_success_full">Importé : %1$d j, %2$d test(s)</string>
     <string name="settings_delete_all">Supprimer tout</string>
     <string name="settings_delete_all_title">Tout supprimer ?</string>
     <string name="settings_delete_all_confirm">Efface tout l\'historique et les résultats médicaux. Cette action est irréversible.</string>

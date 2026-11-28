@@ -7,6 +7,8 @@ import com.diabb.precioustracker.data.GoalPreferences
 import com.diabb.precioustracker.domain.UpdateManager
 import com.diabb.precioustracker.domain.usecase.ClearAllDataUseCase
 import com.diabb.precioustracker.domain.usecase.ExportDataUseCase
+import com.diabb.precioustracker.domain.usecase.ImportDataUseCase
+import com.diabb.precioustracker.domain.usecase.ImportResult
 import com.diabb.precioustracker.domain.usecase.RefreshSchedulingUseCase
 import com.diabb.precioustracker.notifications.StartReminderScheduler
 import io.mockk.coEvery
@@ -40,6 +42,7 @@ class SettingsViewModelTest {
     private val goalPreferences = mockk<GoalPreferences>(relaxed = true)
     private val clearAllDataUseCase = mockk<ClearAllDataUseCase>(relaxed = true)
     private val exportDataUseCase = mockk<ExportDataUseCase>(relaxed = true)
+    private val importDataUseCase = mockk<ImportDataUseCase>(relaxed = true)
     private val refreshSchedulingUseCase = mockk<RefreshSchedulingUseCase>(relaxed = true)
     private val startReminderScheduler = mockk<StartReminderScheduler>(relaxed = true)
     private val updateManager = mockk<UpdateManager>(relaxed = true)
@@ -59,6 +62,7 @@ class SettingsViewModelTest {
             goalPreferences = goalPreferences,
             clearAllDataUseCase = clearAllDataUseCase,
             exportDataUseCase = exportDataUseCase,
+            importDataUseCase = importDataUseCase,
             refreshSchedulingUseCase = refreshSchedulingUseCase,
             startReminderScheduler = startReminderScheduler,
             updateManager = updateManager,
@@ -157,6 +161,19 @@ class SettingsViewModelTest {
         assertNotNull(result)
         assertEquals(mockFile, result)
         coVerify { exportDataUseCase(mockContext) }
+    }
+
+    @Test
+    fun importDataFromFileDelegatesAndUpdatesGoalState() = runTest(timeout = 5.seconds) {
+        val mockContext = mockk<Context>()
+        val expected = ImportResult.Success(daysImported = 10, spermTestsImported = 1, goalHoursUpdated = 16)
+        coEvery { importDataUseCase(mockContext) } returns expected
+
+        val result = viewModel.importDataFromFile(mockContext)
+
+        assertEquals(expected, result)
+        assertEquals(16, viewModel.settingsState.value.goalHours)
+        coVerify { importDataUseCase(mockContext) }
     }
 
     @Test

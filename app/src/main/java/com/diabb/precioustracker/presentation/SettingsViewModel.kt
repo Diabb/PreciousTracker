@@ -8,6 +8,8 @@ import com.diabb.precioustracker.data.GoalPreferences
 import com.diabb.precioustracker.domain.UpdateManager
 import com.diabb.precioustracker.domain.usecase.ClearAllDataUseCase
 import com.diabb.precioustracker.domain.usecase.ExportDataUseCase
+import com.diabb.precioustracker.domain.usecase.ImportDataUseCase
+import com.diabb.precioustracker.domain.usecase.ImportResult
 import com.diabb.precioustracker.domain.usecase.RefreshSchedulingUseCase
 import com.diabb.precioustracker.notifications.StartReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,6 +29,7 @@ class SettingsViewModel @Inject constructor(
     private val goalPreferences: GoalPreferences,
     private val clearAllDataUseCase: ClearAllDataUseCase,
     private val exportDataUseCase: ExportDataUseCase,
+    private val importDataUseCase: ImportDataUseCase,
     private val refreshSchedulingUseCase: RefreshSchedulingUseCase,
     private val startReminderScheduler: StartReminderScheduler,
     private val updateManager: UpdateManager,
@@ -91,6 +94,14 @@ class SettingsViewModel @Inject constructor(
 
     suspend fun exportDataToFile(context: Context): File? {
         return exportDataUseCase(context)
+    }
+
+    suspend fun importDataFromFile(context: Context): ImportResult {
+        val result = importDataUseCase(context)
+        if (result is ImportResult.Success && result.goalHoursUpdated != null) {
+            _settingsState.update { it.copy(goalHours = result.goalHoursUpdated) }
+        }
+        return result
     }
 
     fun clearAllData() {

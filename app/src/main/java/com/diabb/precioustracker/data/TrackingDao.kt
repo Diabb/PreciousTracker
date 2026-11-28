@@ -180,6 +180,19 @@ abstract class TrackingDao {
      */
     @Transaction
     open suspend fun insertManualSessionTransaction(start: Instant, end: Instant, now: Instant): Long {
+        return insertCompletedSessionTransaction(start = start, end = end, now = now, isManual = true)
+    }
+
+    /**
+     * Insère une session complétée (manuelle ou importée depuis un CSV) avec son segment unique.
+     */
+    @Transaction
+    open suspend fun insertCompletedSessionTransaction(
+        start: Instant,
+        end: Instant,
+        now: Instant,
+        isManual: Boolean,
+    ): Long {
         val sessionId = insertSession(
             TrackingSession(
                 startedAt = start,
@@ -187,7 +200,7 @@ abstract class TrackingDao {
                 status = SessionStatus.COMPLETED,
                 createdAt = now,
                 updatedAt = now,
-                isManual = true,
+                isManual = isManual,
             ),
         )
         insertSegment(TrackingSegment(sessionId = sessionId, startedAt = start, endedAt = end))

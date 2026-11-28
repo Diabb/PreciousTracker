@@ -38,6 +38,9 @@ class TrackingRepository(private val dao: TrackingDao) {
     suspend fun insertManualSession(start: Instant, end: Instant, now: Instant): Long =
         dao.insertManualSessionTransaction(start, end, now)
 
+    suspend fun insertImportedSession(start: Instant, end: Instant, now: Instant, isManual: Boolean): Long =
+        dao.insertCompletedSessionTransaction(start = start, end = end, now = now, isManual = isManual)
+
     suspend fun clearAllData() {
         dao.deleteAllSegments()
         dao.deleteAllSessions()

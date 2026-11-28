@@ -45,6 +45,12 @@
     <string name="settings_export_no_data">Nothing to export</string>
     <string name="settings_export_success">CSV export saved</string>
     <string name="settings_export_csv">Export CSV</string>
+    <string name="settings_import_csv">Import CSV</string>
+    <string name="settings_import_no_file">No CSV found in exports/</string>
+    <string name="settings_import_invalid">Invalid CSV file</string>
+    <string name="settings_import_up_to_date">Data already imported</string>
+    <string name="settings_import_success_days">Imported: %1$d d</string>
+    <string name="settings_import_success_full">Imported: %1$d d, %2$d test(s)</string>
     <string name="settings_delete_all">Delete all</string>
     <string name="settings_delete_all_title">Delete all data?</string>
     <string name="settings_delete_all_confirm">Erases all history and medical results. This cannot be undone.</string>

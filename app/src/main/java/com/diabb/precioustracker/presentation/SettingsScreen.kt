@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Remove
@@ -59,6 +60,7 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TimePicker
 import androidx.wear.compose.material3.TimePickerType
 import com.diabb.precioustracker.R
+import com.diabb.precioustracker.domain.usecase.ImportResult
 import com.diabb.precioustracker.presentation.theme.LocalSuccessColors
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -67,6 +69,42 @@ import java.util.Locale
 
 private const val SETTINGS_ITEM_WIDTH_FRACTION = 0.95f
 private const val SETTINGS_STATUS_WIDTH_FRACTION = 0.9f
+
+private sealed interface CsvFeedback {
+    val isSuccess: Boolean
+
+    data object ExportSuccess : CsvFeedback {
+        override val isSuccess: Boolean = true
+    }
+
+    data object ExportNoData : CsvFeedback {
+        override val isSuccess: Boolean = false
+    }
+
+    data object ImportNoFile : CsvFeedback {
+        override val isSuccess: Boolean = false
+    }
+
+    data object ImportInvalid : CsvFeedback {
+        override val isSuccess: Boolean = false
+    }
+
+    data object ImportUpToDate : CsvFeedback {
+        override val isSuccess: Boolean = false
+    }
+
+    data class ImportSuccess(val days: Int, val spermTests: Int) : CsvFeedback {
+        override val isSuccess: Boolean = true
+    }
+}
+
+private data class CsvTransferUiState(
+    val isExporting: Boolean = false,
+    val isImporting: Boolean = false,
+    val feedback: CsvFeedback? = null,
+) {
+    val isBusy: Boolean get() = isExporting || isImporting
+}
 
 /**
  * Écran de configuration de l'application.
@@ -80,9 +118,7 @@ fun SettingsScreen(
     val scrollState = rememberScalingLazyListState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    var isExporting by remember { mutableStateOf(false) }
-    var exportStatusText by remember { mutableStateOf<String?>(null) }
-    var exportSucceeded by remember { mutableStateOf(false) }
+    var csvState by remember { mutableStateOf(CsvTransferUiState()) }
     var showPermissionDialog by remember { mutableStateOf(false) }
     var showDeleteAllDialog by remember { mutableStateOf(false) }
     var pendingNotifToggle by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
@@ -92,8 +128,6 @@ fun SettingsScreen(
     val goalValueText = stringResource(R.string.settings_goal_hours_format, settings.goalHours)
     val a11yDecrease = "${stringResource(R.string.a11y_decrease_goal)}. $goalValueText"
     val a11yIncrease = "${stringResource(R.string.a11y_increase_goal)}. $goalValueText"
-    val exportNoDataText = stringResource(R.string.settings_export_no_data)
-    val exportSuccessText = stringResource(R.string.settings_export_success)
 
     if (showTimePicker) {
         TimePicker(
@@ -154,7 +188,7 @@ fun SettingsScreen(
         visible = showDeleteAllDialog,
         onConfirm = {
             viewModel.clearAllData()
-            exportStatusText = null
+            csvState = csvState.copy(feedback = null)
             showDeleteAllDialog = false
         },
         onDismiss = { showDeleteAllDialog = false },
@@ -184,7 +218,7 @@ fun SettingsScreen(
             item(key = "goal_controls") {
                 SettingsGoalControls(
                     goalHours = settings.goalHours,
-                    isExporting = isExporting,
+                    isExporting = csvState.isBusy,
                     a11yDecrease = a11yDecrease,
                     a11yIncrease = a11yIncrease,
                     onDecrease = { if (settings.goalHours > 1) viewModel.setGoalHours(settings.goalHours - 1) },
@@ -194,31 +228,39 @@ fun SettingsScreen(
 
             settingsNotificationSection(
                 settings = settings,
-                isExporting = isExporting,
+                isExporting = csvState.isBusy,
                 onToggle = ::handleNotifToggle,
                 onPickTime = { showTimePicker = true },
             )
 
             settingsDataSection(
-                isExporting = isExporting,
-                exportStatusText = exportStatusText,
-                exportSucceeded = exportSucceeded,
+                csvState = csvState,
                 onNavigateToMedical = onNavigateToMedical,
                 onExportCsv = {
                     scope.launch {
-                        isExporting = true
+                        csvState = csvState.copy(isExporting = true)
                         try {
                             val file = viewModel.exportDataToFile(context)
-                            if (file != null) {
+                            val feedback = if (file != null) {
                                 Timber.i("Export CSV: %s", file.absolutePath)
-                                exportSucceeded = true
-                                exportStatusText = exportSuccessText
+                                CsvFeedback.ExportSuccess
                             } else {
-                                exportSucceeded = false
-                                exportStatusText = exportNoDataText
+                                CsvFeedback.ExportNoData
                             }
+                            csvState = csvState.copy(isExporting = false, feedback = feedback)
                         } finally {
-                            isExporting = false
+                            csvState = csvState.copy(isExporting = false)
+                        }
+                    }
+                },
+                onImportCsv = {
+                    scope.launch {
+                        csvState = csvState.copy(isImporting = true)
+                        try {
+                            val feedback = mapImportResultToFeedback(viewModel.importDataFromFile(context))
+                            csvState = csvState.copy(isImporting = false, feedback = feedback)
+                        } finally {
+                            csvState = csvState.copy(isImporting = false)
                         }
                     }
                 },
@@ -229,6 +271,30 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }
+    }
+}
+
+private fun mapImportResultToFeedback(result: ImportResult): CsvFeedback = when (result) {
+    ImportResult.NoFileFound -> CsvFeedback.ImportNoFile
+    ImportResult.InvalidOrEmpty -> CsvFeedback.ImportInvalid
+    is ImportResult.Success -> if (result.daysImported == 0 && result.spermTestsImported == 0) {
+        CsvFeedback.ImportUpToDate
+    } else {
+        CsvFeedback.ImportSuccess(days = result.daysImported, spermTests = result.spermTestsImported)
+    }
+}
+
+@Composable
+private fun CsvFeedback.resolveText(): String = when (this) {
+    CsvFeedback.ExportSuccess -> stringResource(R.string.settings_export_success)
+    CsvFeedback.ExportNoData -> stringResource(R.string.settings_export_no_data)
+    CsvFeedback.ImportNoFile -> stringResource(R.string.settings_import_no_file)
+    CsvFeedback.ImportInvalid -> stringResource(R.string.settings_import_invalid)
+    CsvFeedback.ImportUpToDate -> stringResource(R.string.settings_import_up_to_date)
+    is CsvFeedback.ImportSuccess -> if (spermTests > 0) {
+        stringResource(R.string.settings_import_success_full, days, spermTests)
+    } else {
+        stringResource(R.string.settings_import_success_days, days)
     }
 }
 
@@ -370,11 +436,10 @@ private fun ScalingLazyListScope.settingsNotificationSection(
 }
 
 private fun ScalingLazyListScope.settingsDataSection(
-    isExporting: Boolean,
-    exportStatusText: String?,
-    exportSucceeded: Boolean,
+    csvState: CsvTransferUiState,
     onNavigateToMedical: () -> Unit,
     onExportCsv: () -> Unit,
+    onImportCsv: () -> Unit,
     onRequestDeleteAll: () -> Unit,
 ) {
     item(key = "data_header") {
@@ -407,18 +472,31 @@ private fun ScalingLazyListScope.settingsDataSection(
     }
 
     item(key = "data_export") {
-        SettingsExportButton(
-            isExporting = isExporting,
-            onExportCsv = onExportCsv,
+        SettingsActionButton(
+            label = stringResource(R.string.settings_export_csv),
+            icon = Icons.Default.FileDownload,
+            isLoading = csvState.isExporting,
+            enabled = !csvState.isBusy,
+            onClick = onExportCsv,
         )
     }
 
-    exportStatusText?.let { status ->
+    item(key = "data_import") {
+        SettingsActionButton(
+            label = stringResource(R.string.settings_import_csv),
+            icon = Icons.Default.FileUpload,
+            isLoading = csvState.isImporting,
+            enabled = !csvState.isBusy,
+            onClick = onImportCsv,
+        )
+    }
+
+    csvState.feedback?.let { feedback ->
         item(key = "data_export_status") {
             Text(
-                text = status,
+                text = feedback.resolveText(),
                 style = MaterialTheme.typography.labelSmall,
-                color = if (exportSucceeded) {
+                color = if (feedback.isSuccess) {
                     LocalSuccessColors.current.success
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -432,7 +510,7 @@ private fun ScalingLazyListScope.settingsDataSection(
     item(key = "danger_section") {
         Button(
             onClick = onRequestDeleteAll,
-            enabled = !isExporting,
+            enabled = !csvState.isBusy,
             icon = {
                 Icon(
                     imageVector = Icons.Default.Delete,
@@ -536,29 +614,32 @@ private fun SettingsGoalAdjustButton(
 }
 
 @Composable
-private fun SettingsExportButton(
-    isExporting: Boolean,
-    onExportCsv: () -> Unit,
+private fun SettingsActionButton(
+    label: String,
+    icon: ImageVector,
+    isLoading: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
 ) {
     Button(
-        onClick = onExportCsv,
-        enabled = !isExporting,
+        onClick = onClick,
+        enabled = enabled,
         icon = {
-            if (isExporting) {
+            if (isLoading) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp))
             } else {
                 Icon(
-                    imageVector = Icons.Default.FileDownload,
+                    imageVector = icon,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                 )
             }
         },
-        modifier = Modifier.fillMaxWidth(0.95f),
+        modifier = Modifier.fillMaxWidth(SETTINGS_ITEM_WIDTH_FRACTION),
         colors = ButtonDefaults.filledTonalButtonColors(),
     ) {
         Text(
-            text = stringResource(R.string.settings_export_csv),
+            text = label,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
         )
