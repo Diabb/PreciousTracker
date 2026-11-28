@@ -51,14 +51,15 @@ PreciousTracker n'est ni un tracker sportif criard ni un formulaire hospitalier.
 - **Événements one-shot par `Channel`** : navigation et retours utilisateur via `Channel` + `receiveAsFlow()`.
 - **Tests UI résilients** : `Modifier.testTag` stables sur les contrôles critiques + `rememberSaveable` / `derivedStateOf`.
 - **Build `.debug` isolée** : `applicationIdSuffix = ".debug"` pour tester la v2 côte à côte sur la montre sans toucher aux données Release.
-- **Rétrocompatibilité Room** : conservation de `tracker_database` (v2) + tests `MigrationTestHelper` sur `app/schemas/`.
+- **Base Room v2 dédiée** : `precious_v2.db` (version 1, schéma exporté sous `app/schemas/`), avec triggers SQLite créés dans `onCreate` pour garantir l'unicité d'une session `ACTIVE`/`PAUSED` (à recréer explicitement dans toute future `Migration` qui reconstruirait `wear_sessions`).
 
 ---
 
 ## 3. Lots d'exécution
 
 1. **Lot 1 — Fondations Gradle, SDK 37, Nav3, Icônes XML & `.debug`**
-2. **Lot 2 — Architecture `core/` : `TrackingController`, `WearDayEngine` & Backup JSON `MediaStore`**
+2. **Lot 2 — Architecture `core/` : `TrackingController`, `WearEngine` & Backup JSON `MediaStore`**
 3. **Lot 3 — Design System Horloger (`core/designsystem/`) & `PreciousDial`**
 4. **Lot 4 — Refonte des écrans & Navigation 3 (`feature/*`)**
 5. **Lot 5 — Surfaces système (Tuile, Complication, Icône `canvas-design`) & Déploiement montre**
+6. **Lot 6 — Conformité multi-skills, R8 & sauvegarde JSON/CSV durcie**

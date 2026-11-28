@@ -32,7 +32,12 @@ Ce document sert de référence pour les développeurs et assistants IA interven
 - `debug` et `staging` utilisent `applicationIdSuffix = ".debug"` (`com.diabb.precioustracker.debug`) afin de cohabiter sans risque avec l'application `release` (`com.diabb.precioustracker`) installée sur la montre.
 - Privilégier `staging` (`./gradlew :app:assembleStaging`) pour valider les performances réelles (R8 activé, non-debuggable, profilable).
 
-## 5. Commandes de vérification obligatoires
+## 5. Build, Tests Hors-ligne & CI
+- Le cache de build Gradle est activé (`org.gradle.caching=true` dans `gradle.properties`) et les 3 jobs GitHub Actions s'exécutent en parallèle.
+- Les tests Robolectric tournent **100 % hors-ligne** : la tâche `syncRobolectricSdk` copie les JAR `android-all-instrumented` résolus par Gradle (`robolectricSdk34` et `robolectricSdk35` dans `gradle/libs.versions.toml`) et injecte `-Drobolectric.offline=true`. Lors d'une montée de version de Robolectric, mettre à jour ces deux coordonnées si la révision attendue change.
+- Les triggers SQLite de `PreciousDatabase` étant créés dans `onCreate`, toute future `Migration` qui recréerait `wear_sessions` doit recréer ces triggers.
+
+## 6. Commandes de vérification obligatoires
 ```bash
 ./gradlew :app:testDebugUnitTest :app:detekt :app:ktlintCheck :app:lintDebug :app:assembleStaging
 ```
