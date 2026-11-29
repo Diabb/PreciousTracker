@@ -7,6 +7,14 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [Unreleased]
+
+### 🐛 Corrections & Fiabilité
+- **Sauvegarde JSON** : les notes des spermogrammes sont désormais exportées puis restaurées lors d'un import (elles étaient auparavant perdues), avec assainissement (trim + troncature à 1 000 caractères) à l'import.
+- **Notifications** : injection du `@IoDispatcher` dans `NotificationActionReceiver` au lieu de `Dispatchers.IO` en dur (cohérence avec `SystemTimeChangeReceiver`).
+
+---
+
 ## [2.0.1] - 2026-11-28
 
 ### ✨ Simplifications & Améliorations
