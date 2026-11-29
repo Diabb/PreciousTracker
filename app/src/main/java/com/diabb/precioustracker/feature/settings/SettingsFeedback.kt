@@ -97,6 +97,7 @@ private fun FeedbackToastPill(outcome: BackupOutcome, onDismiss: () -> Unit, mod
         BackupOutcome.NoFileFound -> stringResource(R.string.settings_feedback_no_file)
         BackupOutcome.InvalidFile -> stringResource(R.string.settings_feedback_invalid)
         BackupOutcome.AlreadyUpToDate -> stringResource(R.string.settings_feedback_up_to_date)
+        BackupOutcome.SettingsApplied -> stringResource(R.string.settings_feedback_settings_applied)
         is BackupOutcome.Cleared -> if (outcome.backupsDeleted) {
             stringResource(R.string.settings_feedback_cleared_with_backups)
         } else {
@@ -134,6 +135,7 @@ private fun FeedbackToastPill(outcome: BackupOutcome, onDismiss: () -> Unit, mod
 private fun BackupOutcome.isPositiveOutcome(): Boolean = this is BackupOutcome.Exported ||
     this is BackupOutcome.Restored ||
     this is BackupOutcome.AlreadyUpToDate ||
+    this is BackupOutcome.SettingsApplied ||
     this is BackupOutcome.Cleared
 
 @WearPreviewDevices

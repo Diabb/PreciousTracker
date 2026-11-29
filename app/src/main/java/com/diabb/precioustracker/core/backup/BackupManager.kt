@@ -62,6 +62,7 @@ sealed interface BackupOutcome {
     data object WriteFailed : BackupOutcome
     data class Restored(val sessionsImported: Int, val spermTestsImported: Int) : BackupOutcome
     data object AlreadyUpToDate : BackupOutcome
+    data object SettingsApplied : BackupOutcome
     data object NoFileFound : BackupOutcome
     data object InvalidFile : BackupOutcome
     data class Cleared(val backupsDeleted: Boolean = false) : BackupOutcome
@@ -217,7 +218,7 @@ class BackupManager private constructor(
             }
             settingsChanged -> {
                 controller.syncAfterMutation()
-                BackupOutcome.AlreadyUpToDate
+                BackupOutcome.SettingsApplied
             }
             else -> BackupOutcome.AlreadyUpToDate
         }

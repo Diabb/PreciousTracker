@@ -12,6 +12,8 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 ### 🐛 Corrections & Fiabilité
 - **Sauvegarde JSON** : les notes des spermogrammes sont désormais exportées puis restaurées lors d'un import (elles étaient auparavant perdues), avec assainissement (trim + troncature à 1 000 caractères) à l'import.
 - **Notifications** : injection du `@IoDispatcher` dans `NotificationActionReceiver` au lieu de `Dispatchers.IO` en dur (cohérence avec `SystemTimeChangeReceiver`).
+- **Alerte de dépassement > 24h** : désormais basée sur le port continu (segment ouvert courant) et non plus sur l'âge de la session — une pause remet le compteur à zéro. Libellé clarifié en EN/FR.
+- **Import JSON** : un import qui ne fait qu'appliquer des réglages renvoie un résultat distinct (`SettingsApplied`, « Réglages appliqués ») au lieu d'indiquer « Déjà à jour ».
 
 ---
 

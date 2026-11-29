@@ -65,6 +65,28 @@ class WearEngineTest {
     }
 
     @Test
+    fun `overtime follows the current uninterrupted segment and not the session age`() {
+        val start = Instant.parse("2026-11-27T00:00:00Z")
+        val pauseAt = Instant.parse("2026-11-27T20:00:00Z")
+        val resumeAt = Instant.parse("2026-11-28T07:00:00Z")
+        val now = Instant.parse("2026-11-28T08:00:00Z") // 32h since session start, 1h continuous
+
+        fun sessionWithOpenSegment(openStartedAt: Instant) = SessionWithSegments(
+            session = WearSessionEntity(id = 1L, state = SessionState.ACTIVE, startedAt = start),
+            segments = listOf(
+                WearSegmentEntity(id = 1L, sessionId = 1L, startedAt = start, endedAt = pauseAt),
+                WearSegmentEntity(id = 2L, sessionId = 1L, startedAt = openStartedAt, endedAt = null),
+            ),
+        )
+
+        val afterShortResume = sessionWithOpenSegment(resumeAt)
+        assertFalse(WearEngine.computeActiveProgress(afterShortResume, listOf(afterShortResume), 15, now, utc).isOvertime24h)
+
+        val afterLongResume = sessionWithOpenSegment(Instant.parse("2026-11-27T07:30:00Z")) // 24h30 continuous
+        assertTrue(WearEngine.computeActiveProgress(afterLongResume, listOf(afterLongResume), 15, now, utc).isOvertime24h)
+    }
+
+    @Test
     fun `daily summaries split overnight session cleanly at midnight`() {
         val start = Instant.parse("2026-11-27T21:00:00Z")
         val end = Instant.parse("2026-11-28T13:00:00Z") // 3h on 27th + 13h on 28th

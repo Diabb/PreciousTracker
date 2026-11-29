@@ -46,8 +46,12 @@ object WearEngine {
         val wornMillis = sumMillisOnDate(allSessions, today, now, zone)
         val progress = (wornMillis.toFloat() / goalMillis).coerceIn(0f, 1f)
         val isGoalReached = wornMillis >= goalMillis
-        val elapsedSinceStart = (now.toEpochMilli() - activeSession.session.startedAt.toEpochMilli()).coerceAtLeast(0L)
-        val isOvertime24h = status == WearStatus.WEARING && elapsedSinceStart > OVERTIME_THRESHOLD_HOURS * MILLIS_PER_HOUR
+        val continuousSince = activeSession.segments
+            .filter { it.endedAt == null }
+            .maxOfOrNull { it.startedAt }
+            ?: activeSession.session.startedAt
+        val elapsedContinuousWear = (now.toEpochMilli() - continuousSince.toEpochMilli()).coerceAtLeast(0L)
+        val isOvertime24h = status == WearStatus.WEARING && elapsedContinuousWear > OVERTIME_THRESHOLD_HOURS * MILLIS_PER_HOUR
         val estimatedGoalEnd = if (status == WearStatus.WEARING && !isGoalReached) {
             now.plusMillis((goalMillis - wornMillis).coerceAtLeast(0L))
         } else {

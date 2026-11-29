@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -218,6 +219,32 @@ class BackupManagerTest {
         val outcome = backupManager.importJsonContent(Json.encodeToString(payload))
         assertEquals(BackupOutcome.Restored(sessionsImported = 0, spermTestsImported = 1), outcome)
         assertEquals(1_000, db.spermTestDao().getAll().single().note.length)
+    }
+
+    @Test
+    fun `json import applying only settings returns SettingsApplied then AlreadyUpToDate`() = runTest {
+        val payload = BackupPayloadV1(
+            exportedAtEpochMs = timeSource.now().toEpochMilli(),
+            settings = BackupSettings(
+                goalHours = 18,
+                goalNotifEnabled = false,
+                pauseNotifEnabled = true,
+                morningNotifEnabled = true,
+                morningHour = 6,
+                morningMinute = 30,
+            ),
+            sessions = emptyList(),
+            spermTests = emptyList(),
+        )
+
+        assertEquals(BackupOutcome.SettingsApplied, backupManager.importJsonContent(Json.encodeToString(payload)))
+        assertEquals(18, prefs.getSettings().goalHours)
+        assertFalse(prefs.getSettings().goalNotifEnabled)
+        assertTrue(prefs.getSettings().morningNotifEnabled)
+        assertEquals(6, prefs.getSettings().morningHour)
+        assertEquals(30, prefs.getSettings().morningMinute)
+
+        assertEquals(BackupOutcome.AlreadyUpToDate, backupManager.importJsonContent(Json.encodeToString(payload)))
     }
 
     @Test

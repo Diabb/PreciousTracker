@@ -7,7 +7,7 @@
     <string name="tracker_goal_reached_subtitle">Ring forged</string>
     <string name="tracker_estimated_end">Ends at %1$s</string>
     <string name="tracker_estimated_end_tomorrow">Ends %1$s (+1d)</string>
-    <string name="tracker_overtime_alert">Active over 24h</string>
+    <string name="tracker_overtime_alert">Worn continuously over 24h</string>
     <string name="tracker_action_start">Wear</string>
     <string name="tracker_action_pause">Pause</string>
     <string name="tracker_action_resume">Resume</string>
@@ -99,6 +99,7 @@
     <string name="settings_feedback_no_file">No file found</string>
     <string name="settings_feedback_invalid">Invalid file</string>
     <string name="settings_feedback_up_to_date">Already up to date</string>
+    <string name="settings_feedback_settings_applied">Settings applied</string>
     <string name="settings_feedback_write_failed">Export failed</string>
     <string name="settings_feedback_cleared">Data deleted</string>
     <string name="settings_feedback_cleared_with_backups">Data &amp; backups deleted</string>

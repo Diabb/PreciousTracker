@@ -7,7 +7,7 @@
     <string name="tracker_goal_reached_subtitle">Anneau forgé</string>
     <string name="tracker_estimated_end">Fin vers %1$s</string>
     <string name="tracker_estimated_end_tomorrow">Fin %1$s (+1j)</string>
-    <string name="tracker_overtime_alert">Actif depuis &gt; 24h</string>
+    <string name="tracker_overtime_alert">Porté sans interruption depuis &gt; 24h</string>
     <string name="tracker_action_start">Porter</string>
     <string name="tracker_action_pause">Pause</string>
     <string name="tracker_action_resume">Reprendre</string>
@@ -100,6 +100,7 @@
     <string name="settings_feedback_no_file">Aucun fichier</string>
     <string name="settings_feedback_invalid">Fichier invalide</string>
     <string name="settings_feedback_up_to_date">Déjà à jour</string>
+    <string name="settings_feedback_settings_applied">Réglages appliqués</string>
     <string name="settings_feedback_write_failed">Échec de sauvegarde</string>
     <string name="settings_feedback_cleared">Données supprimées</string>
     <string name="settings_feedback_cleared_with_backups">Données et exports supprimés</string>
