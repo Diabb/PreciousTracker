@@ -4,7 +4,7 @@
 
 ![Wear OS 5+](https://img.shields.io/badge/Wear%20OS-5%2B%20(API%2034%2B)-E6A14A?style=flat-square)
 ![Offline Only](https://img.shields.io/badge/Confidentialit%C3%A9-100%25%20Hors--ligne-72C894?style=flat-square)
-![Version](https://img.shields.io/badge/Version-2.0.0-informational?style=flat-square)
+[![Release](https://img.shields.io/badge/Release-Derni%C3%A8re%20version-informational?style=flat-square)](https://github.com/Diabb/PreciousTracker/releases/latest)
 ![License MIT](https://img.shields.io/badge/Licence-MIT-lightgrey?style=flat-square)
 
 ---
@@ -17,7 +17,7 @@ La **contraception thermique par anneau** demande une rigueur quotidienne : port
 
 1. **Autonomie au poignet** : tout se pilote directement depuis la montre (démarrage, pause, saisie nocturne, Tuile Wear OS, Complication de cadran), sans application compagnon sur téléphone.
 2. **Discrétion & Lisibilité horlogère** : cadran OLED noir absolu (`#000000`) inspiré d'un instrument d'horlogerie — ambre pendant le port, sauge une fois l'objectif atteint — avec notifications privées sur écran verrouillé (`VISIBILITY_PRIVATE`).
-3. **Confidentialité absolue** : les données de santé intime n'ont rien à faire sur un serveur tiers. L'application ne demande **aucune permission `INTERNET`**, ne contient aucun traceur et stocke tout localement avec export/import **JSON** et **CSV**.
+3. **Confidentialité absolue** : les données de santé intime n'ont rien à faire sur un serveur tiers. L'application ne demande **aucune permission `INTERNET`**, ne contient aucun traceur et stocke tout localement avec export/import **JSON**.
 
 > *Avertissement : PreciousTracker est un carnet de suivi personnel. Il ne constitue pas un dispositif médical et ne remplace ni l'avis d'un professionnel de santé ni les spermogrammes de contrôle.*
 
@@ -64,9 +64,9 @@ Pour en savoir plus sur la méthode thermique, consultez la [ressource dédiée 
 
 ## Statut du projet
 
-- **Version actuelle :** `2.0.0` ([Télécharger l'APK signé](https://github.com/Diabb/PreciousTracker/releases/tag/v2.0.0))
-- **Cible :** Montres Wear OS 5+ (`minSdk = 34`, `targetSdk = 35`, `compileSdk = 37` — Samsung Galaxy Watch, Pixel Watch, OnePlus Watch, etc.)
-- **Stack :** Kotlin 2.2, Jetpack Wear Compose Material 3 (`1.7.2`), Navigation 3, Room (`precious_v2.db`), DataStore, Hilt, WorkManager, ProtoLayout Material 3 & Complications.
+- **Dernière version :** [Télécharger l'APK signé](https://github.com/Diabb/PreciousTracker/releases/latest) ([toutes les releases](https://github.com/Diabb/PreciousTracker/releases))
+- **Cible :** Montres Wear OS 5+ (`minSdk = 34`, `targetSdk = 35`, `compileSdk = 37.1` — Samsung Galaxy Watch, Pixel Watch, OnePlus Watch, etc.)
+- **Stack :** Kotlin 2.4, Jetpack Wear Compose Material 3 (`1.7.2`), Navigation 3, Room (`precious_v2.db`), DataStore, Hilt, WorkManager, ProtoLayout Material 3 & Complications.
 
 > **Note de migration v0.4.x → v2.0.0 :** La v2 repose sur une nouvelle architecture et une nouvelle base de données (`precious_v2.db`). La mise à jour depuis la `v0.4.0` repart sur un historique vierge (les exports CSV v0.4 ne sont pas importables directement en v2).
 
@@ -79,7 +79,7 @@ Pour en savoir plus sur la méthode thermique, consultez la [ressource dédiée 
 - **Historique & Saisie manuelle** : Série de jours consécutifs (*streak*), graphique des 7 derniers jours, découpage automatique à minuit et ajout manuel de sessions (y compris les nuits à cheval sur minuit).
 - **Suivi médical intégré** : Enregistrement des spermogrammes (concentration en M/mL et mobilité en %), calcul automatique de la prochaine échéance (`+90 jours`) ajustable par pas de `±7 jours`.
 - **Rappels discrets** : Alertes optionnelles (objectif atteint, pause prolongée `> 2h`, rappel matinal personnalisable), recalées automatiquement après redémarrage ou changement de fuseau horaire, avec visibilité protégée sur écran verrouillé (`VISIBILITY_PRIVATE`).
-- **Sauvegarde & Portabilité** : Export/Import complet au format **JSON** (sessions multi-segments, spermogrammes et réglages) et rapport quotidien **CSV** (RFC 4180 + BOM UTF-8), rotation automatique des 5 derniers exports et suppression complète optionnelle.
+- **Sauvegarde & Portabilité** : Export/Import complet au format **JSON** (sessions multi-segments, spermogrammes et réglages), rotation automatique des 5 derniers exports et suppression complète optionnelle.
 - **Confidentialité absolue** : Zéro permission `INTERNET`, zéro télémétrie/analytics, `android:allowBackup="false"`. Voir [PRIVACY.md](PRIVACY.md).
 
 ---
@@ -90,7 +90,7 @@ Pour en savoir plus sur la méthode thermique, consultez la [ressource dédiée 
 
 - Android Studio (version récente avec JBR 21)
 - JDK 21 (pour l'exécution des tests unitaires Robolectric)
-- Android SDK `37`
+- Android SDK `37.1`
 - Une montre Wear OS 5+ (`API 34+`) ou un émulateur Wear OS
 
 ### Cloner et compiler
@@ -120,8 +120,8 @@ Les variantes disponibles :
 ## Sauvegarde & Restauration (Montre / ADB)
 
 Depuis **Réglages > Sauvegarde** sur la montre :
-- **Exporter JSON / CSV** écrit dans `Documents/PreciousTracker/` (via `MediaStore`) ainsi qu'une copie locale dans `Android/data/<package>/files/exports/` (avec rotation automatique des 5 fichiers les plus récents).
-- **Importer JSON / CSV** restaure automatiquement la sauvegarde valide la plus récente de manière idempotente et sans doublons/chevauchements.
+- **Exporter JSON** écrit dans `Documents/PreciousTracker/` (via `MediaStore`) ainsi qu'une copie locale dans `Android/data/<package>/files/exports/` (avec rotation automatique des 5 fichiers les plus récents).
+- **Importer JSON** restaure automatiquement la sauvegarde valide la plus récente de manière idempotente et sans doublons/chevauchements.
 
 Récupérer vos exports sur ordinateur via `adb` :
 ```bash

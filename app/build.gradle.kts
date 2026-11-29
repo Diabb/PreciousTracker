@@ -17,7 +17,11 @@ plugins {
 
 android {
     namespace = "com.diabb.precioustracker"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.diabb.precioustracker"

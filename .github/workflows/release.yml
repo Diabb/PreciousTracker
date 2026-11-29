@@ -45,16 +45,16 @@ jobs:
         id: android-sdk
         run: echo "dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" >> "$GITHUB_OUTPUT"
 
-      - name: Cache Android SDK 37
+      - name: Cache Android SDK 37.1
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ${{ steps.android-sdk.outputs.dir }}/platforms/android-37
+            ${{ steps.android-sdk.outputs.dir }}/platforms/android-37.1
             ${{ steps.android-sdk.outputs.dir }}/build-tools/36.0.0
             ${{ steps.android-sdk.outputs.dir }}/build-tools/37.0.0
-          key: ${{ runner.os }}-sdk37-${{ hashFiles('gradle/libs.versions.toml') }}
+          key: ${{ runner.os }}-sdk37.1-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: |
-            ${{ runner.os }}-sdk37-
+            ${{ runner.os }}-sdk37.1-
 
       - name: Accept Android SDK licenses
         run: |
