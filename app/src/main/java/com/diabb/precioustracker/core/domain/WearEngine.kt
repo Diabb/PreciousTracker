@@ -23,16 +23,23 @@ object WearEngine {
         zone: ZoneId,
     ): ActiveWearProgress {
         val goalMillis = goalHours.coerceAtLeast(1) * MILLIS_PER_HOUR
+        val referenceDate = (activeSession?.session?.startedAt ?: now).atZone(zone).toLocalDate()
+        val sessionsForCalculation = if (activeSession != null && allSessions.none { it.session.id == activeSession.session.id }) {
+            allSessions + activeSession
+        } else {
+            allSessions
+        }
+        val wornMillis = sumMillisForStartDate(sessionsForCalculation, referenceDate, now, zone)
+        val progress = (wornMillis.toFloat() / goalMillis).coerceIn(0f, 1f)
+        val isGoalReached = wornMillis >= goalMillis
+
         if (activeSession == null) {
-            val today = now.atZone(zone).toLocalDate()
-            val todayMillis = sumMillisOnDate(allSessions, today, now, zone)
-            val progress = (todayMillis.toFloat() / goalMillis).coerceIn(0f, 1f)
             return ActiveWearProgress(
                 status = WearStatus.IDLE,
-                wornMillis = todayMillis,
+                wornMillis = wornMillis,
                 goalHours = goalHours,
                 progress = progress,
-                isGoalReached = todayMillis >= goalMillis,
+                isGoalReached = isGoalReached,
             )
         }
 
@@ -42,10 +49,6 @@ object WearEngine {
             SessionState.COMPLETED -> WearStatus.IDLE
         }
 
-        val today = now.atZone(zone).toLocalDate()
-        val wornMillis = sumMillisOnDate(allSessions, today, now, zone)
-        val progress = (wornMillis.toFloat() / goalMillis).coerceIn(0f, 1f)
-        val isGoalReached = wornMillis >= goalMillis
         val continuousSince = activeSession.segments
             .filter { it.endedAt == null }
             .maxOfOrNull { it.startedAt }
@@ -83,21 +86,19 @@ object WearEngine {
 
         for (entry in sessions) {
             manualFlags[entry.session.id] = entry.session.isManual
+            val date = entry.session.startedAt.atZone(zone).toLocalDate()
             for (seg in entry.segments) {
                 val segStart = seg.startedAt
                 val segEnd = (seg.endedAt ?: now).coerceAtLeast(segStart)
                 if (segEnd == segStart && seg.endedAt != null) continue
-                splitAcrossDays(segStart, segEnd, zone).forEach { (date, clippedStart, clippedEnd) ->
-                    val isOpenTail = seg.endedAt == null && clippedEnd == segEnd
-                    val sessionMap = buckets.getOrPut(date) { linkedMapOf() }
-                    val list = sessionMap.getOrPut(entry.session.id) { mutableListOf() }
-                    list.add(
-                        SegmentSummary(
-                            startedAt = clippedStart,
-                            endedAt = if (isOpenTail) null else clippedEnd,
-                        ),
-                    )
-                }
+                val sessionMap = buckets.getOrPut(date) { linkedMapOf() }
+                val list = sessionMap.getOrPut(entry.session.id) { mutableListOf() }
+                list.add(
+                    SegmentSummary(
+                        startedAt = segStart,
+                        endedAt = seg.endedAt,
+                    ),
+                )
             }
         }
 
@@ -178,37 +179,14 @@ object WearEngine {
         return ChronoUnit.DAYS.between(today, targetDate)
     }
 
-    private fun sumMillisOnDate(sessions: List<SessionWithSegments>, date: LocalDate, now: Instant, zone: ZoneId): Long {
-        val dayStart = date.atStartOfDay(zone).toInstant()
-        val dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant()
-        return sessions.sumOf { entry ->
+    private fun sumMillisForStartDate(sessions: List<SessionWithSegments>, startDate: LocalDate, now: Instant, zone: ZoneId): Long = sessions.sumOf { entry ->
+        if (entry.session.startedAt.atZone(zone).toLocalDate() != startDate) {
+            0L
+        } else {
             entry.segments.sumOf { seg ->
                 val segEnd = (seg.endedAt ?: now).coerceAtLeast(seg.startedAt)
-                val overlapStart = maxOf(seg.startedAt, dayStart)
-                val overlapEnd = minOf(segEnd, dayEnd)
-                if (overlapEnd > overlapStart) {
-                    overlapEnd.toEpochMilli() - overlapStart.toEpochMilli()
-                } else {
-                    0L
-                }
+                (segEnd.toEpochMilli() - seg.startedAt.toEpochMilli()).coerceAtLeast(0L)
             }
         }
-    }
-
-    private data class DaySlice(val date: LocalDate, val start: Instant, val end: Instant)
-
-    private fun splitAcrossDays(start: Instant, end: Instant, zone: ZoneId): List<DaySlice> {
-        val slices = mutableListOf<DaySlice>()
-        var cursor = start
-        var date = start.atZone(zone).toLocalDate()
-        while (cursor < end || slices.isEmpty()) {
-            val nextMidnight = date.plusDays(1).atStartOfDay(zone).toInstant()
-            val sliceEnd = if (end < nextMidnight) end else nextMidnight
-            slices.add(DaySlice(date = date, start = cursor, end = sliceEnd))
-            if (sliceEnd >= end) break
-            cursor = sliceEnd
-            date = date.plusDays(1)
-        }
-        return slices
     }
 }

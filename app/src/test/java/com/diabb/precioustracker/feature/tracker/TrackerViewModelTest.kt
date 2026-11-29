@@ -165,7 +165,7 @@ class TrackerViewModelTest {
     }
 
     @Test
-    fun `minuteAlignedTicks aligns to next minute boundary and handles midnight rollover`() = runTest(mainDispatcherRule.dispatcher) {
+    fun `minuteAlignedTicks keeps counting continuously across midnight and resets after finish on new day`() = runTest(mainDispatcherRule.dispatcher) {
         timeSource.current = java.time.Instant.parse("2026-11-28T23:59:45Z")
         viewModel.uiState.test {
             awaitUntil { it.progress.status == WearStatus.IDLE }
@@ -174,17 +174,23 @@ class TrackerViewModelTest {
             syncSignals.receive()
             awaitUntil { it.progress.status == WearStatus.WEARING }
 
-            // 15 seconds until 2026-11-29T00:00:00Z
+            // 15 seconds until 2026-11-29T00:00:00Z -> continuous session keeps the 15s
             timeSource.current = java.time.Instant.parse("2026-11-29T00:00:00Z")
             testScheduler.advanceTimeBy(15_000L)
             val atMidnight = awaitUntil { it.now == java.time.Instant.parse("2026-11-29T00:00:00Z") }
-            assertEquals(0L, atMidnight.progress.wornMillis)
+            assertEquals(15_000L, atMidnight.progress.wornMillis)
 
-            // Next full minute tick (60s)
+            // Next full minute tick (60s) -> 75s cumulative
             timeSource.advanceMinutes(1)
             testScheduler.advanceTimeBy(60_000L)
-            val afterOneMinute = awaitUntil { it.progress.wornMillis == 60_000L }
-            assertEquals(60_000L, afterOneMinute.progress.wornMillis)
+            val afterOneMinute = awaitUntil { it.progress.wornMillis == 75_000L }
+            assertEquals(75_000L, afterOneMinute.progress.wornMillis)
+
+            // Finishing on the new day logs the session to 2026-11-28 and leaves 2026-11-29 at 0
+            viewModel.onAction(TrackerAction.FinishSession)
+            syncSignals.receive()
+            val finished = awaitUntil { it.progress.status == WearStatus.IDLE }
+            assertEquals(0L, finished.progress.wornMillis)
             cancelAndIgnoreRemainingEvents()
         }
     }

@@ -39,6 +39,7 @@
     <string name="history_add_session">Add session</string>
     <string name="history_delete_session_title">Delete session?</string>
     <string name="history_session_manual_tag">Manual</string>
+    <string name="history_segment_end_next_days">%1$s (+%2$dd)</string>
 
     <!-- Manual Session -->
     <string name="manual_title">Add session</string>

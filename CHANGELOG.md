@@ -9,6 +9,9 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### ✨ Améliorations
+- **Sessions continues au passage de minuit** : une session en cours qui dépasse minuit reste comptée d'un seul bloc sur sa journée de début (cadran, objectif, notification, Tuile, Complication et historique) au lieu d'être coupée à `00:00`, avec mention `(+1j)` / `(+1d)` dans le détail d'une journée.
+
 ### 🐛 Corrections & Fiabilité
 - **Sauvegarde JSON** : les notes des spermogrammes sont désormais exportées puis restaurées lors d'un import (elles étaient auparavant perdues), avec assainissement (trim + troncature à 1 000 caractères) à l'import.
 - **Notifications** : injection du `@IoDispatcher` dans `NotificationActionReceiver` au lieu de `Dispatchers.IO` en dur (cohérence avec `SystemTimeChangeReceiver`).

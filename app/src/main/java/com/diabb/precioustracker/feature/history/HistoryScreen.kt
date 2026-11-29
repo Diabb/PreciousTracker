@@ -76,6 +76,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 
 private const val BAR_MIN_FRACTION = 0.08f
 private const val BAR_CORNER_RADIUS_DP = 4f
@@ -539,6 +540,7 @@ fun DayDetailScreen(
                 ) { session ->
                     SessionCard(
                         session = session,
+                        dayDate = date,
                         zoneId = zoneId,
                         timeFormatter = timeFormatter,
                         onDeleteClick = { sessionPendingDelete = session.sessionId },
@@ -557,6 +559,7 @@ fun DayDetailScreen(
 @Composable
 private fun SessionCard(
     session: SessionSummary,
+    dayDate: LocalDate,
     zoneId: ZoneId,
     timeFormatter: DateTimeFormatter,
     onDeleteClick: () -> Unit,
@@ -581,7 +584,18 @@ private fun SessionCard(
                 )
                 session.segments.forEach { seg ->
                     val startText = seg.startedAt.atZone(zoneId).format(timeFormatter)
-                    val endText = seg.endedAt?.atZone(zoneId)?.format(timeFormatter) ?: "..."
+                    val endZoned = seg.endedAt?.atZone(zoneId)
+                    val endText = if (endZoned == null) {
+                        "..."
+                    } else {
+                        val dayDelta = ChronoUnit.DAYS.between(dayDate, endZoned.toLocalDate())
+                        val formattedEnd = endZoned.format(timeFormatter)
+                        if (dayDelta > 0L) {
+                            stringResource(R.string.history_segment_end_next_days, formattedEnd, dayDelta)
+                        } else {
+                            formattedEnd
+                        }
+                    }
                     Text(
                         text = "$startText – $endText",
                         style = MaterialTheme.typography.bodySmall,

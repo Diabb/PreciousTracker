@@ -122,8 +122,9 @@ class HistoryViewModelTest {
     }
 
     @Test
-    fun `addManualSession on today with end before start logs previous night instead of future`() = runTest {
+    fun `addManualSession on today with end before start logs previous night as single session on start date`() = runTest {
         val today = timeSource.now().atZone(timeSource.zoneId()).toLocalDate()
+        val yesterday = today.minusDays(1)
         viewModel.events.test {
             viewModel.onAction(
                 HistoryAction.AddManualSession(
@@ -138,6 +139,17 @@ class HistoryViewModelTest {
         val stored = db.sessionDao().getAllSessions().single().session
         assertEquals(Instant.parse("2026-11-27T23:00:00Z"), stored.startedAt)
         assertEquals(Instant.parse("2026-11-28T07:00:00Z"), stored.endedAt)
+
+        viewModel.observeDaySummary(yesterday).test {
+            val summary = awaitItem()
+            assertEquals(yesterday, summary?.date)
+            assertEquals(8 * 3_600_000L, summary?.totalMillis)
+            cancelAndIgnoreRemainingEvents()
+        }
+        viewModel.observeDaySummary(today).test {
+            assertEquals(null, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test

@@ -114,13 +114,25 @@ class TrackingControllerTest {
     }
 
     @Test
-    fun `currentProgressSnapshot counts only current local day across multi-day session`() = runTest {
+    fun `currentProgressSnapshot accumulates overnight session continuously and resets after finish on next day`() = runTest {
+        timeSource.advanceHours(5) // 14:00
         controller.start()
-        timeSource.advanceHours(30)
-        val progress = controller.currentProgressSnapshot()
-        val expectedTodayHours = timeSource.now().atZone(timeSource.zoneId()).hour
-        assertEquals(WearStatus.WEARING, progress.status)
-        assertEquals(true, progress.isOvertime24h)
-        assertEquals(expectedTodayHours * 3_600_000L, progress.wornMillis)
+        timeSource.advanceHours(14) // 04:00 next day => 14h worn
+        val overnight = controller.currentProgressSnapshot()
+        assertEquals(WearStatus.WEARING, overnight.status)
+        assertEquals(14 * 3_600_000L, overnight.wornMillis)
+        assertEquals(false, overnight.isGoalReached)
+        assertEquals(false, overnight.isOvertime24h)
+
+        timeSource.advanceHours(11) // 25h total continuous
+        val overtime = controller.currentProgressSnapshot()
+        assertEquals(25 * 3_600_000L, overtime.wornMillis)
+        assertEquals(true, overtime.isGoalReached)
+        assertEquals(true, overtime.isOvertime24h)
+
+        controller.finish()
+        val afterFinish = controller.currentProgressSnapshot()
+        assertEquals(WearStatus.IDLE, afterFinish.status)
+        assertEquals(0L, afterFinish.wornMillis)
     }
 }

@@ -162,7 +162,8 @@ class TrackingController @Inject constructor(
         val zone = timeSource.zoneId()
         val settings = preferences.getSettings()
         val active = sessionDao.getActiveSession()
-        val todaySessions = sessionDao.getSessionsEndingAfter(startOfLocalDay(now, zone))
+        val referenceInstant = active?.session?.startedAt ?: now
+        val todaySessions = sessionDao.getSessionsEndingAfter(startOfLocalDay(referenceInstant, zone))
         val progress = WearEngine.computeActiveProgress(
             activeSession = active,
             allSessions = todaySessions,
@@ -178,9 +179,11 @@ class TrackingController @Inject constructor(
         val now = timeSource.now()
         val zone = timeSource.zoneId()
         val settings = preferences.getSettings()
+        val active = sessionDao.getActiveSession()
+        val referenceInstant = active?.session?.startedAt ?: now
         return WearEngine.computeActiveProgress(
-            activeSession = sessionDao.getActiveSession(),
-            allSessions = sessionDao.getSessionsEndingAfter(startOfLocalDay(now, zone)),
+            activeSession = active,
+            allSessions = sessionDao.getSessionsEndingAfter(startOfLocalDay(referenceInstant, zone)),
             goalHours = settings.goalHours,
             now = now,
             zone = zone,

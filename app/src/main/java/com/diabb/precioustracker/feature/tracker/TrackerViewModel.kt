@@ -75,12 +75,14 @@ class TrackerViewModel @Inject constructor(
     )
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val todaySessions: Flow<List<SessionWithSegments>> = tickEvents
-        .onStart { emit(Unit) }
-        .map {
-            val zone = timeSource.zoneId()
-            timeSource.now().atZone(zone).toLocalDate().atStartOfDay(zone).toInstant()
-        }
+    private val todaySessions: Flow<List<SessionWithSegments>> = combine(
+        controller.activeSessionFlow,
+        tickEvents.onStart { emit(Unit) },
+    ) { active, _ ->
+        val zone = timeSource.zoneId()
+        val referenceInstant = active?.session?.startedAt ?: timeSource.now()
+        referenceInstant.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant()
+    }
         .distinctUntilChanged()
         .flatMapLatest { dayStart -> controller.todaySessionsFlow(dayStart) }
 

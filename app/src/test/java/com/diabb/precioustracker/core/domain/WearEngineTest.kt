@@ -47,21 +47,49 @@ class WearEngineTest {
     }
 
     @Test
-    fun `active session flags overtime after 24 hours and clips progress to current day`() {
-        val start = Instant.parse("2026-11-27T07:00:00Z")
-        val now = Instant.parse("2026-11-28T08:00:00Z") // 25h elapsed, 8h worn on 2026-11-28
+    fun `active session continues across midnight as a single session and flags overtime after 24 hours`() {
+        val start = Instant.parse("2026-11-27T11:00:00Z")
+        val afterMidnight = Instant.parse("2026-11-28T01:00:00Z") // 14h continuous across midnight
 
         val session = SessionWithSegments(
             session = WearSessionEntity(id = 1L, state = SessionState.ACTIVE, startedAt = start),
             segments = listOf(WearSegmentEntity(id = 1L, sessionId = 1L, startedAt = start, endedAt = null)),
         )
 
-        val result = WearEngine.computeActiveProgress(session, listOf(session), 15, now, utc)
+        val progress = WearEngine.computeActiveProgress(session, listOf(session), 15, afterMidnight, utc)
+        assertEquals(14 * 3_600_000L, progress.wornMillis)
+        assertFalse(progress.isGoalReached)
+        assertFalse(progress.isOvertime24h)
+        assertEquals(Instant.parse("2026-11-28T02:00:00Z"), progress.estimatedGoalEnd)
 
-        assertEquals(8 * 3_600_000L, result.wornMillis)
-        assertFalse(result.isGoalReached)
-        assertTrue(result.isOvertime24h)
-        assertEquals(Instant.parse("2026-11-28T15:00:00Z"), result.estimatedGoalEnd)
+        val overtimeNow = Instant.parse("2026-11-28T12:00:00Z") // 25h continuous
+        val overtime = WearEngine.computeActiveProgress(session, listOf(session), 15, overtimeNow, utc)
+        assertEquals(25 * 3_600_000L, overtime.wornMillis)
+        assertTrue(overtime.isGoalReached)
+        assertTrue(overtime.isOvertime24h)
+        assertEquals(null, overtime.estimatedGoalEnd)
+    }
+
+    @Test
+    fun `completed overnight session counts on start day and leaves next day at zero when idle`() {
+        val start = Instant.parse("2026-11-27T11:00:00Z")
+        val end = Instant.parse("2026-11-28T02:00:00Z") // 15h finished after midnight
+
+        val completed = SessionWithSegments(
+            session = WearSessionEntity(id = 1L, state = SessionState.COMPLETED, startedAt = start, endedAt = end),
+            segments = listOf(WearSegmentEntity(id = 1L, sessionId = 1L, startedAt = start, endedAt = end)),
+        )
+
+        val idleNextDay = WearEngine.computeActiveProgress(
+            activeSession = null,
+            allSessions = listOf(completed),
+            goalHours = 15,
+            now = Instant.parse("2026-11-28T02:05:00Z"),
+            zone = utc,
+        )
+        assertEquals(WearStatus.IDLE, idleNextDay.status)
+        assertEquals(0L, idleNextDay.wornMillis)
+        assertFalse(idleNextDay.isGoalReached)
     }
 
     @Test
@@ -87,25 +115,24 @@ class WearEngineTest {
     }
 
     @Test
-    fun `daily summaries split overnight session cleanly at midnight`() {
+    fun `daily summaries keep overnight session whole on its start date`() {
         val start = Instant.parse("2026-11-27T21:00:00Z")
-        val end = Instant.parse("2026-11-28T13:00:00Z") // 3h on 27th + 13h on 28th
+        val end = Instant.parse("2026-11-28T13:00:00Z") // 16h single session starting on 27th
 
         val session = SessionWithSegments(
             session = WearSessionEntity(id = 1L, state = SessionState.COMPLETED, startedAt = start, endedAt = end),
             segments = listOf(WearSegmentEntity(id = 1L, sessionId = 1L, startedAt = start, endedAt = end)),
         )
 
-        val days = WearEngine.computeDailySummaries(listOf(session), goalHours = 12, now = end, zone = utc)
+        val days = WearEngine.computeDailySummaries(listOf(session), goalHours = 15, now = end, zone = utc)
 
-        assertEquals(2, days.size)
-        assertEquals(LocalDate.of(2026, 11, 28), days[0].date)
-        assertEquals(13 * 3_600_000L, days[0].totalMillis)
+        assertEquals(1, days.size)
+        assertEquals(LocalDate.of(2026, 11, 27), days[0].date)
+        assertEquals(16 * 3_600_000L, days[0].totalMillis)
         assertTrue(days[0].goalReached)
-
-        assertEquals(LocalDate.of(2026, 11, 27), days[1].date)
-        assertEquals(3 * 3_600_000L, days[1].totalMillis)
-        assertFalse(days[1].goalReached)
+        assertEquals(1, days[0].sessions.single().segments.size)
+        assertEquals(start, days[0].sessions.single().segments.single().startedAt)
+        assertEquals(end, days[0].sessions.single().segments.single().endedAt)
     }
 
     @Test
