@@ -144,6 +144,7 @@ class BackupManager private constructor(
                     dateEpochMs = test.date.toEpochMilli(),
                     concentrationMillionPerMl = test.concentrationMillionPerMl,
                     mobilityPercent = test.mobilityPercent,
+                    note = test.note,
                 )
             },
         )
@@ -244,7 +245,7 @@ class BackupManager private constructor(
                 date = Instant.ofEpochMilli(test.dateEpochMs),
                 concentrationMillionPerMl = conc,
                 mobilityPercent = mob,
-                note = "",
+                note = test.note.trim().take(MAX_NOTE_LENGTH),
             )
         } else {
             null
@@ -332,6 +333,7 @@ class BackupManager private constructor(
         private const val MAX_MINUTE = 59
         private const val MAX_CONCENTRATION = 500.0
         private const val MAX_MOBILITY = 100
+        private const val MAX_NOTE_LENGTH = 1_000
         private const val MAX_IMPORT_CHARS = BackupFileStore.DEFAULT_MAX_IMPORT_BYTES
 
         fun forTesting(

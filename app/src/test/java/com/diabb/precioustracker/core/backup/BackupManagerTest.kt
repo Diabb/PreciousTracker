@@ -105,6 +105,7 @@ class BackupManagerTest {
             date = Instant.parse("2026-10-01T12:00:00Z"),
             concentrationMillionPerMl = 0.7,
             mobilityPercent = 15,
+            note = "fasting morning sample",
         )
 
         val exported = backupManager.exportJsonBackup()
@@ -120,6 +121,7 @@ class BackupManagerTest {
         assertEquals(BackupOutcome.Restored(sessionsImported = 1, spermTestsImported = 1), restored)
         assertEquals(16, prefs.getSettings().goalHours)
         assertEquals(2, db.sessionDao().getAllSessions().single().segments.size)
+        assertEquals("fasting morning sample", db.spermTestDao().getAll().single().note)
 
         // Second import is idempotent
         assertEquals(BackupOutcome.AlreadyUpToDate, backupManager.importJsonContent(savedJson))
@@ -177,7 +179,7 @@ class BackupManagerTest {
                     dateEpochMs = Instant.parse("2026-10-03T12:00:00Z").toEpochMilli(),
                     concentrationMillionPerMl = 1.2,
                     mobilityPercent = 35,
-                    note = "should be stripped",
+                    note = "  kept note  ",
                 ),
             ),
         )
@@ -187,7 +189,35 @@ class BackupManagerTest {
         assertEquals(24, prefs.getSettings().goalHours)
         assertEquals(23, prefs.getSettings().morningHour)
         assertEquals(59, prefs.getSettings().morningMinute)
-        assertEquals("", db.spermTestDao().getAll().single().note)
+        assertEquals("kept note", db.spermTestDao().getAll().single().note)
+    }
+
+    @Test
+    fun `json import truncates overly long sperm test notes`() = runTest {
+        val payload = BackupPayloadV1(
+            exportedAtEpochMs = timeSource.now().toEpochMilli(),
+            settings = BackupSettings(
+                goalHours = 15,
+                goalNotifEnabled = true,
+                pauseNotifEnabled = true,
+                morningNotifEnabled = false,
+                morningHour = 8,
+                morningMinute = 0,
+            ),
+            sessions = emptyList(),
+            spermTests = listOf(
+                BackupSpermTest(
+                    dateEpochMs = Instant.parse("2026-10-05T12:00:00Z").toEpochMilli(),
+                    concentrationMillionPerMl = 2.0,
+                    mobilityPercent = 40,
+                    note = "n".repeat(5_000),
+                ),
+            ),
+        )
+
+        val outcome = backupManager.importJsonContent(Json.encodeToString(payload))
+        assertEquals(BackupOutcome.Restored(sessionsImported = 0, spermTestsImported = 1), outcome)
+        assertEquals(1_000, db.spermTestDao().getAll().single().note.length)
     }
 
     @Test
