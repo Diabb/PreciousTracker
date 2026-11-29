@@ -10,16 +10,16 @@ Ce document sert de référence pour les développeurs et assistants IA interven
 ## 2. Architecture des packages (`com.diabb.precioustracker`)
 - `core/data/` : Room (`PreciousDatabase` → `"precious_v2.db"`, triggers SQLite garantissant une seule session `ACTIVE`/`PAUSED`) + `PreferencesStore` (DataStore `"precious_v2_prefs"`).
 - `core/domain/` :
-  - `WearEngine` : moteur pur sans état Android (calcul de progression journalière découpée à minuit, séries *streak*, barres 7 jours, détection de chevauchement `hasOverlap`, échéance médicale `+90j`).
+  - `WearEngine` : moteur pur sans état Android (calcul de progression journalière rattachée à la date de début de session, suivi continu au passage de minuit, séries *streak*, barres 7 jours, détection de chevauchement `hasOverlap`, échéance médicale `+90j`).
   - `TrackingController` : façade métier unique coordonnant DAO, préférences, rappels (`ReminderCoordinator`) et rafraîchissement Tuile/Complication (`SurfaceSync`).
-- `core/backup/` : `BackupManager`, `BackupFileStore` (écriture atomique `MediaStore` `IS_PENDING` + dossier privé `exports/`, rotation à 5 fichiers, lecture bornée à `2 Mo`) et `CsvCodec` (BOM UTF-8, RFC 4180, anti-injection de formules).
+- `core/backup/` : `BackupManager` et `BackupFileStore` (export/import JSON transactionnel, écriture atomique `MediaStore` `IS_PENDING` + dossier privé `exports/`, rotation à 5 fichiers, lecture bornée à `2 Mo`).
 - `core/designsystem/` : Thème OLED (`PreciousColors`, `PreciousTypography`, `PreciousMotion`), `PreciousDial` et `ElvishRunes` (rendu mis en cache GPU via `drawWithCache`).
 - `feature/` : Écrans Wear Compose Material 3 découpés en `XxxRoute` (stateful Hilt) et `XxxScreen` (stateless `@Immutable` + `@WearPreviewDevices`) :
   - `tracker/` (cadran principal + `OneHandedGesture` + mode Ambient),
   - `history/` (liste 30 jours, graphique 7j, détail jour, saisie manuelle),
   - `hub/` (`MoreScreen`),
   - `medical/` (spermogrammes, ajustement `±7j`),
-  - `settings/` (objectif, rappels + flux 3 états `POST_NOTIFICATIONS`, export/import JSON & CSV, réinitialisation).
+  - `settings/` (objectif, rappels + flux 3 états `POST_NOTIFICATIONS`, export/import JSON, réinitialisation).
 - `navigation/` : Clés typées `@Serializable` (`NavKey`) propulsées par Jetpack **Navigation 3** (`NavDisplay` + `rememberSwipeDismissableSceneStrategy` + décorateurs `SaveableStateHolder` et `ViewModelStore`).
 - `surfaces/` : `PreciousTileService` (ProtoLayout M3), `PreciousComplicationService`, `NotificationDispatcher`, `WorkReminderCoordinator`, `SystemTimeChangeReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED`) et `ReminderWorkers`.
 

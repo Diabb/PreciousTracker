@@ -76,7 +76,7 @@ Pour en savoir plus sur la méthode thermique, consultez la [ressource dédiée 
 
 - **Cadran horloger OLED & Runes progressives** : Cadran périmétrique gravé sur fond noir `#000000` (ambre actif `#E6A14A` basculant en sauge minérale `#72C894` une fois l'objectif atteint), estimation de l'heure de fin, alerte de dépassement `> 24h` et mode **Ambient** filaire basse consommation.
 - **Contrôle rapide au poignet** : Démarrer / Pause / Reprendre via `EdgeButton`, geste à une main (**One-Handed Gesture**), Tuile interactive Wear OS et Complication de cadran (`SHORT_TEXT` et `RANGED_VALUE`).
-- **Historique & Saisie manuelle** : Série de jours consécutifs (*streak*), graphique des 7 derniers jours, découpage automatique à minuit et ajout manuel de sessions (y compris les nuits à cheval sur minuit).
+- **Historique & Saisie manuelle** : Série de jours consécutifs (*streak*), graphique des 7 derniers jours, suivi continu des sessions à cheval sur minuit (rattachées à leur jour de début) et ajout manuel de sessions (y compris les nuits traversant minuit).
 - **Suivi médical intégré** : Enregistrement des spermogrammes (concentration en M/mL et mobilité en %), calcul automatique de la prochaine échéance (`+90 jours`) ajustable par pas de `±7 jours`.
 - **Rappels discrets** : Alertes optionnelles (objectif atteint, pause prolongée `> 2h`, rappel matinal personnalisable), recalées automatiquement après redémarrage ou changement de fuseau horaire, avec visibilité protégée sur écran verrouillé (`VISIBILITY_PRIVATE`).
 - **Sauvegarde & Portabilité** : Export/Import complet au format **JSON** (sessions multi-segments, spermogrammes et réglages), rotation automatique des 5 derniers exports et suppression complète optionnelle.

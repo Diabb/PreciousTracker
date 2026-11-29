@@ -13,7 +13,7 @@ Toutes les données saisies (horaires et durées de port, objectifs, préférenc
 - Les notifications de rappel utilisent la visibilité privée (`VISIBILITY_PRIVATE`) afin de masquer leur contenu détaillé lorsque l'écran de la montre est verrouillé.
 
 ## 3. Exportation et suppression de vos données
-- **Export volontaire :** Lorsque vous déclenchez manuellement un export JSON ou CSV depuis *Réglages > Sauvegarde*, un fichier non chiffré est créé localement sur la montre dans `Documents/PreciousTracker/` ainsi que dans le dossier privé de l'application (`Android/data/com.diabb.precioustracker/files/exports/`), avec conservation limitée aux 5 exports les plus récents par format.
+- **Export volontaire :** Lorsque vous déclenchez manuellement un export JSON depuis *Réglages > Sauvegarde*, un fichier non chiffré est créé localement sur la montre dans `Documents/PreciousTracker/` ainsi que dans le dossier privé de l'application (`Android/data/com.diabb.precioustracker/files/exports/`), avec conservation limitée aux 5 exports les plus récents.
 - **Suppression complète :** Depuis *Réglages > Sauvegarde > Tout supprimer*, vous pouvez effacer instantanément et définitivement l'intégralité de vos sessions et résultats médicaux, ainsi que purger l'ensemble des fichiers d'export présents sur la montre en cochant *« Supprimer aussi les exports »*.
 
 ## 4. Partage de données
