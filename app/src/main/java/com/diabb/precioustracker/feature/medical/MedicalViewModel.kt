@@ -3,6 +3,7 @@ package com.diabb.precioustracker.feature.medical
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.diabb.precioustracker.core.di.DefaultDispatcher
 import com.diabb.precioustracker.core.domain.SpermTest
 import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
@@ -11,11 +12,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -41,14 +45,25 @@ sealed interface MedicalAction {
     data class DeleteTest(val id: Long) : MedicalAction
     data class ShiftNextTestDays(val deltaDays: Long) : MedicalAction
     data object ResetNextTestAuto : MedicalAction
+    data object Refresh : MedicalAction
 }
 
 @HiltViewModel
-class MedicalViewModel @Inject constructor(private val controller: TrackingController, private val timeSource: TimeSource) : ViewModel() {
+class MedicalViewModel @Inject constructor(
+    private val controller: TrackingController,
+    private val timeSource: TimeSource,
+    @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+) : ViewModel() {
+    private val refreshTicks = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
     val uiState: StateFlow<MedicalUiState> = combine(
         controller.spermTestsFlow,
         controller.settingsFlow,
-    ) { tests, settings ->
+        refreshTicks.onStart { emit(Unit) },
+    ) { tests, settings, _ ->
         val now = timeSource.now()
         val zone = timeSource.zoneId()
         val nextDate = WearEngine.computeNextTestDate(tests, settings.nextTestOverride)
@@ -60,7 +75,7 @@ class MedicalViewModel @Inject constructor(private val controller: TrackingContr
             today = now.atZone(zone).toLocalDate(),
             zoneId = zone,
         )
-    }.flowOn(Dispatchers.Default)
+    }.flowOn(defaultDispatcher)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
@@ -72,6 +87,9 @@ class MedicalViewModel @Inject constructor(private val controller: TrackingContr
 
     fun onAction(action: MedicalAction) {
         when (action) {
+            MedicalAction.Refresh -> {
+                refreshTicks.tryEmit(Unit)
+            }
             is MedicalAction.AddTest -> viewModelScope.launch {
                 val instant = action.date
                     .atTime(LocalTime.NOON)

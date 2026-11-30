@@ -73,7 +73,7 @@ class MedicalViewModelTest {
                 override fun requestRefresh() = Unit
             },
         )
-        viewModel = MedicalViewModel(controller, timeSource)
+        viewModel = MedicalViewModel(controller, timeSource, mainDispatcherRule.dispatcher)
         viewModelStore = ViewModelStore().apply { put("medical", viewModel) }
     }
 
@@ -110,6 +110,31 @@ class MedicalViewModelTest {
             viewModel.onAction(MedicalAction.DeleteTest(afterReset.tests.first().id))
             val afterDelete = awaitUntil { it.tests.isEmpty() }
             assertEquals(0, afterDelete.tests.size)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `refresh recalculates today and daysUntilNextTest after day rollover`() = runTest {
+        viewModel.uiState.test {
+            awaitItem()
+
+            viewModel.onAction(
+                MedicalAction.AddTest(
+                    date = LocalDate.of(2026, 11, 1),
+                    concentrationMillionPerMl = 0.8,
+                    mobilityPercent = 20,
+                ),
+            )
+            val initial = awaitUntil { it.tests.size == 1 }
+            assertEquals(LocalDate.of(2026, 11, 28), initial.today)
+            assertEquals(63L, initial.daysUntilNextTest)
+
+            timeSource.advanceHours(48)
+            viewModel.onAction(MedicalAction.Refresh)
+
+            val refreshed = awaitUntil { it.today == LocalDate.of(2026, 11, 30) }
+            assertEquals(61L, refreshed.daysUntilNextTest)
             cancelAndIgnoreRemainingEvents()
         }
     }

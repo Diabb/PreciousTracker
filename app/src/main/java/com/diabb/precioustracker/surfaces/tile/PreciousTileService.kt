@@ -27,14 +27,15 @@ import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
 import com.diabb.precioustracker.MainActivity
 import com.diabb.precioustracker.R
+import com.diabb.precioustracker.core.di.IoDispatcher
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.DurationFormat
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearStatus
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -45,7 +46,11 @@ class PreciousTileService : TileService() {
     @Inject
     lateinit var controller: TrackingController
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Inject
+    @IoDispatcher
+    lateinit var ioDispatcher: CoroutineDispatcher
+
+    private val serviceScope by lazy { CoroutineScope(SupervisorJob() + ioDispatcher) }
 
     override fun onDestroy() {
         serviceScope.cancel()
@@ -104,10 +109,13 @@ class PreciousTileService : TileService() {
     @Suppress("DEPRECATION")
     private fun buildTileLayout(requestParams: RequestBuilders.TileRequest, progress: ActiveWearProgress): LayoutElementBuilders.LayoutElement {
         val indicatorHex = when {
+            progress.isOvertime24h -> COLOR_SOFT_CRIMSON
             progress.isGoalReached -> COLOR_MINERAL_SAGE
             progress.status == WearStatus.PAUSED -> COLOR_MUTED_OCHRE
             else -> COLOR_PRECIOUS_AMBER
         }
+        val onAccentHex = if (progress.isOvertime24h) COLOR_ON_SOFT_CRIMSON else COLOR_ON_ACCENT
+        val subtitleColorHex = if (progress.isOvertime24h) COLOR_SOFT_CRIMSON else COLOR_WARM_STONE
         val actionIconId = if (progress.status == WearStatus.WEARING) RES_PAUSE else RES_PLAY
         val actionLabel = when (progress.status) {
             WearStatus.WEARING -> getString(R.string.tracker_action_pause)
@@ -115,6 +123,7 @@ class PreciousTileService : TileService() {
             WearStatus.IDLE -> getString(R.string.tracker_action_start)
         }
         val subtitle = when {
+            progress.isOvertime24h -> getString(R.string.tracker_overtime_alert)
             progress.isGoalReached -> getString(R.string.tracker_goal_reached_subtitle)
             progress.status == WearStatus.PAUSED -> getString(R.string.tracker_paused_subtitle)
             else -> getString(R.string.tracker_ready_subtitle, progress.goalHours)
@@ -171,7 +180,7 @@ class PreciousTileService : TileService() {
                             text(
                                 text = subtitle.layoutString,
                                 typography = Typography.LABEL_SMALL,
-                                color = COLOR_WARM_STONE.argb,
+                                color = subtitleColorHex.argb,
                             )
                         },
                         mainSlot = {
@@ -186,7 +195,7 @@ class PreciousTileService : TileService() {
                                 onClick = toggleClickable,
                                 colors = ButtonColors(
                                     containerColor = indicatorHex.argb,
-                                    iconColor = COLOR_ON_ACCENT.argb,
+                                    iconColor = onAccentHex.argb,
                                 ),
                                 iconContent = {
                                     icon(protoLayoutResourceId = actionIconId)
@@ -215,6 +224,8 @@ class PreciousTileService : TileService() {
         private const val COLOR_PRECIOUS_AMBER = 0xFFE6A14A.toInt()
         private const val COLOR_MINERAL_SAGE = 0xFF72C894.toInt()
         private const val COLOR_MUTED_OCHRE = 0xFFD49A5E.toInt()
+        private const val COLOR_SOFT_CRIMSON = 0xFFE06B6B.toInt()
         private const val COLOR_ON_ACCENT = 0xFF1A1004.toInt()
+        private const val COLOR_ON_SOFT_CRIMSON = 0xFF2B0808.toInt()
     }
 }

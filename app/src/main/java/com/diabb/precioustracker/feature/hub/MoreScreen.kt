@@ -22,6 +22,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
@@ -33,11 +35,15 @@ import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.feature.MoreTestTags
+import com.diabb.precioustracker.feature.medical.MedicalAction
 import com.diabb.precioustracker.feature.medical.MedicalViewModel
 
 @Composable
 fun MoreRoute(onOpenMedical: () -> Unit, onOpenSettings: () -> Unit, medicalViewModel: MedicalViewModel = hiltViewModel()) {
     val medicalState by medicalViewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        medicalViewModel.onAction(MedicalAction.Refresh)
+    }
     MoreScreen(
         daysUntilNextTest = medicalState.daysUntilNextTest,
         onOpenMedical = onOpenMedical,

@@ -6,7 +6,7 @@ Merci de votre intérêt pour **PreciousTracker** ! Voici les consignes techniqu
 
 ## 🛠️ Stack & Style de Code
 
-- **Cible :** Wear OS (`minSdk = 34`, `targetSdk = 35`, `compileSdk = 37`), JDK 21 pour les tests unitaires.
+- **Cible :** Wear OS (`minSdk = 34`, `targetSdk = 35`, `compileSdk = 37.1`), JDK 21 pour les tests unitaires.
 - **Normes Kotlin :** Respect des conventions Kotlin officielles, UDF stricte (`Route` stateful + `Screen` stateless `@Immutable` avec `collectAsStateWithLifecycle()`).
 - **Formatage automatique :** Exécutez `./gradlew ktlintFormat` avant de commiter.
 - **Analyse statique :** `./gradlew detekt` (`maxIssues: 0`) et `./gradlew :app:lintDebug` doivent passer sans erreur.
@@ -20,7 +20,7 @@ Privilégiez des messages clairs et concis (en anglais ou français selon le lot
 
 Ne commitez **jamais** :
 - De fichiers de clés (`*.keystore`, `*.jks`) ou `local.properties`.
-- De fichiers d'état volatils d'Android Studio (`.idea/workspace.xml`, `.idea/deploymentTargetSelector.xml`, etc.).
+- Le dossier local d'Android Studio (`.idea/`).
 
 ---
 

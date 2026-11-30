@@ -3,6 +3,7 @@ package com.diabb.precioustracker.feature.history
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.diabb.precioustracker.core.di.DefaultDispatcher
 import com.diabb.precioustracker.core.domain.DayBarPoint
 import com.diabb.precioustracker.core.domain.DaySummary
 import com.diabb.precioustracker.core.domain.ManualSessionResult
@@ -12,7 +13,7 @@ import com.diabb.precioustracker.core.domain.WearEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -57,7 +58,11 @@ sealed interface ManualSessionEvent {
 }
 
 @HiltViewModel
-class HistoryViewModel @Inject constructor(private val controller: TrackingController, private val timeSource: TimeSource) : ViewModel() {
+class HistoryViewModel @Inject constructor(
+    private val controller: TrackingController,
+    private val timeSource: TimeSource,
+    @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+) : ViewModel() {
     private val _events = Channel<ManualSessionEvent>(Channel.BUFFERED)
     val events: Flow<ManualSessionEvent> = _events.receiveAsFlow()
 
@@ -88,7 +93,7 @@ class HistoryViewModel @Inject constructor(private val controller: TrackingContr
             today = today,
             zoneId = zone,
         )
-    }.flowOn(Dispatchers.Default)
+    }.flowOn(defaultDispatcher)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
@@ -119,7 +124,7 @@ class HistoryViewModel @Inject constructor(private val controller: TrackingContr
                     zone = zone,
                 ).firstOrNull { it.date == date }
             }
-        }.flowOn(Dispatchers.Default)
+        }.flowOn(defaultDispatcher)
 
     fun currentDate(): LocalDate = timeSource.now().atZone(timeSource.zoneId()).toLocalDate()
 

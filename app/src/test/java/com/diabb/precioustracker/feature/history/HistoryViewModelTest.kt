@@ -72,7 +72,7 @@ class HistoryViewModelTest {
                 override fun requestRefresh() = Unit
             },
         )
-        viewModel = HistoryViewModel(controller, timeSource)
+        viewModel = HistoryViewModel(controller, timeSource, mainDispatcherRule.dispatcher)
         viewModelStore = ViewModelStore().apply { put("history", viewModel) }
     }
 
