@@ -1,30 +1,34 @@
 package com.diabb.precioustracker.feature.medical
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalScrollCaptureInProgress
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,32 +40,37 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.CardDefaults
-import androidx.wear.compose.material3.EdgeButton
-import androidx.wear.compose.material3.EdgeButtonSize
+import androidx.wear.compose.material3.CompactButton
+import androidx.wear.compose.material3.CompactButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
-import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.ListHeaderDefaults
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.RevealValue
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.ScrollIndicator
 import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.SwipeToReveal
+import androidx.wear.compose.material3.SwipeToRevealDefaults
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
+import androidx.wear.compose.material3.rememberRevealState
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.designsystem.LocalPreciousColors
+import com.diabb.precioustracker.core.designsystem.PreciousDialogConfirmButton
+import com.diabb.precioustracker.core.designsystem.PreciousDialogDismissButton
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.domain.SpermConcentrationLevel
 import com.diabb.precioustracker.core.domain.SpermTest
 import com.diabb.precioustracker.core.domain.WearEngine
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -87,43 +96,31 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
     val columnState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
     var pendingDeleteId by remember { mutableStateOf<Long?>(null) }
+    var dismissRevealCounter by remember { mutableIntStateOf(0) }
     var showAdjustDialog by remember { mutableStateOf(false) }
     val locale = LocalConfiguration.current.locales[0]
     val dateFormatter = remember(locale) { DateTimeFormatter.ofPattern("d MMM yyyy", locale) }
 
     if (pendingDeleteId != null) {
-        AlertDialog(
-            visible = true,
-            onDismissRequest = { pendingDeleteId = null },
-            title = {
-                Text(
-                    text = stringResource(R.string.medical_delete_title),
-                    textAlign = TextAlign.Center,
-                )
+        DeleteSpermTestDialog(
+            onConfirm = {
+                val target = pendingDeleteId
+                pendingDeleteId = null
+                if (target != null) onAction(MedicalAction.DeleteTest(target))
             },
-            confirmButton = {
-                AlertDialogDefaults.ConfirmButton(
-                    onClick = {
-                        val target = pendingDeleteId
-                        pendingDeleteId = null
-                        if (target != null) onAction(MedicalAction.DeleteTest(target))
-                    },
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                )
-            },
-            dismissButton = {
-                AlertDialogDefaults.DismissButton(
-                    onClick = { pendingDeleteId = null },
-                )
+            onDismiss = {
+                pendingDeleteId = null
+                dismissRevealCounter++
             },
         )
     }
 
     if (showAdjustDialog) {
         AdjustNextTestDialog(
+            nextTestDate = uiState.nextTestDate,
+            daysUntilNextTest = uiState.daysUntilNextTest,
+            zoneId = uiState.zoneId,
+            dateFormatter = dateFormatter,
             hasManualOverride = uiState.hasManualOverride,
             onDismiss = { showAdjustDialog = false },
             onShift = { delta -> onAction(MedicalAction.ShiftNextTestDays(delta)) },
@@ -140,35 +137,6 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
         scrollIndicator = {
             if (!LocalScrollCaptureInProgress.current) {
                 ScrollIndicator(state = columnState)
-            }
-        },
-        edgeButton = {
-            EdgeButton(
-                onClick = onAddTest,
-                buttonSize = EdgeButtonSize.Small,
-                modifier = Modifier.scrollable(
-                    columnState,
-                    orientation = Orientation.Vertical,
-                    reverseDirection = true,
-                    overscrollEffect = rememberOverscrollEffect(),
-                ),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_add),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(R.string.medical_add),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
         },
     ) { contentPadding ->
@@ -189,6 +157,30 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
+            }
+
+            item(key = "medical_add_test") {
+                CompactButton(
+                    onClick = onAddTest,
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_add),
+                            contentDescription = null,
+                            modifier = Modifier.size(CompactButtonDefaults.ExtraSmallIconSize),
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = stringResource(R.string.medical_add),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier
+                        .transformedHeight(this, transformationSpec)
+                        .minimumVerticalContentPadding(CompactButtonDefaults.minimumVerticalListContentPadding),
+                )
             }
 
             item(key = "medical_countdown") {
@@ -225,6 +217,8 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
                         test = test,
                         zoneId = uiState.zoneId,
                         dateFormatter = dateFormatter,
+                        isListScrolling = columnState.isScrollInProgress,
+                        dismissRevealCounter = dismissRevealCounter,
                         onDeleteClick = { pendingDeleteId = test.id },
                         transformation = SurfaceTransformation(transformationSpec),
                         modifier = Modifier
@@ -287,6 +281,8 @@ private fun SpermTestCard(
     test: SpermTest,
     zoneId: ZoneId,
     dateFormatter: DateTimeFormatter,
+    isListScrolling: Boolean,
+    dismissRevealCounter: Int,
     onDeleteClick: () -> Unit,
     transformation: SurfaceTransformation,
     modifier: Modifier = Modifier,
@@ -294,17 +290,60 @@ private fun SpermTestCard(
     val locale = LocalConfiguration.current.locales[0]
     val dateLabel = test.date.atZone(zoneId).toLocalDate().format(dateFormatter)
     val level = WearEngine.classifyConcentration(test.concentrationMillionPerMl)
-    Card(
-        onClick = onDeleteClick,
-        transformation = transformation,
+    val revealState = rememberRevealState()
+    val scope = rememberCoroutineScope()
+    val deleteLabel = stringResource(R.string.action_delete)
+
+    LaunchedEffect(isListScrolling) {
+        if (isListScrolling && revealState.currentValue != RevealValue.Covered) {
+            revealState.animateTo(RevealValue.Covered)
+        }
+    }
+    LaunchedEffect(dismissRevealCounter) {
+        if (dismissRevealCounter > 0 && revealState.currentValue != RevealValue.Covered) {
+            revealState.animateTo(RevealValue.Covered)
+        }
+    }
+
+    SwipeToReveal(
+        revealState = revealState,
+        primaryAction = {
+            PrimaryActionButton(
+                onClick = onDeleteClick,
+                icon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_delete),
+                        contentDescription = deleteLabel,
+                    )
+                },
+                text = { Text(text = deleteLabel) },
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError,
+                modifier = Modifier.height(SwipeToRevealDefaults.LargeActionButtonHeight),
+            )
+        },
+        onSwipePrimaryAction = onDeleteClick,
         modifier = modifier,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+        Card(
+            onClick = {
+                if (revealState.currentValue != RevealValue.Covered) {
+                    scope.launch { revealState.animateTo(RevealValue.Covered) }
+                }
+            },
+            transformation = transformation,
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(deleteLabel) {
+                            onDeleteClick()
+                            true
+                        },
+                    )
+                },
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = dateLabel,
                     style = MaterialTheme.typography.labelMedium,
@@ -336,12 +375,6 @@ private fun SpermTestCard(
                     )
                 }
             }
-            Icon(
-                painter = painterResource(R.drawable.ic_delete),
-                contentDescription = stringResource(R.string.action_delete),
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(18.dp),
-            )
         }
     }
 }
@@ -383,7 +416,54 @@ private fun ConcentrationThresholdBadge(level: SpermConcentrationLevel) {
 }
 
 @Composable
-private fun AdjustNextTestDialog(hasManualOverride: Boolean, onDismiss: () -> Unit, onShift: (Long) -> Unit, onResetAuto: () -> Unit) {
+private fun DeleteSpermTestDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        visible = true,
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.medical_delete_title),
+                textAlign = TextAlign.Center,
+            )
+        },
+        confirmButton = {
+            PreciousDialogConfirmButton(
+                onClick = onConfirm,
+                contentDescription = stringResource(R.string.action_delete),
+                destructive = true,
+            )
+        },
+        dismissButton = {
+            PreciousDialogDismissButton(onClick = onDismiss)
+        },
+    )
+}
+
+@Composable
+private fun AdjustNextTestDialog(
+    nextTestDate: Instant?,
+    daysUntilNextTest: Long?,
+    zoneId: ZoneId,
+    dateFormatter: DateTimeFormatter,
+    hasManualOverride: Boolean,
+    onDismiss: () -> Unit,
+    onShift: (Long) -> Unit,
+    onResetAuto: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    val extended = LocalPreciousColors.current
+    val formattedDate = nextTestDate?.atZone(zoneId)?.toLocalDate()?.format(dateFormatter)
+    val countdownLabel = when {
+        daysUntilNextTest == null -> null
+        daysUntilNextTest < 0 -> stringResource(R.string.medical_test_overdue)
+        else -> stringResource(R.string.medical_next_test, daysUntilNextTest)
+    }
+    val previewColor = when {
+        daysUntilNextTest == null -> MaterialTheme.colorScheme.onSurfaceVariant
+        daysUntilNextTest < 0 -> MaterialTheme.colorScheme.error
+        else -> extended.sage
+    }
+
     AlertDialog(
         visible = true,
         onDismissRequest = onDismiss,
@@ -393,6 +473,31 @@ private fun AdjustNextTestDialog(hasManualOverride: Boolean, onDismiss: () -> Un
                 textAlign = TextAlign.Center,
             )
         },
+        text = if (formattedDate != null) {
+            {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = formattedDate,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                    countdownLabel?.let { label ->
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = previewColor,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+        } else {
+            null
+        },
     ) {
         item {
             Row(
@@ -400,13 +505,19 @@ private fun AdjustNextTestDialog(hasManualOverride: Boolean, onDismiss: () -> Un
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             ) {
                 FilledTonalButton(
-                    onClick = { onShift(-SHIFT_WEEK_DAYS) },
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onShift(-SHIFT_WEEK_DAYS)
+                    },
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(text = stringResource(R.string.medical_adjust_minus))
                 }
                 FilledTonalButton(
-                    onClick = { onShift(SHIFT_WEEK_DAYS) },
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onShift(SHIFT_WEEK_DAYS)
+                    },
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(text = stringResource(R.string.medical_adjust_plus))
@@ -416,7 +527,10 @@ private fun AdjustNextTestDialog(hasManualOverride: Boolean, onDismiss: () -> Un
         if (hasManualOverride) {
             item {
                 FilledTonalButton(
-                    onClick = onResetAuto,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onResetAuto()
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(text = stringResource(R.string.medical_reset_auto))

@@ -1,7 +1,5 @@
 package com.diabb.precioustracker.feature.history
 
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,11 +9,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +30,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,27 +44,31 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.CardDefaults
-import androidx.wear.compose.material3.EdgeButton
-import androidx.wear.compose.material3.EdgeButtonSize
+import androidx.wear.compose.material3.CompactButton
+import androidx.wear.compose.material3.CompactButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
-import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.ListHeaderDefaults
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.RevealValue
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.ScrollIndicator
 import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.SwipeToReveal
+import androidx.wear.compose.material3.SwipeToRevealDefaults
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
+import androidx.wear.compose.material3.rememberRevealState
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.designsystem.LocalPreciousColors
+import com.diabb.precioustracker.core.designsystem.PreciousDialogConfirmButton
+import com.diabb.precioustracker.core.designsystem.PreciousDialogDismissButton
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.domain.DayBarPoint
 import com.diabb.precioustracker.core.domain.DaySummary
@@ -71,6 +78,7 @@ import com.diabb.precioustracker.core.domain.SessionSummary
 import com.diabb.precioustracker.feature.HistoryTestTags
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -117,37 +125,6 @@ fun HistoryScreen(uiState: HistoryUiState, onOpenDay: (LocalDate) -> Unit, onAdd
                 ScrollIndicator(state = columnState)
             }
         },
-        edgeButton = {
-            EdgeButton(
-                onClick = onAddSession,
-                buttonSize = EdgeButtonSize.Small,
-                modifier = Modifier
-                    .testTag(HistoryTestTags.ADD_BUTTON)
-                    .scrollable(
-                        columnState,
-                        orientation = Orientation.Vertical,
-                        reverseDirection = true,
-                        overscrollEffect = rememberOverscrollEffect(),
-                    ),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_add),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(R.string.history_add_session),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        },
     ) { contentPadding ->
         TransformingLazyColumn(
             state = columnState,
@@ -166,6 +143,31 @@ fun HistoryScreen(uiState: HistoryUiState, onOpenDay: (LocalDate) -> Unit, onAdd
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
+            }
+
+            item(key = "history_add_session", contentType = "action") {
+                CompactButton(
+                    onClick = onAddSession,
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_add),
+                            contentDescription = null,
+                            modifier = Modifier.size(CompactButtonDefaults.ExtraSmallIconSize),
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = stringResource(R.string.history_add_session),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier
+                        .testTag(HistoryTestTags.ADD_BUTTON)
+                        .transformedHeight(this, transformationSpec)
+                        .minimumVerticalContentPadding(CompactButtonDefaults.minimumVerticalListContentPadding),
+                )
             }
 
             if (uiState.streak > 0) {
@@ -448,6 +450,7 @@ fun DayDetailScreen(
     val columnState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
     var sessionPendingDelete by remember { mutableStateOf<Long?>(null) }
+    var dismissRevealCounter by remember { mutableIntStateOf(0) }
     val extended = LocalPreciousColors.current
     val locale = LocalConfiguration.current.locales[0]
     val timeFormatter = remember(locale) { DateTimeFormatter.ofPattern("HH:mm", locale) }
@@ -455,7 +458,10 @@ fun DayDetailScreen(
     if (sessionPendingDelete != null) {
         AlertDialog(
             visible = true,
-            onDismissRequest = { sessionPendingDelete = null },
+            onDismissRequest = {
+                sessionPendingDelete = null
+                dismissRevealCounter++
+            },
             title = {
                 Text(
                     text = stringResource(R.string.history_delete_session_title),
@@ -463,21 +469,22 @@ fun DayDetailScreen(
                 )
             },
             confirmButton = {
-                AlertDialogDefaults.ConfirmButton(
+                PreciousDialogConfirmButton(
                     onClick = {
                         val target = sessionPendingDelete
                         sessionPendingDelete = null
                         target?.let(onDeleteSession)
                     },
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
+                    contentDescription = stringResource(R.string.action_delete),
+                    destructive = true,
                 )
             },
             dismissButton = {
-                AlertDialogDefaults.DismissButton(
-                    onClick = { sessionPendingDelete = null },
+                PreciousDialogDismissButton(
+                    onClick = {
+                        sessionPendingDelete = null
+                        dismissRevealCounter++
+                    },
                 )
             },
         )
@@ -543,6 +550,8 @@ fun DayDetailScreen(
                         dayDate = date,
                         zoneId = zoneId,
                         timeFormatter = timeFormatter,
+                        isListScrolling = columnState.isScrollInProgress,
+                        dismissRevealCounter = dismissRevealCounter,
                         onDeleteClick = { sessionPendingDelete = session.sessionId },
                         transformation = SurfaceTransformation(transformationSpec),
                         modifier = Modifier
@@ -562,21 +571,66 @@ private fun SessionCard(
     dayDate: LocalDate,
     zoneId: ZoneId,
     timeFormatter: DateTimeFormatter,
+    isListScrolling: Boolean,
+    dismissRevealCounter: Int,
     onDeleteClick: () -> Unit,
     transformation: SurfaceTransformation,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        onClick = onDeleteClick,
-        transformation = transformation,
+    val revealState = rememberRevealState()
+    val scope = rememberCoroutineScope()
+    val deleteLabel = stringResource(R.string.action_delete)
+
+    LaunchedEffect(isListScrolling) {
+        if (isListScrolling && revealState.currentValue != RevealValue.Covered) {
+            revealState.animateTo(RevealValue.Covered)
+        }
+    }
+    LaunchedEffect(dismissRevealCounter) {
+        if (dismissRevealCounter > 0 && revealState.currentValue != RevealValue.Covered) {
+            revealState.animateTo(RevealValue.Covered)
+        }
+    }
+
+    SwipeToReveal(
+        revealState = revealState,
+        primaryAction = {
+            PrimaryActionButton(
+                onClick = onDeleteClick,
+                icon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_delete),
+                        contentDescription = deleteLabel,
+                    )
+                },
+                text = { Text(text = deleteLabel) },
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError,
+                modifier = Modifier.height(SwipeToRevealDefaults.LargeActionButtonHeight),
+            )
+        },
+        onSwipePrimaryAction = onDeleteClick,
         modifier = modifier,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+        Card(
+            onClick = {
+                if (revealState.currentValue != RevealValue.Covered) {
+                    scope.launch { revealState.animateTo(RevealValue.Covered) }
+                }
+            },
+            transformation = transformation,
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(deleteLabel) {
+                            onDeleteClick()
+                            true
+                        },
+                    )
+                },
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = DurationFormat.formatClock(session.totalMillis),
                     style = MaterialTheme.typography.titleMedium,
@@ -610,12 +664,6 @@ private fun SessionCard(
                     )
                 }
             }
-            Icon(
-                painter = painterResource(R.drawable.ic_delete),
-                contentDescription = stringResource(R.string.action_delete),
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(18.dp),
-            )
         }
     }
 }

@@ -19,7 +19,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalScrollCaptureInProgress
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -39,6 +41,7 @@ import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.ListHeaderDefaults
 import androidx.wear.compose.material3.MaterialTheme
@@ -48,21 +51,46 @@ import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
+import androidx.wear.compose.material3.touchTargetAwareSize
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import com.diabb.precioustracker.R
+import com.diabb.precioustracker.core.designsystem.PreciousPickerScaffold
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 private const val DEFAULT_CONCENTRATION = 0.5
-private const val CONCENTRATION_STEP = 0.1
+private const val CONCENTRATION_FINE_LIMIT = 2.0
+private const val CONCENTRATION_MEDIUM_LIMIT = 10.0
+private const val CONCENTRATION_FINE_STEP = 0.1
+private const val CONCENTRATION_MEDIUM_STEP = 0.5
+private const val CONCENTRATION_COARSE_STEP = 1.0
 private const val CONCENTRATION_MAX = 150.0
 private const val CONCENTRATION_ROUND_FACTOR = 10.0
 private const val DEFAULT_MOBILITY = 10
 private const val MOBILITY_STEP = 5
 private const val MOBILITY_MAX = 100
 private const val ABSTINENCE_MAX = 30
+
+internal fun stepConcentration(current: Double, increment: Boolean): Double {
+    val step = if (increment) {
+        when {
+            current < CONCENTRATION_FINE_LIMIT -> CONCENTRATION_FINE_STEP
+            current < CONCENTRATION_MEDIUM_LIMIT -> CONCENTRATION_MEDIUM_STEP
+            else -> CONCENTRATION_COARSE_STEP
+        }
+    } else {
+        when {
+            current <= CONCENTRATION_FINE_LIMIT -> CONCENTRATION_FINE_STEP
+            current <= CONCENTRATION_MEDIUM_LIMIT -> CONCENTRATION_MEDIUM_STEP
+            else -> CONCENTRATION_COARSE_STEP
+        }
+    }
+    val raw = if (increment) current + step else current - step
+    return ((raw * CONCENTRATION_ROUND_FACTOR).roundToInt() / CONCENTRATION_ROUND_FACTOR)
+        .coerceIn(0.0, CONCENTRATION_MAX)
+}
 
 @Composable
 fun AddSpermTestRoute(onFinished: () -> Unit, viewModel: MedicalViewModel = hiltViewModel()) {
@@ -78,6 +106,7 @@ fun AddSpermTestRoute(onFinished: () -> Unit, viewModel: MedicalViewModel = hilt
 
 @Composable
 fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int, Int?) -> Unit, modifier: Modifier = Modifier) {
+    val haptic = LocalHapticFeedback.current
     var date by remember { mutableStateOf(today) }
     var concentration by remember { mutableDoubleStateOf(DEFAULT_CONCENTRATION) }
     var mobility by remember { mutableIntStateOf(DEFAULT_MOBILITY) }
@@ -85,15 +114,20 @@ fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int, Int?) 
     var showDatePicker by remember { mutableStateOf(false) }
 
     if (showDatePicker) {
-        DatePicker(
-            initialDate = date,
-            maxValidDate = today,
-            onDatePicked = { picked ->
-                date = picked
-                showDatePicker = false
-            },
+        PreciousPickerScaffold(
+            label = stringResource(R.string.medical_date_label),
+            onDismiss = { showDatePicker = false },
             modifier = modifier,
-        )
+        ) {
+            DatePicker(
+                initialDate = date,
+                maxValidDate = today,
+                onDatePicked = { picked ->
+                    date = picked
+                    showDatePicker = false
+                },
+            )
+        }
         return
     }
 
@@ -112,7 +146,10 @@ fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int, Int?) 
         },
         edgeButton = {
             EdgeButton(
-                onClick = { onSave(date, concentration, mobility, abstinenceDays) },
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onSave(date, concentration, mobility, abstinenceDays)
+                },
                 buttonSize = EdgeButtonSize.Small,
                 modifier = Modifier.scrollable(
                     columnState,
@@ -188,16 +225,10 @@ fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int, Int?) 
                 ValueStepperRow(
                     label = label,
                     valueText = String.format(locale, "%.1f", concentration),
-                    onDecrement = {
-                        concentration = ((concentration - CONCENTRATION_STEP) * CONCENTRATION_ROUND_FACTOR)
-                            .roundToInt() / CONCENTRATION_ROUND_FACTOR
-                        if (concentration < 0.0) concentration = 0.0
-                    },
-                    onIncrement = {
-                        concentration = ((concentration + CONCENTRATION_STEP) * CONCENTRATION_ROUND_FACTOR)
-                            .roundToInt() / CONCENTRATION_ROUND_FACTOR
-                        if (concentration > CONCENTRATION_MAX) concentration = CONCENTRATION_MAX
-                    },
+                    canDecrement = concentration > 0.0,
+                    canIncrement = concentration < CONCENTRATION_MAX,
+                    onDecrement = { concentration = stepConcentration(concentration, increment = false) },
+                    onIncrement = { concentration = stepConcentration(concentration, increment = true) },
                 )
             }
 
@@ -206,6 +237,8 @@ fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int, Int?) 
                 ValueStepperRow(
                     label = label,
                     valueText = "$mobility%",
+                    canDecrement = mobility > 0,
+                    canIncrement = mobility < MOBILITY_MAX,
                     onDecrement = { mobility = (mobility - MOBILITY_STEP).coerceAtLeast(0) },
                     onIncrement = { mobility = (mobility + MOBILITY_STEP).coerceAtMost(MOBILITY_MAX) },
                 )
@@ -230,6 +263,8 @@ private fun AbstinenceStepperRow(abstinenceDays: Int?, onValueChange: (Int?) -> 
     ValueStepperRow(
         label = label,
         valueText = valueText,
+        canDecrement = abstinenceDays != null,
+        canIncrement = (abstinenceDays ?: 0) < ABSTINENCE_MAX,
         onDecrement = {
             onValueChange(
                 when {
@@ -245,7 +280,8 @@ private fun AbstinenceStepperRow(abstinenceDays: Int?, onValueChange: (Int?) -> 
 }
 
 @Composable
-private fun ValueStepperRow(label: String, valueText: String, onDecrement: () -> Unit, onIncrement: () -> Unit) {
+private fun ValueStepperRow(label: String, valueText: String, canDecrement: Boolean, canIncrement: Boolean, onDecrement: () -> Unit, onIncrement: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
     val a11yDec = stringResource(R.string.a11y_decrease_value, label)
     val a11yInc = stringResource(R.string.a11y_increase_value, label)
 
@@ -265,15 +301,19 @@ private fun ValueStepperRow(label: String, valueText: String, onDecrement: () ->
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             FilledTonalIconButton(
-                onClick = onDecrement,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    onDecrement()
+                },
+                enabled = canDecrement,
                 modifier = Modifier
-                    .size(36.dp)
+                    .touchTargetAwareSize(IconButtonDefaults.SmallButtonSize)
                     .semantics { contentDescription = a11yDec },
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_remove),
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
             Text(
@@ -282,15 +322,19 @@ private fun ValueStepperRow(label: String, valueText: String, onDecrement: () ->
                 color = MaterialTheme.colorScheme.onSurface,
             )
             FilledTonalIconButton(
-                onClick = onIncrement,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    onIncrement()
+                },
+                enabled = canIncrement,
                 modifier = Modifier
-                    .size(36.dp)
+                    .touchTargetAwareSize(IconButtonDefaults.SmallButtonSize)
                     .semantics { contentDescription = a11yInc },
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_add),
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }

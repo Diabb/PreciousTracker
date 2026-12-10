@@ -95,6 +95,8 @@
     <string name="settings_notif_pause">Rappel de pause (2h)</string>
     <string name="settings_notif_morning">Rappel du matin</string>
     <string name="settings_notif_evening">Soir sans port</string>
+    <string name="settings_picker_morning">Matin</string>
+    <string name="settings_picker_evening">Soir</string>
     <string name="settings_morning_time">Heure : %1$s</string>
     <string name="settings_section_data">Sauvegarde</string>
     <string name="settings_backup_json">Exporter JSON</string>
@@ -124,6 +126,8 @@
     <string name="perm_notif_settings_open">Paramètres</string>
 
     <!-- Notifications (zéro emoji) -->
+    <string name="notif_channel_active_name">Port en cours</string>
+    <string name="notif_channel_active_desc">Notification discrète pour mettre en pause ou arrêter le port</string>
     <string name="notif_channel_goal_name">Objectif atteint</string>
     <string name="notif_channel_goal_desc">Alerte lorsque l\'objectif quotidien est atteint</string>
     <string name="notif_channel_pause_name">Rappel de pause</string>
@@ -132,6 +136,10 @@
     <string name="notif_channel_morning_desc">Rappel quotidien pour démarrer le port</string>
     <string name="notif_channel_evening_name">Rappel du soir</string>
     <string name="notif_channel_evening_desc">Alerte si aucun port n\'a été enregistré aujourd\'hui</string>
+    <string name="notif_active_wearing_title">Port en cours</string>
+    <string name="notif_active_paused_title">Port en pause</string>
+    <string name="notif_active_paused_body">%1$s porté aujourd\'hui</string>
+    <string name="notif_active_goal_reached_body">Objectif atteint (%1$dh)</string>
     <string name="notif_goal_title">L\'Anneau est forgé</string>
     <string name="notif_goal_body">%1$d heures de port accomplies aujourd\'hui.</string>
     <string name="notif_pause_title">Le Précieux attend</string>
@@ -153,4 +161,5 @@
     <string name="a11y_decrease_value">Diminuer %1$s</string>
     <string name="a11y_increase_value">Augmenter %1$s</string>
     <string name="a11y_finish_session">Terminer la session en cours</string>
+    <string name="a11y_confirm_finish">Confirmer la fin</string>
 </resources>

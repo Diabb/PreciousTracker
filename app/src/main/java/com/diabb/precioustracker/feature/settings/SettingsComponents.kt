@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -18,10 +20,12 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.touchTargetAwareSize
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.feature.SettingsTestTags
 
@@ -50,6 +54,7 @@ internal fun ReminderToggleItem(
 
 @Composable
 internal fun GoalStepperRow(goalHours: Int, onDecrement: () -> Unit, onIncrement: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
     val a11yDec = stringResource(R.string.a11y_decrease_goal)
     val a11yInc = stringResource(R.string.a11y_increase_goal)
     Row(
@@ -60,16 +65,19 @@ internal fun GoalStepperRow(goalHours: Int, onDecrement: () -> Unit, onIncrement
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         FilledTonalIconButton(
-            onClick = onDecrement,
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onDecrement()
+            },
             enabled = goalHours > MIN_GOAL_HOURS,
             modifier = Modifier
-                .size(38.dp)
+                .touchTargetAwareSize(IconButtonDefaults.SmallButtonSize)
                 .semantics { contentDescription = a11yDec },
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_remove),
                 contentDescription = null,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
         Text(
@@ -79,16 +87,19 @@ internal fun GoalStepperRow(goalHours: Int, onDecrement: () -> Unit, onIncrement
             modifier = Modifier.testTag(SettingsTestTags.GOAL_VALUE),
         )
         FilledTonalIconButton(
-            onClick = onIncrement,
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onIncrement()
+            },
             enabled = goalHours < MAX_GOAL_HOURS,
             modifier = Modifier
-                .size(38.dp)
+                .touchTargetAwareSize(IconButtonDefaults.SmallButtonSize)
                 .semantics { contentDescription = a11yInc },
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_add),
                 contentDescription = null,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
     }

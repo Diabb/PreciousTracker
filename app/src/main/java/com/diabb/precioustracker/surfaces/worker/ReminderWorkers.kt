@@ -25,6 +25,7 @@ class GoalReachedWorker @AssistedInject constructor(
         val progress = controller.currentProgressSnapshot()
         if (progress.status == WearStatus.WEARING && progress.isGoalReached) {
             notifications.showGoalReached(settings.goalHours)
+            controller.resyncAfterSystemChange()
         }
         return Result.success()
     }

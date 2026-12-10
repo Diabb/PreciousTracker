@@ -30,10 +30,23 @@ class NotificationActionReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + ioDispatcher).launch {
             try {
                 when (action) {
-                    ACTION_START -> controller.start()
-                    ACTION_RESUME -> controller.resume()
+                    ACTION_START -> {
+                        controller.start()
+                        notifications.dismissAlerts()
+                    }
+                    ACTION_RESUME -> {
+                        controller.resume()
+                        notifications.dismissAlerts()
+                    }
+                    ACTION_PAUSE -> {
+                        controller.pause()
+                        notifications.dismissAlerts()
+                    }
+                    ACTION_FINISH -> {
+                        controller.finish()
+                        notifications.dismissAll()
+                    }
                 }
-                notifications.dismissAll()
             } finally {
                 pending.finish()
             }
@@ -43,5 +56,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_START = "com.diabb.precioustracker.action.START"
         const val ACTION_RESUME = "com.diabb.precioustracker.action.RESUME"
+        const val ACTION_PAUSE = "com.diabb.precioustracker.action.PAUSE"
+        const val ACTION_FINISH = "com.diabb.precioustracker.action.FINISH"
     }
 }

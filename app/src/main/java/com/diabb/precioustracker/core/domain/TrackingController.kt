@@ -61,6 +61,7 @@ class TrackingController @Inject constructor(
 
     suspend fun finish() {
         if (sessionDao.completeActiveSession(timeSource.now())) {
+            reminders.dismissActiveAlerts()
             syncAfterMutation()
         }
     }

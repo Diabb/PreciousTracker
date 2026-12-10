@@ -46,6 +46,7 @@ import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.backup.BackupOutcome
+import com.diabb.precioustracker.core.designsystem.PreciousPickerScaffold
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.domain.AppSettings
 import java.time.LocalTime
@@ -176,22 +177,29 @@ fun SettingsScreen(
 
     val timePickerTarget = activeTimePicker
     if (timePickerTarget != null) {
-        val initialTime = when (timePickerTarget) {
-            ReminderTimeTarget.MORNING -> LocalTime.of(settings.morningHour, settings.morningMinute)
-            ReminderTimeTarget.EVENING -> LocalTime.of(settings.eveningHour, settings.eveningMinute)
+        val (initialTime, pickerLabel) = when (timePickerTarget) {
+            ReminderTimeTarget.MORNING -> LocalTime.of(settings.morningHour, settings.morningMinute) to
+                stringResource(R.string.settings_picker_morning)
+            ReminderTimeTarget.EVENING -> LocalTime.of(settings.eveningHour, settings.eveningMinute) to
+                stringResource(R.string.settings_picker_evening)
         }
-        TimePicker(
-            initialTime = initialTime,
-            timePickerType = TimePickerType.HoursMinutes24H,
-            onTimePicked = { picked ->
-                activeTimePicker = null
-                when (timePickerTarget) {
-                    ReminderTimeTarget.MORNING -> onAction(SettingsAction.SetMorningTime(picked.hour, picked.minute))
-                    ReminderTimeTarget.EVENING -> onAction(SettingsAction.SetEveningTime(picked.hour, picked.minute))
-                }
-            },
+        PreciousPickerScaffold(
+            label = pickerLabel,
+            onDismiss = { activeTimePicker = null },
             modifier = modifier,
-        )
+        ) {
+            TimePicker(
+                initialTime = initialTime,
+                timePickerType = TimePickerType.HoursMinutes24H,
+                onTimePicked = { picked ->
+                    activeTimePicker = null
+                    when (timePickerTarget) {
+                        ReminderTimeTarget.MORNING -> onAction(SettingsAction.SetMorningTime(picked.hour, picked.minute))
+                        ReminderTimeTarget.EVENING -> onAction(SettingsAction.SetEveningTime(picked.hour, picked.minute))
+                    }
+                },
+            )
+        }
         return
     }
 

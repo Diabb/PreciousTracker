@@ -222,4 +222,34 @@ class ReminderWorkersTest {
         verify(exactly = 3) { workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_GOAL, any(), any<androidx.work.OneTimeWorkRequest>()) }
         verify(exactly = 3) { workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_EVENING, any(), any<androidx.work.OneTimeWorkRequest>()) }
     }
+
+    @Test
+    fun `WorkReminderCoordinator syncs and dismisses active wear notification`() = runTest {
+        val workManager = mockk<WorkManager>(relaxed = true)
+        val coordinator = WorkReminderCoordinator(workManager, timeSource, notifications)
+        val settings = AppSettings()
+        val wearing = ActiveWearProgress(
+            status = WearStatus.WEARING,
+            wornMillis = 3_600_000L,
+            goalHours = 15,
+            estimatedGoalEnd = timeSource.now().plusSeconds(14 * 3600L),
+        )
+        val paused = ActiveWearProgress(
+            status = WearStatus.PAUSED,
+            wornMillis = 3_600_000L,
+            goalHours = 15,
+            pausedSince = timeSource.now(),
+        )
+        val idle = ActiveWearProgress(status = WearStatus.IDLE, wornMillis = 3_600_000L, goalHours = 15)
+
+        coordinator.syncSchedules(wearing, settings)
+        coordinator.syncSchedules(wearing, settings)
+        verify(exactly = 1) { notifications.showActiveWear(wearing, any(), any()) }
+
+        coordinator.syncSchedules(paused, settings)
+        verify(exactly = 1) { notifications.showActiveWear(paused, any(), any()) }
+
+        coordinator.syncSchedules(idle, settings)
+        verify(exactly = 1) { notifications.dismissActiveWear() }
+    }
 }

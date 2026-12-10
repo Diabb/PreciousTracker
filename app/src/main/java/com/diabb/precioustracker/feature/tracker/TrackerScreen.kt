@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -48,13 +49,11 @@ import androidx.wear.compose.foundation.AmbientMode
 import androidx.wear.compose.foundation.AmbientTickEffect
 import androidx.wear.compose.foundation.LocalAmbientModeManager
 import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonSize
-import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
-import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.onehandedgesture.LocalOneHandedGestureEnabled
@@ -68,6 +67,8 @@ import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.designsystem.LocalPreciousColors
 import com.diabb.precioustracker.core.designsystem.PreciousDial
+import com.diabb.precioustracker.core.designsystem.PreciousDialogConfirmButton
+import com.diabb.precioustracker.core.designsystem.PreciousDialogDismissButton
 import com.diabb.precioustracker.core.designsystem.PreciousMotion
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
@@ -81,6 +82,8 @@ import java.time.ZoneId
 private const val COMPACT_SCREEN_DP = 210
 private const val AMBIENT_CLOCK_ALPHA = 0.72f
 private const val AMBIENT_SUBTITLE_ALPHA = 0.55f
+private const val FINISH_BG_ALPHA = 0.14f
+private const val FINISH_BORDER_ALPHA = 0.42f
 
 @Composable
 fun TrackerRoute(viewModel: TrackerViewModel = hiltViewModel()) {
@@ -128,16 +131,17 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
                 )
             },
             confirmButton = {
-                AlertDialogDefaults.ConfirmButton(
+                PreciousDialogConfirmButton(
                     onClick = {
                         showFinishDialog = false
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                         onAction(TrackerAction.FinishSession)
                     },
+                    contentDescription = stringResource(R.string.a11y_confirm_finish),
                 )
             },
             dismissButton = {
-                AlertDialogDefaults.DismissButton(
+                PreciousDialogDismissButton(
                     onClick = { showFinishDialog = false },
                 )
             },
@@ -147,7 +151,7 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
     val isCompact = LocalConfiguration.current.screenWidthDp < COMPACT_SCREEN_DP
     val centerBottomPadding = when {
         isAmbient -> 0.dp
-        isCompact -> 36.dp
+        isCompact -> 34.dp
         else -> 26.dp
     }
 
@@ -169,7 +173,10 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
             uiState = uiState,
             isAmbient = isAmbient,
             isCompact = isCompact,
-            onRequestFinish = { showFinishDialog = true },
+            onRequestFinish = {
+                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                showFinishDialog = true
+            },
             modifier = Modifier.padding(bottom = centerBottomPadding),
         )
 
@@ -181,7 +188,12 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
                     status = progress.status,
                     isGoalReached = progress.isGoalReached,
                     onToggle = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        val feedback = if (progress.status == WearStatus.WEARING) {
+                            HapticFeedbackType.ToggleOff
+                        } else {
+                            HapticFeedbackType.ToggleOn
+                        }
+                        haptic.performHapticFeedback(feedback)
                         onAction(TrackerAction.TogglePrimary)
                     },
                 )
@@ -295,27 +307,50 @@ private fun TrackerCenterContent(uiState: TrackerUiState, isAmbient: Boolean, is
         }
 
         if (!isAmbient && progress.status != WearStatus.IDLE) {
-            Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 6.dp))
-            val a11yFinish = stringResource(R.string.a11y_finish_session)
-            FilledTonalIconButton(
-                onClick = onRequestFinish,
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
-                modifier = Modifier
-                    .size(if (isCompact) 32.dp else 36.dp)
-                    .testTag(TrackerTestTags.FINISH_BUTTON)
-                    .semantics { contentDescription = a11yFinish },
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_stop),
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                )
+            if (!isCompact) {
+                Spacer(modifier = Modifier.height(2.dp))
             }
+            TrackerFinishButton(
+                isGoalReached = progress.isGoalReached,
+                onClick = onRequestFinish,
+            )
         }
     }
+}
+
+@Composable
+private fun TrackerFinishButton(isGoalReached: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val extended = LocalPreciousColors.current
+    val accent = if (isGoalReached) extended.sage else MaterialTheme.colorScheme.error
+    val a11yFinish = stringResource(R.string.a11y_finish_session)
+
+    CompactButton(
+        onClick = onClick,
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = accent.copy(alpha = FINISH_BG_ALPHA),
+            contentColor = accent,
+            iconColor = accent,
+        ),
+        border = BorderStroke(1.dp, accent.copy(alpha = FINISH_BORDER_ALPHA)),
+        icon = {
+            Icon(
+                painter = painterResource(R.drawable.ic_stop),
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+            )
+        },
+        label = {
+            Text(
+                text = stringResource(R.string.tracker_action_finish),
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        modifier = modifier
+            .testTag(TrackerTestTags.FINISH_BUTTON)
+            .semantics { contentDescription = a11yFinish },
+    )
 }
 
 @Composable

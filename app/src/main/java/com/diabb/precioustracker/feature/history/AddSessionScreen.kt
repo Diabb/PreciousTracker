@@ -20,7 +20,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.DatePicker
 import androidx.wear.compose.material3.FilledTonalButton
@@ -38,6 +37,9 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import com.diabb.precioustracker.R
+import com.diabb.precioustracker.core.designsystem.PreciousDialogConfirmButton
+import com.diabb.precioustracker.core.designsystem.PreciousDialogDismissButton
+import com.diabb.precioustracker.core.designsystem.PreciousPickerScaffold
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.domain.ManualSessionResult
 import java.time.LocalDate
@@ -116,15 +118,16 @@ fun AddSessionScreen(
                 )
             },
             confirmButton = {
-                AlertDialogDefaults.ConfirmButton(
+                PreciousDialogConfirmButton(
                     onClick = {
                         onDismissError()
                         step = AddSessionStep.PICK_START
                     },
+                    contentDescription = stringResource(R.string.action_retry),
                 )
             },
             dismissButton = {
-                AlertDialogDefaults.DismissButton(onClick = onDismissError)
+                PreciousDialogDismissButton(onClick = onDismissError)
             },
         )
     }
@@ -139,32 +142,47 @@ fun AddSessionScreen(
             onOpenCalendar = { step = AddSessionStep.CUSTOM_DATE },
             modifier = modifier,
         )
-        AddSessionStep.CUSTOM_DATE -> DatePicker(
-            initialDate = selectedDate,
-            maxValidDate = today,
-            onDatePicked = { date ->
-                selectedDate = date
-                step = AddSessionStep.PICK_START
-            },
+        AddSessionStep.CUSTOM_DATE -> PreciousPickerScaffold(
+            label = stringResource(R.string.medical_date_label),
+            onDismiss = { step = AddSessionStep.PICK_DAY },
             modifier = modifier,
-        )
-        AddSessionStep.PICK_START -> TimePicker(
-            initialTime = selectedStart,
-            timePickerType = TimePickerType.HoursMinutes24H,
-            onTimePicked = { time ->
-                selectedStart = time
-                step = AddSessionStep.PICK_END
-            },
+        ) {
+            DatePicker(
+                initialDate = selectedDate,
+                maxValidDate = today,
+                onDatePicked = { date ->
+                    selectedDate = date
+                    step = AddSessionStep.PICK_START
+                },
+            )
+        }
+        AddSessionStep.PICK_START -> PreciousPickerScaffold(
+            label = stringResource(R.string.manual_pick_start),
+            onDismiss = { step = AddSessionStep.PICK_DAY },
             modifier = modifier,
-        )
-        AddSessionStep.PICK_END -> TimePicker(
-            initialTime = defaultEnd,
-            timePickerType = TimePickerType.HoursMinutes24H,
-            onTimePicked = { endTime ->
-                onSubmit(selectedDate, selectedStart, endTime)
-            },
+        ) {
+            TimePicker(
+                initialTime = selectedStart,
+                timePickerType = TimePickerType.HoursMinutes24H,
+                onTimePicked = { time ->
+                    selectedStart = time
+                    step = AddSessionStep.PICK_END
+                },
+            )
+        }
+        AddSessionStep.PICK_END -> PreciousPickerScaffold(
+            label = stringResource(R.string.manual_pick_end),
+            onDismiss = { step = AddSessionStep.PICK_START },
             modifier = modifier,
-        )
+        ) {
+            TimePicker(
+                initialTime = defaultEnd,
+                timePickerType = TimePickerType.HoursMinutes24H,
+                onTimePicked = { endTime ->
+                    onSubmit(selectedDate, selectedStart, endTime)
+                },
+            )
+        }
     }
 }
 
