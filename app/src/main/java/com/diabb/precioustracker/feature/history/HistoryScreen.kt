@@ -1,5 +1,6 @@
 package com.diabb.precioustracker.feature.history
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +26,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalScrollCaptureInProgress
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -85,6 +87,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 private const val BAR_MIN_FRACTION = 0.08f
 private const val BAR_CORNER_RADIUS_DP = 4f
@@ -452,8 +455,8 @@ fun DayDetailScreen(
     var sessionPendingDelete by remember { mutableStateOf<Long?>(null) }
     var dismissRevealCounter by remember { mutableIntStateOf(0) }
     val extended = LocalPreciousColors.current
+    val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
     val locale = LocalConfiguration.current.locales[0]
-    val timeFormatter = remember(locale) { DateTimeFormatter.ofPattern("HH:mm", locale) }
 
     if (sessionPendingDelete != null) {
         AlertDialog(
@@ -549,7 +552,8 @@ fun DayDetailScreen(
                         session = session,
                         dayDate = date,
                         zoneId = zoneId,
-                        timeFormatter = timeFormatter,
+                        is24Hour = is24Hour,
+                        locale = locale,
                         isListScrolling = columnState.isScrollInProgress,
                         dismissRevealCounter = dismissRevealCounter,
                         onDeleteClick = { sessionPendingDelete = session.sessionId },
@@ -570,7 +574,8 @@ private fun SessionCard(
     session: SessionSummary,
     dayDate: LocalDate,
     zoneId: ZoneId,
-    timeFormatter: DateTimeFormatter,
+    is24Hour: Boolean,
+    locale: Locale,
     isListScrolling: Boolean,
     dismissRevealCounter: Int,
     onDeleteClick: () -> Unit,
@@ -637,13 +642,13 @@ private fun SessionCard(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 session.segments.forEach { seg ->
-                    val startText = seg.startedAt.atZone(zoneId).format(timeFormatter)
-                    val endZoned = seg.endedAt?.atZone(zoneId)
-                    val endText = if (endZoned == null) {
+                    val startText = DurationFormat.formatTimeOfDay(seg.startedAt, zoneId, is24Hour, locale)
+                    val endInstant = seg.endedAt
+                    val endText = if (endInstant == null) {
                         "..."
                     } else {
-                        val dayDelta = ChronoUnit.DAYS.between(dayDate, endZoned.toLocalDate())
-                        val formattedEnd = endZoned.format(timeFormatter)
+                        val dayDelta = ChronoUnit.DAYS.between(dayDate, endInstant.atZone(zoneId).toLocalDate())
+                        val formattedEnd = DurationFormat.formatTimeOfDay(endInstant, zoneId, is24Hour, locale)
                         if (dayDelta > 0L) {
                             stringResource(R.string.history_segment_end_next_days, formattedEnd, dayDelta)
                         } else {
