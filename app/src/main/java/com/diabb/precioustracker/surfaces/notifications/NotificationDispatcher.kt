@@ -73,12 +73,12 @@ class NotificationDispatcher @Inject constructor(@param:ApplicationContext priva
         channels.forEach(manager::createNotificationChannel)
     }
 
-    fun showActiveWear(progress: ActiveWearProgress, now: Instant, zoneId: ZoneId) {
+    fun showActiveWear(progress: ActiveWearProgress, now: Instant, zoneId: ZoneId): Boolean {
         if (progress.status == WearStatus.IDLE) {
             dismissActiveWear()
-            return
+            return false
         }
-        if (!canPostNotifications()) return
+        if (!canPostNotifications()) return false
         ensureChannels()
 
         val finishAction = actionPendingIntent(NotificationActionReceiver.ACTION_FINISH, REQ_FINISH)
@@ -117,7 +117,7 @@ class NotificationDispatcher @Inject constructor(@param:ApplicationContext priva
                 .addAction(R.drawable.ic_play, context.getString(R.string.tracker_action_resume), resumeAction)
         }
 
-        notifySafely(NOTIF_ID_ACTIVE, builder.build())
+        return notifySafely(NOTIF_ID_ACTIVE, builder.build())
     }
 
     fun dismissActiveWear() {
@@ -196,29 +196,31 @@ class NotificationDispatcher @Inject constructor(@param:ApplicationContext priva
         progress.isGoalReached -> context.getString(R.string.notif_active_goal_reached_body, progress.goalHours)
         progress.estimatedGoalEnd != null -> {
             val locale = context.resources.configuration.locales[0]
-            val formattedTime = DurationFormat.formatTimeOfDay(
-                instant = progress.estimatedGoalEnd,
+            val estimatedEnd = DurationFormat.formatEstimatedEnd(
+                estimatedGoalEnd = progress.estimatedGoalEnd,
+                now = now,
                 zoneId = zoneId,
                 is24Hour = DateFormat.is24HourFormat(context),
                 locale = locale,
             )
-            val crossesDay = progress.estimatedGoalEnd.atZone(zoneId).toLocalDate() != now.atZone(zoneId).toLocalDate()
-            if (crossesDay) {
-                context.getString(R.string.tracker_estimated_end_tomorrow, formattedTime)
+            if (estimatedEnd.isNextDay) {
+                context.getString(R.string.tracker_estimated_end_tomorrow, estimatedEnd.formattedTime)
             } else {
-                context.getString(R.string.tracker_estimated_end, formattedTime)
+                context.getString(R.string.tracker_estimated_end, estimatedEnd.formattedTime)
             }
         }
         else -> context.getString(R.string.tracker_ready_subtitle, progress.goalHours)
     }
 
     @android.annotation.SuppressLint("MissingPermission")
-    private fun notifySafely(id: Int, notification: android.app.Notification) {
-        if (!canPostNotifications()) return
-        try {
+    private fun notifySafely(id: Int, notification: android.app.Notification): Boolean {
+        if (!canPostNotifications()) return false
+        return try {
             NotificationManagerCompat.from(context).notify(id, notification)
+            true
         } catch (se: SecurityException) {
             Timber.w(se, "Notification post rejected by system permission check")
+            false
         }
     }
 

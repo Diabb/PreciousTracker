@@ -53,7 +53,7 @@ class WorkReminderCoordinator @Inject constructor(
 
     override suspend fun syncSchedules(progress: ActiveWearProgress, settings: AppSettings) {
         synchronized(cacheLock) {
-            syncGoalWork(progress, settings)
+            syncGoalWork(progress)
             syncPauseWork(progress, settings)
             syncMorningWork(settings)
             syncEveningWork(settings)
@@ -117,15 +117,21 @@ class WorkReminderCoordinator @Inject constructor(
         if (desired == lastActiveNotifKey) return
 
         when (desired) {
-            ActiveNotifKey.Hidden -> notificationDispatcher.dismissActiveWear()
-            is ActiveNotifKey.Visible -> notificationDispatcher.showActiveWear(progress, now, zone)
+            ActiveNotifKey.Hidden -> {
+                notificationDispatcher.dismissActiveWear()
+                lastActiveNotifKey = desired
+            }
+            is ActiveNotifKey.Visible -> {
+                if (notificationDispatcher.showActiveWear(progress, now, zone)) {
+                    lastActiveNotifKey = desired
+                }
+            }
         }
-        lastActiveNotifKey = desired
     }
 
-    private fun syncGoalWork(progress: ActiveWearProgress, settings: AppSettings) {
+    private fun syncGoalWork(progress: ActiveWearProgress) {
         val targetEnd = progress.estimatedGoalEnd
-        val desired = if (settings.goalNotifEnabled && (progress.status == WearStatus.WEARING) && (targetEnd != null)) {
+        val desired = if (progress.status == WearStatus.WEARING && !progress.isGoalReached && targetEnd != null) {
             ScheduledKey.Active(targetEnd)
         } else {
             ScheduledKey.Disabled

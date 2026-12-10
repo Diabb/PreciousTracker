@@ -96,7 +96,7 @@
     <string name="settings_notif_evening">Evening no-wear</string>
     <string name="settings_picker_morning">Morning</string>
     <string name="settings_picker_evening">Evening</string>
-    <string name="settings_morning_time">Time: %1$s</string>
+    <string name="settings_reminder_time">Time: %1$s</string>
     <string name="settings_section_data">Backup &amp; data</string>
     <string name="settings_backup_json">Export JSON</string>
     <string name="settings_restore_json">Import JSON</string>

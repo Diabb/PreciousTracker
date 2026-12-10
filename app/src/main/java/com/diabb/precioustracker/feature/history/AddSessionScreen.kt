@@ -1,5 +1,6 @@
 package com.diabb.precioustracker.feature.history
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -9,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalScrollCaptureInProgress
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -161,9 +163,14 @@ fun AddSessionScreen(
             onDismiss = { step = AddSessionStep.PICK_DAY },
             modifier = modifier,
         ) {
+            val timePickerType = if (DateFormat.is24HourFormat(LocalContext.current)) {
+                TimePickerType.HoursMinutes24H
+            } else {
+                TimePickerType.HoursMinutesAmPm12H
+            }
             TimePicker(
                 initialTime = selectedStart,
-                timePickerType = TimePickerType.HoursMinutes24H,
+                timePickerType = timePickerType,
                 onTimePicked = { time ->
                     selectedStart = time
                     step = AddSessionStep.PICK_END
@@ -175,9 +182,14 @@ fun AddSessionScreen(
             onDismiss = { step = AddSessionStep.PICK_START },
             modifier = modifier,
         ) {
+            val timePickerType = if (DateFormat.is24HourFormat(LocalContext.current)) {
+                TimePickerType.HoursMinutes24H
+            } else {
+                TimePickerType.HoursMinutesAmPm12H
+            }
             TimePicker(
                 initialTime = defaultEnd,
-                timePickerType = TimePickerType.HoursMinutes24H,
+                timePickerType = timePickerType,
                 onTimePicked = { endTime ->
                     onSubmit(selectedDate, selectedStart, endTime)
                 },

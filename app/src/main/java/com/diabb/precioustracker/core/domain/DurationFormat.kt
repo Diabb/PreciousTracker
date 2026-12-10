@@ -1,9 +1,12 @@
 package com.diabb.precioustracker.core.domain
 
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+data class EstimatedEndDisplay(val formattedTime: String, val isNextDay: Boolean)
 
 object DurationFormat {
     private const val MILLIS_PER_MINUTE = 60_000L
@@ -36,11 +39,28 @@ object DurationFormat {
 
     fun formatTimeOfDay(instant: Instant, zoneId: ZoneId, is24Hour: Boolean = true, locale: Locale = Locale.getDefault()): String {
         val zoned = instant.atZone(zoneId)
+        return formatLocalTime(zoned.hour, zoned.minute, is24Hour, locale)
+    }
+
+    fun formatLocalTime(hour: Int, minute: Int, is24Hour: Boolean = true, locale: Locale = Locale.getDefault()): String {
+        val localTime = LocalTime.of(hour, minute)
         return if (is24Hour) {
-            String.format(locale, "%02d:%02d", zoned.hour, zoned.minute)
+            String.format(locale, "%02d:%02d", localTime.hour, localTime.minute)
         } else {
-            DateTimeFormatter.ofPattern("h:mm a", locale).format(zoned)
+            DateTimeFormatter.ofPattern("h:mm a", locale).format(localTime)
         }
+    }
+
+    fun formatEstimatedEnd(
+        estimatedGoalEnd: Instant,
+        now: Instant,
+        zoneId: ZoneId,
+        is24Hour: Boolean = true,
+        locale: Locale = Locale.getDefault(),
+    ): EstimatedEndDisplay {
+        val formattedTime = formatTimeOfDay(estimatedGoalEnd, zoneId, is24Hour, locale)
+        val isNextDay = estimatedGoalEnd.atZone(zoneId).toLocalDate() != now.atZone(zoneId).toLocalDate()
+        return EstimatedEndDisplay(formattedTime = formattedTime, isNextDay = isNextDay)
     }
 
     fun hoursOf(millis: Long): Int = ((millis.coerceAtLeast(0L)) / (MILLIS_PER_MINUTE * MINUTES_PER_HOUR)).toInt()

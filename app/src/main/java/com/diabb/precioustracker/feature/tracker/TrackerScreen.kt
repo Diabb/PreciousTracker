@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -84,6 +86,9 @@ private const val AMBIENT_CLOCK_ALPHA = 0.72f
 private const val AMBIENT_SUBTITLE_ALPHA = 0.55f
 private const val FINISH_BG_ALPHA = 0.14f
 private const val FINISH_BORDER_ALPHA = 0.42f
+
+@Immutable
+private data class TrackerSubtitleState(val text: String, val asPill: Boolean, val color: Color)
 
 @Composable
 fun TrackerRoute(viewModel: TrackerViewModel = hiltViewModel()) {
@@ -258,14 +263,14 @@ private fun TrackerCenterContent(uiState: TrackerUiState, isAmbient: Boolean, is
         Spacer(modifier = Modifier.height(if (showEstimatedEndPill) 4.dp else 2.dp))
 
         AnimatedContent(
-            targetState = subtitle to showEstimatedEndPill,
+            targetState = TrackerSubtitleState(subtitle, showEstimatedEndPill, subtitleColor),
             transitionSpec = {
                 fadeIn(tween(PreciousMotion.STATE_FADE_MS)) togetherWith
                     fadeOut(tween(PreciousMotion.STATE_FADE_MS))
             },
             label = "tracker_subtitle",
-        ) { (text, asPill) ->
-            if (asPill) {
+        ) { state ->
+            if (state.asPill) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
@@ -284,9 +289,9 @@ private fun TrackerCenterContent(uiState: TrackerUiState, isAmbient: Boolean, is
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = text,
+                        text = state.text,
                         style = MaterialTheme.typography.labelMedium,
-                        color = subtitleColor,
+                        color = state.color,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
@@ -295,9 +300,9 @@ private fun TrackerCenterContent(uiState: TrackerUiState, isAmbient: Boolean, is
                 }
             } else {
                 Text(
-                    text = text,
+                    text = state.text,
                     style = MaterialTheme.typography.labelMedium,
-                    color = subtitleColor,
+                    color = state.color,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
@@ -451,19 +456,17 @@ private fun resolveTrackerSubtitle(progress: ActiveWearProgress, now: Instant, z
     progress.status == WearStatus.WEARING && progress.estimatedGoalEnd != null -> {
         val context = LocalContext.current
         val locale = LocalConfiguration.current.locales[0]
-        val is24Hour = DateFormat.is24HourFormat(context)
-        val endZoned = progress.estimatedGoalEnd.atZone(zoneId)
-        val nowZoned = now.atZone(zoneId)
-        val formattedTime = DurationFormat.formatTimeOfDay(
-            instant = progress.estimatedGoalEnd,
+        val estimatedEnd = DurationFormat.formatEstimatedEnd(
+            estimatedGoalEnd = progress.estimatedGoalEnd,
+            now = now,
             zoneId = zoneId,
-            is24Hour = is24Hour,
+            is24Hour = DateFormat.is24HourFormat(context),
             locale = locale,
         )
-        if (endZoned.toLocalDate() != nowZoned.toLocalDate()) {
-            stringResource(R.string.tracker_estimated_end_tomorrow, formattedTime)
+        if (estimatedEnd.isNextDay) {
+            stringResource(R.string.tracker_estimated_end_tomorrow, estimatedEnd.formattedTime)
         } else {
-            stringResource(R.string.tracker_estimated_end, formattedTime)
+            stringResource(R.string.tracker_estimated_end, estimatedEnd.formattedTime)
         }
     }
     else -> stringResource(R.string.tracker_ready_subtitle, progress.goalHours)

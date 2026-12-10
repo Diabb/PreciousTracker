@@ -21,10 +21,11 @@ class GoalReachedWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val settings = preferences.getSettings()
-        if (!settings.goalNotifEnabled) return Result.success()
         val progress = controller.currentProgressSnapshot()
         if (progress.status == WearStatus.WEARING && progress.isGoalReached) {
-            notifications.showGoalReached(settings.goalHours)
+            if (settings.goalNotifEnabled) {
+                notifications.showGoalReached(settings.goalHours)
+            }
             controller.resyncAfterSystemChange()
         }
         return Result.success()

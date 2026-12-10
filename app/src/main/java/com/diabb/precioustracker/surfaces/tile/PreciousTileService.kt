@@ -133,19 +133,17 @@ class PreciousTileService : TileService() {
             progress.isGoalReached -> getString(R.string.tracker_goal_reached_subtitle)
             progress.status == WearStatus.PAUSED -> getString(R.string.tracker_paused_subtitle)
             progress.status == WearStatus.WEARING && progress.estimatedGoalEnd != null -> {
-                val zone = timeSource.zoneId()
-                val endZoned = progress.estimatedGoalEnd.atZone(zone)
-                val nowZoned = timeSource.now().atZone(zone)
-                val formattedTime = DurationFormat.formatTimeOfDay(
-                    instant = progress.estimatedGoalEnd,
-                    zoneId = zone,
+                val estimatedEnd = DurationFormat.formatEstimatedEnd(
+                    estimatedGoalEnd = progress.estimatedGoalEnd,
+                    now = timeSource.now(),
+                    zoneId = timeSource.zoneId(),
                     is24Hour = DateFormat.is24HourFormat(this),
                     locale = Locale.getDefault(),
                 )
-                if (endZoned.toLocalDate() != nowZoned.toLocalDate()) {
-                    getString(R.string.tracker_estimated_end_tomorrow, formattedTime)
+                if (estimatedEnd.isNextDay) {
+                    getString(R.string.tracker_estimated_end_tomorrow, estimatedEnd.formattedTime)
                 } else {
-                    getString(R.string.tracker_estimated_end, formattedTime)
+                    getString(R.string.tracker_estimated_end, estimatedEnd.formattedTime)
                 }
             }
             else -> getString(R.string.tracker_ready_subtitle, progress.goalHours)

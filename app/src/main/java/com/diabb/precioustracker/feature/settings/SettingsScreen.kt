@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -183,6 +184,11 @@ fun SettingsScreen(
             ReminderTimeTarget.EVENING -> LocalTime.of(settings.eveningHour, settings.eveningMinute) to
                 stringResource(R.string.settings_picker_evening)
         }
+        val timePickerType = if (DateFormat.is24HourFormat(LocalContext.current)) {
+            TimePickerType.HoursMinutes24H
+        } else {
+            TimePickerType.HoursMinutesAmPm12H
+        }
         PreciousPickerScaffold(
             label = pickerLabel,
             onDismiss = { activeTimePicker = null },
@@ -190,7 +196,7 @@ fun SettingsScreen(
         ) {
             TimePicker(
                 initialTime = initialTime,
-                timePickerType = TimePickerType.HoursMinutes24H,
+                timePickerType = timePickerType,
                 onTimePicked = { picked ->
                     activeTimePicker = null
                     when (timePickerTarget) {

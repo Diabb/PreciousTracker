@@ -97,7 +97,7 @@
     <string name="settings_notif_evening">Soir sans port</string>
     <string name="settings_picker_morning">Matin</string>
     <string name="settings_picker_evening">Soir</string>
-    <string name="settings_morning_time">Heure : %1$s</string>
+    <string name="settings_reminder_time">Heure : %1$s</string>
     <string name="settings_section_data">Sauvegarde</string>
     <string name="settings_backup_json">Exporter JSON</string>
     <string name="settings_restore_json">Importer JSON</string>
