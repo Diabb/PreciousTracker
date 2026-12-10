@@ -13,6 +13,8 @@ object WearEngine {
     const val MILLIS_PER_HOUR = 3_600_000L
     const val OVERTIME_THRESHOLD_HOURS = 24L
     const val SPERM_CYCLE_DAYS = 90L
+    const val SPERM_CONTRACEPTIVE_THRESHOLD = 1.0
+    const val SPERM_NORMAL_THRESHOLD = 15.0
     private const val CHART_DAYS = 7
 
     fun computeActiveProgress(
@@ -170,6 +172,13 @@ object WearEngine {
         if (override != null) return override
         val latest = tests.maxByOrNull { it.date } ?: return null
         return latest.date.plus(SPERM_CYCLE_DAYS, ChronoUnit.DAYS)
+    }
+
+    fun classifyConcentration(concentrationMillionPerMl: Double?): SpermConcentrationLevel? = when {
+        concentrationMillionPerMl == null -> null
+        concentrationMillionPerMl < SPERM_CONTRACEPTIVE_THRESHOLD -> SpermConcentrationLevel.CONTRACEPTIVE
+        concentrationMillionPerMl <= SPERM_NORMAL_THRESHOLD -> SpermConcentrationLevel.INTERMEDIATE
+        else -> SpermConcentrationLevel.NORMAL
     }
 
     fun daysUntil(target: Instant?, now: Instant, zone: ZoneId): Long? {

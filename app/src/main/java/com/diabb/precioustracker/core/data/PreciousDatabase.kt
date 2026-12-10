@@ -5,6 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
@@ -13,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         WearSegmentEntity::class,
         SpermTestEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -24,11 +25,18 @@ abstract class PreciousDatabase : RoomDatabase() {
     companion object {
         private const val DATABASE_NAME = "precious_v2.db"
 
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE sperm_tests ADD COLUMN abstinenceDays INTEGER")
+            }
+        }
+
         fun create(context: Context): PreciousDatabase = Room.databaseBuilder(
             context.applicationContext,
             PreciousDatabase::class.java,
             DATABASE_NAME,
         )
+            .addMigrations(MIGRATION_1_2)
             .addCallback(singleActiveSessionCallback())
             .build()
 

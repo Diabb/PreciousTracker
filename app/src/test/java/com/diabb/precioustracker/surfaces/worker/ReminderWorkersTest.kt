@@ -75,6 +75,13 @@ class ReminderWorkersTest {
                     prefs,
                     notifications,
                 )
+                EveningNoWearReminderWorker::class.java.name -> EveningNoWearReminderWorker(
+                    appContext,
+                    workerParameters,
+                    controller,
+                    prefs,
+                    notifications,
+                )
                 else -> null
             }
     }
@@ -163,10 +170,30 @@ class ReminderWorkersTest {
     }
 
     @Test
+    fun `EveningNoWearReminderWorker notifies only when idle with zero wear today and reschedules`() = runTest {
+        prefs.setEveningNotifEnabled(true)
+        val beforeSyncs = reminderSyncCount
+
+        val worker = TestListenableWorkerBuilder<EveningNoWearReminderWorker>(context)
+            .setWorkerFactory(workerFactory)
+            .build()
+        assertEquals(ListenableWorker.Result.success(), worker.doWork())
+        verify(exactly = 1) { notifications.showEveningNoWearReminder() }
+        assertEquals(beforeSyncs + 1, reminderSyncCount)
+
+        // After logging any wear today, evening reminder must stay silent
+        controller.start()
+        timeSource.advanceHours(1)
+        controller.finish()
+        assertEquals(ListenableWorker.Result.success(), worker.doWork())
+        verify(exactly = 1) { notifications.showEveningNoWearReminder() }
+    }
+
+    @Test
     fun `WorkReminderCoordinator deduplicates unchanged schedules and resets on cancelAll`() = runTest {
         val workManager = mockk<WorkManager>(relaxed = true)
         val coordinator = WorkReminderCoordinator(workManager, timeSource, notifications)
-        val settings = AppSettings(morningNotifEnabled = false)
+        val settings = AppSettings(morningNotifEnabled = false, eveningNotifEnabled = true, eveningHour = 21, eveningMinute = 0)
         val end = timeSource.now().plusSeconds(15 * 3600L)
         val wearing = ActiveWearProgress(
             status = WearStatus.WEARING,
@@ -179,6 +206,7 @@ class ReminderWorkersTest {
         coordinator.syncSchedules(wearing, settings)
 
         verify(exactly = 1) { workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_GOAL, any(), any<androidx.work.OneTimeWorkRequest>()) }
+        verify(exactly = 1) { workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_EVENING, any(), any<androidx.work.OneTimeWorkRequest>()) }
         verify(exactly = 1) { workManager.cancelUniqueWork(WorkReminderCoordinator.WORK_PAUSE) }
         verify(exactly = 1) { workManager.cancelUniqueWork(WorkReminderCoordinator.WORK_MORNING) }
 
@@ -186,10 +214,12 @@ class ReminderWorkersTest {
         coordinator.syncSchedules(wearing, settings)
 
         verify(exactly = 2) { workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_GOAL, any(), any<androidx.work.OneTimeWorkRequest>()) }
+        verify(exactly = 2) { workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_EVENING, any(), any<androidx.work.OneTimeWorkRequest>()) }
 
         coordinator.invalidateSchedules()
         coordinator.syncSchedules(wearing, settings)
 
         verify(exactly = 3) { workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_GOAL, any(), any<androidx.work.OneTimeWorkRequest>()) }
+        verify(exactly = 3) { workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_EVENING, any(), any<androidx.work.OneTimeWorkRequest>()) }
     }
 }

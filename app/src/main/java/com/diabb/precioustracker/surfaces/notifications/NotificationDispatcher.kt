@@ -46,6 +46,14 @@ class NotificationDispatcher @Inject constructor(@param:ApplicationContext priva
                 description = context.getString(R.string.notif_channel_morning_desc)
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
             },
+            NotificationChannel(
+                CHANNEL_EVENING,
+                context.getString(R.string.notif_channel_evening_name),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = context.getString(R.string.notif_channel_evening_desc)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+            },
         )
         channels.forEach(manager::createNotificationChannel)
     }
@@ -97,6 +105,22 @@ class NotificationDispatcher @Inject constructor(@param:ApplicationContext priva
         notifySafely(NOTIF_ID_MORNING, notification)
     }
 
+    fun showEveningNoWearReminder() {
+        if (!canPostNotifications()) return
+        ensureChannels()
+        val startAction = actionPendingIntent(NotificationActionReceiver.ACTION_START, REQ_START)
+        val notification = NotificationCompat.Builder(context, CHANNEL_EVENING)
+            .setSmallIcon(R.drawable.ic_precious)
+            .setContentTitle(context.getString(R.string.notif_evening_title))
+            .setContentText(context.getString(R.string.notif_evening_body))
+            .setContentIntent(openAppIntent())
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .addAction(R.drawable.ic_play, context.getString(R.string.tracker_action_start), startAction)
+            .setAutoCancel(true)
+            .build()
+        notifySafely(NOTIF_ID_EVENING, notification)
+    }
+
     @android.annotation.SuppressLint("MissingPermission")
     private fun notifySafely(id: Int, notification: android.app.Notification) {
         if (!canPostNotifications()) return
@@ -112,6 +136,7 @@ class NotificationDispatcher @Inject constructor(@param:ApplicationContext priva
         manager.cancel(NOTIF_ID_GOAL)
         manager.cancel(NOTIF_ID_PAUSE)
         manager.cancel(NOTIF_ID_MORNING)
+        manager.cancel(NOTIF_ID_EVENING)
     }
 
     private fun canPostNotifications(): Boolean = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
@@ -143,9 +168,11 @@ class NotificationDispatcher @Inject constructor(@param:ApplicationContext priva
         const val CHANNEL_GOAL = "precious_goal"
         const val CHANNEL_PAUSE = "precious_pause"
         const val CHANNEL_MORNING = "precious_morning"
+        const val CHANNEL_EVENING = "precious_evening"
         private const val NOTIF_ID_GOAL = 2001
         private const val NOTIF_ID_PAUSE = 2002
         private const val NOTIF_ID_MORNING = 2003
+        private const val NOTIF_ID_EVENING = 2004
         private const val REQ_OPEN_APP = 100
         private const val REQ_START = 101
         private const val REQ_RESUME = 102

@@ -8,6 +8,7 @@ import com.diabb.precioustracker.core.domain.AppSettings
 import com.diabb.precioustracker.core.domain.ReminderCoordinator
 import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.WearStatus
+import com.diabb.precioustracker.surfaces.worker.EveningNoWearReminderWorker
 import com.diabb.precioustracker.surfaces.worker.GoalReachedWorker
 import com.diabb.precioustracker.surfaces.worker.MorningReminderWorker
 import com.diabb.precioustracker.surfaces.worker.PauseReminderWorker
@@ -34,12 +35,14 @@ class WorkReminderCoordinator @Inject constructor(
     private var lastGoalKey: ScheduledKey? = null
     private var lastPauseKey: ScheduledKey? = null
     private var lastMorningKey: ScheduledKey? = null
+    private var lastEveningKey: ScheduledKey? = null
 
     override suspend fun syncSchedules(progress: ActiveWearProgress, settings: AppSettings) {
         synchronized(cacheLock) {
             syncGoalWork(progress, settings)
             syncPauseWork(progress, settings)
             syncMorningWork(settings)
+            syncEveningWork(settings)
         }
     }
 
@@ -48,6 +51,7 @@ class WorkReminderCoordinator @Inject constructor(
             lastGoalKey = null
             lastPauseKey = null
             lastMorningKey = null
+            lastEveningKey = null
         }
     }
 
@@ -56,9 +60,11 @@ class WorkReminderCoordinator @Inject constructor(
             lastGoalKey = null
             lastPauseKey = null
             lastMorningKey = null
+            lastEveningKey = null
             workManager.cancelUniqueWork(WORK_GOAL)
             workManager.cancelUniqueWork(WORK_PAUSE)
             workManager.cancelUniqueWork(WORK_MORNING)
+            workManager.cancelUniqueWork(WORK_EVENING)
         }
     }
 
@@ -115,18 +121,13 @@ class WorkReminderCoordinator @Inject constructor(
         val desired = if (!settings.morningNotifEnabled) {
             ScheduledKey.Disabled
         } else {
-            val nowZoned = ZonedDateTime.ofInstant(timeSource.now(), zone)
-            var next = nowZoned.withHour(settings.morningHour).withMinute(settings.morningMinute).withSecond(0).withNano(0)
-            if (!next.isAfter(nowZoned)) {
-                next = next.plusDays(1)
-            }
-            ScheduledKey.Active(next.toInstant(), zone)
+            ScheduledKey.Active(nextDailyTrigger(settings.morningHour, settings.morningMinute, zone), zone)
         }
         if (desired == lastMorningKey) return
 
         when (desired) {
             is ScheduledKey.Active -> {
-                val delayMs = Duration.between(timeSource.now(), desired.triggerAt).toMillis().coerceAtLeast(MIN_MORNING_DELAY_MS)
+                val delayMs = Duration.between(timeSource.now(), desired.triggerAt).toMillis().coerceAtLeast(MIN_DAILY_DELAY_MS)
                 val request = OneTimeWorkRequestBuilder<MorningReminderWorker>()
                     .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
                     .build()
@@ -137,11 +138,43 @@ class WorkReminderCoordinator @Inject constructor(
         lastMorningKey = desired
     }
 
+    private fun syncEveningWork(settings: AppSettings) {
+        val zone = timeSource.zoneId()
+        val desired = if (!settings.eveningNotifEnabled) {
+            ScheduledKey.Disabled
+        } else {
+            ScheduledKey.Active(nextDailyTrigger(settings.eveningHour, settings.eveningMinute, zone), zone)
+        }
+        if (desired == lastEveningKey) return
+
+        when (desired) {
+            is ScheduledKey.Active -> {
+                val delayMs = Duration.between(timeSource.now(), desired.triggerAt).toMillis().coerceAtLeast(MIN_DAILY_DELAY_MS)
+                val request = OneTimeWorkRequestBuilder<EveningNoWearReminderWorker>()
+                    .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                    .build()
+                workManager.enqueueUniqueWork(WORK_EVENING, ExistingWorkPolicy.REPLACE, request)
+            }
+            ScheduledKey.Disabled -> workManager.cancelUniqueWork(WORK_EVENING)
+        }
+        lastEveningKey = desired
+    }
+
+    private fun nextDailyTrigger(hour: Int, minute: Int, zone: ZoneId): Instant {
+        val nowZoned = ZonedDateTime.ofInstant(timeSource.now(), zone)
+        var next = nowZoned.withHour(hour).withMinute(minute).withSecond(0).withNano(0)
+        if (!next.isAfter(nowZoned)) {
+            next = next.plusDays(1)
+        }
+        return next.toInstant()
+    }
+
     companion object {
         const val WORK_GOAL = "precious_goal_reached"
         const val WORK_PAUSE = "precious_pause_reminder"
         const val WORK_MORNING = "precious_morning_reminder"
+        const val WORK_EVENING = "precious_evening_no_wear_reminder"
         private const val PAUSE_REMINDER_HOURS = 2L
-        private const val MIN_MORNING_DELAY_MS = 60_000L
+        private const val MIN_DAILY_DELAY_MS = 60_000L
     }
 }

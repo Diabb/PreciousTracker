@@ -32,6 +32,7 @@ class TrackingController @Inject constructor(
                 date = entity.date,
                 concentrationMillionPerMl = entity.concentrationMillionPerMl,
                 mobilityPercent = entity.mobilityPercent,
+                abstinenceDays = entity.abstinenceDays,
                 note = entity.note,
             )
         }
@@ -99,12 +100,13 @@ class TrackingController @Inject constructor(
         syncAfterMutation()
     }
 
-    suspend fun addSpermTest(date: Instant, concentrationMillionPerMl: Double?, mobilityPercent: Int?, note: String = "") {
+    suspend fun addSpermTest(date: Instant, concentrationMillionPerMl: Double?, mobilityPercent: Int?, abstinenceDays: Int? = null, note: String = "") {
         spermTestDao.insert(
             SpermTestEntity(
                 date = date,
                 concentrationMillionPerMl = concentrationMillionPerMl,
                 mobilityPercent = mobilityPercent,
+                abstinenceDays = abstinenceDays?.coerceIn(MIN_ABSTINENCE_DAYS, MAX_ABSTINENCE_DAYS),
                 note = note,
             ),
         )
@@ -136,6 +138,16 @@ class TrackingController @Inject constructor(
 
     suspend fun setMorningReminderTime(hour: Int, minute: Int) {
         preferences.setMorningReminderTime(hour, minute)
+        syncAfterMutation()
+    }
+
+    suspend fun setEveningNotifEnabled(enabled: Boolean) {
+        preferences.setEveningNotifEnabled(enabled)
+        syncAfterMutation()
+    }
+
+    suspend fun setEveningReminderTime(hour: Int, minute: Int) {
+        preferences.setEveningReminderTime(hour, minute)
         syncAfterMutation()
     }
 
@@ -191,4 +203,9 @@ class TrackingController @Inject constructor(
     }
 
     private fun startOfLocalDay(now: Instant, zone: ZoneId): Instant = now.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant()
+
+    companion object {
+        const val MIN_ABSTINENCE_DAYS = 1
+        const val MAX_ABSTINENCE_DAYS = 30
+    }
 }

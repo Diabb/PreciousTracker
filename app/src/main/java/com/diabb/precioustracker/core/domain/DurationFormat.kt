@@ -1,5 +1,8 @@
 package com.diabb.precioustracker.core.domain
 
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 object DurationFormat {
@@ -29,6 +32,15 @@ object DurationFormat {
         val hours = totalMinutes / MINUTES_PER_HOUR
         val minutes = totalMinutes % MINUTES_PER_HOUR
         return if (hours > 0L) "${hours}h ${minutes}m" else "${minutes}m"
+    }
+
+    fun formatTimeOfDay(instant: Instant, zoneId: ZoneId, is24Hour: Boolean = true, locale: Locale = Locale.getDefault()): String {
+        val zoned = instant.atZone(zoneId)
+        return if (is24Hour) {
+            String.format(locale, "%02d:%02d", zoned.hour, zoned.minute)
+        } else {
+            DateTimeFormatter.ofPattern("h:mm a", locale).format(zoned)
+        }
     }
 
     fun hoursOf(millis: Long): Int = ((millis.coerceAtLeast(0L)) / (MILLIS_PER_MINUTE * MINUTES_PER_HOUR)).toInt()

@@ -99,7 +99,8 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
     val onActionWithPermission: (SettingsAction) -> Unit = { action ->
         val enablesNotif = (action is SettingsAction.SetGoalNotif && action.enabled) ||
             (action is SettingsAction.SetPauseNotif && action.enabled) ||
-            (action is SettingsAction.SetMorningNotif && action.enabled)
+            (action is SettingsAction.SetMorningNotif && action.enabled) ||
+            (action is SettingsAction.SetEveningNotif && action.enabled)
         if (enablesNotif && !context.hasNotificationPermission()) {
             pendingNotifAction = action
             showPermissionRationale = true
@@ -156,6 +157,11 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
+private enum class ReminderTimeTarget {
+    MORNING,
+    EVENING,
+}
+
 @Composable
 fun SettingsScreen(
     uiState: SettingsUiState,
@@ -165,16 +171,24 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val settings = uiState.settings
-    var showTimePicker by remember { mutableStateOf(false) }
+    var activeTimePicker by remember { mutableStateOf<ReminderTimeTarget?>(null) }
     var showClearDialog by remember { mutableStateOf(false) }
 
-    if (showTimePicker) {
+    val timePickerTarget = activeTimePicker
+    if (timePickerTarget != null) {
+        val initialTime = when (timePickerTarget) {
+            ReminderTimeTarget.MORNING -> LocalTime.of(settings.morningHour, settings.morningMinute)
+            ReminderTimeTarget.EVENING -> LocalTime.of(settings.eveningHour, settings.eveningMinute)
+        }
         TimePicker(
-            initialTime = LocalTime.of(settings.morningHour, settings.morningMinute),
+            initialTime = initialTime,
             timePickerType = TimePickerType.HoursMinutes24H,
             onTimePicked = { picked ->
-                showTimePicker = false
-                onAction(SettingsAction.SetMorningTime(picked.hour, picked.minute))
+                activeTimePicker = null
+                when (timePickerTarget) {
+                    ReminderTimeTarget.MORNING -> onAction(SettingsAction.SetMorningTime(picked.hour, picked.minute))
+                    ReminderTimeTarget.EVENING -> onAction(SettingsAction.SetEveningTime(picked.hour, picked.minute))
+                }
             },
             modifier = modifier,
         )
@@ -232,7 +246,8 @@ fun SettingsScreen(
                 settings = settings,
                 transformationSpec = transformationSpec,
                 onAction = onAction,
-                onEditMorningTime = { showTimePicker = true },
+                onEditMorningTime = { activeTimePicker = ReminderTimeTarget.MORNING },
+                onEditEveningTime = { activeTimePicker = ReminderTimeTarget.EVENING },
             )
 
             settingsDataSection(

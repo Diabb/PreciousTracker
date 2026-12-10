@@ -2,6 +2,8 @@ package com.diabb.precioustracker.core.data
 
 import android.content.Context
 import android.database.sqlite.SQLiteConstraintException
+import android.database.sqlite.SQLiteDatabase
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -10,15 +12,21 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class PreciousDatabaseTest {
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
     private lateinit var db: PreciousDatabase
     private lateinit var dao: WearSessionDao
 
@@ -120,5 +128,71 @@ class PreciousDatabaseTest {
             end = Instant.parse("2026-11-28T13:00:00Z"),
         )
         assertEquals(listOf(overlappingId), hits.map { it.session.id })
+    }
+
+    @Test
+    fun `migration 1 to 2 adds nullable abstinenceDays while preserving existing sperm tests`() = runTest {
+        val dbFile = File(tempFolder.newFolder(), "migration_1_2.db")
+        SQLiteDatabase.openOrCreateDatabase(dbFile, null).apply {
+            execSQL(
+                "CREATE TABLE IF NOT EXISTS `wear_sessions` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`startedAt` INTEGER NOT NULL, `endedAt` INTEGER, " +
+                    "`state` TEXT NOT NULL, `isManual` INTEGER NOT NULL)",
+            )
+            execSQL("CREATE INDEX IF NOT EXISTS `index_wear_sessions_startedAt` ON `wear_sessions` (`startedAt`)")
+            execSQL("CREATE INDEX IF NOT EXISTS `index_wear_sessions_state` ON `wear_sessions` (`state`)")
+            execSQL(
+                "CREATE TABLE IF NOT EXISTS `wear_segments` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`sessionId` INTEGER NOT NULL, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER, " +
+                    "FOREIGN KEY(`sessionId`) REFERENCES `wear_sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+            )
+            execSQL("CREATE INDEX IF NOT EXISTS `index_wear_segments_sessionId` ON `wear_segments` (`sessionId`)")
+            execSQL("CREATE INDEX IF NOT EXISTS `index_wear_segments_startedAt` ON `wear_segments` (`startedAt`)")
+            execSQL(
+                "CREATE TABLE IF NOT EXISTS `sperm_tests` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` INTEGER NOT NULL, " +
+                    "`concentrationMillionPerMl` REAL, `mobilityPercent` INTEGER, `note` TEXT NOT NULL)",
+            )
+            execSQL("CREATE INDEX IF NOT EXISTS `index_sperm_tests_date` ON `sperm_tests` (`date`)")
+            execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)")
+            execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2135baaf1f684a5760e4b717bfa18e75')")
+            execSQL(
+                "INSERT INTO sperm_tests (id, date, concentrationMillionPerMl, mobilityPercent, note) " +
+                    "VALUES (1, 1764288000000, 0.5, 10, 'control')",
+            )
+            version = 1
+            close()
+        }
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val migratedDb = Room.databaseBuilder(context, PreciousDatabase::class.java, dbFile.absolutePath)
+            .addMigrations(PreciousDatabase.MIGRATION_1_2)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val migratedTests = migratedDb.spermTestDao().getAll()
+            assertEquals(1, migratedTests.size)
+            assertEquals(0.5, migratedTests[0].concentrationMillionPerMl!!, 0.001)
+            assertEquals(10, migratedTests[0].mobilityPercent)
+            assertNull(migratedTests[0].abstinenceDays)
+            assertEquals("control", migratedTests[0].note)
+
+            migratedDb.spermTestDao().insert(
+                SpermTestEntity(
+                    date = Instant.parse("2026-12-01T12:00:00Z"),
+                    concentrationMillionPerMl = 0.0,
+                    mobilityPercent = 0,
+                    abstinenceDays = 7,
+                    note = "second",
+                ),
+            )
+            val updated = migratedDb.spermTestDao().getAll()
+            assertEquals(2, updated.size)
+            assertEquals(7, updated.first { it.note == "second" }.abstinenceDays)
+        } finally {
+            migratedDb.close()
+        }
     }
 }

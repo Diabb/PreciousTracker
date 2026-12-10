@@ -44,6 +44,9 @@ data class BackupSettings(
     val morningNotifEnabled: Boolean,
     val morningHour: Int,
     val morningMinute: Int,
+    val eveningNotifEnabled: Boolean = false,
+    val eveningHour: Int = 21,
+    val eveningMinute: Int = 0,
     val nextTestOverrideEpochMs: Long? = null,
 )
 
@@ -54,7 +57,13 @@ data class BackupSession(val startedAtEpochMs: Long, val endedAtEpochMs: Long?, 
 data class BackupSegment(val startedAtEpochMs: Long, val endedAtEpochMs: Long?)
 
 @Serializable
-data class BackupSpermTest(val dateEpochMs: Long, val concentrationMillionPerMl: Double?, val mobilityPercent: Int?, val note: String = "")
+data class BackupSpermTest(
+    val dateEpochMs: Long,
+    val concentrationMillionPerMl: Double?,
+    val mobilityPercent: Int?,
+    val abstinenceDays: Int? = null,
+    val note: String = "",
+)
 
 sealed interface BackupOutcome {
     data class Exported(val fileName: String) : BackupOutcome
@@ -125,6 +134,9 @@ class BackupManager private constructor(
                 morningNotifEnabled = settings.morningNotifEnabled,
                 morningHour = settings.morningHour,
                 morningMinute = settings.morningMinute,
+                eveningNotifEnabled = settings.eveningNotifEnabled,
+                eveningHour = settings.eveningHour,
+                eveningMinute = settings.eveningMinute,
                 nextTestOverrideEpochMs = settings.nextTestOverride?.toEpochMilli(),
             ),
             sessions = sessions.map { entry ->
@@ -145,6 +157,7 @@ class BackupManager private constructor(
                     dateEpochMs = test.date.toEpochMilli(),
                     concentrationMillionPerMl = test.concentrationMillionPerMl,
                     mobilityPercent = test.mobilityPercent,
+                    abstinenceDays = test.abstinenceDays,
                     note = test.note,
                 )
             },
@@ -231,6 +244,9 @@ class BackupManager private constructor(
         morningNotifEnabled = morningNotifEnabled,
         morningHour = morningHour.coerceIn(0, MAX_HOUR),
         morningMinute = morningMinute.coerceIn(0, MAX_MINUTE),
+        eveningNotifEnabled = eveningNotifEnabled,
+        eveningHour = eveningHour.coerceIn(0, MAX_HOUR),
+        eveningMinute = eveningMinute.coerceIn(0, MAX_MINUTE),
         nextTestOverride = nextTestOverrideEpochMs?.takeIf { it > 0L }?.let(Instant::ofEpochMilli),
     )
 
@@ -238,14 +254,18 @@ class BackupManager private constructor(
         if (test.dateEpochMs <= 0L) return null
         val conc = test.concentrationMillionPerMl
         val mob = test.mobilityPercent
+        val abst = test.abstinenceDays
         val concValid = conc == null || (conc.isFinite() && conc in 0.0..MAX_CONCENTRATION)
         val mobValid = mob == null || mob in 0..MAX_MOBILITY
+        val abstValid = abst == null || abst in TrackingController.MIN_ABSTINENCE_DAYS..TrackingController.MAX_ABSTINENCE_DAYS
+        val metricsValid = concValid && mobValid && abstValid
         val hasMetric = conc != null || mob != null
-        return if (concValid && mobValid && hasMetric) {
+        return if (metricsValid && hasMetric) {
             SpermTestEntity(
                 date = Instant.ofEpochMilli(test.dateEpochMs),
                 concentrationMillionPerMl = conc,
                 mobilityPercent = mob,
+                abstinenceDays = abst,
                 note = test.note.trim().take(MAX_NOTE_LENGTH),
             )
         } else {

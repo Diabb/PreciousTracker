@@ -213,4 +213,15 @@ class WearEngineTest {
         val override = Instant.parse("2026-12-15T12:00:00Z")
         assertEquals(override, WearEngine.computeNextTestDate(listOf(t1, t2), override = override))
     }
+
+    @Test
+    fun `classifyConcentration maps thresholds accurately`() {
+        assertEquals(null, WearEngine.classifyConcentration(null))
+        assertEquals(SpermConcentrationLevel.CONTRACEPTIVE, WearEngine.classifyConcentration(0.0))
+        assertEquals(SpermConcentrationLevel.CONTRACEPTIVE, WearEngine.classifyConcentration(0.99))
+        assertEquals(SpermConcentrationLevel.INTERMEDIATE, WearEngine.classifyConcentration(1.0))
+        assertEquals(SpermConcentrationLevel.INTERMEDIATE, WearEngine.classifyConcentration(15.0))
+        assertEquals(SpermConcentrationLevel.NORMAL, WearEngine.classifyConcentration(15.1))
+        assertEquals(SpermConcentrationLevel.NORMAL, WearEngine.classifyConcentration(113.7))
+    }
 }

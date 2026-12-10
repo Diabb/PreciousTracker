@@ -1,5 +1,6 @@
 package com.diabb.precioustracker.feature.tracker
 
+import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -28,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -204,12 +207,19 @@ private fun TrackerCenterContent(uiState: TrackerUiState, isAmbient: Boolean, is
         else -> MaterialTheme.colorScheme.onBackground
     }
 
+    val showEstimatedEndPill = !isAmbient &&
+        progress.status == WearStatus.WEARING &&
+        !progress.isGoalReached &&
+        !progress.isOvertime24h &&
+        progress.estimatedGoalEnd != null
+
     val subtitle = resolveTrackerSubtitle(progress, uiState.now, uiState.zoneId)
     val subtitleColor = when {
         isAmbient -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AMBIENT_SUBTITLE_ALPHA)
         progress.isOvertime24h -> MaterialTheme.colorScheme.error
         progress.isGoalReached -> extended.sage
         progress.status == WearStatus.PAUSED -> extended.ochre
+        showEstimatedEndPill -> MaterialTheme.colorScheme.onSurface
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
@@ -233,25 +243,55 @@ private fun TrackerCenterContent(uiState: TrackerUiState, isAmbient: Boolean, is
                 .semantics { contentDescription = a11yClock },
         )
 
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(if (showEstimatedEndPill) 4.dp else 2.dp))
 
         AnimatedContent(
-            targetState = subtitle,
+            targetState = subtitle to showEstimatedEndPill,
             transitionSpec = {
                 fadeIn(tween(PreciousMotion.STATE_FADE_MS)) togetherWith
                     fadeOut(tween(PreciousMotion.STATE_FADE_MS))
             },
             label = "tracker_subtitle",
-        ) { text ->
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelMedium,
-                color = subtitleColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.testTag(TrackerTestTags.SUBTITLE_TEXT),
-            )
+        ) { (text, asPill) ->
+            if (asPill) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .background(
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            shape = RoundedCornerShape(999.dp),
+                        )
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_clock),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(12.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = subtitleColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag(TrackerTestTags.SUBTITLE_TEXT),
+                    )
+                }
+            } else {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = subtitleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag(TrackerTestTags.SUBTITLE_TEXT),
+                )
+            }
         }
 
         if (!isAmbient && progress.status != WearStatus.IDLE) {
@@ -374,14 +414,21 @@ private fun resolveTrackerSubtitle(progress: ActiveWearProgress, now: Instant, z
     progress.isGoalReached -> stringResource(R.string.tracker_goal_reached_subtitle)
     progress.status == WearStatus.PAUSED -> stringResource(R.string.tracker_paused_subtitle)
     progress.status == WearStatus.WEARING && progress.estimatedGoalEnd != null -> {
+        val context = LocalContext.current
         val locale = LocalConfiguration.current.locales[0]
+        val is24Hour = DateFormat.is24HourFormat(context)
         val endZoned = progress.estimatedGoalEnd.atZone(zoneId)
         val nowZoned = now.atZone(zoneId)
-        val hhmm = String.format(locale, "%02d:%02d", endZoned.hour, endZoned.minute)
+        val formattedTime = DurationFormat.formatTimeOfDay(
+            instant = progress.estimatedGoalEnd,
+            zoneId = zoneId,
+            is24Hour = is24Hour,
+            locale = locale,
+        )
         if (endZoned.toLocalDate() != nowZoned.toLocalDate()) {
-            stringResource(R.string.tracker_estimated_end_tomorrow, hhmm)
+            stringResource(R.string.tracker_estimated_end_tomorrow, formattedTime)
         } else {
-            stringResource(R.string.tracker_estimated_end, hhmm)
+            stringResource(R.string.tracker_estimated_end, formattedTime)
         }
     }
     else -> stringResource(R.string.tracker_ready_subtitle, progress.goalHours)

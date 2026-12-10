@@ -1,8 +1,10 @@
 package com.diabb.precioustracker.feature.medical
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberOverscrollEffect
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,7 +58,9 @@ import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.designsystem.LocalPreciousColors
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
+import com.diabb.precioustracker.core.domain.SpermConcentrationLevel
 import com.diabb.precioustracker.core.domain.SpermTest
+import com.diabb.precioustracker.core.domain.WearEngine
 import kotlinx.collections.immutable.persistentListOf
 import java.time.Instant
 import java.time.LocalDate
@@ -288,6 +293,7 @@ private fun SpermTestCard(
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val dateLabel = test.date.atZone(zoneId).toLocalDate().format(dateFormatter)
+    val level = WearEngine.classifyConcentration(test.concentrationMillionPerMl)
     Card(
         onClick = onDeleteClick,
         transformation = transformation,
@@ -312,9 +318,19 @@ private fun SpermTestCard(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
+                level?.let {
+                    ConcentrationThresholdBadge(level = it)
+                }
                 test.mobilityPercent?.let { mob ->
                     Text(
                         text = stringResource(R.string.medical_mobility_value, mob),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                test.abstinenceDays?.let { days ->
+                    Text(
+                        text = stringResource(R.string.medical_abstinence_value, days),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -327,6 +343,42 @@ private fun SpermTestCard(
                 modifier = Modifier.size(18.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun ConcentrationThresholdBadge(level: SpermConcentrationLevel) {
+    val extended = LocalPreciousColors.current
+    val (labelRes, containerColor, contentColor) = when (level) {
+        SpermConcentrationLevel.CONTRACEPTIVE -> Triple(
+            R.string.medical_level_contraceptive,
+            extended.sageContainer,
+            extended.sage,
+        )
+        SpermConcentrationLevel.INTERMEDIATE -> Triple(
+            R.string.medical_level_intermediate,
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.primary,
+        )
+        SpermConcentrationLevel.NORMAL -> Triple(
+            R.string.medical_level_normal,
+            MaterialTheme.colorScheme.surfaceContainerHigh,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    Box(
+        modifier = Modifier
+            .padding(top = 3.dp, bottom = 2.dp)
+            .background(containerColor, RoundedCornerShape(999.dp))
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = stringResource(labelRes),
+            style = MaterialTheme.typography.labelSmall,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -394,6 +446,14 @@ private fun MedicalScreenPreview() {
                         date = Instant.parse("2026-09-30T12:00:00Z"),
                         concentrationMillionPerMl = 0.6,
                         mobilityPercent = 12,
+                        abstinenceDays = 5,
+                    ),
+                    SpermTest(
+                        id = 2L,
+                        date = Instant.parse("2026-06-28T12:00:00Z"),
+                        concentrationMillionPerMl = 48.2,
+                        mobilityPercent = 45,
+                        abstinenceDays = 7,
                     ),
                 ),
                 nextTestDate = Instant.parse("2026-12-29T12:00:00Z"),

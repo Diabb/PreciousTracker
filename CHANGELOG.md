@@ -10,6 +10,9 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 ## [Unreleased]
 
 ### ✨ Améliorations
+- **Spermogrammes : seuils & abstinence** : badge visuel de concentration sur chaque résultat (`Sous 1 M/mL`, `1–15 M/mL`, `Plus de 15 M/mL`), saisie optionnelle du nombre de jours d'abstinence (`1–30 j`), migration Room v1 → v2 (`MIGRATION_1_2`) et prise en charge complète dans l'export/import JSON (rétrocompatible).
+- **Rappel « Soir sans port »** : nouveau rappel quotidien configurable (21h00 par défaut) qui ne notifie (`VISIBILITY_PRIVATE`) que si aucune session n'a été enregistrée dans la journée ni n'est en cours.
+- **Heure d'arrêt prévue sur le cadran & la Tuile** : pastille dédiée avec icône horloge sur le cadran actif, repère lumineux en fin d'arc objectif sur `PreciousDial`, respect du format 12h/24h système et affichage de l'heure de fin estimée sur la Tuile Wear OS.
 - **Sessions continues au passage de minuit** : une session en cours qui dépasse minuit reste comptée d'un seul bloc sur sa journée de début (cadran, objectif, notification, Tuile, Complication et historique) au lieu d'être coupée à `00:00`, avec mention `(+1j)` / `(+1d)` dans le détail d'une journée.
 
 ### 🐛 Corrections & Fiabilité

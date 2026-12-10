@@ -68,6 +68,7 @@ internal fun TransformingLazyColumnScope.settingsRemindersSection(
     transformationSpec: TransformationSpec,
     onAction: (SettingsAction) -> Unit,
     onEditMorningTime: () -> Unit,
+    onEditEveningTime: () -> Unit,
 ) {
     item(key = "section_notifications") {
         ListHeader(
@@ -133,6 +134,36 @@ internal fun TransformingLazyColumnScope.settingsRemindersSection(
                 label = stringResource(R.string.settings_morning_time, formattedTime),
                 iconRes = R.drawable.ic_clock,
                 onClick = onEditMorningTime,
+                transformation = SurfaceTransformation(transformationSpec),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .transformedHeight(this, transformationSpec)
+                    .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+            )
+        }
+    }
+
+    item(key = "notif_evening") {
+        ReminderToggleItem(
+            label = stringResource(R.string.settings_notif_evening),
+            checked = settings.eveningNotifEnabled,
+            onCheckedChange = { onAction(SettingsAction.SetEveningNotif(it)) },
+            transformation = SurfaceTransformation(transformationSpec),
+            modifier = Modifier
+                .fillMaxWidth()
+                .transformedHeight(this, transformationSpec)
+                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+        )
+    }
+
+    if (settings.eveningNotifEnabled) {
+        item(key = "notif_evening_time") {
+            val locale = LocalConfiguration.current.locales[0]
+            val formattedTime = String.format(locale, "%02d:%02d", settings.eveningHour, settings.eveningMinute)
+            DataActionButton(
+                label = stringResource(R.string.settings_morning_time, formattedTime),
+                iconRes = R.drawable.ic_clock,
+                onClick = onEditEveningTime,
                 transformation = SurfaceTransformation(transformationSpec),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -247,6 +278,7 @@ private fun SettingsSectionsPreview() {
                     transformationSpec = transformationSpec,
                     onAction = {},
                     onEditMorningTime = {},
+                    onEditEveningTime = {},
                 )
                 settingsDataSection(
                     isBusy = false,

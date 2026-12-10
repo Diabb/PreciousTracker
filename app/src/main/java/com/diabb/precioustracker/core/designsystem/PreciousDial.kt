@@ -32,6 +32,7 @@ import kotlin.math.sin
 
 private const val AMBIENT_START_ANGLE = 138f
 private const val AMBIENT_SWEEP_ANGLE = 264f
+private const val GOAL_MARKER_ANGLE_DEG = 408f
 private const val AMBIENT_ALPHA = 0.55f
 private const val AMBIENT_TRACK_ALPHA = 0.22f
 private const val DEG_TO_RAD = (PI / 180.0).toFloat()
@@ -44,21 +45,24 @@ private class DialLayerCacheKey {
     var goalHours: Int = -1
     var palette: RuneFirePalette? = null
     var quantizedProgress: Int = -1
+    var showGoalMarker: Boolean = false
 
-    fun matches(size: Size, ambient: Boolean, goal: Int, runePalette: RuneFirePalette, qProgress: Int): Boolean = width == size.width &&
+    fun matches(size: Size, ambient: Boolean, goal: Int, runePalette: RuneFirePalette, qProgress: Int, goalMarker: Boolean): Boolean = width == size.width &&
         height == size.height &&
         isAmbient == ambient &&
         goalHours == goal &&
         palette == runePalette &&
-        quantizedProgress == qProgress
+        quantizedProgress == qProgress &&
+        showGoalMarker == goalMarker
 
-    fun update(size: Size, ambient: Boolean, goal: Int, runePalette: RuneFirePalette, qProgress: Int) {
+    fun update(size: Size, ambient: Boolean, goal: Int, runePalette: RuneFirePalette, qProgress: Int, goalMarker: Boolean) {
         width = size.width
         height = size.height
         isAmbient = ambient
         goalHours = goal
         palette = runePalette
         quantizedProgress = qProgress
+        showGoalMarker = goalMarker
     }
 }
 
@@ -104,6 +108,17 @@ fun PreciousDial(progress: Float, goalHours: Int, status: WearStatus, isGoalReac
                 val minDim = size.minDimension
                 val center = Offset(size.width / 2f, size.height / 2f)
                 val glyphRadius = (minDim / 2f) - 11.5.dp.toPx()
+                val markerHalfLength = 5.dp.toPx()
+                val markerGlowStroke = 5.dp.toPx()
+                val markerCoreStroke = 2.dp.toPx()
+                val ambientMetrics = AmbientRingMetrics(
+                    strokeWidth = 1.5.dp.toPx(),
+                    insetPadding = 10.dp.toPx(),
+                    tickGap = 2.5.dp.toPx(),
+                    minorLength = 2.5.dp.toPx(),
+                    majorLength = 4.dp.toPx(),
+                    tickStroke = 1.dp.toPx(),
+                )
                 val cachedRing = if (glyphRadius > 0f) {
                     buildCachedElvishRing(center = center, glyphRadius = glyphRadius)
                 } else {
@@ -114,8 +129,9 @@ fun PreciousDial(progress: Float, goalHours: Int, status: WearStatus, isGoalReac
                     if (minDim <= 0f) return@onDrawBehind
                     val currentProgress = animatedProgressState.value
                     val qProgress = (currentProgress * PROGRESS_QUANTIZATION).roundToInt()
+                    val showGoalMarker = !isAmbient && status == WearStatus.WEARING && !isGoalReached
 
-                    if (!layerCacheKey.matches(size, isAmbient, safeGoalHours, runePalette, qProgress)) {
+                    if (!layerCacheKey.matches(size, isAmbient, safeGoalHours, runePalette, qProgress, showGoalMarker)) {
                         dialLayer.record {
                             if (isAmbient) {
                                 drawAmbientRing(
@@ -124,6 +140,7 @@ fun PreciousDial(progress: Float, goalHours: Int, status: WearStatus, isGoalReac
                                     goalHours = safeGoalHours,
                                     progress = currentProgress,
                                     colorScheme = colorScheme,
+                                    metrics = ambientMetrics,
                                 )
                             } else if (cachedRing != null) {
                                 drawCachedElvishRing(
@@ -131,9 +148,20 @@ fun PreciousDial(progress: Float, goalHours: Int, status: WearStatus, isGoalReac
                                     progress = currentProgress,
                                     palette = runePalette,
                                 )
+                                if (showGoalMarker) {
+                                    drawGoalTargetMarker(
+                                        center = center,
+                                        glyphRadius = glyphRadius,
+                                        halfLength = markerHalfLength,
+                                        glowStroke = markerGlowStroke,
+                                        coreStroke = markerCoreStroke,
+                                        color = colorScheme.primary,
+                                        glowColor = extended.forgeGlow,
+                                    )
+                                }
                             }
                         }
-                        layerCacheKey.update(size, isAmbient, safeGoalHours, runePalette, qProgress)
+                        layerCacheKey.update(size, isAmbient, safeGoalHours, runePalette, qProgress, showGoalMarker)
                     }
                     drawLayer(dialLayer)
                 }
@@ -166,9 +194,50 @@ private fun resolveRuneFirePalette(colorScheme: ColorScheme, extended: PreciousE
         )
     }
 
-private fun DrawScope.drawAmbientRing(center: Offset, minDim: Float, goalHours: Int, progress: Float, colorScheme: ColorScheme) {
-    val strokeWidth = 1.5.dp.toPx()
-    val inset = 10.dp.toPx() + strokeWidth / 2f
+private fun DrawScope.drawGoalTargetMarker(
+    center: Offset,
+    glyphRadius: Float,
+    halfLength: Float,
+    glowStroke: Float,
+    coreStroke: Float,
+    color: Color,
+    glowColor: Color,
+) {
+    val angleRad = GOAL_MARKER_ANGLE_DEG * DEG_TO_RAD
+    val cosA = cos(angleRad)
+    val sinA = sin(angleRad)
+    val innerR = glyphRadius - halfLength
+    val outerR = glyphRadius + halfLength
+    val start = Offset(center.x + innerR * cosA, center.y + innerR * sinA)
+    val end = Offset(center.x + outerR * cosA, center.y + outerR * sinA)
+    drawLine(
+        color = glowColor,
+        start = start,
+        end = end,
+        strokeWidth = glowStroke,
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = color,
+        start = start,
+        end = end,
+        strokeWidth = coreStroke,
+        cap = StrokeCap.Round,
+    )
+}
+
+private data class AmbientRingMetrics(
+    val strokeWidth: Float,
+    val insetPadding: Float,
+    val tickGap: Float,
+    val minorLength: Float,
+    val majorLength: Float,
+    val tickStroke: Float,
+)
+
+private fun DrawScope.drawAmbientRing(center: Offset, minDim: Float, goalHours: Int, progress: Float, colorScheme: ColorScheme, metrics: AmbientRingMetrics) {
+    val strokeWidth = metrics.strokeWidth
+    val inset = metrics.insetPadding + strokeWidth / 2f
     val diameter = minDim - inset * 2f
     if (diameter <= 0f) return
 
@@ -203,7 +272,7 @@ private fun DrawScope.drawAmbientRing(center: Offset, minDim: Float, goalHours: 
     drawAmbientTicks(
         center = center,
         arcRadius = diameter / 2f,
-        strokeWidth = strokeWidth,
+        metrics = metrics,
         goalHours = goalHours,
         progress = progress,
         awakenedColor = mono,
@@ -214,22 +283,19 @@ private fun DrawScope.drawAmbientRing(center: Offset, minDim: Float, goalHours: 
 private fun DrawScope.drawAmbientTicks(
     center: Offset,
     arcRadius: Float,
-    strokeWidth: Float,
+    metrics: AmbientRingMetrics,
     goalHours: Int,
     progress: Float,
     awakenedColor: Color,
     inactiveColor: Color,
 ) {
-    val tickOuter = arcRadius - strokeWidth / 2f - 2.5.dp.toPx()
-    val minorLength = 2.5.dp.toPx()
-    val majorLength = 4.dp.toPx()
-    val tickStroke = 1.dp.toPx()
+    val tickOuter = arcRadius - metrics.strokeWidth / 2f - metrics.tickGap
 
     for (hour in 0..goalHours) {
         val fraction = hour.toFloat() / goalHours.toFloat()
         val angleRad = (AMBIENT_START_ANGLE + AMBIENT_SWEEP_ANGLE * fraction) * DEG_TO_RAD
         val isMajor = hour == 0 || hour == goalHours || (goalHours >= 10 && hour % 5 == 0)
-        val length = if (isMajor) majorLength else minorLength
+        val length = if (isMajor) metrics.majorLength else metrics.minorLength
         val reached = fraction <= progress + 0.001f && progress > 0f
         val tickColor = if (reached) awakenedColor else inactiveColor
         val cosA = cos(angleRad)
@@ -238,7 +304,7 @@ private fun DrawScope.drawAmbientTicks(
             color = tickColor,
             start = Offset(center.x + (tickOuter - length) * cosA, center.y + (tickOuter - length) * sinA),
             end = Offset(center.x + tickOuter * cosA, center.y + tickOuter * sinA),
-            strokeWidth = if (isMajor) tickStroke * 1.25f else tickStroke,
+            strokeWidth = if (isMajor) metrics.tickStroke * 1.25f else metrics.tickStroke,
             cap = StrokeCap.Round,
         )
     }

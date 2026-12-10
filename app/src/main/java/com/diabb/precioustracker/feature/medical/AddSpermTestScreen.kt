@@ -62,24 +62,26 @@ private const val CONCENTRATION_ROUND_FACTOR = 10.0
 private const val DEFAULT_MOBILITY = 10
 private const val MOBILITY_STEP = 5
 private const val MOBILITY_MAX = 100
+private const val ABSTINENCE_MAX = 30
 
 @Composable
 fun AddSpermTestRoute(onFinished: () -> Unit, viewModel: MedicalViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     AddSpermTestScreen(
         today = uiState.today,
-        onSave = { date, concentration, mobility ->
-            viewModel.onAction(MedicalAction.AddTest(date, concentration, mobility))
+        onSave = { date, concentration, mobility, abstinenceDays ->
+            viewModel.onAction(MedicalAction.AddTest(date, concentration, mobility, abstinenceDays))
             onFinished()
         },
     )
 }
 
 @Composable
-fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int) -> Unit, modifier: Modifier = Modifier) {
+fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int, Int?) -> Unit, modifier: Modifier = Modifier) {
     var date by remember { mutableStateOf(today) }
     var concentration by remember { mutableDoubleStateOf(DEFAULT_CONCENTRATION) }
     var mobility by remember { mutableIntStateOf(DEFAULT_MOBILITY) }
+    var abstinenceDays by remember { mutableStateOf<Int?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
 
     if (showDatePicker) {
@@ -110,7 +112,7 @@ fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int) -> Uni
         },
         edgeButton = {
             EdgeButton(
-                onClick = { onSave(date, concentration, mobility) },
+                onClick = { onSave(date, concentration, mobility, abstinenceDays) },
                 buttonSize = EdgeButtonSize.Small,
                 modifier = Modifier.scrollable(
                     columnState,
@@ -208,8 +210,38 @@ fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int) -> Uni
                     onIncrement = { mobility = (mobility + MOBILITY_STEP).coerceAtMost(MOBILITY_MAX) },
                 )
             }
+
+            item(key = "add_test_abstinence") {
+                AbstinenceStepperRow(
+                    abstinenceDays = abstinenceDays,
+                    onValueChange = { abstinenceDays = it },
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun AbstinenceStepperRow(abstinenceDays: Int?, onValueChange: (Int?) -> Unit) {
+    val label = stringResource(R.string.medical_abstinence_label)
+    val valueText = abstinenceDays?.let {
+        stringResource(R.string.medical_abstinence_days_short, it)
+    } ?: stringResource(R.string.medical_abstinence_unset)
+    ValueStepperRow(
+        label = label,
+        valueText = valueText,
+        onDecrement = {
+            onValueChange(
+                when {
+                    abstinenceDays == null || abstinenceDays <= 1 -> null
+                    else -> abstinenceDays - 1
+                },
+            )
+        },
+        onIncrement = {
+            onValueChange(((abstinenceDays ?: 0) + 1).coerceAtMost(ABSTINENCE_MAX))
+        },
+    )
 }
 
 @Composable
@@ -271,7 +303,7 @@ private fun AddSpermTestScreenPreview() {
     PreciousTheme {
         AddSpermTestScreen(
             today = LocalDate.of(2026, 11, 28),
-            onSave = { _, _, _ -> },
+            onSave = { _, _, _, _ -> },
         )
     }
 }

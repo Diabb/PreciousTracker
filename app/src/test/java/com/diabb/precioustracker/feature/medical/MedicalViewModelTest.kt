@@ -93,10 +93,12 @@ class MedicalViewModelTest {
                     date = LocalDate.of(2026, 11, 1),
                     concentrationMillionPerMl = 0.8,
                     mobilityPercent = 20,
+                    abstinenceDays = 7,
                 ),
             )
             val afterAdd = awaitUntil { it.tests.size == 1 }
             assertEquals(63L, afterAdd.daysUntilNextTest)
+            assertEquals(7, afterAdd.tests.first().abstinenceDays)
             assertFalse(afterAdd.hasManualOverride)
 
             viewModel.onAction(MedicalAction.ShiftNextTestDays(7))

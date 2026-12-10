@@ -354,4 +354,67 @@ class BackupManagerTest {
     fun `invalid json returns InvalidFile`() = runTest {
         assertEquals(BackupOutcome.InvalidFile, backupManager.importJsonContent("{not valid json"))
     }
+
+    @Test
+    fun `json export and import preserve abstinenceDays and evening reminder settings`() = runTest {
+        prefs.setEveningNotifEnabled(true)
+        prefs.setEveningReminderTime(21, 45)
+        controller.addSpermTest(
+            date = Instant.parse("2026-10-12T12:00:00Z"),
+            concentrationMillionPerMl = 0.3,
+            mobilityPercent = 5,
+            abstinenceDays = 7,
+            note = "clinic",
+        )
+
+        val exported = backupManager.exportJsonBackup()
+        assertTrue(exported is BackupOutcome.Exported)
+
+        controller.clearAll()
+        prefs.setEveningNotifEnabled(false)
+        prefs.setEveningReminderTime(20, 0)
+
+        val restored = backupManager.restoreLatestJsonBackup()
+        assertEquals(BackupOutcome.Restored(sessionsImported = 0, spermTestsImported = 1), restored)
+        val restoredTest = db.spermTestDao().getAll().single()
+        assertEquals(7, restoredTest.abstinenceDays)
+        assertEquals("clinic", restoredTest.note)
+        val restoredSettings = prefs.getSettings()
+        assertTrue(restoredSettings.eveningNotifEnabled)
+        assertEquals(21, restoredSettings.eveningHour)
+        assertEquals(45, restoredSettings.eveningMinute)
+    }
+
+    @Test
+    fun `legacy json without abstinenceDays or evening fields restores with defaults`() = runTest {
+        val legacyJson = """
+            {
+              "schemaVersion": 1,
+              "exportedAtEpochMs": 1764324000000,
+              "settings": {
+                "goalHours": 16,
+                "goalNotifEnabled": true,
+                "pauseNotifEnabled": true,
+                "morningNotifEnabled": false,
+                "morningHour": 8,
+                "morningMinute": 0
+              },
+              "sessions": [],
+              "spermTests": [
+                {
+                  "dateEpochMs": 1760270400000,
+                  "concentrationMillionPerMl": 0.9,
+                  "mobilityPercent": 15
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val outcome = backupManager.importJsonContent(legacyJson)
+        assertEquals(BackupOutcome.Restored(sessionsImported = 0, spermTestsImported = 1), outcome)
+        val test = db.spermTestDao().getAll().single()
+        assertEquals(null, test.abstinenceDays)
+        assertFalse(prefs.getSettings().eveningNotifEnabled)
+        assertEquals(21, prefs.getSettings().eveningHour)
+    }
 }
