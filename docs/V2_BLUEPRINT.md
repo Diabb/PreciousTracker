@@ -1,9 +1,9 @@
 # PreciousTracker v2 — Plan Directeur
 
-- **Statut :** Livré sur `main` (`v2.0.0`) — l'ancienne branche v0.x est conservée sous `archive/v0.4-main` et `archive/v0.x-datastore`.
-- **Scope livré :** Lots **1 à 6** (Watch v2 complète, conformité multi-skills, R8, sauvegarde JSON/CSV durcie). Pas d'export PDF ; module compagnon téléphone `:mobile` éventuel hors scope.
+- **Statut :** Livré sur `main` (`v2.x`) — l'ancienne branche v0.x est conservée sous `archive/v0.4-main` et `archive/v0.x-datastore`.
+- **Scope livré :** Lots **1 à 6** (Watch v2 complète, conformité multi-skills, R8, sauvegarde JSON durcie — export CSV retiré en `v2.0.1`). Pas d'export PDF ; module compagnon téléphone `:mobile` éventuel hors scope.
 - **Identité visuelle :** **Cadran Horloger** (*Obsidian `#000000` + Ambre `#E6A14A` + Sauge `#72C894`* + runes elfiques progressives).
-- **Base Room :** Nouvelle base dédiée `precious_v2.db` (rupture assumée avec la v0.4).
+- **Base Room :** Nouvelle base dédiée `precious_v2.db` (rupture assumée avec la v0.4 ; schéma actuellement en version 2 via `MIGRATION_1_2`).
 
 ---
 
@@ -34,24 +34,24 @@ PreciousTracker n'est ni un tracker sportif criard ni un formulaire hospitalier.
   - Arc périmétrique épousant la lunette ronde de la montre, gradué par **encoches horaires physiques** (une graduation par heure d'objectif), **repère d'objectif** et **marqueur de position actuelle**.
   - Progression lisse ambre → sauge à 100 %, sans halo néon ni anneaux décoratifs superposés.
   - Compteur central `displayLarge` (`46.sp`, `fontFeatureSettings = "tnum"` chiffres tabulaires, mono-ligne).
-  - **Zéro eyebrow ALL-CAPS / point médian (`A · B`)** : l'état actif est porté par la couleur du cadran et le CTA ; seule l'information utile s'affiche en casse de phrase sobre (`Fin vers 21:00`, ou `En pause` uniquement à l'arrêt).
-  - Un seul geste principal en bas d'écran via **`EdgeButton`** (Démarrer / Pause / Reprendre), doublé par **`OneHandedGesture`** (Wear Compose M3 `1.7.2`).
+  - **Zéro eyebrow ALL-CAPS / point médian (`A · B`)** : l'état actif est porté par la couleur du cadran et le CTA ; seule l'information utile s'affiche en casse de phrase sobre (pastille d'heure de fin estimée `~21:00` au format système 12h/24h, ou `En pause` à l'arrêt).
+  - Un seul geste principal en bas d'écran via **`EdgeButton`** (Démarrer / Pause / Reprendre), doublé par **`OneHandedGesture`** (Wear Compose M3 `1.7.2`) et complété par une pilule bordée *Terminer* sur le cadran actif.
 - **Zéro emoji structurel** : aucun emoji/symbole dans les textes et notifications (`✓`, etc.) — uniquement des `VectorDrawable` XML.
-- **Système d'icônes unifié** : ~18 `VectorDrawable` XML calibrés sur grille `24x24`, trait uniforme `1.75.dp` (`round`), tokens de taille `16.dp` / `20.dp` / `24.dp`, cibles tactiles ≥ `48.dp`.
+- **Système d'icônes unifié** : ~19 `VectorDrawable` XML calibrés sur grille `24x24`, trait uniforme `1.75.dp` (`round`), tokens de taille `16.dp` / `20.dp` / `24.dp`, cibles tactiles ≥ `48.dp`.
 - **Mode Ambient (`LocalAmbientModeManager`)** : cadran filaire monochrome (`1.5.dp`), zéro surface remplie, zéro animation.
-- **Écrans secondaires sobres** : `TransformingLazyColumn` + `SurfaceTransformation` + `ListHeader` + `EdgeButton`.
+- **Écrans secondaires sobres** : `TransformingLazyColumn` + `SurfaceTransformation` + `ListHeader` + `EdgeButton`, `SwipeToReveal` destructif sur les éléments supprimables, `PreciousDialogButtons` circulaires symétriques (`56.dp`) et `PreciousPickerScaffold` sur les flux `TimePicker` / `DatePicker`.
 
 ---
 
 ## 2. Architecture & Standards Jetpack Compose
 
-- **SDK & Stack** : `compileSdk = 37`, `minSdk = 34`, `targetSdk = 35`, Wear Compose M3 / Foundation / Navigation3 / Tooling `1.7.2`, `lifecycle-runtime-compose`, `kotlinx-serialization-json`, `kotlinx-collections-immutable`.
+- **SDK & Stack** : `compileSdk = 37.1`, `minSdk = 34`, `targetSdk = 35`, Wear Compose M3 / Foundation / Navigation3 / Tooling `1.7.2`, `lifecycle-runtime-compose`, `kotlinx-serialization-json`, `kotlinx-collections-immutable`.
 - **UDF stricte `Route` / `Screen`** : `XxxRoute(viewModel)` (stateful) + `XxxScreen(uiState, onEvent)` (stateless) avec `sealed interface UiState` `@Immutable`.
 - **Collecte lifecycle-aware** : `collectAsStateWithLifecycle()` partout (zéro `collectAsState()`).
 - **Événements one-shot par `Channel`** : navigation et retours utilisateur via `Channel` + `receiveAsFlow()`.
 - **Tests UI résilients** : `Modifier.testTag` stables sur les contrôles critiques + `rememberSaveable` / `derivedStateOf`.
 - **Build `.debug` isolée** : `applicationIdSuffix = ".debug"` pour tester la v2 côte à côte sur la montre sans toucher aux données Release.
-- **Base Room v2 dédiée** : `precious_v2.db` (version 1, schéma exporté sous `app/schemas/`), avec triggers SQLite créés dans `onCreate` pour garantir l'unicité d'une session `ACTIVE`/`PAUSED` (à recréer explicitement dans toute future `Migration` qui reconstruirait `wear_sessions`).
+- **Base Room v2 dédiée** : `precious_v2.db` (schéma exporté sous `app/schemas/`, version 2 avec `MIGRATION_1_2` ajoutant `abstinenceDays`), avec triggers SQLite créés dans `onCreate` pour garantir l'unicité d'une session `ACTIVE`/`PAUSED` (à recréer explicitement dans toute future `Migration` qui reconstruirait `wear_sessions`).
 
 ---
 
