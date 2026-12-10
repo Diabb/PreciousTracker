@@ -161,4 +161,12 @@
     <string name="a11y_increase_value">Increase %1$s</string>
     <string name="a11y_finish_session">Finish current session</string>
     <string name="a11y_confirm_finish">Confirm finish</string>
+    <plurals name="a11y_weekly_chart_summary">
+        <item quantity="one">%1$s: %2$d of %3$d goal reached</item>
+        <item quantity="other">%1$s: %2$d of %3$d goals reached</item>
+    </plurals>
+    <string name="a11y_day_summary_goal_reached">%1$s, %2$d hours %3$d minutes, goal reached</string>
+    <string name="a11y_day_summary_goal_not_reached">%1$s, %2$d hours %3$d minutes, goal not reached</string>
+    <string name="a11y_total_goal_reached">Total wear time: %1$d hours %2$d minutes, goal reached</string>
+    <string name="a11y_total_goal_not_reached">Total wear time: %1$d hours %2$d minutes, goal not reached</string>
 </resources>
