@@ -4,7 +4,7 @@
 
 | Version | Support sécurité |
 |---|---|
-| `2.0.x` (`main`) | ✅ Maintenue |
+| `2.x` (`main`) | ✅ Maintenue |
 | `0.4.x` (`archive/*`) | ❌ Archivée |
 
 ## Garanties d'architecture
