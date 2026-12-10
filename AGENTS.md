@@ -25,7 +25,7 @@ Ce document sert de référence pour les développeurs et assistants IA interven
 
 ## 3. Règles Wear Compose Material 3 & R8
 - Toujours associer `ScreenScaffold(scrollState = ...)` et `EdgeButton` muni de `Modifier.scrollable(columnState, Orientation.Vertical, reverseDirection = true, overscrollEffect = rememberOverscrollEffect())` sur les écrans à `TransformingLazyColumn`.
-- Monter les `AlertDialog` conditionnellement (`if (showDialog)`) et utiliser `AlertDialogDefaults.ConfirmButton` / `DismissButton`.
+- Monter les `AlertDialog` conditionnellement (`if (showDialog)`) et utiliser `PreciousDialogConfirmButton` / `PreciousDialogDismissButton` (`core/designsystem/PreciousDialogButtons.kt`, boutons circulaires symétriques `56 dp` distingués par rôle primaire/destructeur).
 - Ne **pas** ajouter de règles `-keep` manuelles redondantes dans `app/proguard-rules.pro` pour Room, Hilt ou `kotlinx.serialization` (leurs règles consommateurs suffisent avec AGP 9.5 `optimization { enable = true }`). Vérifier via `./gradlew :app:analyzeStagingR8Config`.
 
 ## 4. Variantes de Build & Déploiement Montre

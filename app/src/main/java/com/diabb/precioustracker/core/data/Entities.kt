@@ -64,5 +64,6 @@ data class SpermTestEntity(
     val date: Instant,
     val concentrationMillionPerMl: Double?,
     val mobilityPercent: Int?,
+    val abstinenceDays: Int? = null,
     val note: String = "",
 )

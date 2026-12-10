@@ -21,10 +21,12 @@ class GoalReachedWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val settings = preferences.getSettings()
-        if (!settings.goalNotifEnabled) return Result.success()
         val progress = controller.currentProgressSnapshot()
         if (progress.status == WearStatus.WEARING && progress.isGoalReached) {
-            notifications.showGoalReached(settings.goalHours)
+            if (settings.goalNotifEnabled) {
+                notifications.showGoalReached(settings.goalHours)
+            }
+            controller.resyncAfterSystemChange()
         }
         return Result.success()
     }
@@ -63,6 +65,26 @@ class MorningReminderWorker @AssistedInject constructor(
         val progress = controller.currentProgressSnapshot()
         if (progress.status == WearStatus.IDLE && !progress.isGoalReached) {
             notifications.showMorningReminder()
+        }
+        controller.resyncAfterSystemChange()
+        return Result.success()
+    }
+}
+
+@HiltWorker
+class EveningNoWearReminderWorker @AssistedInject constructor(
+    @Assisted appContext: Context,
+    @Assisted params: WorkerParameters,
+    private val controller: TrackingController,
+    private val preferences: PreferencesStore,
+    private val notifications: NotificationDispatcher,
+) : CoroutineWorker(appContext, params) {
+    override suspend fun doWork(): Result {
+        val settings = preferences.getSettings()
+        if (!settings.eveningNotifEnabled) return Result.success()
+        val progress = controller.currentProgressSnapshot()
+        if (progress.status == WearStatus.IDLE && progress.wornMillis == 0L) {
+            notifications.showEveningNoWearReminder()
         }
         controller.resyncAfterSystemChange()
         return Result.success()

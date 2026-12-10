@@ -61,6 +61,17 @@ class PreferencesStore private constructor(private val dataStore: DataStore<Pref
         }
     }
 
+    suspend fun setEveningNotifEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_EVENING_NOTIF] = enabled }
+    }
+
+    suspend fun setEveningReminderTime(hour: Int, minute: Int) {
+        dataStore.edit {
+            it[KEY_EVENING_HOUR] = hour.coerceIn(0, MAX_HOUR)
+            it[KEY_EVENING_MINUTE] = minute.coerceIn(0, MAX_MINUTE)
+        }
+    }
+
     suspend fun setNextTestOverride(date: Instant?) {
         dataStore.edit { prefs ->
             if (date == null) {
@@ -79,6 +90,9 @@ class PreferencesStore private constructor(private val dataStore: DataStore<Pref
             prefs[KEY_MORNING_NOTIF] = settings.morningNotifEnabled
             prefs[KEY_MORNING_HOUR] = settings.morningHour.coerceIn(0, MAX_HOUR)
             prefs[KEY_MORNING_MINUTE] = settings.morningMinute.coerceIn(0, MAX_MINUTE)
+            prefs[KEY_EVENING_NOTIF] = settings.eveningNotifEnabled
+            prefs[KEY_EVENING_HOUR] = settings.eveningHour.coerceIn(0, MAX_HOUR)
+            prefs[KEY_EVENING_MINUTE] = settings.eveningMinute.coerceIn(0, MAX_MINUTE)
             val override = settings.nextTestOverride
             if (override == null) {
                 prefs.remove(KEY_NEXT_TEST_OVERRIDE_MS)
@@ -110,6 +124,9 @@ class PreferencesStore private constructor(private val dataStore: DataStore<Pref
         morningNotifEnabled = this[KEY_MORNING_NOTIF] ?: false,
         morningHour = (this[KEY_MORNING_HOUR] ?: DEFAULT_MORNING_HOUR).coerceIn(0, MAX_HOUR),
         morningMinute = (this[KEY_MORNING_MINUTE] ?: 0).coerceIn(0, MAX_MINUTE),
+        eveningNotifEnabled = this[KEY_EVENING_NOTIF] ?: false,
+        eveningHour = (this[KEY_EVENING_HOUR] ?: DEFAULT_EVENING_HOUR).coerceIn(0, MAX_HOUR),
+        eveningMinute = (this[KEY_EVENING_MINUTE] ?: 0).coerceIn(0, MAX_MINUTE),
         nextTestOverride = this[KEY_NEXT_TEST_OVERRIDE_MS]?.let(Instant::ofEpochMilli),
     )
 
@@ -118,6 +135,7 @@ class PreferencesStore private constructor(private val dataStore: DataStore<Pref
         const val MIN_GOAL_HOURS = 1
         const val MAX_GOAL_HOURS = 24
         private const val DEFAULT_MORNING_HOUR = 8
+        private const val DEFAULT_EVENING_HOUR = 21
         private const val MAX_HOUR = 23
         private const val MAX_MINUTE = 59
 
@@ -127,6 +145,9 @@ class PreferencesStore private constructor(private val dataStore: DataStore<Pref
         private val KEY_MORNING_NOTIF = booleanPreferencesKey("morning_notif_enabled")
         private val KEY_MORNING_HOUR = intPreferencesKey("morning_hour")
         private val KEY_MORNING_MINUTE = intPreferencesKey("morning_minute")
+        private val KEY_EVENING_NOTIF = booleanPreferencesKey("evening_notif_enabled")
+        private val KEY_EVENING_HOUR = intPreferencesKey("evening_hour")
+        private val KEY_EVENING_MINUTE = intPreferencesKey("evening_minute")
         private val KEY_NEXT_TEST_OVERRIDE_MS = longPreferencesKey("next_test_override_ms")
         private val KEY_LAUNCH_PERMISSIONS_REQUESTED = booleanPreferencesKey("launch_permissions_requested")
 

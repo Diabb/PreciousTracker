@@ -11,16 +11,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CheckboxButton
-import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.diabb.precioustracker.R
+import com.diabb.precioustracker.core.designsystem.PreciousDialogConfirmButton
+import com.diabb.precioustracker.core.designsystem.PreciousDialogDismissButton
 
 @Composable
 internal fun NotificationPermissionDialog(onAllow: () -> Unit, onDismiss: () -> Unit) {
@@ -42,10 +42,16 @@ internal fun NotificationPermissionDialog(onAllow: () -> Unit, onDismiss: () -> 
             )
         },
         confirmButton = {
-            AlertDialogDefaults.ConfirmButton(onClick = onAllow)
+            PreciousDialogConfirmButton(
+                onClick = onAllow,
+                contentDescription = stringResource(R.string.perm_notif_allow),
+            )
         },
         dismissButton = {
-            AlertDialogDefaults.DismissButton(onClick = onDismiss)
+            PreciousDialogDismissButton(
+                onClick = onDismiss,
+                contentDescription = stringResource(R.string.perm_notif_later),
+            )
         },
     )
 }
@@ -70,10 +76,13 @@ internal fun NotificationSettingsDialog(onOpenSettings: () -> Unit, onDismiss: (
             )
         },
         confirmButton = {
-            AlertDialogDefaults.ConfirmButton(onClick = onOpenSettings)
+            PreciousDialogConfirmButton(
+                onClick = onOpenSettings,
+                contentDescription = stringResource(R.string.perm_notif_settings_open),
+            )
         },
         dismissButton = {
-            AlertDialogDefaults.DismissButton(onClick = onDismiss)
+            PreciousDialogDismissButton(onClick = onDismiss)
         },
     )
 }
@@ -102,16 +111,14 @@ internal fun ClearAllConfirmDialog(onConfirm: (deleteBackups: Boolean) -> Unit, 
             )
         },
         confirmButton = {
-            AlertDialogDefaults.ConfirmButton(
+            PreciousDialogConfirmButton(
                 onClick = { onConfirm(deleteBackups) },
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
+                contentDescription = stringResource(R.string.action_delete),
+                destructive = true,
             )
         },
         dismissButton = {
-            AlertDialogDefaults.DismissButton(onClick = onDismiss)
+            PreciousDialogDismissButton(onClick = onDismiss)
         },
     ) {
         item(key = "clear_include_backups") {

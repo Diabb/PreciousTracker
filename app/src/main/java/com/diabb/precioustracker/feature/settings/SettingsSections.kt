@@ -1,11 +1,13 @@
 package com.diabb.precioustracker.feature.settings
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -31,6 +33,7 @@ import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.domain.AppSettings
+import com.diabb.precioustracker.core.domain.DurationFormat
 import com.diabb.precioustracker.feature.SettingsTestTags
 
 internal const val MIN_GOAL_HOURS = 1
@@ -68,6 +71,7 @@ internal fun TransformingLazyColumnScope.settingsRemindersSection(
     transformationSpec: TransformationSpec,
     onAction: (SettingsAction) -> Unit,
     onEditMorningTime: () -> Unit,
+    onEditEveningTime: () -> Unit,
 ) {
     item(key = "section_notifications") {
         ListHeader(
@@ -127,12 +131,54 @@ internal fun TransformingLazyColumnScope.settingsRemindersSection(
 
     if (settings.morningNotifEnabled) {
         item(key = "notif_morning_time") {
+            val context = LocalContext.current
             val locale = LocalConfiguration.current.locales[0]
-            val formattedTime = String.format(locale, "%02d:%02d", settings.morningHour, settings.morningMinute)
+            val formattedTime = DurationFormat.formatLocalTime(
+                hour = settings.morningHour,
+                minute = settings.morningMinute,
+                is24Hour = DateFormat.is24HourFormat(context),
+                locale = locale,
+            )
             DataActionButton(
-                label = stringResource(R.string.settings_morning_time, formattedTime),
+                label = stringResource(R.string.settings_reminder_time, formattedTime),
                 iconRes = R.drawable.ic_clock,
                 onClick = onEditMorningTime,
+                transformation = SurfaceTransformation(transformationSpec),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .transformedHeight(this, transformationSpec)
+                    .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+            )
+        }
+    }
+
+    item(key = "notif_evening") {
+        ReminderToggleItem(
+            label = stringResource(R.string.settings_notif_evening),
+            checked = settings.eveningNotifEnabled,
+            onCheckedChange = { onAction(SettingsAction.SetEveningNotif(it)) },
+            transformation = SurfaceTransformation(transformationSpec),
+            modifier = Modifier
+                .fillMaxWidth()
+                .transformedHeight(this, transformationSpec)
+                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+        )
+    }
+
+    if (settings.eveningNotifEnabled) {
+        item(key = "notif_evening_time") {
+            val context = LocalContext.current
+            val locale = LocalConfiguration.current.locales[0]
+            val formattedTime = DurationFormat.formatLocalTime(
+                hour = settings.eveningHour,
+                minute = settings.eveningMinute,
+                is24Hour = DateFormat.is24HourFormat(context),
+                locale = locale,
+            )
+            DataActionButton(
+                label = stringResource(R.string.settings_reminder_time, formattedTime),
+                iconRes = R.drawable.ic_clock,
+                onClick = onEditEveningTime,
                 transformation = SurfaceTransformation(transformationSpec),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -247,6 +293,7 @@ private fun SettingsSectionsPreview() {
                     transformationSpec = transformationSpec,
                     onAction = {},
                     onEditMorningTime = {},
+                    onEditEveningTime = {},
                 )
                 settingsDataSection(
                     isBusy = false,

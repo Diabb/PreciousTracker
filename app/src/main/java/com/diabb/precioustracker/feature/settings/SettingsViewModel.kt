@@ -28,6 +28,8 @@ sealed interface SettingsAction {
     data class SetPauseNotif(val enabled: Boolean) : SettingsAction
     data class SetMorningNotif(val enabled: Boolean) : SettingsAction
     data class SetMorningTime(val hour: Int, val minute: Int) : SettingsAction
+    data class SetEveningNotif(val enabled: Boolean) : SettingsAction
+    data class SetEveningTime(val hour: Int, val minute: Int) : SettingsAction
     data object ExportJson : SettingsAction
     data object RestoreJson : SettingsAction
     data class ClearAll(val deleteBackups: Boolean = false) : SettingsAction
@@ -69,6 +71,12 @@ class SettingsViewModel @Inject constructor(private val controller: TrackingCont
             }
             is SettingsAction.SetMorningTime -> viewModelScope.launch {
                 controller.setMorningReminderTime(action.hour, action.minute)
+            }
+            is SettingsAction.SetEveningNotif -> viewModelScope.launch {
+                controller.setEveningNotifEnabled(action.enabled)
+            }
+            is SettingsAction.SetEveningTime -> viewModelScope.launch {
+                controller.setEveningReminderTime(action.hour, action.minute)
             }
             SettingsAction.ExportJson -> runBackupAction { backupManager.exportJsonBackup() }
             SettingsAction.RestoreJson -> runBackupAction { backupManager.restoreLatestJsonBackup() }

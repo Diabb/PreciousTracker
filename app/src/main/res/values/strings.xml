@@ -69,9 +69,16 @@
     <string name="medical_no_reference">No reference test</string>
     <string name="medical_concentration_label">Concentration (M/mL)</string>
     <string name="medical_mobility_label">Mobility (%)</string>
+    <string name="medical_abstinence_label">Abstinence (days)</string>
+    <string name="medical_abstinence_days_short">%1$d d</string>
+    <string name="medical_abstinence_unset">--</string>
     <string name="medical_date_label">Date</string>
     <string name="medical_concentration_value">%1$s M/mL</string>
     <string name="medical_mobility_value">%1$d%% mobility</string>
+    <string name="medical_abstinence_value">Abstinence %1$d d</string>
+    <string name="medical_level_contraceptive">Under 1 M/mL</string>
+    <string name="medical_level_intermediate">1–15 M/mL</string>
+    <string name="medical_level_normal">Above 15 M/mL</string>
     <string name="medical_delete_title">Delete result?</string>
     <string name="medical_adjust_title">Next test date</string>
     <string name="medical_adjust_minus">-7d</string>
@@ -86,7 +93,10 @@
     <string name="settings_notif_goal">Goal reached</string>
     <string name="settings_notif_pause">Pause alert (2h)</string>
     <string name="settings_notif_morning">Morning reminder</string>
-    <string name="settings_morning_time">Time: %1$s</string>
+    <string name="settings_notif_evening">Evening no-wear</string>
+    <string name="settings_picker_morning">Morning</string>
+    <string name="settings_picker_evening">Evening</string>
+    <string name="settings_reminder_time">Time: %1$s</string>
     <string name="settings_section_data">Backup &amp; data</string>
     <string name="settings_backup_json">Export JSON</string>
     <string name="settings_restore_json">Import JSON</string>
@@ -115,18 +125,28 @@
     <string name="perm_notif_settings_open">Settings</string>
 
     <!-- Notifications (zero emojis) -->
+    <string name="notif_channel_active_name">Active session</string>
+    <string name="notif_channel_active_desc">Silent notification with quick pause and finish controls</string>
     <string name="notif_channel_goal_name">Goal reached</string>
     <string name="notif_channel_goal_desc">Alert when daily wear goal is met</string>
     <string name="notif_channel_pause_name">Pause reminder</string>
     <string name="notif_channel_pause_desc">Alert when paused for over 2 hours</string>
     <string name="notif_channel_morning_name">Morning reminder</string>
     <string name="notif_channel_morning_desc">Daily reminder to start wearing</string>
+    <string name="notif_channel_evening_name">Evening reminder</string>
+    <string name="notif_channel_evening_desc">Alert if no wear has been logged today</string>
+    <string name="notif_active_wearing_title">Wear in progress</string>
+    <string name="notif_active_paused_title">Wear paused</string>
+    <string name="notif_active_paused_body">%1$s worn today</string>
+    <string name="notif_active_goal_reached_body">Daily goal reached (%1$dh)</string>
     <string name="notif_goal_title">The Ring is forged</string>
     <string name="notif_goal_body">%1$d hours of wear completed today.</string>
     <string name="notif_pause_title">Your Precious awaits</string>
     <string name="notif_pause_body">Set aside for over 2 hours. Remember to wear it again.</string>
     <string name="notif_morning_title">New day</string>
     <string name="notif_morning_body">Your Precious is ready for today.</string>
+    <string name="notif_evening_title">No wear logged</string>
+    <string name="notif_evening_body">No session recorded today. Start tracking when ready.</string>
 
     <!-- Surfaces -->
     <string name="tile_label">The Ring</string>
@@ -140,4 +160,5 @@
     <string name="a11y_decrease_value">Decrease %1$s</string>
     <string name="a11y_increase_value">Increase %1$s</string>
     <string name="a11y_finish_session">Finish current session</string>
+    <string name="a11y_confirm_finish">Confirm finish</string>
 </resources>

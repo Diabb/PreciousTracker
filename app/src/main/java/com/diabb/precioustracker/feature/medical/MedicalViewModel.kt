@@ -40,7 +40,7 @@ data class MedicalUiState(
 )
 
 sealed interface MedicalAction {
-    data class AddTest(val date: LocalDate, val concentrationMillionPerMl: Double?, val mobilityPercent: Int?) : MedicalAction
+    data class AddTest(val date: LocalDate, val concentrationMillionPerMl: Double?, val mobilityPercent: Int?, val abstinenceDays: Int? = null) : MedicalAction
 
     data class DeleteTest(val id: Long) : MedicalAction
     data class ShiftNextTestDays(val deltaDays: Long) : MedicalAction
@@ -99,6 +99,7 @@ class MedicalViewModel @Inject constructor(
                     date = instant,
                     concentrationMillionPerMl = action.concentrationMillionPerMl,
                     mobilityPercent = action.mobilityPercent,
+                    abstinenceDays = action.abstinenceDays,
                 )
                 controller.setNextTestOverride(null)
             }

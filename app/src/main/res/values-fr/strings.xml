@@ -70,9 +70,16 @@
     <string name="medical_no_reference">Aucun test de référence</string>
     <string name="medical_concentration_label">Concentration (M/mL)</string>
     <string name="medical_mobility_label">Mobilité (%)</string>
+    <string name="medical_abstinence_label">Abstinence (jours)</string>
+    <string name="medical_abstinence_days_short">%1$d j</string>
+    <string name="medical_abstinence_unset">--</string>
     <string name="medical_date_label">Date</string>
     <string name="medical_concentration_value">%1$s M/mL</string>
     <string name="medical_mobility_value">Mobilité %1$d%%</string>
+    <string name="medical_abstinence_value">Abstinence %1$d j</string>
+    <string name="medical_level_contraceptive">Sous 1 M/mL</string>
+    <string name="medical_level_intermediate">1–15 M/mL</string>
+    <string name="medical_level_normal">Plus de 15 M/mL</string>
     <string name="medical_delete_title">Supprimer le résultat ?</string>
     <string name="medical_adjust_title">Date du prochain test</string>
     <string name="medical_adjust_minus">-7j</string>
@@ -87,7 +94,10 @@
     <string name="settings_notif_goal">Objectif atteint</string>
     <string name="settings_notif_pause">Rappel de pause (2h)</string>
     <string name="settings_notif_morning">Rappel du matin</string>
-    <string name="settings_morning_time">Heure : %1$s</string>
+    <string name="settings_notif_evening">Soir sans port</string>
+    <string name="settings_picker_morning">Matin</string>
+    <string name="settings_picker_evening">Soir</string>
+    <string name="settings_reminder_time">Heure : %1$s</string>
     <string name="settings_section_data">Sauvegarde</string>
     <string name="settings_backup_json">Exporter JSON</string>
     <string name="settings_restore_json">Importer JSON</string>
@@ -116,18 +126,28 @@
     <string name="perm_notif_settings_open">Paramètres</string>
 
     <!-- Notifications (zéro emoji) -->
+    <string name="notif_channel_active_name">Port en cours</string>
+    <string name="notif_channel_active_desc">Notification discrète pour mettre en pause ou arrêter le port</string>
     <string name="notif_channel_goal_name">Objectif atteint</string>
     <string name="notif_channel_goal_desc">Alerte lorsque l\'objectif quotidien est atteint</string>
     <string name="notif_channel_pause_name">Rappel de pause</string>
     <string name="notif_channel_pause_desc">Alerte après 2 heures de pause</string>
     <string name="notif_channel_morning_name">Rappel du matin</string>
     <string name="notif_channel_morning_desc">Rappel quotidien pour démarrer le port</string>
+    <string name="notif_channel_evening_name">Rappel du soir</string>
+    <string name="notif_channel_evening_desc">Alerte si aucun port n\'a été enregistré aujourd\'hui</string>
+    <string name="notif_active_wearing_title">Port en cours</string>
+    <string name="notif_active_paused_title">Port en pause</string>
+    <string name="notif_active_paused_body">%1$s porté aujourd\'hui</string>
+    <string name="notif_active_goal_reached_body">Objectif atteint (%1$dh)</string>
     <string name="notif_goal_title">L\'Anneau est forgé</string>
     <string name="notif_goal_body">%1$d heures de port accomplies aujourd\'hui.</string>
     <string name="notif_pause_title">Le Précieux attend</string>
     <string name="notif_pause_body">Retiré depuis plus de 2 heures. Pensez à le remettre.</string>
     <string name="notif_morning_title">Nouveau jour</string>
     <string name="notif_morning_body">Votre Précieux est prêt pour la journée.</string>
+    <string name="notif_evening_title">Aucun port aujourd\'hui</string>
+    <string name="notif_evening_body">Aucune session enregistrée aujourd\'hui. Lancez le suivi si besoin.</string>
 
     <!-- Surfaces -->
     <string name="tile_label">L\'Anneau</string>
@@ -141,4 +161,5 @@
     <string name="a11y_decrease_value">Diminuer %1$s</string>
     <string name="a11y_increase_value">Augmenter %1$s</string>
     <string name="a11y_finish_session">Terminer la session en cours</string>
+    <string name="a11y_confirm_finish">Confirmer la fin</string>
 </resources>

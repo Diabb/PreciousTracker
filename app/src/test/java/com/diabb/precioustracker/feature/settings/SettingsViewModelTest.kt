@@ -110,6 +110,8 @@ class SettingsViewModelTest {
             viewModel.onAction(SettingsAction.SetPauseNotif(false))
             viewModel.onAction(SettingsAction.SetMorningNotif(true))
             viewModel.onAction(SettingsAction.SetMorningTime(9, 30))
+            viewModel.onAction(SettingsAction.SetEveningNotif(true))
+            viewModel.onAction(SettingsAction.SetEveningTime(21, 30))
 
             val updated = awaitUntil {
                 it.settings.goalHours == 18 &&
@@ -117,7 +119,10 @@ class SettingsViewModelTest {
                     !it.settings.pauseNotifEnabled &&
                     it.settings.morningNotifEnabled &&
                     it.settings.morningHour == 9 &&
-                    it.settings.morningMinute == 30
+                    it.settings.morningMinute == 30 &&
+                    it.settings.eveningNotifEnabled &&
+                    it.settings.eveningHour == 21 &&
+                    it.settings.eveningMinute == 30
             }
             assertFalse(updated.isBusy)
 

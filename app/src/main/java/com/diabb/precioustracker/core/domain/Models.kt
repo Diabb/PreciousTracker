@@ -20,6 +20,9 @@ data class AppSettings(
     val morningNotifEnabled: Boolean = false,
     val morningHour: Int = 8,
     val morningMinute: Int = 0,
+    val eveningNotifEnabled: Boolean = false,
+    val eveningHour: Int = 21,
+    val eveningMinute: Int = 0,
     val nextTestOverride: Instant? = null,
 )
 
@@ -48,8 +51,21 @@ data class DaySummary(val date: LocalDate, val totalMillis: Long, val goalReache
 @Immutable
 data class DayBarPoint(val date: LocalDate, val progress: Float, val goalReached: Boolean, val isToday: Boolean)
 
+enum class SpermConcentrationLevel {
+    CONTRACEPTIVE,
+    INTERMEDIATE,
+    NORMAL,
+}
+
 @Immutable
-data class SpermTest(val id: Long, val date: Instant, val concentrationMillionPerMl: Double?, val mobilityPercent: Int?, val note: String = "")
+data class SpermTest(
+    val id: Long,
+    val date: Instant,
+    val concentrationMillionPerMl: Double?,
+    val mobilityPercent: Int?,
+    val abstinenceDays: Int? = null,
+    val note: String = "",
+)
 
 sealed interface ManualSessionResult {
     data object Success : ManualSessionResult

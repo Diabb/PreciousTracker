@@ -1,5 +1,6 @@
 package com.diabb.precioustracker.surfaces.tile
 
+import android.text.format.DateFormat
 import androidx.concurrent.futures.CallbackToFutureAdapter
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ColorBuilders
@@ -30,6 +31,7 @@ import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.di.IoDispatcher
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.DurationFormat
+import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearStatus
 import com.google.common.util.concurrent.ListenableFuture
@@ -39,12 +41,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class PreciousTileService : TileService() {
     @Inject
     lateinit var controller: TrackingController
+
+    @Inject
+    lateinit var timeSource: TimeSource
 
     @Inject
     @IoDispatcher
@@ -126,6 +132,20 @@ class PreciousTileService : TileService() {
             progress.isOvertime24h -> getString(R.string.tracker_overtime_alert)
             progress.isGoalReached -> getString(R.string.tracker_goal_reached_subtitle)
             progress.status == WearStatus.PAUSED -> getString(R.string.tracker_paused_subtitle)
+            progress.status == WearStatus.WEARING && progress.estimatedGoalEnd != null -> {
+                val estimatedEnd = DurationFormat.formatEstimatedEnd(
+                    estimatedGoalEnd = progress.estimatedGoalEnd,
+                    now = timeSource.now(),
+                    zoneId = timeSource.zoneId(),
+                    is24Hour = DateFormat.is24HourFormat(this),
+                    locale = Locale.getDefault(),
+                )
+                if (estimatedEnd.isNextDay) {
+                    getString(R.string.tracker_estimated_end_tomorrow, estimatedEnd.formattedTime)
+                } else {
+                    getString(R.string.tracker_estimated_end, estimatedEnd.formattedTime)
+                }
+            }
             else -> getString(R.string.tracker_ready_subtitle, progress.goalHours)
         }
 

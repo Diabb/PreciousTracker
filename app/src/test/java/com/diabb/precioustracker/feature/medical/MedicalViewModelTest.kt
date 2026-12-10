@@ -93,10 +93,12 @@ class MedicalViewModelTest {
                     date = LocalDate.of(2026, 11, 1),
                     concentrationMillionPerMl = 0.8,
                     mobilityPercent = 20,
+                    abstinenceDays = 7,
                 ),
             )
             val afterAdd = awaitUntil { it.tests.size == 1 }
             assertEquals(63L, afterAdd.daysUntilNextTest)
+            assertEquals(7, afterAdd.tests.first().abstinenceDays)
             assertFalse(afterAdd.hasManualOverride)
 
             viewModel.onAction(MedicalAction.ShiftNextTestDays(7))
@@ -137,6 +139,21 @@ class MedicalViewModelTest {
             assertEquals(61L, refreshed.daysUntilNextTest)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `stepConcentration uses fine step below 2, medium up to 10, coarse above 10`() {
+        assertEquals(0.0, stepConcentration(0.0, increment = false), 0.0001)
+        assertEquals(0.6, stepConcentration(0.5, increment = true), 0.0001)
+        assertEquals(2.0, stepConcentration(1.9, increment = true), 0.0001)
+        assertEquals(2.5, stepConcentration(2.0, increment = true), 0.0001)
+        assertEquals(2.0, stepConcentration(2.5, increment = false), 0.0001)
+        assertEquals(1.9, stepConcentration(2.0, increment = false), 0.0001)
+        assertEquals(10.0, stepConcentration(9.5, increment = true), 0.0001)
+        assertEquals(11.0, stepConcentration(10.0, increment = true), 0.0001)
+        assertEquals(10.0, stepConcentration(11.0, increment = false), 0.0001)
+        assertEquals(9.5, stepConcentration(10.0, increment = false), 0.0001)
+        assertEquals(150.0, stepConcentration(150.0, increment = true), 0.0001)
     }
 
     private suspend fun ReceiveTurbine<MedicalUiState>.awaitUntil(predicate: (MedicalUiState) -> Boolean): MedicalUiState {
