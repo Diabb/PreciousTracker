@@ -33,6 +33,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -287,14 +289,27 @@ fun WeeklyBarsChart(points: ImmutableList<DayBarPoint>, modifier: Modifier = Mod
     val sageColor = extended.sage
     val outlineColor = MaterialTheme.colorScheme.outline
     val locale = LocalConfiguration.current.locales[0]
+    val windowLabel = pluralStringResource(
+        R.plurals.history_window_days,
+        points.size,
+        points.size,
+    )
+    val reachedCount = remember(points) { points.count { it.goalReached } }
+    val chartSummary = pluralStringResource(
+        R.plurals.a11y_weekly_chart_summary,
+        reachedCount,
+        windowLabel,
+        reachedCount,
+        points.size,
+    )
 
-    Column(modifier = modifier) {
+    Column(
+        modifier = modifier.clearAndSetSemantics {
+            contentDescription = chartSummary
+        },
+    ) {
         Text(
-            text = pluralStringResource(
-                R.plurals.history_window_days,
-                points.size,
-                points.size,
-            ),
+            text = windowLabel,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -385,11 +400,21 @@ fun WeeklyBarsChart(points: ImmutableList<DayBarPoint>, modifier: Modifier = Mod
 private fun DaySummaryRow(day: DaySummary, dateLabel: String, onClick: () -> Unit, transformation: SurfaceTransformation, modifier: Modifier = Modifier) {
     val extended = LocalPreciousColors.current
     val durationLabel = DurationFormat.formatClock(day.totalMillis)
+    val dayA11y = stringResource(
+        if (day.goalReached) {
+            R.string.a11y_day_summary_goal_reached
+        } else {
+            R.string.a11y_day_summary_goal_not_reached
+        },
+        dateLabel,
+        DurationFormat.hoursOf(day.totalMillis),
+        DurationFormat.minutesOf(day.totalMillis),
+    )
 
     FilledTonalButton(
         onClick = onClick,
         transformation = transformation,
-        modifier = modifier,
+        modifier = modifier.semantics { contentDescription = dayA11y },
         icon = {
             Icon(
                 painter = painterResource(
@@ -405,6 +430,7 @@ private fun DaySummaryRow(day: DaySummary, dateLabel: String, onClick: () -> Uni
                 text = dateLabel,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clearAndSetSemantics {},
             )
         },
     ) {
@@ -413,6 +439,7 @@ private fun DaySummaryRow(day: DaySummary, dateLabel: String, onClick: () -> Uni
             style = MaterialTheme.typography.titleMedium,
             color = if (day.goalReached) extended.sage else MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
+            modifier = Modifier.clearAndSetSemantics {},
         )
     }
 }
@@ -535,12 +562,23 @@ fun DayDetailScreen(
                 }
             } else {
                 item(key = "detail_total") {
+                    val totalA11y = stringResource(
+                        if (daySummary.goalReached) {
+                            R.string.a11y_total_goal_reached
+                        } else {
+                            R.string.a11y_total_goal_not_reached
+                        },
+                        DurationFormat.hoursOf(daySummary.totalMillis),
+                        DurationFormat.minutesOf(daySummary.totalMillis),
+                    )
                     Text(
                         text = DurationFormat.formatClock(daySummary.totalMillis),
                         style = MaterialTheme.typography.displayMedium,
                         color = if (daySummary.goalReached) extended.sage else MaterialTheme.colorScheme.onBackground,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = totalA11y },
                     )
                 }
 

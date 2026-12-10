@@ -162,4 +162,13 @@
     <string name="a11y_increase_value">Augmenter %1$s</string>
     <string name="a11y_finish_session">Terminer la session en cours</string>
     <string name="a11y_confirm_finish">Confirmer la fin</string>
+    <plurals name="a11y_weekly_chart_summary">
+        <item quantity="one">%1$s : %2$d objectif atteint sur %3$d</item>
+        <item quantity="many">%1$s : %2$d objectifs atteints sur %3$d</item>
+        <item quantity="other">%1$s : %2$d objectifs atteints sur %3$d</item>
+    </plurals>
+    <string name="a11y_day_summary_goal_reached">%1$s, %2$d heures %3$d minutes, objectif atteint</string>
+    <string name="a11y_day_summary_goal_not_reached">%1$s, %2$d heures %3$d minutes, objectif non atteint</string>
+    <string name="a11y_total_goal_reached">Temps de port total : %1$d heures %2$d minutes, objectif atteint</string>
+    <string name="a11y_total_goal_not_reached">Temps de port total : %1$d heures %2$d minutes, objectif non atteint</string>
 </resources>
