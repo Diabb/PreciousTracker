@@ -7,7 +7,7 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
-## [Unreleased]
+## [2.1.0] - 2026-12-10
 
 ### ✨ Améliorations
 - **Accessibilité TalkBack (Historique)** : résumé sémantique consolidé sur le graphique des 7 derniers jours (`WeeklyBarsChart`), et annonce lisible de la durée (heures/minutes) et du statut d'objectif atteint/non atteint sur les lignes journalières (`DaySummaryRow`) et le total détaillé (`DayDetailScreen`).
