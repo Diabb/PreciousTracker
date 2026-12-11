@@ -19,7 +19,6 @@ import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearStatus
 import com.diabb.precioustracker.surfaces.notifications.NotificationDispatcher
 import com.diabb.precioustracker.surfaces.notifications.WorkReminderCoordinator
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -98,7 +97,6 @@ class ReminderWorkersTest {
         )
         prefs = PreferencesStore.forTesting(dataStore)
         notifications = mockk(relaxed = true)
-        every { notifications.showActiveWear(any(), any(), any()) } returns true
         reminderSyncCount = 0
         controller = TrackingController(
             sessionDao = db.sessionDao(),
@@ -238,10 +236,11 @@ class ReminderWorkersTest {
 
         verify(exactly = 3) { workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_GOAL, any(), any<androidx.work.OneTimeWorkRequest>()) }
         verify(exactly = 3) { workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_EVENING, any(), any<androidx.work.OneTimeWorkRequest>()) }
+        verify(exactly = 1) { notifications.dismissAll() }
     }
 
     @Test
-    fun `WorkReminderCoordinator syncs and dismisses active wear notification`() = runTest {
+    fun `WorkReminderCoordinator dismisses punctual alerts without posting ongoing notifications`() = runTest {
         val workManager = mockk<WorkManager>(relaxed = true)
         val coordinator = WorkReminderCoordinator(workManager, timeSource, notifications)
         val settings = AppSettings()
@@ -257,39 +256,15 @@ class ReminderWorkersTest {
             goalHours = 15,
             pausedSince = timeSource.now(),
         )
-        val idle = ActiveWearProgress(status = WearStatus.IDLE, wornMillis = 3_600_000L, goalHours = 15)
 
         coordinator.syncSchedules(wearing, settings)
-        coordinator.syncSchedules(wearing, settings)
-        verify(exactly = 1) { notifications.showActiveWear(wearing, any(), any()) }
-
         coordinator.syncSchedules(paused, settings)
-        verify(exactly = 1) { notifications.showActiveWear(paused, any(), any()) }
+        verify(exactly = 0) { notifications.showGoalReached(any()) }
+        verify(exactly = 0) { notifications.showPauseReminder() }
+        verify(exactly = 0) { notifications.showMorningReminder() }
+        verify(exactly = 0) { notifications.showEveningNoWearReminder() }
 
-        coordinator.syncSchedules(idle, settings)
-        verify(exactly = 1) { notifications.dismissActiveWear() }
-    }
-
-    @Test
-    fun `WorkReminderCoordinator retries active wear notification until showActiveWear succeeds`() = runTest {
-        val workManager = mockk<WorkManager>(relaxed = true)
-        val coordinator = WorkReminderCoordinator(workManager, timeSource, notifications)
-        val settings = AppSettings()
-        val wearing = ActiveWearProgress(
-            status = WearStatus.WEARING,
-            wornMillis = 3_600_000L,
-            goalHours = 15,
-            estimatedGoalEnd = timeSource.now().plusSeconds(14 * 3600L),
-        )
-
-        every { notifications.showActiveWear(any(), any(), any()) } returns false
-        coordinator.syncSchedules(wearing, settings)
-        coordinator.syncSchedules(wearing, settings)
-        verify(exactly = 2) { notifications.showActiveWear(wearing, any(), any()) }
-
-        every { notifications.showActiveWear(any(), any(), any()) } returns true
-        coordinator.syncSchedules(wearing, settings)
-        coordinator.syncSchedules(wearing, settings)
-        verify(exactly = 3) { notifications.showActiveWear(wearing, any(), any()) }
+        coordinator.dismissActiveAlerts()
+        verify(exactly = 1) { notifications.dismissAll() }
     }
 }

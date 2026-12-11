@@ -10,7 +10,7 @@ L'application ne demande **aucune permission d'accès à Internet** (`android.pe
 Toutes les données saisies (horaires et durées de port, objectifs, préférences de rappels et résultats de spermogrammes dont jours d'abstinence et notes) sont stockées uniquement sur la mémoire interne protégée de votre montre :
 - Base de données locale SQLite (`Room`) et préférences locales (`DataStore`).
 - La sauvegarde automatique vers le cloud est explicitement désactivée (`android:allowBackup="false"`).
-- Toutes les notifications (port en cours et rappels) utilisent la visibilité privée (`VISIBILITY_PRIVATE`) afin de masquer leur contenu détaillé lorsque l'écran de la montre est verrouillé.
+- Les notifications de rappel utilisent la visibilité privée (`VISIBILITY_PRIVATE`) afin de masquer leur contenu détaillé lorsque l'écran de la montre est verrouillé.
 
 ## 3. Exportation et suppression de vos données
 - **Export volontaire :** Lorsque vous déclenchez manuellement un export JSON depuis *Réglages > Sauvegarde*, un fichier non chiffré est créé localement sur la montre dans `Documents/PreciousTracker/` ainsi que dans le dossier privé de l'application (`Android/data/com.diabb.precioustracker/files/exports/`), avec conservation limitée aux 5 exports les plus récents.

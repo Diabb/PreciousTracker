@@ -22,7 +22,7 @@ Ce document sert de référence pour les développeurs et assistants IA interven
   - `medical/` (spermogrammes avec seuils et abstinence, `SwipeToReveal`, ajustement `±7j` avec aperçu de date),
   - `settings/` (objectif, rappels dont soir sans port + flux 3 états `POST_NOTIFICATIONS`, export/import JSON, réinitialisation).
 - `navigation/` : Clés typées `@Serializable` (`NavKey`) propulsées par Jetpack **Navigation 3** (`NavDisplay` + `rememberSwipeDismissableSceneStrategy` + décorateurs `SaveableStateHolder` et `ViewModelStore`).
-- `surfaces/` : `PreciousTileService` (ProtoLayout M3), `PreciousComplicationService`, `NotificationDispatcher` (notification silencieuse de port en cours + alertes en `VISIBILITY_PRIVATE`), `NotificationActionReceiver` (actions *Terminer* / *Pause* / *Reprendre*), `WorkReminderCoordinator`, `SystemTimeChangeReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED`) et `ReminderWorkers`.
+- `surfaces/` : `PreciousTileService` (ProtoLayout M3), `PreciousComplicationService`, `NotificationDispatcher` (notifications ponctuelles en `VISIBILITY_PRIVATE` sans notification permanente), `NotificationActionReceiver` (actions *Démarrer* / *Reprendre* / *Terminer*), `WorkReminderCoordinator`, `SystemTimeChangeReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED`) et `ReminderWorkers`.
 
 ## 3. Règles Wear Compose Material 3 & R8
 - Toujours associer `ScreenScaffold(scrollState = ...)` et `EdgeButton` muni de `Modifier.scrollable(columnState, Orientation.Vertical, reverseDirection = true, overscrollEffect = rememberOverscrollEffect())` sur les écrans à `TransformingLazyColumn`.

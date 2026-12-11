@@ -32,15 +32,11 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 when (action) {
                     ACTION_START -> {
                         controller.start()
-                        notifications.dismissAlerts()
+                        notifications.dismissAll()
                     }
                     ACTION_RESUME -> {
                         controller.resume()
-                        notifications.dismissAlerts()
-                    }
-                    ACTION_PAUSE -> {
-                        controller.pause()
-                        notifications.dismissAlerts()
+                        notifications.dismissAll()
                     }
                     ACTION_FINISH -> {
                         controller.finish()
@@ -56,7 +52,6 @@ class NotificationActionReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_START = "com.diabb.precioustracker.action.START"
         const val ACTION_RESUME = "com.diabb.precioustracker.action.RESUME"
-        const val ACTION_PAUSE = "com.diabb.precioustracker.action.PAUSE"
         const val ACTION_FINISH = "com.diabb.precioustracker.action.FINISH"
     }
 }
