@@ -417,4 +417,103 @@ class BackupManagerTest {
         assertFalse(prefs.getSettings().eveningNotifEnabled)
         assertEquals(21, prefs.getSettings().eveningHour)
     }
+
+    @Test
+    fun `legacy backup with different settings applies present fields and preserves local evening settings`() = runTest {
+        prefs.setGoalHours(15)
+        prefs.setMorningNotifEnabled(true)
+        prefs.setMorningReminderTime(7, 30)
+        prefs.setEveningNotifEnabled(true)
+        prefs.setEveningReminderTime(22, 15)
+
+        val legacyJson = """
+            {
+              "schemaVersion": 1,
+              "exportedAtEpochMs": 1764324000000,
+              "settings": {
+                "goalHours": 18,
+                "goalNotifEnabled": false,
+                "pauseNotifEnabled": false,
+                "morningNotifEnabled": false,
+                "morningHour": 9,
+                "morningMinute": 5
+              },
+              "sessions": [],
+              "spermTests": []
+            }
+        """.trimIndent()
+
+        assertEquals(BackupOutcome.SettingsApplied, backupManager.importJsonContent(legacyJson))
+        val updated = prefs.getSettings()
+        assertEquals(18, updated.goalHours)
+        assertFalse(updated.goalNotifEnabled)
+        assertFalse(updated.pauseNotifEnabled)
+        assertFalse(updated.morningNotifEnabled)
+        assertEquals(9, updated.morningHour)
+        assertEquals(5, updated.morningMinute)
+        // Omitted v2.1 fields must not overwrite user's configured evening reminder
+        assertTrue(updated.eveningNotifEnabled)
+        assertEquals(22, updated.eveningHour)
+        assertEquals(15, updated.eveningMinute)
+
+        // Second import of the same legacy backup is idempotent
+        assertEquals(BackupOutcome.AlreadyUpToDate, backupManager.importJsonContent(legacyJson))
+    }
+
+    @Test
+    fun `modern backup with explicit evening settings overrides local evening settings`() = runTest {
+        prefs.setEveningNotifEnabled(true)
+        prefs.setEveningReminderTime(22, 15)
+
+        val modernJson = """
+            {
+              "schemaVersion": 1,
+              "exportedAtEpochMs": 1764324000000,
+              "settings": {
+                "goalHours": 15,
+                "goalNotifEnabled": true,
+                "pauseNotifEnabled": true,
+                "morningNotifEnabled": false,
+                "morningHour": 8,
+                "morningMinute": 0,
+                "eveningNotifEnabled": false,
+                "eveningHour": 20,
+                "eveningMinute": 30
+              },
+              "sessions": [],
+              "spermTests": []
+            }
+        """.trimIndent()
+
+        assertEquals(BackupOutcome.SettingsApplied, backupManager.importJsonContent(modernJson))
+        val updated = prefs.getSettings()
+        assertFalse(updated.eveningNotifEnabled)
+        assertEquals(20, updated.eveningHour)
+        assertEquals(30, updated.eveningMinute)
+        assertEquals(BackupOutcome.AlreadyUpToDate, backupManager.importJsonContent(modernJson))
+    }
+
+    @Test
+    fun `session completed after clock rollback exports and re-imports cleanly`() = runTest {
+        timeSource.current = Instant.parse("2026-11-28T08:00:00Z")
+        controller.start()
+        timeSource.current = Instant.parse("2026-11-28T10:00:00Z")
+        controller.pause()
+        timeSource.current = Instant.parse("2026-11-28T09:00:00Z") // clock rollback
+        controller.resume()
+        timeSource.current = Instant.parse("2026-11-28T09:30:00Z")
+        controller.finish()
+
+        val exported = backupManager.exportJsonBackup()
+        assertTrue(exported is BackupOutcome.Exported)
+        val fileName = (exported as BackupOutcome.Exported).fileName
+        val savedJson = File(File(context.getExternalFilesDir(null), "exports"), fileName).readText()
+
+        controller.clearAll()
+        val restored = backupManager.importJsonContent(savedJson)
+        assertEquals(BackupOutcome.Restored(sessionsImported = 1, spermTestsImported = 0), restored)
+        val restoredSession = db.sessionDao().getAllSessions().single()
+        assertEquals(Instant.parse("2026-11-28T08:00:00Z"), restoredSession.session.startedAt)
+        assertEquals(Instant.parse("2026-11-28T10:00:00Z"), restoredSession.session.endedAt)
+    }
 }

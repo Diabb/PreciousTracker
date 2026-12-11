@@ -68,6 +68,42 @@ class PreciousDatabaseTest {
         assertEquals(t3, all[0].segments[1].endedAt)
     }
 
+    @Test
+    fun `clock rollback during pause resume and finish keeps segments non-overlapping and session end monotonic`() = runTest {
+        val tStart = Instant.parse("2026-11-28T08:00:00Z")
+        val tPause = Instant.parse("2026-11-28T10:00:00Z")
+        val tRolledBackResume = Instant.parse("2026-11-28T09:00:00Z")
+        val tRolledBackFinish = Instant.parse("2026-11-28T09:30:00Z")
+
+        dao.startNewSession(tStart)
+        assertTrue(dao.pauseActiveSession(tPause))
+        assertTrue(dao.resumePausedSession(tRolledBackResume))
+        assertTrue(dao.completeActiveSession(tRolledBackFinish))
+
+        val completed = dao.getAllSessions().single()
+        assertEquals(SessionState.COMPLETED, completed.session.state)
+        assertEquals(tPause, completed.session.endedAt)
+        assertEquals(2, completed.segments.size)
+        assertEquals(tStart, completed.segments[0].startedAt)
+        assertEquals(tPause, completed.segments[0].endedAt)
+        assertEquals(tPause, completed.segments[1].startedAt)
+        assertEquals(tPause, completed.segments[1].endedAt)
+    }
+
+    @Test
+    fun `clock rollback when finishing a paused session keeps session end at latest segment end`() = runTest {
+        val tStart = Instant.parse("2026-11-28T08:00:00Z")
+        val tPause = Instant.parse("2026-11-28T10:00:00Z")
+        val tRolledBackFinish = Instant.parse("2026-11-28T09:00:00Z")
+
+        dao.startNewSession(tStart)
+        assertTrue(dao.pauseActiveSession(tPause))
+        assertTrue(dao.completeActiveSession(tRolledBackFinish))
+
+        val completed = dao.getAllSessions().single()
+        assertEquals(tPause, completed.session.endedAt)
+    }
+
     @Test(expected = SQLiteConstraintException::class)
     fun `partial unique index forbids two concurrent non-completed sessions`() = runTest {
         val now = Instant.parse("2026-11-28T07:00:00Z")

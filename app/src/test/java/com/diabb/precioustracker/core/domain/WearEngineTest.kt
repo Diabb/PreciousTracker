@@ -224,4 +224,139 @@ class WearEngineTest {
         assertEquals(SpermConcentrationLevel.NORMAL, WearEngine.classifyConcentration(15.1))
         assertEquals(SpermConcentrationLevel.NORMAL, WearEngine.classifyConcentration(113.7))
     }
+
+    @Test
+    fun `europe paris spring forward 23h day counts 8 physical hours across overnight session`() {
+        val paris = ZoneId.of("Europe/Paris")
+        val start = Instant.parse("2026-03-28T21:00:00Z") // 2026-03-28 22:00 CET (+01:00)
+        val morning = Instant.parse("2026-03-29T05:00:00Z") // 2026-03-29 07:00 CEST (+02:00)
+
+        val active = SessionWithSegments(
+            session = WearSessionEntity(id = 1L, state = SessionState.ACTIVE, startedAt = start),
+            segments = listOf(WearSegmentEntity(id = 1L, sessionId = 1L, startedAt = start, endedAt = null)),
+        )
+
+        val progress = WearEngine.computeActiveProgress(active, listOf(active), goalHours = 15, now = morning, zone = paris)
+        assertEquals(8 * WearEngine.MILLIS_PER_HOUR, progress.wornMillis)
+        assertEquals(Instant.parse("2026-03-29T12:00:00Z"), progress.estimatedGoalEnd) // 14:00 CEST
+
+        val summaries = WearEngine.computeDailySummaries(listOf(active), goalHours = 15, now = morning, zone = paris)
+        assertEquals(1, summaries.size)
+        assertEquals(LocalDate.of(2026, 3, 28), summaries.single().date)
+        assertEquals(8 * WearEngine.MILLIS_PER_HOUR, summaries.single().totalMillis)
+    }
+
+    @Test
+    fun `europe paris fall back 25h day counts 10 physical hours across overnight session`() {
+        val paris = ZoneId.of("Europe/Paris")
+        val start = Instant.parse("2026-10-24T20:00:00Z") // 2026-10-24 22:00 CEST (+02:00)
+        val morning = Instant.parse("2026-10-25T06:00:00Z") // 2026-10-25 07:00 CET (+01:00)
+
+        val active = SessionWithSegments(
+            session = WearSessionEntity(id = 1L, state = SessionState.ACTIVE, startedAt = start),
+            segments = listOf(WearSegmentEntity(id = 1L, sessionId = 1L, startedAt = start, endedAt = null)),
+        )
+
+        val progress = WearEngine.computeActiveProgress(active, listOf(active), goalHours = 15, now = morning, zone = paris)
+        assertEquals(10 * WearEngine.MILLIS_PER_HOUR, progress.wornMillis)
+        assertEquals(Instant.parse("2026-10-25T11:00:00Z"), progress.estimatedGoalEnd) // 12:00 CET
+
+        val summaries = WearEngine.computeDailySummaries(listOf(active), goalHours = 15, now = morning, zone = paris)
+        assertEquals(1, summaries.size)
+        assertEquals(LocalDate.of(2026, 10, 24), summaries.single().date)
+        assertEquals(10 * WearEngine.MILLIS_PER_HOUR, summaries.single().totalMillis)
+    }
+
+    @Test
+    fun `timezone change mid-session preserves physical duration and keeps active progress consistent with summaries`() {
+        val paris = ZoneId.of("Europe/Paris")
+        val tokyo = ZoneId.of("Asia/Tokyo")
+        val newYork = ZoneId.of("America/New_York")
+        val start = Instant.parse("2026-06-10T21:30:00Z") // 23:30 Paris (10th), 06:30 Tokyo (11th), 17:30 NY (10th)
+        val now = Instant.parse("2026-06-11T01:30:00Z") // +4h physical wear
+
+        val active = SessionWithSegments(
+            session = WearSessionEntity(id = 1L, state = SessionState.ACTIVE, startedAt = start),
+            segments = listOf(WearSegmentEntity(id = 1L, sessionId = 1L, startedAt = start, endedAt = null)),
+        )
+
+        val parisProgress = WearEngine.computeActiveProgress(active, listOf(active), goalHours = 15, now = now, zone = paris)
+        val tokyoProgress = WearEngine.computeActiveProgress(active, listOf(active), goalHours = 15, now = now, zone = tokyo)
+        val nyProgress = WearEngine.computeActiveProgress(active, listOf(active), goalHours = 15, now = now, zone = newYork)
+
+        assertEquals(4 * WearEngine.MILLIS_PER_HOUR, parisProgress.wornMillis)
+        assertEquals(parisProgress.wornMillis, tokyoProgress.wornMillis)
+        assertEquals(parisProgress.wornMillis, nyProgress.wornMillis)
+        assertEquals(parisProgress.estimatedGoalEnd, tokyoProgress.estimatedGoalEnd)
+        assertEquals(parisProgress.estimatedGoalEnd, nyProgress.estimatedGoalEnd)
+
+        assertEquals(LocalDate.of(2026, 6, 10), WearEngine.computeDailySummaries(listOf(active), 15, now, paris).single().date)
+        assertEquals(LocalDate.of(2026, 6, 11), WearEngine.computeDailySummaries(listOf(active), 15, now, tokyo).single().date)
+        assertEquals(LocalDate.of(2026, 6, 10), WearEngine.computeDailySummaries(listOf(active), 15, now, newYork).single().date)
+    }
+
+    @Test
+    fun `clock moving backwards during active session never yields negative durations or inverted overlaps`() {
+        val seg1Start = Instant.parse("2026-11-28T08:00:00Z")
+        val seg1End = Instant.parse("2026-11-28T10:00:00Z")
+        val seg2Start = Instant.parse("2026-11-28T10:30:00Z")
+        val rolledBackNow = Instant.parse("2026-11-28T09:00:00Z")
+
+        val singleSegment = SessionWithSegments(
+            session = WearSessionEntity(id = 1L, state = SessionState.ACTIVE, startedAt = seg2Start),
+            segments = listOf(WearSegmentEntity(id = 1L, sessionId = 1L, startedAt = seg2Start, endedAt = null)),
+        )
+        val singleProgress = WearEngine.computeActiveProgress(singleSegment, listOf(singleSegment), 15, rolledBackNow, utc)
+        assertEquals(0L, singleProgress.wornMillis)
+        assertEquals(0f, singleProgress.progress, 0.0001f)
+        assertFalse(singleProgress.isOvertime24h)
+        assertEquals(0L, WearEngine.computeDailySummaries(listOf(singleSegment), 15, rolledBackNow, utc).single().totalMillis)
+
+        val multiSegment = SessionWithSegments(
+            session = WearSessionEntity(id = 2L, state = SessionState.ACTIVE, startedAt = seg1Start),
+            segments = listOf(
+                WearSegmentEntity(id = 1L, sessionId = 2L, startedAt = seg1Start, endedAt = seg1End),
+                WearSegmentEntity(id = 2L, sessionId = 2L, startedAt = seg2Start, endedAt = null),
+            ),
+        )
+        val multiProgress = WearEngine.computeActiveProgress(multiSegment, listOf(multiSegment), 15, rolledBackNow, utc)
+        assertEquals(2 * WearEngine.MILLIS_PER_HOUR, multiProgress.wornMillis)
+        assertFalse(multiProgress.isOvertime24h)
+        assertFalse(
+            WearEngine.hasOverlap(
+                start = Instant.parse("2026-11-28T11:00:00Z"),
+                end = Instant.parse("2026-11-28T12:00:00Z"),
+                existingSessions = listOf(singleSegment),
+                now = rolledBackNow,
+            ),
+        )
+    }
+
+    @Test
+    fun `uninterrupted session longer than 48h counts only on its start date in computeStreak`() {
+        val day0Start = Instant.parse("2026-11-25T08:00:00Z")
+        val day0End = Instant.parse("2026-11-25T23:00:00Z") // 15h on Nov 25
+        val longStart = Instant.parse("2026-11-26T08:00:00Z")
+        val longEnd = Instant.parse("2026-11-28T10:00:00Z") // 50h continuous starting Nov 26
+
+        val sessions = listOf(
+            SessionWithSegments(
+                session = WearSessionEntity(id = 1L, state = SessionState.COMPLETED, startedAt = day0Start, endedAt = day0End),
+                segments = listOf(WearSegmentEntity(id = 1L, sessionId = 1L, startedAt = day0Start, endedAt = day0End)),
+            ),
+            SessionWithSegments(
+                session = WearSessionEntity(id = 2L, state = SessionState.COMPLETED, startedAt = longStart, endedAt = longEnd),
+                segments = listOf(WearSegmentEntity(id = 2L, sessionId = 2L, startedAt = longStart, endedAt = longEnd)),
+            ),
+        )
+
+        val summaries = WearEngine.computeDailySummaries(sessions, goalHours = 15, now = longEnd, zone = utc)
+        assertEquals(listOf(LocalDate.of(2026, 11, 26), LocalDate.of(2026, 11, 25)), summaries.map { it.date })
+        assertEquals(50 * WearEngine.MILLIS_PER_HOUR, summaries.first().totalMillis)
+        assertTrue(summaries.first().goalReached)
+
+        // On Nov 27, Nov 26 + Nov 25 form a 2-day streak; on Nov 28, neither Nov 28 nor Nov 27 has a start-date summary
+        assertEquals(2, WearEngine.computeStreak(summaries, today = LocalDate.of(2026, 11, 27)))
+        assertEquals(0, WearEngine.computeStreak(summaries, today = LocalDate.of(2026, 11, 28)))
+    }
 }
