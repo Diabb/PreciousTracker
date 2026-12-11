@@ -7,10 +7,13 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
-## [Unreleased]
+## [2.1.1] - 2026-12-11
 
 ### ✨ Améliorations
 - **Notifications ponctuelles uniquement** : suppression de la notification permanente pendant le port (et nettoyage automatique de son ancien canal) afin de ne conserver que les notifications ponctuelles avec actions directes (*Démarrer* sur les rappels matin/soir, *Terminer* sur *Objectif atteint* et *Rappel de pause*).
+
+### 🔧 Build & Dépendances
+- Mise à jour de Gradle (`9.9.3`), Compose BOM (`2026.12.00`), Hilt (`2.61`) et MockK (`1.14.13`).
 
 ---
 
