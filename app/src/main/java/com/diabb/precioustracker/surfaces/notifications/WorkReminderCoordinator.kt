@@ -25,19 +25,6 @@ private sealed interface ScheduledKey {
     data class Active(val triggerAt: Instant, val zoneId: ZoneId? = null) : ScheduledKey
 }
 
-private sealed interface ActiveNotifKey {
-    data object Hidden : ActiveNotifKey
-    data class Visible(
-        val status: WearStatus,
-        val timeBucket: Long,
-        val isGoalReached: Boolean,
-        val isOvertime24h: Boolean,
-        val goalHours: Int,
-        val estimatedGoalEnd: Instant?,
-        val zoneId: ZoneId,
-    ) : ActiveNotifKey
-}
-
 @Singleton
 class WorkReminderCoordinator @Inject constructor(
     private val workManager: WorkManager,
@@ -49,7 +36,6 @@ class WorkReminderCoordinator @Inject constructor(
     private var lastPauseKey: ScheduledKey? = null
     private var lastMorningKey: ScheduledKey? = null
     private var lastEveningKey: ScheduledKey? = null
-    private var lastActiveNotifKey: ActiveNotifKey? = null
 
     override suspend fun syncSchedules(progress: ActiveWearProgress, settings: AppSettings) {
         synchronized(cacheLock) {
@@ -57,7 +43,6 @@ class WorkReminderCoordinator @Inject constructor(
             syncPauseWork(progress, settings)
             syncMorningWork(settings)
             syncEveningWork(settings)
-            syncActiveNotification(progress)
         }
     }
 
@@ -67,7 +52,6 @@ class WorkReminderCoordinator @Inject constructor(
             lastPauseKey = null
             lastMorningKey = null
             lastEveningKey = null
-            lastActiveNotifKey = null
         }
     }
 
@@ -77,56 +61,16 @@ class WorkReminderCoordinator @Inject constructor(
             lastPauseKey = null
             lastMorningKey = null
             lastEveningKey = null
-            lastActiveNotifKey = null
             workManager.cancelUniqueWork(WORK_GOAL)
             workManager.cancelUniqueWork(WORK_PAUSE)
             workManager.cancelUniqueWork(WORK_MORNING)
             workManager.cancelUniqueWork(WORK_EVENING)
-            notificationDispatcher.dismissActiveWear()
+            notificationDispatcher.dismissAll()
         }
     }
 
     override fun dismissActiveAlerts() {
-        notificationDispatcher.dismissAlerts()
-    }
-
-    private fun syncActiveNotification(progress: ActiveWearProgress) {
-        val now = timeSource.now()
-        val zone = timeSource.zoneId()
-        val desired = when (progress.status) {
-            WearStatus.IDLE -> ActiveNotifKey.Hidden
-            WearStatus.WEARING -> ActiveNotifKey.Visible(
-                status = WearStatus.WEARING,
-                timeBucket = (now.toEpochMilli() - progress.wornMillis) / ACTIVE_NOTIF_BUCKET_MS,
-                isGoalReached = progress.isGoalReached,
-                isOvertime24h = progress.isOvertime24h,
-                goalHours = progress.goalHours,
-                estimatedGoalEnd = progress.estimatedGoalEnd,
-                zoneId = zone,
-            )
-            WearStatus.PAUSED -> ActiveNotifKey.Visible(
-                status = WearStatus.PAUSED,
-                timeBucket = progress.wornMillis / ACTIVE_NOTIF_BUCKET_MS,
-                isGoalReached = progress.isGoalReached,
-                isOvertime24h = progress.isOvertime24h,
-                goalHours = progress.goalHours,
-                estimatedGoalEnd = null,
-                zoneId = zone,
-            )
-        }
-        if (desired == lastActiveNotifKey) return
-
-        when (desired) {
-            ActiveNotifKey.Hidden -> {
-                notificationDispatcher.dismissActiveWear()
-                lastActiveNotifKey = desired
-            }
-            is ActiveNotifKey.Visible -> {
-                if (notificationDispatcher.showActiveWear(progress, now, zone)) {
-                    lastActiveNotifKey = desired
-                }
-            }
-        }
+        notificationDispatcher.dismissAll()
     }
 
     private fun syncGoalWork(progress: ActiveWearProgress) {
@@ -233,6 +177,5 @@ class WorkReminderCoordinator @Inject constructor(
         const val WORK_EVENING = "precious_evening_no_wear_reminder"
         private const val PAUSE_REMINDER_HOURS = 2L
         private const val MIN_DAILY_DELAY_MS = 60_000L
-        private const val ACTIVE_NOTIF_BUCKET_MS = 60_000L
     }
 }

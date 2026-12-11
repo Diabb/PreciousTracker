@@ -7,6 +7,13 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [Unreleased]
+
+### ✨ Améliorations
+- **Notifications ponctuelles uniquement** : suppression de la notification permanente pendant le port (et nettoyage automatique de son ancien canal) afin de ne conserver que les notifications ponctuelles avec actions directes (*Démarrer* sur les rappels matin/soir, *Terminer* sur *Objectif atteint* et *Rappel de pause*).
+
+---
+
 ## [2.1.0] - 2026-12-10
 
 ### ✨ Améliorations

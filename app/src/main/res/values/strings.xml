@@ -125,8 +125,6 @@
     <string name="perm_notif_settings_open">Settings</string>
 
     <!-- Notifications (zero emojis) -->
-    <string name="notif_channel_active_name">Active session</string>
-    <string name="notif_channel_active_desc">Silent notification with quick pause and finish controls</string>
     <string name="notif_channel_goal_name">Goal reached</string>
     <string name="notif_channel_goal_desc">Alert when daily wear goal is met</string>
     <string name="notif_channel_pause_name">Pause reminder</string>
@@ -135,10 +133,6 @@
     <string name="notif_channel_morning_desc">Daily reminder to start wearing</string>
     <string name="notif_channel_evening_name">Evening reminder</string>
     <string name="notif_channel_evening_desc">Alert if no wear has been logged today</string>
-    <string name="notif_active_wearing_title">Wear in progress</string>
-    <string name="notif_active_paused_title">Wear paused</string>
-    <string name="notif_active_paused_body">%1$s worn today</string>
-    <string name="notif_active_goal_reached_body">Daily goal reached (%1$dh)</string>
     <string name="notif_goal_title">The Ring is forged</string>
     <string name="notif_goal_body">%1$d hours of wear completed today.</string>
     <string name="notif_pause_title">Your Precious awaits</string>

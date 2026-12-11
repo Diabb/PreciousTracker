@@ -126,8 +126,6 @@
     <string name="perm_notif_settings_open">Paramètres</string>
 
     <!-- Notifications (zéro emoji) -->
-    <string name="notif_channel_active_name">Port en cours</string>
-    <string name="notif_channel_active_desc">Notification discrète pour mettre en pause ou arrêter le port</string>
     <string name="notif_channel_goal_name">Objectif atteint</string>
     <string name="notif_channel_goal_desc">Alerte lorsque l\'objectif quotidien est atteint</string>
     <string name="notif_channel_pause_name">Rappel de pause</string>
@@ -136,10 +134,6 @@
     <string name="notif_channel_morning_desc">Rappel quotidien pour démarrer le port</string>
     <string name="notif_channel_evening_name">Rappel du soir</string>
     <string name="notif_channel_evening_desc">Alerte si aucun port n\'a été enregistré aujourd\'hui</string>
-    <string name="notif_active_wearing_title">Port en cours</string>
-    <string name="notif_active_paused_title">Port en pause</string>
-    <string name="notif_active_paused_body">%1$s porté aujourd\'hui</string>
-    <string name="notif_active_goal_reached_body">Objectif atteint (%1$dh)</string>
     <string name="notif_goal_title">L\'Anneau est forgé</string>
     <string name="notif_goal_body">%1$d heures de port accomplies aujourd\'hui.</string>
     <string name="notif_pause_title">Le Précieux attend</string>
