@@ -7,6 +7,15 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [2.1.2] - 2026-12-11
+
+### 🐛 Corrections & Fiabilité
+- **Recul d'horloge pendant une session** : bornage monotone de la reprise après pause (`resumePausedSession`) et de la clôture (`completeActiveSession`) dans `WearSessionDao` pour éviter tout chevauchement de segments ou `endedAt` incohérent.
+- **Import de sauvegardes anciennes** : préservation des réglages locaux de rappel du soir (`eveningNotifEnabled`, `eveningHour`, `eveningMinute`) lorsqu'un backup JSON antérieur (v2.0.x) ne contient pas ces champs.
+- **Tests unitaires** : ajout de 11 cas couvrant les changements d'heure `Europe/Paris` (jours de 23 h et 25 h), les changements de fuseau en cours de session, le recul d'horloge, les sessions continues > 48 h dans `computeStreak` et l'import de backups anciens/récents.
+
+---
+
 ## [2.1.1] - 2026-12-11
 
 ### ✨ Améliorations
