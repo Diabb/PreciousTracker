@@ -20,6 +20,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -134,5 +136,20 @@ class TrackingControllerTest {
         val afterFinish = controller.currentProgressSnapshot()
         assertEquals(WearStatus.IDLE, afterFinish.status)
         assertEquals(0L, afterFinish.wornMillis)
+    }
+
+    @Test
+    fun `timezone change mid-session keeps active progress accurate across local date shift`() = runTest {
+        timeSource.zone = ZoneId.of("Europe/Paris")
+        timeSource.current = Instant.parse("2026-06-10T21:30:00Z") // 23:30 Paris
+        controller.start()
+
+        timeSource.zone = ZoneId.of("Asia/Tokyo") // shifts session start to 2026-06-11 06:30 JST
+        timeSource.advanceHours(4)
+        val snapshot = controller.currentProgressSnapshot()
+
+        assertEquals(WearStatus.WEARING, snapshot.status)
+        assertEquals(4 * WearEngine.MILLIS_PER_HOUR, snapshot.wornMillis)
+        assertEquals(Instant.parse("2026-06-11T12:30:00Z"), snapshot.estimatedGoalEnd)
     }
 }

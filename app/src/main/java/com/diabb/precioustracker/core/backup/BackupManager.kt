@@ -44,9 +44,9 @@ data class BackupSettings(
     val morningNotifEnabled: Boolean,
     val morningHour: Int,
     val morningMinute: Int,
-    val eveningNotifEnabled: Boolean = false,
-    val eveningHour: Int = 21,
-    val eveningMinute: Int = 0,
+    val eveningNotifEnabled: Boolean? = null,
+    val eveningHour: Int? = null,
+    val eveningMinute: Int? = null,
     val nextTestOverrideEpochMs: Long? = null,
 )
 
@@ -189,7 +189,6 @@ class BackupManager private constructor(
         if (payload.schemaVersion != 1) return@withContext BackupOutcome.InvalidFile
 
         val now = timeSource.now()
-        val sanitizedSettings = payload.settings.toSanitizedAppSettings()
         var importedSessions = 0
         var importedTests = 0
 
@@ -219,6 +218,7 @@ class BackupManager private constructor(
         }
 
         val previousSettings = preferences.getSettings()
+        val sanitizedSettings = payload.settings.toSanitizedAppSettings(previousSettings)
         val settingsChanged = previousSettings != sanitizedSettings
         if (settingsChanged) {
             preferences.applySettings(sanitizedSettings)
@@ -237,16 +237,16 @@ class BackupManager private constructor(
         }
     }
 
-    private fun BackupSettings.toSanitizedAppSettings(): AppSettings = AppSettings(
+    private fun BackupSettings.toSanitizedAppSettings(fallback: AppSettings): AppSettings = AppSettings(
         goalHours = goalHours.coerceIn(PreferencesStore.MIN_GOAL_HOURS, PreferencesStore.MAX_GOAL_HOURS),
         goalNotifEnabled = goalNotifEnabled,
         pauseNotifEnabled = pauseNotifEnabled,
         morningNotifEnabled = morningNotifEnabled,
         morningHour = morningHour.coerceIn(0, MAX_HOUR),
         morningMinute = morningMinute.coerceIn(0, MAX_MINUTE),
-        eveningNotifEnabled = eveningNotifEnabled,
-        eveningHour = eveningHour.coerceIn(0, MAX_HOUR),
-        eveningMinute = eveningMinute.coerceIn(0, MAX_MINUTE),
+        eveningNotifEnabled = eveningNotifEnabled ?: fallback.eveningNotifEnabled,
+        eveningHour = (eveningHour ?: fallback.eveningHour).coerceIn(0, MAX_HOUR),
+        eveningMinute = (eveningMinute ?: fallback.eveningMinute).coerceIn(0, MAX_MINUTE),
         nextTestOverride = nextTestOverrideEpochMs?.takeIf { it > 0L }?.let(Instant::ofEpochMilli),
     )
 
