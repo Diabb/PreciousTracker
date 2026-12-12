@@ -160,17 +160,12 @@ class NotificationDispatcher @Inject constructor(@param:ApplicationContext priva
     private fun canPostNotifications(): Boolean = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
         PackageManager.PERMISSION_GRANTED
 
-    private fun openAppIntent(): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        return PendingIntent.getActivity(
-            context,
-            REQ_OPEN_APP,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-    }
+    private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
+        context,
+        REQ_OPEN_APP,
+        MainActivity.createLaunchIntent(context),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
     private fun actionPendingIntent(action: String, requestCode: Int): PendingIntent {
         val intent = Intent(context, NotificationActionReceiver::class.java).setAction(action)

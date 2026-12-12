@@ -1,6 +1,8 @@
 package com.diabb.precioustracker
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -65,6 +67,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             PreciousAppRoot(preferencesStore = preferencesStore)
+        }
+    }
+
+    companion object {
+        fun createLaunchIntent(context: Context): Intent = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_MAIN
+            addCategory(Intent.CATEGORY_LAUNCHER)
         }
     }
 }
