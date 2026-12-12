@@ -59,87 +59,6 @@ internal data class TileRingResourceKey(
 ) {
     fun encode(): String = "$VERSION_PREFIX:$sizePx:$progressPercent:${status.name}:${if (isGoalReached) 1 else 0}:${if (isOvertime24h) 1 else 0}"
 
-
-    @Suppress("MagicNumber")
-    private suspend fun computeWeekConstellation(now: Instant): List<Float> {
-        val zone = timeSource.zoneId()
-        val daysInWeek = 7
-        val weekAgo = now.atZone(zone).toLocalDate().minusDays((daysInWeek - 1).toLong()).atStartOfDay(zone).toInstant()
-        val sessions = controller.sessionsEndingAfterFlow(weekAgo).first()
-        val settings = controller.settingsFlow.first()
-        val summaries = WearEngine.computeDailySummaries(sessions, settings.goalHours, now, zone)
-        val goalMillis = settings.goalHours.toLong() * WearEngine.MILLIS_PER_HOUR
-        return (0 until daysInWeek).map { daysAgo ->
-            val date = now.atZone(zone).toLocalDate().minusDays(daysAgo.toLong())
-            val summary = summaries.firstOrNull { it.date == date }
-            val millis = summary?.totalMillis ?: 0L
-            (millis.toFloat() / goalMillis).coerceIn(0f, 1f)
-        }.reversed()
-    }
-
-    @Suppress("MagicNumber")
-    private fun buildWeekConstellationRow(weekDots: List<Float>): LayoutElementBuilders.LayoutElement {
-        val rowBuilder = LayoutElementBuilders.Row.Builder()
-            .setWidth(DimensionBuilders.wrap())
-            .setHeight(DimensionBuilders.wrap())
-        weekDots.forEachIndexed { index, dotProgress ->
-            val dotColor = when {
-                dotProgress >= 1f -> COLOR_INCANDESCENT_GOLD
-                dotProgress > 0f -> COLOR_PRECIOUS_AMBER
-                else -> COLOR_WARM_STONE
-            }
-            val alpha = if (dotProgress > 0f) 0xFF else 0x33
-            rowBuilder.addContent(
-                LayoutElementBuilders.Box.Builder()
-                    .setWidth(DimensionBuilders.dp(5f))
-                    .setHeight(DimensionBuilders.dp(5f))
-                    .setModifiers(
-                        ModifiersBuilders.Modifiers.Builder()
-                            .setBackground(
-                                ModifiersBuilders.Background.Builder()
-                                    .setColor(ColorBuilders.argb((alpha shl 24) or (dotColor and 0x00FFFFFF)))
-                                    .setCorner(
-                                        ModifiersBuilders.Corner.Builder()
-                                            .setRadius(DimensionBuilders.dp(2.5f))
-                                            .build(),
-                                    )
-                                    .build(),
-                            )
-                            .build(),
-                    )
-                    .build(),
-            )
-            if (index < weekDots.lastIndex) {
-                rowBuilder.addContent(
-                    LayoutElementBuilders.Spacer.Builder()
-                        .setWidth(DimensionBuilders.dp(4f))
-                        .build(),
-                )
-            }
-        }
-        return rowBuilder.build()
-    }
-
-
-    private data class TileColors(val subtitleColor: Int, val buttonContainer: Int, val buttonContent: Int)
-
-    private fun resolveTileColors(progress: ActiveWearProgress, showEstimatedEndPill: Boolean): TileColors {
-        val subtitleColor = when {
-            progress.isOvertime24h -> COLOR_SOFT_CRIMSON
-            progress.isGoalReached -> COLOR_INCANDESCENT_GOLD
-            progress.status == WearStatus.PAUSED -> COLOR_MUTED_OCHRE
-            showEstimatedEndPill -> COLOR_ALABASTER
-            else -> COLOR_WARM_STONE
-        }
-        val (container, content) = when {
-            progress.isOvertime24h -> COLOR_SOFT_CRIMSON to COLOR_ON_SOFT_CRIMSON
-            progress.status == WearStatus.WEARING -> COLOR_SURFACE_HIGH to COLOR_ALABASTER
-            progress.status == WearStatus.PAUSED -> COLOR_MUTED_OCHRE to COLOR_ON_ACCENT
-            else -> COLOR_PRECIOUS_AMBER to COLOR_ON_ACCENT
-        }
-        return TileColors(subtitleColor, container, content)
-    }
-
     companion object {
         private const val VERSION_PREFIX = "v5"
         private const val EXPECTED_PARTS = 6
@@ -351,7 +270,19 @@ class PreciousTileService : TileService() {
             !progress.isOvertime24h &&
             progress.estimatedGoalEnd != null
 
-        val colors = resolveTileColors(progress, showEstimatedEndPill)
+        val subtitleColorHex = when {
+            progress.isOvertime24h -> COLOR_SOFT_CRIMSON
+            progress.isGoalReached -> COLOR_INCANDESCENT_GOLD
+            progress.status == WearStatus.PAUSED -> COLOR_MUTED_OCHRE
+            showEstimatedEndPill -> COLOR_ALABASTER
+            else -> COLOR_WARM_STONE
+        }
+        val (buttonContainerHex, buttonContentHex) = when {
+            progress.isOvertime24h -> COLOR_SOFT_CRIMSON to COLOR_ON_SOFT_CRIMSON
+            progress.status == WearStatus.WEARING -> COLOR_SURFACE_HIGH to COLOR_ALABASTER
+            progress.status == WearStatus.PAUSED -> COLOR_MUTED_OCHRE to COLOR_ON_ACCENT
+            else -> COLOR_PRECIOUS_AMBER to COLOR_ON_ACCENT
+        }
         val actionIconId = if (progress.status == WearStatus.WEARING) RES_PAUSE else RES_PLAY
         val actionLabel = when (progress.status) {
             WearStatus.WEARING -> getString(R.string.tracker_action_pause)
@@ -390,7 +321,7 @@ class PreciousTileService : TileService() {
         ) {
             val styledSubtitle = buildSubtitleElement(
                 subtitle = subtitle,
-                subtitleColorHex = colors.subtitleColor,
+                subtitleColorHex = subtitleColorHex,
                 asPill = showEstimatedEndPill,
             )
 
@@ -468,9 +399,9 @@ class PreciousTileService : TileService() {
                                 onClick = toggleClickable,
                                 horizontalAlignment = LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER,
                                 colors = ButtonColors(
-                                    containerColor = colors.buttonContainer.argb,
-                                    iconColor = colors.buttonContent.argb,
-                                    labelColor = colors.buttonContent.argb,
+                                    containerColor = buttonContainerHex.argb,
+                                    iconColor = buttonContentHex.argb,
+                                    labelColor = buttonContentHex.argb,
                                 ),
                                 iconContent = {
                                     icon(protoLayoutResourceId = actionIconId)
@@ -556,6 +487,66 @@ class PreciousTileService : TileService() {
             TileRingResourceKey.MIN_RING_BITMAP_PX,
             TileRingResourceKey.MAX_RING_BITMAP_PX,
         )
+    }
+
+    @Suppress("MagicNumber")
+    private suspend fun computeWeekConstellation(now: Instant): List<Float> {
+        val zone = timeSource.zoneId()
+        val daysInWeek = 7
+        val weekAgo = now.atZone(zone).toLocalDate().minusDays((daysInWeek - 1).toLong()).atStartOfDay(zone).toInstant()
+        val sessions = controller.sessionsEndingAfterFlow(weekAgo).first()
+        val settings = controller.settingsFlow.first()
+        val summaries = WearEngine.computeDailySummaries(sessions, settings.goalHours, now, zone)
+        val goalMillis = settings.goalHours.toLong() * WearEngine.MILLIS_PER_HOUR
+        return (0 until daysInWeek).map { daysAgo ->
+            val date = now.atZone(zone).toLocalDate().minusDays(daysAgo.toLong())
+            val summary = summaries.firstOrNull { it.date == date }
+            val millis = summary?.totalMillis ?: 0L
+            (millis.toFloat() / goalMillis).coerceIn(0f, 1f)
+        }.reversed()
+    }
+
+    @Suppress("MagicNumber")
+    private fun buildWeekConstellationRow(weekDots: List<Float>): LayoutElementBuilders.LayoutElement {
+        val rowBuilder = LayoutElementBuilders.Row.Builder()
+            .setWidth(DimensionBuilders.wrap())
+            .setHeight(DimensionBuilders.wrap())
+        weekDots.forEachIndexed { index, dotProgress ->
+            val dotColor = when {
+                dotProgress >= 1f -> COLOR_INCANDESCENT_GOLD
+                dotProgress > 0f -> COLOR_PRECIOUS_AMBER
+                else -> COLOR_WARM_STONE
+            }
+            val alpha = if (dotProgress > 0f) 0xFF else 0x33
+            rowBuilder.addContent(
+                LayoutElementBuilders.Box.Builder()
+                    .setWidth(DimensionBuilders.dp(5f))
+                    .setHeight(DimensionBuilders.dp(5f))
+                    .setModifiers(
+                        ModifiersBuilders.Modifiers.Builder()
+                            .setBackground(
+                                ModifiersBuilders.Background.Builder()
+                                    .setColor(ColorBuilders.argb((alpha shl 24) or (dotColor and 0x00FFFFFF)))
+                                    .setCorner(
+                                        ModifiersBuilders.Corner.Builder()
+                                            .setRadius(DimensionBuilders.dp(2.5f))
+                                            .build(),
+                                    )
+                                    .build(),
+                            )
+                            .build(),
+                    )
+                    .build(),
+            )
+            if (index < weekDots.lastIndex) {
+                rowBuilder.addContent(
+                    LayoutElementBuilders.Spacer.Builder()
+                        .setWidth(DimensionBuilders.dp(4f))
+                        .build(),
+                )
+            }
+        }
+        return rowBuilder.build()
     }
 
     companion object {
