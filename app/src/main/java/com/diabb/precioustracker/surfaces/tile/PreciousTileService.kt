@@ -120,6 +120,26 @@ internal data class TileRingResourceKey(
         return rowBuilder.build()
     }
 
+
+    private data class TileColors(val subtitleColor: Int, val buttonContainer: Int, val buttonContent: Int)
+
+    private fun resolveTileColors(progress: ActiveWearProgress, showEstimatedEndPill: Boolean): TileColors {
+        val subtitleColor = when {
+            progress.isOvertime24h -> COLOR_SOFT_CRIMSON
+            progress.isGoalReached -> COLOR_INCANDESCENT_GOLD
+            progress.status == WearStatus.PAUSED -> COLOR_MUTED_OCHRE
+            showEstimatedEndPill -> COLOR_ALABASTER
+            else -> COLOR_WARM_STONE
+        }
+        val (container, content) = when {
+            progress.isOvertime24h -> COLOR_SOFT_CRIMSON to COLOR_ON_SOFT_CRIMSON
+            progress.status == WearStatus.WEARING -> COLOR_SURFACE_HIGH to COLOR_ALABASTER
+            progress.status == WearStatus.PAUSED -> COLOR_MUTED_OCHRE to COLOR_ON_ACCENT
+            else -> COLOR_PRECIOUS_AMBER to COLOR_ON_ACCENT
+        }
+        return TileColors(subtitleColor, container, content)
+    }
+
     companion object {
         private const val VERSION_PREFIX = "v5"
         private const val EXPECTED_PARTS = 6
@@ -331,19 +351,7 @@ class PreciousTileService : TileService() {
             !progress.isOvertime24h &&
             progress.estimatedGoalEnd != null
 
-        val subtitleColorHex = when {
-            progress.isOvertime24h -> COLOR_SOFT_CRIMSON
-            progress.isGoalReached -> COLOR_INCANDESCENT_GOLD
-            progress.status == WearStatus.PAUSED -> COLOR_MUTED_OCHRE
-            showEstimatedEndPill -> COLOR_ALABASTER
-            else -> COLOR_WARM_STONE
-        }
-        val (buttonContainerHex, buttonContentHex) = when {
-            progress.isOvertime24h -> COLOR_SOFT_CRIMSON to COLOR_ON_SOFT_CRIMSON
-            progress.status == WearStatus.WEARING -> COLOR_SURFACE_HIGH to COLOR_ALABASTER
-            progress.status == WearStatus.PAUSED -> COLOR_MUTED_OCHRE to COLOR_ON_ACCENT
-            else -> COLOR_PRECIOUS_AMBER to COLOR_ON_ACCENT
-        }
+        val colors = resolveTileColors(progress, showEstimatedEndPill)
         val actionIconId = if (progress.status == WearStatus.WEARING) RES_PAUSE else RES_PLAY
         val actionLabel = when (progress.status) {
             WearStatus.WEARING -> getString(R.string.tracker_action_pause)
@@ -382,7 +390,7 @@ class PreciousTileService : TileService() {
         ) {
             val styledSubtitle = buildSubtitleElement(
                 subtitle = subtitle,
-                subtitleColorHex = subtitleColorHex,
+                subtitleColorHex = colors.subtitleColor,
                 asPill = showEstimatedEndPill,
             )
 
@@ -433,7 +441,7 @@ class PreciousTileService : TileService() {
                         .addContent(buildWeekConstellationRow(weekDots))
                         .addContent(
                             LayoutElementBuilders.Spacer.Builder()
-                                .setHeight(DimensionBuilders.dp(4f))
+                                .setHeight(DimensionBuilders.dp(WEEK_TO_CLOCK_GAP_DP))
                                 .build(),
                         )
                         .addContent(
@@ -460,9 +468,9 @@ class PreciousTileService : TileService() {
                                 onClick = toggleClickable,
                                 horizontalAlignment = LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER,
                                 colors = ButtonColors(
-                                    containerColor = buttonContainerHex.argb,
-                                    iconColor = buttonContentHex.argb,
-                                    labelColor = buttonContentHex.argb,
+                                    containerColor = colors.buttonContainer.argb,
+                                    iconColor = colors.buttonContent.argb,
+                                    labelColor = colors.buttonContent.argb,
                                 ),
                                 iconContent = {
                                     icon(protoLayoutResourceId = actionIconId)
@@ -616,6 +624,7 @@ class PreciousTileService : TileService() {
         private const val CENTER_TOP_OFFSET_DP = 6f
         private const val CLOCK_TO_SUBTITLE_GAP_DP = 4f
         private const val SUBTITLE_TO_BUTTON_GAP_DP = 4f
+        private const val WEEK_TO_CLOCK_GAP_DP = 4f
         private const val PILL_CORNER_RADIUS_DP = 999f
         private const val PILL_HORIZONTAL_PADDING_DP = 10f
         private const val PILL_VERTICAL_PADDING_DP = 3f
