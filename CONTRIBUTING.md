@@ -10,7 +10,7 @@ Merci de votre intérêt pour **PreciousTracker** ! Voici les consignes techniqu
 - **Normes Kotlin :** Respect des conventions Kotlin officielles, UDF stricte (`Route` stateful + `Screen` stateless `@Immutable` avec `collectAsStateWithLifecycle()`).
 - **Formatage automatique :** Exécutez `./gradlew ktlintFormat` avant de commiter.
 - **Analyse statique :** `./gradlew detekt` (`maxIssues: 0`) et `./gradlew :app:lintDebug` doivent passer sans erreur.
-- **Architecture détaillée :** Consultez [AGENTS.md](AGENTS.md).
+- **Architecture & flux :** Consultez [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (carte complète, invariants et ADR) et [AGENTS.md](AGENTS.md) (synthèse technique).
 
 ---
 

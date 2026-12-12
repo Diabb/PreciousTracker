@@ -1,0 +1,201 @@
+# Architecture & Guide de Compréhension — PreciousTracker
+
+Document d'architecture **pérenne** destiné à toute personne (développeur humain ou assistant IA) souhaitant comprendre rapidement le fonctionnement, les flux et les garde-fous de **PreciousTracker** sans brider son évolution future.
+
+> Pour les consignes opérationnelles synthétiques chargées en priorité par les assistants IA, voir [AGENTS.md](../AGENTS.md).
+> Pour l'historique conceptuel initial de la refonte v2.0 (archivé), voir [V2_BLUEPRINT.md](V2_BLUEPRINT.md).
+
+---
+
+## Lecture rapide (par où commencer)
+
+Pour se forger une carte mentale exacte du projet en quelques minutes :
+
+1. **Contrat & configuration :** [AGENTS.md](../AGENTS.md), [`app/build.gradle.kts`](../app/build.gradle.kts), [`gradle/libs.versions.toml`](../gradle/libs.versions.toml).
+2. **Points d'entrée système :** [`AndroidManifest.xml`](../app/src/main/AndroidManifest.xml) et [`MainActivity.kt`](../app/src/main/java/com/diabb/precioustracker/MainActivity.kt).
+3. **Cœur métier & persistance :** [`WearEngine.kt`](../app/src/main/java/com/diabb/precioustracker/core/domain/WearEngine.kt), [`TrackingController.kt`](../app/src/main/java/com/diabb/precioustracker/core/domain/TrackingController.kt), [`PreciousDatabase.kt`](../app/src/main/java/com/diabb/precioustracker/core/data/PreciousDatabase.kt), [`PreferencesStore.kt`](../app/src/main/java/com/diabb/precioustracker/core/data/PreferencesStore.kt).
+4. **Navigation :** [`Routes.kt`](../app/src/main/java/com/diabb/precioustracker/navigation/Routes.kt) (clés typées Navigation 3).
+5. **Surfaces OS :** [`PreciousTileService.kt`](../app/src/main/java/com/diabb/precioustracker/surfaces/tile/PreciousTileService.kt), [`PreciousComplicationService.kt`](../app/src/main/java/com/diabb/precioustracker/surfaces/complication/PreciousComplicationService.kt), [`WorkReminderCoordinator.kt`](../app/src/main/java/com/diabb/precioustracker/surfaces/notifications/WorkReminderCoordinator.kt).
+6. **Qualité & CI :** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) et [`PreciousTestRule.kt`](../app/src/test/java/com/diabb/precioustracker/PreciousTestRule.kt).
+
+---
+
+## 1. Produit, Form Factor & Contraintes Dures
+
+- **Produit :** Application **Wear OS autonome** (`com.google.android.wearable.standalone = true`) de suivi quotidien du port de l'anneau de contraception thermique et des résultats de spermogrammes.
+- **Plateforme :** Mono-module Gradle `:app`, `minSdk = 34`, `targetSdk = 35`, `compileSdk = 37.1`, Wear Compose Material 3, Hilt, Room, DataStore, WorkManager, ProtoLayout / Tiles, Watch Face Complications, Jetpack Navigation 3.
+- **Confidentialité non négociable :**
+  - **Zéro permission `INTERNET`** et zéro dépendance réseau, analytics ou crash reporting cloud.
+  - `android:allowBackup="false"` et règles `data_extraction_rules.xml` restrictives.
+  - Notifications ponctuelles uniquement, en `VISIBILITY_PRIVATE` (pas de texte sensible sur écran verrouillé, pas de notification permanente).
+- **Internationalisation :** Anglais (`values/strings.xml`) et Français (`values-fr/strings.xml`) filtrés via `localeFilters += listOf("en", "fr")`. Parité stricte entre les deux langues et **zéro emoji** dans les chaînes UI et notifications.
+
+---
+
+## 2. Topologie des Couches & Packages
+
+Tous les sources résident sous `app/src/main/java/com/diabb/precioustracker/`.
+
+```mermaid
+flowchart TD
+    subgraph UI["UI & Navigation"]
+        Main["MainActivity + Navigation 3 (Routes)"]
+        Features["feature/* (tracker, history, hub, medical, settings)"]
+        DS["core/designsystem (Theme, OneRing, Dialogs, PickerScaffold)"]
+    end
+
+    subgraph OS["Surfaces Wear OS (surfaces/*)"]
+        Tile["PreciousTileService"]
+        Comp["PreciousComplicationService"]
+        Notif["NotificationDispatcher + NotificationActionReceiver"]
+        Workers["WorkReminderCoordinator + ReminderWorkers + SystemTimeChangeReceiver"]
+    end
+
+    subgraph Domain["Cœur Métier (core/domain)"]
+        Controller["TrackingController (façade unique)"]
+        Engine["WearEngine (moteur pur sans Android)"]
+        Contracts["ReminderCoordinator / SurfaceSync / TimeSource"]
+    end
+
+    subgraph Storage["Persistance & Sauvegarde"]
+        Data["core/data (Room PreciousDatabase + DataStore PreferencesStore)"]
+        Backup["core/backup (BackupManager + BackupFileStore)"]
+    end
+
+    Main --> Features
+    Features --> DS
+    Features --> Controller
+    Features --> Engine
+    Features --> Backup
+
+    Tile --> Controller
+    Tile --> DS
+    Comp --> Controller
+    Notif --> Controller
+    Workers --> Controller
+
+    Controller --> Engine
+    Controller --> Data
+    Controller --> Contracts
+    Contracts -. implémenté par .-> Workers
+    Contracts -. implémenté par .-> Tile
+    Contracts -. implémenté par .-> Comp
+    Backup --> Data
+    Backup --> Controller
+```
+
+### Responsabilités par package
+
+| Package | Rôle | Dépendances notables |
+|---|---|---|
+| `core/data/` | Source de vérité locale : Room (`PreciousDatabase` v2 → `precious_v2.db`, entités `WearSessionEntity`, `WearSegmentEntity`, `SpermTestEntity`, `Daos`, `Converters`) et DataStore (`PreferencesStore` → `precious_v2_prefs`). | Room, DataStore |
+| `core/domain/` | Logique métier pure et orchestration : `WearEngine` (calculs sans état Android), `TrackingController` (façade unique de lecture/écriture), `Models`, `DurationFormat`, `Clock` (`TimeSource`), interfaces `ReminderCoordinator` et `SurfaceSync`. | Kotlin stdlib, `java.time`, `core/data` |
+| `core/backup/` | Export/import JSON transactionnel (`BackupManager`) et persistance fichiers (`BackupFileStore` : `MediaStore IS_PENDING` + copie privée `exports/`, rotation 5 fichiers, lecture bornée `2 Mo`). | `kotlinx.serialization`, `core/data`, `core/domain` |
+| `core/designsystem/` | Système visuel OLED (`PreciousTheme`, `PreciousColors`, `PreciousTypography`, `PreciousMotion`), composants partagés (`OneRingProgressIndicator` / `OneRingRenderer`, `PreciousDialogButtons`, `PreciousPickerScaffold`). | Wear Compose M3 |
+| `core/di/` | Câblage Hilt (`CoreModule`) reliant base Room, `TimeSource`, `WorkReminderCoordinator` et `WearSurfaceSync`. | Hilt |
+| `navigation/` | Clés typées `@Serializable` (`NavKey`) pour Navigation 3 (`HomeRoute`, `DayDetailNavKey`, `AddSessionNavKey`, `MedicalNavKey`, `AddSpermTestNavKey`, `SettingsNavKey`). | Navigation 3 |
+| `feature/*` | Écrans découpés en `XxxRoute` (stateful Hilt + `collectAsStateWithLifecycle`) et `XxxScreen` (stateless `@Immutable` + `@WearPreviewDevices`) : `tracker`, `history`, `hub`, `medical`, `settings`. | `core/domain`, `core/designsystem`, `core/backup` |
+| `surfaces/*` | Intégrations système Wear OS : Tuile (`tile/`), Complication (`complication/`), Notifications & Receivers (`notifications/`), Workers périodiques/ponctuels (`worker/`). | ProtoLayout, Wear Tiles, WatchFace Complications, WorkManager |
+
+---
+
+## 3. Points d'Entrée & Surfaces Système
+
+| Composant | Type Android | Déclencheur | Rôle principal |
+|---|---|---|---|
+| `PreciousApp` | `Application` (`HiltAndroidApp`, `Configuration.Provider`) | Démarrage du processus | Initialise Hilt, configure `WorkManager` via `HiltWorkerFactory`, crée les canaux de notification. |
+| `MainActivity` | `ComponentActivity` (`LAUNCHER`) | Tap icône, Tuile, Complication, Notification | Héberge `AppScaffold`, `NavDisplay` (Navigation 3 + `SwipeDismissableSceneStrategy`), `HorizontalPager` racine (Tracker / Historique / Plus) et le mode Ambient. |
+| `PreciousTileService` | `TileService` (`BIND_TILE_PROVIDER`) | Carrousel de tuiles Wear OS / clic action | Rend l'anneau 360° en WebP opaque (`InlineImageResource`), génère une `Timeline` multi-minutes (jusqu'à 9 min) et gère les actions directes (démarrer/pause/reprendre/terminer). |
+| `PreciousComplicationService` | `SuspendingComplicationDataSourceService` | Cadran Wear OS (`SHORT_TEXT`, `RANGED_VALUE`) | Expose la progression temps réel via `TimeDifferenceComplicationText` et `DynamicFloat` sans réveil fréquent. |
+| `NotificationActionReceiver` | `BroadcastReceiver` (non exporté) | Bouton d'action sur notification | Exécute *Démarrer*, *Reprendre* ou *Terminer* en arrière-plan via `goAsync()` puis synchronise rappels et surfaces. |
+| `SystemTimeChangeReceiver` | `BroadcastReceiver` (non exporté) | `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED` | Invalide le cache de planification et replanifie rappels + rafraîchit Tuile/Complication. |
+| `ReminderWorkers` | `CoroutineWorker` (Hilt) | `WorkManager` (`WorkReminderCoordinator`) | Déclenche les alertes ponctuelles : objectif atteint, pause prolongée, rappel matin, rappel soir sans port. |
+
+---
+
+## 4. Flux Clés Lecture / Écriture
+
+### 4.1 Flux de mutation et synchronisation aval
+
+Toutes les mutations utilisateur (UI, Tuile, bouton de notification) passent par `TrackingController`, qui constitue le **point unique de coordination** :
+
+```mermaid
+flowchart LR
+    Trigger["UI / Tile / NotificationActionReceiver"] --> TC["TrackingController"]
+    TC -->|"Transaction DAO ou DataStore"| Storage["Room / DataStore"]
+    TC -->|"syncRemindersOnly()"| Rem["WorkReminderCoordinator -> WorkManager"]
+    TC -->|"syncAfterMutation() -> requestRefresh()"| Surf["WearSurfaceSync -> Tile + Complication"]
+```
+
+- **`syncAfterMutation()`** : appelé lors des changements d'état de session ou d'objectif (replanifie les rappels **et** rafraîchit Tuile + Complication).
+- **`syncRemindersOnly()`** : appelé pour les préférences de rappels uniquement (évite un rafraîchissement inutile de la Tuile et de la Complication).
+- **Horloge injectable (`TimeSource`)** : toutes les lectures temporelles passent par `TimeSource` afin que `WearEngine`, `TrackingController`, les ViewModels et les Workers soient 100 % déterministes en test.
+
+### 4.2 Flux de lecture (UDF)
+
+- Les `ViewModel` combinent les `Flow` Room/DataStore (avec requêtes fenêtrées temporellement, ex. `observeSessionsEndingAfter` ou `observeSessionsOverlapping`), appliquent les calculs purs de `WearEngine`, et exposent un `StateFlow` d'état `@Immutable`.
+- Les `XxxRoute` collectent via `collectAsStateWithLifecycle()` et délèguent le rendu pur aux `XxxScreen` stateless (prévisualisables hors Hilt).
+- Les écrans de saisie (`AddSessionScreen`, `AddSpermTestScreen`) exécutent la persistance dans `withContext(NonCancellable)` et n'émettent l'événement de fermeture (`Channel` `Saved`) qu'après écriture confirmée, afin d'éviter toute annulation par le `SwipeToDismiss` de Navigation 3.
+
+### 4.3 Flux de sauvegarde et restauration JSON
+
+1. **Export (`BackupManager` + `BackupFileStore`) :** sérialise sessions, segments, spermogrammes (incluant `abstinenceDays` et `note`) et réglages en JSON ; écrit atomiquement via `MediaStore` (`IS_PENDING = 1` → `0`) dans `Documents/PreciousTracker/` et maintient une copie locale dans `files/exports/` (écriture `.tmp` puis renommage) avec rotation aux 5 fichiers les plus récents.
+2. **Import :** recherche la sauvegarde valide la plus récente (lecture bornée à `2 Mo`), valide les invariants temporels/chevauchements, puis applique une restauration transactionnelle idempotente avant de resynchroniser rappels et surfaces.
+
+---
+
+## 5. Invariants Durs vs. Choix Évolutifs
+
+Cette distinction évite de casser des contrats critiques tout en laissant toute liberté de refonte sur l'expérience utilisateur.
+
+| Catégorie | Invariants durs (à préserver impérativement) | Choix actuels évolutifs (libres d'être repensés) |
+|---|---|---|
+| **Confidentialité** | Zéro permission `INTERNET`, zéro SDK réseau/analytics, `allowBackup="false"`, notifications `VISIBILITY_PRIVATE`. | Libellés et organisation des sections de réglages. |
+| **Intégrité des données** | Une seule session `ACTIVE`/`PAUSED` garantie par triggers SQLite (`PreciousDatabase.onCreate`, à recréer en cas de migration qui recrée `wear_sessions`). Chevauchements interdits (`WearEngine.hasOverlap`). | Nombre de jours affichés dans l'historique ou forme du graphique. |
+| **Calcul métier** | Session rattachée à sa date locale de début (continuité au passage de minuit), `TimeSource` injectable, cohérence entre App, Tuile et Complication. | Granularité des affichages secondaires (ex. fin estimée). |
+| **Sauvegarde JSON** | Rétrocompatibilité des imports JSON v2.x, écriture atomique, lecture bornée (`2 Mo`), import transactionnel sans doublon. | Nombre de sauvegardes conservées en rotation (actuellement 5). |
+| **Cycle de vie & fiabilité** | Sauvegardes/suppressions critiques protégées par `NonCancellable` avant fermeture d'écran ; gestion de `BOOT_COMPLETED` / `TIME_SET` / `TIMEZONE_CHANGED`. | Découpage interne des ViewModels ou structure du `HorizontalPager`. |
+| **Internationalisation** | Parité EN (`values/strings.xml`) et FR (`values-fr/strings.xml`), zéro emoji dans l'UI et les notifications, format horaire respectant le réglage système 12h/24h. | Formulations précises, ton éditorial et hiérarchie visuelle. |
+| **Packaging & déploiement** | `debug` et `staging` conservent `applicationIdSuffix = ".debug"` pour cohabiter sans risque avec `release` sur la montre. | Thème visuel, rendu du cadran (`OneRingProgressIndicator`), agencement des cartes et dialogues. |
+
+---
+
+## 6. Décisions d'Architecture (ADR synthétiques)
+
+- **ADR-01 — Room + triggers SQLite + DataStore :** Room stocke les données relationnelles (`wear_sessions` / `wear_segments` / `sperm_tests`) avec des triggers SQLite garantissant au niveau base qu'au plus une session active ou en pause existe ; DataStore stocke les préférences légères (`AppSettings`).
+- **ADR-02 — Façade unique `TrackingController` :** centralise les écritures et garantit que chaque mutation déclenche la resynchronisation exacte nécessaire (`syncAfterMutation` vs `syncRemindersOnly`) sans duplication entre UI, Tuile et Receivers.
+- **ADR-03 — Jetpack Navigation 3 avec clés `@Serializable` :** pile de navigation explicite (`NavDisplay` + `rememberSwipeDismissableSceneStrategy` + décorateurs `SaveableStateHolder` / `ViewModelStore`), avec `NonCancellable` sur les mutations de fermeture pour résister au geste retour natif Wear OS.
+- **ADR-04 — Tuile ProtoLayout `Timeline` + Complication `DynamicFloat` :** limite la consommation batterie en déléguant l'avancement temporel au système Wear OS (timeline multi-minutes + image WebP opaque pour la Tuile ; expressions dynamiques et `TimeDifferenceComplicationText` pour la Complication).
+- **ADR-05 — Variante `staging` profilable en `.debug` :** permet de valider R8 (`optimization { enable = true }`) et le Baseline Profile (`app/src/main/baseline-prof.txt` + `profileinstaller`) directement sur la montre personnelle sans toucher aux données `release`.
+- **ADR-06 — Suite Robolectric 100 % hors-ligne :** `syncRobolectricSdk` prépare localement le JAR SDK 34 (`robolectricSdk34` dans `libs.versions.toml`) et active `-Drobolectric.offline=true` afin que les tests unitaires et Compose UI soient reproductibles sans accès réseau en local comme en CI.
+
+---
+
+## 7. Boucle Build, Tests & Release
+
+### Variantes de build
+
+| Variante | Application ID | R8 | Usage |
+|---|---|---|---|
+| `debug` | `com.diabb.precioustracker.debug` | Non | Développement rapide, tests unitaires et UI Robolectric. |
+| `staging` | `com.diabb.precioustracker.debug` | Oui + Baseline Profile | Validation performances réelles sur montre (non-debuggable, profilable, cohabite avec `release`). |
+| `release` | `com.diabb.precioustracker` | Oui + Baseline Profile | Production signée via keystore privé (garde-fou `checkReleaseSigning`). |
+
+### Tests & vérifications locales
+
+- **Harness de test :** [`PreciousTestRule.kt`](../app/src/test/java/com/diabb/precioustracker/PreciousTestRule.kt) fournit un environnement isolé (base Room in-memory, `FakeTimeSource`, `PreferencesStore` isolé, stubs de rappels/surfaces) couvrant moteur, DAO/migrations, backup, ViewModels, Workers, Receivers, Tuile, Complication et écrans Compose.
+- **Commande complète de vérification avant PR :**
+
+```bash
+./gradlew :app:testDebugUnitTest :app:detekt :app:ktlintCheck :app:lintDebug :app:assembleStaging
+```
+
+- **Audit R8 :** `./gradlew :app:analyzeStagingR8Config` (privilégier les règles consommateurs des bibliothèques ; éviter les `-keep` redondants dans `app/proguard-rules.pro`).
+
+### CI GitHub Actions
+
+- **`.github/workflows/ci.yml`** exécute 3 jobs en parallèle sur push/PR (hors changements purement Markdown/`docs/**`) :
+  1. `Quality & Unit Tests` (`ktlintCheck`, `detekt`, `:app:testDebugUnitTest`)
+  2. `Lint & Debug APK` (`:app:lintDebug`, `:app:assembleDebug`)
+  3. `Staging R8 Check` (`:app:assembleStaging` sur PR et `main`)
+- **`.github/workflows/release.yml`** compile, signe et publie l'APK `release` sur tag de version.

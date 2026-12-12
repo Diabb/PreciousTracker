@@ -170,11 +170,12 @@ L'APK signé est généré dans `app/build/outputs/apk/release/app-release.apk`.
 
 ## Documentation associée
 
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Architecture, flux de données, invariants & ADR
+- [AGENTS.md](AGENTS.md) — Consignes techniques synthétiques (développeurs & assistants IA)
 - [CHANGELOG.md](CHANGELOG.md) — Historique des versions
 - [PRIVACY.md](PRIVACY.md) — Politique de confidentialité
 - [SECURITY.md](SECURITY.md) — Sécurité & signalement de vulnérabilités
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Guide de contribution
-- [AGENTS.md](AGENTS.md) — Architecture & consignes techniques
 
 ---
 
