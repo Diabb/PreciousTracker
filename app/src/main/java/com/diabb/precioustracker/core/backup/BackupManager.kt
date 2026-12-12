@@ -198,7 +198,7 @@ class BackupManager private constructor(
                 .map { it.session.startedAt.toEpochMilli() }
                 .toHashSet()
             for (session in payload.sessions) {
-                if (importBackupSession(session, existingStartKeys, existingSessions, now)) {
+                if (importBackupSession(session, payload.exportedAtEpochMs, existingStartKeys, existingSessions, now)) {
                     importedSessions++
                 }
             }
@@ -275,12 +275,13 @@ class BackupManager private constructor(
 
     private suspend fun importBackupSession(
         session: BackupSession,
+        exportedAtEpochMs: Long,
         existingStartKeys: MutableSet<Long>,
         existingSessions: MutableList<SessionWithSegments>,
         now: Instant,
     ): Boolean {
         val validSegments = if (session.startedAtEpochMs > 0L && session.startedAtEpochMs !in existingStartKeys) {
-            validateSegments(session)
+            validateSegments(session, exportedAtEpochMs)
         } else {
             null
         }
@@ -312,9 +313,11 @@ class BackupManager private constructor(
         return inserted
     }
 
-    private fun validateSegments(session: BackupSession): List<Pair<Instant, Instant>>? {
+    private fun validateSegments(session: BackupSession, exportedAtEpochMs: Long): List<Pair<Instant, Instant>>? {
         val sorted = session.segments.mapNotNull { seg ->
-            val endMs = seg.endedAtEpochMs ?: session.endedAtEpochMs
+            val endMs = seg.endedAtEpochMs
+                ?: session.endedAtEpochMs
+                ?: exportedAtEpochMs.takeIf { it > seg.startedAtEpochMs }
             if (seg.startedAtEpochMs <= 0L || endMs == null || endMs <= seg.startedAtEpochMs) {
                 null
             } else {

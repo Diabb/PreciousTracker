@@ -48,6 +48,8 @@ class PreciousTestRule(
         private set
     var reminderSyncCalls: Int = 0
         private set
+    var dismissAlertsCalls: Int = 0
+        private set
 
     private var tempDir: File? = null
 
@@ -59,6 +61,7 @@ class PreciousTestRule(
         syncSignals = Channel(Channel.UNLIMITED)
         syncCalls = 0
         reminderSyncCalls = 0
+        dismissAlertsCalls = 0
 
         val dir = Files.createTempDirectory("precious_test_").toFile()
         tempDir = dir
@@ -79,6 +82,10 @@ class PreciousTestRule(
 
                 override fun cancelAll() {
                     reminderSyncCalls = 0
+                }
+
+                override fun dismissActiveAlerts() {
+                    dismissAlertsCalls++
                 }
             },
             surfaceSync = object : SurfaceSync {

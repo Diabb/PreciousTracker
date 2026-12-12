@@ -35,6 +35,7 @@ import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearStatus
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -125,7 +126,13 @@ class PreciousTileService : TileService() {
             serviceScope.launch {
                 runCatching { buildTile(requestParams) }
                     .onSuccess(completer::set)
-                    .onFailure(completer::setException)
+                    .onFailure { error ->
+                        if (error is CancellationException) {
+                            completer.setCancelled()
+                        } else {
+                            completer.setException(error)
+                        }
+                    }
             }
             "PreciousTileRequest"
         }
@@ -176,7 +183,13 @@ class PreciousTileService : TileService() {
             serviceScope.launch {
                 runCatching { buildResources(requestParams) }
                     .onSuccess(completer::set)
-                    .onFailure(completer::setException)
+                    .onFailure { error ->
+                        if (error is CancellationException) {
+                            completer.setCancelled()
+                        } else {
+                            completer.setException(error)
+                        }
+                    }
             }
             "PreciousTileResources"
         }

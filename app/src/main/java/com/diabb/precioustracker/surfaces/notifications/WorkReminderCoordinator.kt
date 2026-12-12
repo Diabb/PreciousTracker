@@ -16,6 +16,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -76,7 +77,7 @@ class WorkReminderCoordinator @Inject constructor(
     private fun syncGoalWork(progress: ActiveWearProgress) {
         val targetEnd = progress.estimatedGoalEnd
         val desired = if (progress.status == WearStatus.WEARING && !progress.isGoalReached && targetEnd != null) {
-            ScheduledKey.Active(targetEnd)
+            ScheduledKey.Active(targetEnd.truncatedTo(ChronoUnit.SECONDS))
         } else {
             ScheduledKey.Disabled
         }
@@ -84,7 +85,8 @@ class WorkReminderCoordinator @Inject constructor(
 
         when (desired) {
             is ScheduledKey.Active -> {
-                val delayMs = (desired.triggerAt.toEpochMilli() - timeSource.now().toEpochMilli()).coerceAtLeast(0L)
+                val rawDelayMs = (desired.triggerAt.toEpochMilli() - timeSource.now().toEpochMilli()).coerceAtLeast(0L)
+                val delayMs = rawDelayMs + GOAL_SAFETY_BUFFER_MS
                 val request = OneTimeWorkRequestBuilder<GoalReachedWorker>()
                     .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
                     .build()
@@ -98,7 +100,7 @@ class WorkReminderCoordinator @Inject constructor(
     private fun syncPauseWork(progress: ActiveWearProgress, settings: AppSettings) {
         val pausedSince = progress.pausedSince
         val desired = if (settings.pauseNotifEnabled && (progress.status == WearStatus.PAUSED) && (pausedSince != null)) {
-            ScheduledKey.Active(pausedSince + Duration.ofHours(PAUSE_REMINDER_HOURS))
+            ScheduledKey.Active((pausedSince + Duration.ofHours(PAUSE_REMINDER_HOURS)).truncatedTo(ChronoUnit.SECONDS))
         } else {
             ScheduledKey.Disabled
         }
@@ -177,5 +179,6 @@ class WorkReminderCoordinator @Inject constructor(
         const val WORK_EVENING = "precious_evening_no_wear_reminder"
         private const val PAUSE_REMINDER_HOURS = 2L
         private const val MIN_DAILY_DELAY_MS = 60_000L
+        private const val GOAL_SAFETY_BUFFER_MS = 2_000L
     }
 }

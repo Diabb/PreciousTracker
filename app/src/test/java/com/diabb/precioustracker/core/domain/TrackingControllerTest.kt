@@ -94,4 +94,23 @@ class TrackingControllerTest {
         assertEquals(4 * WearEngine.MILLIS_PER_HOUR, snapshot.wornMillis)
         assertEquals(Instant.parse("2026-06-11T12:30:00Z"), snapshot.estimatedGoalEnd)
     }
+
+    @Test
+    fun `deleteSession dismisses active alerts only when deleting the active session`() = runTest {
+        harness.controller.start()
+        harness.timeSource.advanceHours(2)
+        harness.controller.finish()
+        val completedId = harness.db.sessionDao().getAllSessions().single().session.id
+        val dismissBefore = harness.dismissAlertsCalls
+
+        harness.timeSource.advanceHours(1)
+        harness.controller.start()
+        val activeId = harness.db.sessionDao().getActiveSession()!!.session.id
+
+        harness.controller.deleteSession(completedId)
+        assertEquals(dismissBefore, harness.dismissAlertsCalls)
+
+        harness.controller.deleteSession(activeId)
+        assertEquals(dismissBefore + 1, harness.dismissAlertsCalls)
+    }
 }

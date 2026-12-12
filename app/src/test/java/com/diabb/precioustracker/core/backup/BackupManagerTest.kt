@@ -483,4 +483,30 @@ class BackupManagerTest {
         assertEquals(Instant.parse("2026-11-28T08:00:00Z"), restoredSession.session.startedAt)
         assertEquals(Instant.parse("2026-11-28T10:00:00Z"), restoredSession.session.endedAt)
     }
+
+    @Test
+    fun `json export during active session preserves worn hours up to export timestamp on restore`() = runTest {
+        timeSource.current = Instant.parse("2026-11-28T08:00:00Z")
+        controller.start()
+        timeSource.advanceHours(3) // 11:00
+        controller.pause()
+        timeSource.advanceHours(1) // 12:00
+        controller.resume()
+        timeSource.advanceHours(4) // 16:00 — still ACTIVE during export
+
+        val exported = backupManager.exportJsonBackup()
+        assertTrue(exported is BackupOutcome.Exported)
+        val fileName = (exported as BackupOutcome.Exported).fileName
+        val savedJson = File(File(context.getExternalFilesDir(null), "exports"), fileName).readText()
+
+        controller.clearAll()
+        val restored = backupManager.importJsonContent(savedJson)
+        assertEquals(BackupOutcome.Restored(sessionsImported = 1, spermTestsImported = 0), restored)
+
+        val restoredSession = db.sessionDao().getAllSessions().single()
+        assertEquals(2, restoredSession.segments.size)
+        assertEquals(Instant.parse("2026-11-28T08:00:00Z"), restoredSession.session.startedAt)
+        assertEquals(Instant.parse("2026-11-28T16:00:00Z"), restoredSession.session.endedAt)
+        assertEquals(Instant.parse("2026-11-28T16:00:00Z"), restoredSession.segments.last().endedAt)
+    }
 }

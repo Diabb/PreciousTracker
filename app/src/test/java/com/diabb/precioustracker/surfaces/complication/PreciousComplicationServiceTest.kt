@@ -38,6 +38,7 @@ class PreciousComplicationServiceTest {
             tapAction = null,
         ) as ShortTextComplicationData
         assertTrue(shortText.text is TimeDifferenceComplicationText)
+        assertTrue(shortText.contentDescription is TimeDifferenceComplicationText)
 
         val ranged = service.buildComplicationForProgress(
             type = ComplicationType.RANGED_VALUE,
@@ -46,6 +47,7 @@ class PreciousComplicationServiceTest {
             tapAction = null,
         ) as RangedValueComplicationData
         assertTrue(ranged.text is TimeDifferenceComplicationText)
+        assertTrue(ranged.contentDescription is TimeDifferenceComplicationText)
         assertNotNull(ranged.dynamicValue)
         assertEquals(15f, ranged.max, 0.001f)
     }

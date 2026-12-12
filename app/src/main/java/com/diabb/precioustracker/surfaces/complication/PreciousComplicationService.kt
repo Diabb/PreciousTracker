@@ -80,15 +80,12 @@ class PreciousComplicationService : SuspendingComplicationDataSourceService() {
             .setDisplayAsNow(false)
             .setMinimumTimeUnit(TimeUnit.MINUTES)
             .build()
-        val description = PlainComplicationText.Builder(
-            getString(R.string.complication_a11y, DurationFormat.formatCompact(progress.wornMillis)),
-        ).build()
         val dynamicHours = buildDynamicHours(effectiveStart = effectiveStart, maxHours = safeMax)
 
         return buildComplication(
             type = type,
             label = liveLabel,
-            description = description,
+            description = liveLabel,
             staticValue = staticHours,
             dynamicValue = dynamicHours,
             max = safeMax,

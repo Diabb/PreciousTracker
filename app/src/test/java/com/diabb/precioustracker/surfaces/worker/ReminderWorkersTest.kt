@@ -80,14 +80,16 @@ class ReminderWorkersTest {
     }
 
     @Test
-    fun `GoalReachedWorker notifies only when wearing and goal reached`() = runTest {
+    fun `GoalReachedWorker reschedules if awakened early and notifies once goal is reached`() = runTest {
         controller.start()
         timeSource.advanceHours(4)
+        val beforeEarlySyncs = reminderSyncCount
         val earlyWorker = TestListenableWorkerBuilder<GoalReachedWorker>(context)
             .setWorkerFactory(workerFactory)
             .build()
         assertEquals(ListenableWorker.Result.success(), earlyWorker.doWork())
         verify(exactly = 0) { notifications.showGoalReached(any()) }
+        assertEquals(beforeEarlySyncs + 1, reminderSyncCount)
 
         timeSource.advanceHours(11)
         val reachedWorker = TestListenableWorkerBuilder<GoalReachedWorker>(context)
@@ -176,7 +178,7 @@ class ReminderWorkersTest {
         )
 
         coordinator.syncSchedules(wearing, settings)
-        coordinator.syncSchedules(wearing, settings)
+        coordinator.syncSchedules(wearing.copy(estimatedGoalEnd = end.plusMillis(450)), settings)
 
         verify(exactly = 1) { workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_GOAL, any(), any<androidx.work.OneTimeWorkRequest>()) }
         verify(exactly = 1) { workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_EVENING, any(), any<androidx.work.OneTimeWorkRequest>()) }
