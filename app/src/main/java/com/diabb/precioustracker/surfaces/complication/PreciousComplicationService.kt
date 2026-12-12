@@ -1,7 +1,6 @@
 package com.diabb.precioustracker.surfaces.complication
 
 import android.app.PendingIntent
-import android.content.Intent
 import android.graphics.drawable.Icon
 import androidx.wear.protolayout.expression.DynamicBuilders
 import androidx.wear.watchface.complications.data.ComplicationData
@@ -170,17 +169,12 @@ class PreciousComplicationService : SuspendingComplicationDataSourceService() {
             .elseUse(clampedLow)
     }
 
-    private fun launchAppPendingIntent(): PendingIntent {
-        val intent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        return PendingIntent.getActivity(
-            this,
-            0,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-    }
+    private fun launchAppPendingIntent(): PendingIntent = PendingIntent.getActivity(
+        this,
+        0,
+        MainActivity.createLaunchIntent(this),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
     companion object {
         private const val MILLIS_PER_HOUR_FLOAT = 3_600_000f
