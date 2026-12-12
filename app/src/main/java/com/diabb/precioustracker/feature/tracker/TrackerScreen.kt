@@ -57,6 +57,7 @@ import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.onehandedgesture.LocalOneHandedGestureEnabled
 import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureAction
@@ -68,7 +69,7 @@ import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.designsystem.LocalPreciousColors
-import com.diabb.precioustracker.core.designsystem.PreciousDial
+import com.diabb.precioustracker.core.designsystem.OneRingProgressIndicator
 import com.diabb.precioustracker.core.designsystem.PreciousDialogConfirmButton
 import com.diabb.precioustracker.core.designsystem.PreciousDialogDismissButton
 import com.diabb.precioustracker.core.designsystem.PreciousMotion
@@ -154,54 +155,66 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
     }
 
     val isCompact = LocalConfiguration.current.screenWidthDp < COMPACT_SCREEN_DP
+    val centerTopPadding = when {
+        isAmbient -> 0.dp
+        isCompact -> 22.dp
+        else -> 28.dp
+    }
     val centerBottomPadding = when {
         isAmbient -> 0.dp
-        isCompact -> 34.dp
-        else -> 26.dp
+        isCompact -> 50.dp
+        else -> 56.dp
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentAlignment = Alignment.Center,
+    ScreenScaffold(
+        modifier = modifier,
+        timeText = {},
     ) {
-        PreciousDial(
-            progress = progress.progress,
-            goalHours = progress.goalHours,
-            status = progress.status,
-            isGoalReached = progress.isGoalReached,
-            isAmbient = isAmbient,
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black),
+            contentAlignment = Alignment.Center,
+        ) {
+            OneRingProgressIndicator(
+                progress = progress.progress,
+                isAmbient = isAmbient,
+                status = progress.status,
+                isGoalReached = progress.isGoalReached,
+                isOvertime24h = progress.isOvertime24h,
+            )
 
-        TrackerCenterContent(
-            uiState = uiState,
-            isAmbient = isAmbient,
-            isCompact = isCompact,
-            onRequestFinish = {
-                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                showFinishDialog = true
-            },
-            modifier = Modifier.padding(bottom = centerBottomPadding),
-        )
+            TrackerCenterContent(
+                uiState = uiState,
+                isAmbient = isAmbient,
+                isCompact = isCompact,
+                onRequestFinish = {
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    showFinishDialog = true
+                },
+                modifier = Modifier.padding(
+                    top = centerTopPadding,
+                    bottom = centerBottomPadding,
+                ),
+            )
 
-        if (!isAmbient) {
-            Box(
-                modifier = Modifier.align(Alignment.BottomCenter),
-            ) {
-                TrackerPrimaryEdgeButton(
-                    status = progress.status,
-                    isGoalReached = progress.isGoalReached,
-                    onToggle = {
-                        val feedback = if (progress.status == WearStatus.WEARING) {
-                            HapticFeedbackType.ToggleOff
-                        } else {
-                            HapticFeedbackType.ToggleOn
-                        }
-                        haptic.performHapticFeedback(feedback)
-                        onAction(TrackerAction.TogglePrimary)
-                    },
-                )
+            if (!isAmbient) {
+                Box(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                ) {
+                    TrackerPrimaryEdgeButton(
+                        status = progress.status,
+                        onToggle = {
+                            val feedback = if (progress.status == WearStatus.WEARING) {
+                                HapticFeedbackType.ToggleOff
+                            } else {
+                                HapticFeedbackType.ToggleOn
+                            }
+                            haptic.performHapticFeedback(feedback)
+                            onAction(TrackerAction.TogglePrimary)
+                        },
+                    )
+                }
             }
         }
     }
@@ -218,10 +231,10 @@ private fun TrackerCenterContent(uiState: TrackerUiState, isAmbient: Boolean, is
         DurationFormat.minutesOf(progress.wornMillis),
     )
 
-    val clockColor = when {
-        isAmbient -> MaterialTheme.colorScheme.onBackground.copy(alpha = AMBIENT_CLOCK_ALPHA)
-        progress.isGoalReached -> extended.sage
-        else -> MaterialTheme.colorScheme.onBackground
+    val clockColor = if (isAmbient) {
+        MaterialTheme.colorScheme.onBackground.copy(alpha = AMBIENT_CLOCK_ALPHA)
+    } else {
+        MaterialTheme.colorScheme.onBackground
     }
 
     val showEstimatedEndPill = !isAmbient &&
@@ -234,14 +247,16 @@ private fun TrackerCenterContent(uiState: TrackerUiState, isAmbient: Boolean, is
     val subtitleColor = when {
         isAmbient -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AMBIENT_SUBTITLE_ALPHA)
         progress.isOvertime24h -> MaterialTheme.colorScheme.error
-        progress.isGoalReached -> extended.sage
+        progress.isGoalReached -> MaterialTheme.colorScheme.primary
         progress.status == WearStatus.PAUSED -> extended.ochre
         showEstimatedEndPill -> MaterialTheme.colorScheme.onSurface
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    val centerHorizontalPadding = if (isCompact) 32.dp else 38.dp
+
     Column(
-        modifier = modifier.padding(horizontal = 24.dp),
+        modifier = modifier.padding(horizontal = centerHorizontalPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -260,7 +275,7 @@ private fun TrackerCenterContent(uiState: TrackerUiState, isAmbient: Boolean, is
                 .semantics { contentDescription = a11yClock },
         )
 
-        Spacer(modifier = Modifier.height(if (showEstimatedEndPill) 4.dp else 2.dp))
+        Spacer(modifier = Modifier.height(if (showEstimatedEndPill && !isCompact) 4.dp else 2.dp))
 
         AnimatedContent(
             targetState = TrackerSubtitleState(subtitle, showEstimatedEndPill, subtitleColor),
@@ -316,7 +331,6 @@ private fun TrackerCenterContent(uiState: TrackerUiState, isAmbient: Boolean, is
                 Spacer(modifier = Modifier.height(2.dp))
             }
             TrackerFinishButton(
-                isGoalReached = progress.isGoalReached,
                 onClick = onRequestFinish,
             )
         }
@@ -324,9 +338,8 @@ private fun TrackerCenterContent(uiState: TrackerUiState, isAmbient: Boolean, is
 }
 
 @Composable
-private fun TrackerFinishButton(isGoalReached: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val extended = LocalPreciousColors.current
-    val accent = if (isGoalReached) extended.sage else MaterialTheme.colorScheme.error
+private fun TrackerFinishButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val accent = MaterialTheme.colorScheme.error
     val a11yFinish = stringResource(R.string.a11y_finish_session)
 
     CompactButton(
@@ -359,8 +372,7 @@ private fun TrackerFinishButton(isGoalReached: Boolean, onClick: () -> Unit, mod
 }
 
 @Composable
-private fun TrackerPrimaryEdgeButton(status: WearStatus, isGoalReached: Boolean, onToggle: () -> Unit) {
-    val extended = LocalPreciousColors.current
+private fun TrackerPrimaryEdgeButton(status: WearStatus, onToggle: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val gestureConfig = rememberOneHandedGestureConfiguration(
         action = OneHandedGestureAction.Primary,
@@ -386,16 +398,13 @@ private fun TrackerPrimaryEdgeButton(status: WearStatus, isGoalReached: Boolean,
     }
     val iconRes = if (status == WearStatus.WEARING) R.drawable.ic_pause else R.drawable.ic_play
 
-    val buttonColors = when {
-        isGoalReached && status == WearStatus.WEARING -> ButtonDefaults.buttonColors(
-            containerColor = extended.sage,
-            contentColor = extended.onSage,
-        )
-        status == WearStatus.WEARING -> ButtonDefaults.filledTonalButtonColors(
+    val buttonColors = if (status == WearStatus.WEARING) {
+        ButtonDefaults.filledTonalButtonColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
         )
-        else -> ButtonDefaults.buttonColors(
+    } else {
+        ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
         )

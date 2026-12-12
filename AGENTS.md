@@ -14,15 +14,15 @@ Ce document sert de référence pour les développeurs et assistants IA interven
   - `DurationFormat` & `Models` : formatage des durées et des heures au format système 12h/24h (`formatTimeOfDay`, `formatLocalTime`, `formatEstimatedEnd`), seuils de concentration (`SpermConcentrationThreshold`).
   - `TrackingController` : façade métier unique coordonnant DAO, préférences, rappels (`ReminderCoordinator`) et rafraîchissement Tuile/Complication (`SurfaceSync`).
 - `core/backup/` : `BackupManager` et `BackupFileStore` (export/import JSON transactionnel incluant `abstinenceDays` et `notes`, écriture atomique `MediaStore` `IS_PENDING` + dossier privé `exports/`, rotation à 5 fichiers, lecture bornée à `2 Mo`).
-- `core/designsystem/` : Thème OLED (`PreciousColors`, `PreciousTypography`, `PreciousMotion`), `PreciousDial`, `ElvishRunes` (rendu mis en cache GPU via `drawWithCache`), `PreciousDialogButtons` et `PreciousPickerScaffold`.
+- `core/designsystem/` : Thème OLED (`PreciousColors`, `PreciousTypography`, `PreciousMotion`), `OneRingProgressIndicator` & `OneRingRenderer` (inscription du Noir Parler en police Tengwar Annatar `R.font.tngani` sur arc `130°`/`280°` ou cercle complet `360°` pour la Tuile, progression thermique cuivre/braises/or incandescent, cache `Paint`/`Path`/`SweepGradient` et mode Ambient sans flou), `PreciousDialogButtons` et `PreciousPickerScaffold`.
 - `feature/` : Écrans Wear Compose Material 3 découpés en `XxxRoute` (stateful Hilt) et `XxxScreen` (stateless `@Immutable` + `@WearPreviewDevices`) :
-  - `tracker/` (cadran principal + pastille fin estimée + pilule *Terminer* + `OneHandedGesture` + mode Ambient),
+  - `tracker/` (cadran Anneau Unique sur fond noir pur `#000000` + `ScreenScaffold(timeText = {})` + pastille fin estimée + pilule *Terminer* + `OneHandedGesture` + mode Ambient),
   - `history/` (liste 30 jours, graphique 7j, détail jour avec `SwipeToReveal`, saisie manuelle via `PreciousPickerScaffold`),
   - `hub/` (`MoreScreen`),
   - `medical/` (spermogrammes avec seuils et abstinence, `SwipeToReveal`, ajustement `±7j` avec aperçu de date),
   - `settings/` (objectif, rappels dont soir sans port + flux 3 états `POST_NOTIFICATIONS`, export/import JSON, réinitialisation).
 - `navigation/` : Clés typées `@Serializable` (`NavKey`) propulsées par Jetpack **Navigation 3** (`NavDisplay` + `rememberSwipeDismissableSceneStrategy` + décorateurs `SaveableStateHolder` et `ViewModelStore`).
-- `surfaces/` : `PreciousTileService` (ProtoLayout M3), `PreciousComplicationService`, `NotificationDispatcher` (notifications ponctuelles en `VISIBILITY_PRIVATE` sans notification permanente), `NotificationActionReceiver` (actions *Démarrer* / *Reprendre* / *Terminer*), `WorkReminderCoordinator`, `SystemTimeChangeReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED`) et `ReminderWorkers`.
+- `surfaces/` : `PreciousTileService` (ProtoLayout M3 avec anneau Tengwar continu 360° rendu en PNG `InlineImageResource` et bouton pilule `compactButton`), `PreciousComplicationService`, `NotificationDispatcher` (notifications ponctuelles en `VISIBILITY_PRIVATE` sans notification permanente), `NotificationActionReceiver` (actions *Démarrer* / *Reprendre* / *Terminer*), `WorkReminderCoordinator`, `SystemTimeChangeReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED`) et `ReminderWorkers`.
 
 ## 3. Règles Wear Compose Material 3 & R8
 - Toujours associer `ScreenScaffold(scrollState = ...)` et `EdgeButton` muni de `Modifier.scrollable(columnState, Orientation.Vertical, reverseDirection = true, overscrollEffect = rememberOverscrollEffect())` sur les écrans à `TransformingLazyColumn`.
