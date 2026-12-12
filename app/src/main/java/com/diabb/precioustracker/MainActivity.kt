@@ -38,6 +38,7 @@ import com.diabb.precioustracker.feature.medical.AddSpermTestRoute
 import com.diabb.precioustracker.feature.medical.MedicalRoute
 import com.diabb.precioustracker.feature.settings.SettingsRoute
 import com.diabb.precioustracker.feature.tracker.TrackerRoute
+import com.diabb.precioustracker.surfaces.notifications.GlanceableCardHelper
 import com.diabb.precioustracker.navigation.AddSessionNavKey
 import com.diabb.precioustracker.navigation.AddSpermTestNavKey
 import com.diabb.precioustracker.navigation.DayDetailNavKey
@@ -60,17 +61,20 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var preferencesStore: PreferencesStore
 
+    @Inject
+    lateinit var glanceableHelper: GlanceableCardHelper
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         setContent {
-            PreciousAppRoot(preferencesStore = preferencesStore)
+            PreciousAppRoot(preferencesStore = preferencesStore, glanceableHelper = glanceableHelper)
         }
     }
 }
 
 @Composable
-private fun PreciousAppRoot(preferencesStore: PreferencesStore) {
+private fun PreciousAppRoot(preferencesStore: PreferencesStore, glanceableHelper: GlanceableCardHelper) {
     val context = LocalContext.current
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -116,6 +120,7 @@ private fun PreciousAppRoot(preferencesStore: PreferencesStore) {
                             onAddSession = { pushUnique(AddSessionNavKey) },
                             onOpenMedical = { pushUnique(MedicalNavKey) },
                             onOpenSettings = { pushUnique(SettingsNavKey) },
+                            glanceableHelper = glanceableHelper,
                         )
                     }
                     entry<DayDetailNavKey> { key ->
@@ -150,7 +155,7 @@ private fun PreciousAppRoot(preferencesStore: PreferencesStore) {
 }
 
 @Composable
-private fun HomePagerScreen(onOpenDay: (java.time.LocalDate) -> Unit, onAddSession: () -> Unit, onOpenMedical: () -> Unit, onOpenSettings: () -> Unit) {
+private fun HomePagerScreen(onOpenDay: (java.time.LocalDate) -> Unit, onAddSession: () -> Unit, onOpenMedical: () -> Unit, onOpenSettings: () -> Unit, glanceableHelper: GlanceableCardHelper) {
     val pagerState = rememberPagerState(initialPage = PAGE_TRACKER) { HOME_PAGE_COUNT }
     val flingBehavior = PagerDefaults.snapFlingBehavior(
         state = pagerState,
@@ -173,7 +178,7 @@ private fun HomePagerScreen(onOpenDay: (java.time.LocalDate) -> Unit, onAddSessi
         ) { page ->
             AnimatedPage(pageIndex = page, pagerState = pagerState) {
                 when (page) {
-                    PAGE_TRACKER -> TrackerRoute()
+                    PAGE_TRACKER -> TrackerRoute(glanceableHelper = glanceableHelper)
                     PAGE_HISTORY -> HistoryRoute(
                         onOpenDay = onOpenDay,
                         onAddSession = onAddSession,

@@ -134,6 +134,9 @@
     <string name="notif_channel_morning_desc">Rappel quotidien pour démarrer le port</string>
     <string name="notif_channel_evening_name">Rappel du soir</string>
     <string name="notif_channel_evening_desc">Alerte si aucun port n\'a été enregistré aujourd\'hui</string>
+    <string name="notif_channel_glanceable_name">Progression rapide</string>
+    <string name="notif_channel_glanceable_desc">Progression quotidienne d\'un coup d\'œil au réveil du poignet</string>
+    <string name="glanceable_template">Port du jour : %s</string>
     <string name="notif_goal_title">L\'Anneau est forgé</string>
     <string name="notif_goal_body">%1$d heures de port accomplies aujourd\'hui.</string>
     <string name="notif_pause_title">Le Précieux attend</string>

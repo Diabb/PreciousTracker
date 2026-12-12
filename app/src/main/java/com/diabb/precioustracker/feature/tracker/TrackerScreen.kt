@@ -82,7 +82,10 @@ import com.diabb.precioustracker.core.designsystem.PreciousDialogConfirmButton
 import com.diabb.precioustracker.core.designsystem.PreciousDialogDismissButton
 import com.diabb.precioustracker.core.designsystem.PreciousMotion
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
+import com.diabb.precioustracker.core.designsystem.rememberIgnitionProgress
+import com.diabb.precioustracker.core.designsystem.rememberPauseBreathing
 import com.diabb.precioustracker.core.designsystem.rememberReducedMotion
+import com.diabb.precioustracker.surfaces.notifications.GlanceableCardHelper
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.DurationFormat
 import com.diabb.precioustracker.core.domain.WearStatus
@@ -116,7 +119,7 @@ private val AMBIENT_BURN_IN_OFFSETS_DP: List<Pair<Int, Int>> = listOf(
 private data class TrackerSubtitleState(val text: String, val asPill: Boolean, val color: Color)
 
 @Composable
-fun TrackerRoute(viewModel: TrackerViewModel = hiltViewModel()) {
+fun TrackerRoute(viewModel: TrackerViewModel = hiltViewModel(), glanceableHelper: GlanceableCardHelper? = null) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val ambientManager = if (LocalActivity.current != null) {
         rememberAmbientModeManager()
@@ -131,6 +134,12 @@ fun TrackerRoute(viewModel: TrackerViewModel = hiltViewModel()) {
 
     ambientManager?.AmbientTickEffect {
         viewModel.onAction(TrackerAction.TickNow)
+    }
+
+    LaunchedEffect(uiState.progress.status, uiState.progress.isGoalReached) {
+        if (!isAmbient) {
+            glanceableHelper?.showGlanceableCard(uiState.progress)
+        }
     }
 
     TrackerScreen(
@@ -167,6 +176,10 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
         localTime.hour >= DEEP_NIGHT_START_HOUR || localTime.hour < DEEP_NIGHT_END_HOUR
     }
     val ambientShiftEnabled = isAmbient && !isDeepNight
+
+    val reducedMotion = rememberReducedMotion()
+    val breathingModifier = rememberPauseBreathing(progress.status, isAmbient, reducedMotion)
+    val ignitionProgress = rememberIgnitionProgress(progress.status, isAmbient, reducedMotion)
 
     if (showFinishDialog && !isAmbient) {
         AlertDialog(
@@ -239,9 +252,9 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
                 status = progress.status,
                 isGoalReached = progress.isGoalReached,
                 isOvertime24h = progress.isOvertime24h,
-                modifier = Modifier.offset {
+                modifier = breathingModifier.then(Modifier.offset {
                     IntOffset(ambientShiftX.dp.roundToPx(), ambientShiftY.dp.roundToPx())
-                },
+                }),
             )
 
             if (!isAmbient) {

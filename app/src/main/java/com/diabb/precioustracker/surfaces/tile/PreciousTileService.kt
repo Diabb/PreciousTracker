@@ -32,6 +32,7 @@ import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.DurationFormat
 import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
+import com.diabb.precioustracker.core.domain.WearEngine
 import com.diabb.precioustracker.core.domain.WearStatus
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
@@ -40,6 +41,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.util.Locale
@@ -146,6 +148,7 @@ class PreciousTileService : TileService() {
         }
         val now = timeSource.now()
         val progress = controller.currentProgressSnapshot()
+        val weekDots = computeWeekConstellation(now)
         val ringSizePx = computeRingSizePx(
             screenWidthDp = requestParams.deviceConfiguration.screenWidthDp,
             screenDensity = requestParams.deviceConfiguration.screenDensity,
@@ -154,7 +157,7 @@ class PreciousTileService : TileService() {
         val slices = computeTimelineSlices(progress, now)
         val timelineBuilder = TimelineBuilders.Timeline.Builder()
         slices.forEachIndexed { index, slice ->
-            val layout = buildTileLayout(requestParams, slice.progress, slice.at)
+            val layout = buildTileLayout(requestParams, slice.progress, slice.at, weekDots)
             val isFinalFallback = index == slices.lastIndex
             val entry = if (isFinalFallback) {
                 TimelineBuilders.TimelineEntry.fromLayoutElement(layout)
@@ -176,6 +179,21 @@ class PreciousTileService : TileService() {
             .setFreshnessIntervalMillis(freshnessIntervalFor(progress.status, slices, now))
             .setTileTimeline(timelineBuilder.build())
             .build()
+    }
+
+    private suspend fun computeWeekConstellation(now: Instant): List<Float> {
+        val zone = timeSource.zoneId()
+        val sevenDaysAgo = now.atZone(zone).toLocalDate().minusDays(6).atStartOfDay(zone).toInstant()
+        val sessions = controller.sessionsEndingAfterFlow(sevenDaysAgo).first()
+        val settings = controller.settingsFlow.first()
+        val summaries = WearEngine.computeDailySummaries(sessions, settings.goalHours, now, zone)
+        val goalMillis = settings.goalHours.toLong() * WearEngine.MILLIS_PER_HOUR
+        return (0..6).map { daysAgo ->
+            val date = now.atZone(zone).toLocalDate().minusDays(daysAgo.toLong())
+            val summary = summaries.firstOrNull { it.date == date }
+            val millis = summary?.totalMillis ?: 0L
+            (millis.toFloat() / goalMillis).coerceIn(0f, 1f)
+        }.reversed()
     }
 
     override fun onTileResourcesRequest(requestParams: RequestBuilders.ResourcesRequest): ListenableFuture<ResourceBuilders.Resources> =
@@ -256,7 +274,7 @@ class PreciousTileService : TileService() {
     }
 
     @Suppress("DEPRECATION")
-    private fun buildTileLayout(requestParams: RequestBuilders.TileRequest, progress: ActiveWearProgress, at: Instant): LayoutElementBuilders.LayoutElement {
+    private fun buildTileLayout(requestParams: RequestBuilders.TileRequest, progress: ActiveWearProgress, at: Instant, weekDots: List<Float> = emptyList()): LayoutElementBuilders.LayoutElement {
         val showEstimatedEndPill = progress.status == WearStatus.WEARING &&
             !progress.isGoalReached &&
             !progress.isOvertime24h &&
@@ -362,6 +380,14 @@ class PreciousTileService : TileService() {
                                 .build(),
                         )
                         .addContent(
+                            if (weekDots.isNotEmpty()) buildWeekConstellationRow(weekDots) else null,
+                        )
+                        .addContent(
+                            LayoutElementBuilders.Spacer.Builder()
+                                .setHeight(DimensionBuilders.dp(WEEK_TO_CLOCK_GAP_DP))
+                                .build(),
+                        )
+                        .addContent(
                             text(
                                 text = DurationFormat.formatClock(progress.wornMillis).layoutString,
                                 typography = Typography.DISPLAY_MEDIUM,
@@ -405,6 +431,49 @@ class PreciousTileService : TileService() {
                 )
                 .build()
         }
+    }
+
+    private fun buildWeekConstellationRow(weekDots: List<Float>): LayoutElementBuilders.LayoutElement {
+        val rowBuilder = LayoutElementBuilders.Row.Builder()
+            .setWidth(DimensionBuilders.wrap())
+            .setHeight(DimensionBuilders.wrap())
+            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+        weekDots.forEachIndexed { index, dotProgress ->
+            val dotColor = when {
+                dotProgress >= 1f -> COLOR_INCANDESCENT_GOLD
+                dotProgress > 0f -> COLOR_PRECIOUS_AMBER
+                else -> COLOR_WARM_STONE
+            }
+            val alpha = if (dotProgress > 0f) 0xFF else 0x33
+            rowBuilder.addContent(
+                LayoutElementBuilders.Box.Builder()
+                    .setWidth(DimensionBuilders.dp(WEEK_DOT_SIZE_DP))
+                    .setHeight(DimensionBuilders.dp(WEEK_DOT_SIZE_DP))
+                    .setModifiers(
+                        ModifiersBuilders.Modifiers.Builder()
+                            .setBackground(
+                                ModifiersBuilders.Background.Builder()
+                                    .setColor(ColorBuilders.argb((alpha shl 24) or (dotColor and 0x00FFFFFF)))
+                                    .setCorner(
+                                        ModifiersBuilders.Corner.Builder()
+                                            .setRadius(DimensionBuilders.dp(WEEK_DOT_SIZE_DP / 2f))
+                                            .build(),
+                                    )
+                                    .build(),
+                            )
+                            .build(),
+                    )
+                    .build(),
+            )
+            if (index < weekDots.lastIndex) {
+                rowBuilder.addContent(
+                    LayoutElementBuilders.Spacer.Builder()
+                        .setWidth(DimensionBuilders.dp(WEEK_DOT_GAP_DP))
+                        .build(),
+                )
+            }
+        }
+        return rowBuilder.build()
     }
 
     private fun MaterialScope.buildSubtitleElement(subtitle: String, subtitleColorHex: Int, asPill: Boolean): LayoutElementBuilders.LayoutElement {
@@ -541,6 +610,9 @@ class PreciousTileService : TileService() {
         private const val CENTER_TOP_OFFSET_DP = 6f
         private const val CLOCK_TO_SUBTITLE_GAP_DP = 4f
         private const val SUBTITLE_TO_BUTTON_GAP_DP = 4f
+        private const val WEEK_TO_CLOCK_GAP_DP = 4f
+        private const val WEEK_DOT_SIZE_DP = 5f
+        private const val WEEK_DOT_GAP_DP = 4f
         private const val PILL_CORNER_RADIUS_DP = 999f
         private const val PILL_HORIZONTAL_PADDING_DP = 10f
         private const val PILL_VERTICAL_PADDING_DP = 3f

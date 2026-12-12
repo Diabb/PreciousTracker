@@ -133,6 +133,9 @@
     <string name="notif_channel_morning_desc">Daily reminder to start wearing</string>
     <string name="notif_channel_evening_name">Evening reminder</string>
     <string name="notif_channel_evening_desc">Alert if no wear has been logged today</string>
+    <string name="notif_channel_glanceable_name">Glanceable progress</string>
+    <string name="notif_channel_glanceable_desc">At-a-glance daily wear progress on wrist raise</string>
+    <string name="glanceable_template">Wear progress: %s</string>
     <string name="notif_goal_title">The Ring is forged</string>
     <string name="notif_goal_body">%1$d hours of wear completed today.</string>
     <string name="notif_pause_title">Your Precious awaits</string>

@@ -22,8 +22,10 @@ import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.DurationFormat
 import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
+import com.diabb.precioustracker.core.domain.WearEngine
 import com.diabb.precioustracker.core.domain.WearStatus
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.first
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -46,11 +48,31 @@ class PreciousComplicationService : SuspendingComplicationDataSourceService() {
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
         val progress = controller.currentProgressSnapshot()
+        val weekProgress = computeWeeklyProgress()
         return buildComplicationForProgress(
             type = request.complicationType,
-            progress = progress,
+            progress = if (request.complicationType == ComplicationType.RANGED_VALUE) weekProgress else progress,
             now = timeSource.now(),
             tapAction = launchAppPendingIntent(),
+        )
+    }
+
+    private suspend fun computeWeeklyProgress(): ActiveWearProgress {
+        val now = timeSource.now()
+        val zone = timeSource.zoneId()
+        val weekAgo = now.atZone(zone).toLocalDate().minusDays(6).atStartOfDay(zone).toInstant()
+        val sessions = controller.sessionsEndingAfterFlow(weekAgo).first()
+        val settings = controller.settingsFlow.first()
+        val summaries = WearEngine.computeDailySummaries(sessions, settings.goalHours, now, zone)
+        val weekGoalMillis = settings.goalHours.toLong() * WearEngine.MILLIS_PER_HOUR * 7
+        val weekWornMillis = summaries.take(7).sumOf { it.totalMillis }
+        val weekProgress = (weekWornMillis.toFloat() / weekGoalMillis).coerceIn(0f, 1f)
+        return ActiveWearProgress(
+            status = WearStatus.WEARING,
+            wornMillis = weekWornMillis,
+            goalHours = settings.goalHours * 7,
+            progress = weekProgress,
+            isGoalReached = weekProgress >= 1f,
         )
     }
 

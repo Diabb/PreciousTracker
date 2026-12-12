@@ -14,6 +14,12 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 - **Flash blanc 1 frame** (`GoalReachedFlashOverlay`) : pulse de luminosité subtil (alpha 0.35 → 0 en 150 ms) au moment de l'objectif.
 - **Haptique signature** (`PreciousMotion.performGoalReachedHaptic`) : pattern short-short-long (50 ms + 200 ms) via `VibrationEffect.createWaveform`.
 - **Mode nuit profonde** (22h–6h) : en AOD, le décalage anti burn-in est désactivé (position fixe) pour économiser encore plus de batterie la nuit.
+- **Respiration de l'anneau en pause** (`rememberPauseBreathing`) : contraction subtile 0.985x en boucle uniquement quand l'écran est allumé (jamais en AOD).
+- **Ignition des runes au démarrage** (`rememberIgnitionProgress`) : animation one-shot 1.8 s quand la session passe en WEARING.
+- **Constellation 7 jours sur la Tuile** : rangée de 7 points au-dessus de l'heure, intensité = progression quotidienne (or si objectif atteint, ambre si partiel, gris si vide).
+- **Complication hebdomadaire** : `RANGED_VALUE` affiche désormais le cumul des 7 derniers jours (objectif hebdo = goalHours × 7).
+- **Glanceable card Wear OS** (`GlanceableCardHelper`) : carte "ongoing activity" au réveil du poignet avec temps de port et objectif.
+- **AOD 1 fps** : confirmé — `AmbientTickEffect` tick à 1/min en mode ambient (comportement natif Wear OS), l'anneau y est rendu en `snap()` sans animation.
 
 ---
 
