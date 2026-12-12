@@ -545,12 +545,11 @@ class PreciousTileService : TileService() {
         return rowBuilder.build()
     }
 
-    private fun buildTileA11y(progress: ActiveWearProgress, subtitle: String): String =
-        getString(
-            R.string.a11y_wear_duration,
-            DurationFormat.hoursOf(progress.wornMillis),
-            DurationFormat.minutesOf(progress.wornMillis),
-        ) + ", " + subtitle
+    private fun buildTileA11y(progress: ActiveWearProgress, subtitle: String): String = getString(
+        R.string.a11y_wear_duration,
+        DurationFormat.hoursOf(progress.wornMillis),
+        DurationFormat.minutesOf(progress.wornMillis),
+    ) + ", " + subtitle
 
     companion object {
         internal const val MIN_ACTIVE_FRESHNESS_MS = 60_000L
