@@ -13,6 +13,7 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.detekt)
     alias(libs.plugins.ktlint)
+    alias(libs.plugins.kover)
 }
 
 android {
@@ -282,4 +283,41 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.junit)
+}
+
+kover {
+    reports {
+        total {
+            xml {
+                onCheck = true
+                xmlFile = layout.buildDirectory.file("reports/kover/report.xml").get().asFile
+            }
+            html {
+                onCheck = true
+                outputDir = layout.buildDirectory.dir("reports/kover/html").get().asFile
+            }
+            verify {
+                rule("Minimal line coverage") {
+                    minBound(70)
+                }
+            }
+        }
+    }
+}
+
+// Garde-fou : interdit la distribution des builds staging (signés clé debug).
+// Seul assembleStaging est autorisé (CI R8 check + mesures de perf locales).
+val forbiddenStagingTasks = setOf(
+    "bundleStaging",
+    "publishStaging",
+    "publishStagingPublication",
+    "publishAllPublicationsToMavenRepository",
+)
+tasks.matching { it.name in forbiddenStagingTasks }.configureEach {
+    doLast {
+        throw GradleException(
+            "Build staging interdit : les builds staging sont signés avec la clé debug et ne doivent " +
+                "jamais être publiés. Utilisez assembleRelease pour la distribution (voir CONTRIBUTING.md).",
+        )
+    }
 }

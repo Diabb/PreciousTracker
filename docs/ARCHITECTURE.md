@@ -103,7 +103,7 @@ flowchart TD
 
 | Composant | Type Android | Déclencheur | Rôle principal |
 |---|---|---|---|
-| `PreciousApp` | `Application` (`HiltAndroidApp`, `Configuration.Provider`) | Démarrage du processus | Initialise Hilt, configure `WorkManager` via `HiltWorkerFactory`, crée les canaux de notification. |
+| `PreciousApp` | `Application` (`HiltAndroidApp`, `Configuration.Provider`) | Démarrage du processus | Initialise Hilt, configure `WorkManager` via `HiltWorkerFactory`, crée les canaux de notification. Le `CoroutineScope` application (`appScope`) est déclaré en `lateinit var` et initialisé explicitement dans `onCreate()` — pattern préféré au `by lazy` pour garantir une initialisation déterministe au démarrage du processus. |
 | `MainActivity` | `ComponentActivity` (`LAUNCHER`) | Tap icône, Tuile, Complication, Notification | Héberge `AppScaffold`, `NavDisplay` (Navigation 3 + `SwipeDismissableSceneStrategy`), `HorizontalPager` racine (Tracker / Historique / Plus) et le mode Ambient. |
 | `PreciousTileService` | `TileService` (`BIND_TILE_PROVIDER`) | Carrousel de tuiles Wear OS / clic action | Rend l'anneau 360° en WebP opaque (`InlineImageResource`), génère une `Timeline` multi-minutes (jusqu'à 9 min) et gère les actions directes (démarrer/pause/reprendre/terminer). |
 | `PreciousComplicationService` | `SuspendingComplicationDataSourceService` | Cadran Wear OS (`SHORT_TEXT`, `RANGED_VALUE`) | Expose la progression temps réel via `TimeDifferenceComplicationText` et `DynamicFloat` sans réveil fréquent. |
