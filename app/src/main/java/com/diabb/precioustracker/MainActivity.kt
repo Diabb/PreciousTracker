@@ -10,7 +10,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -21,11 +20,9 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import androidx.wear.compose.foundation.LocalAmbientModeManager
 import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.PagerDefaults
 import androidx.wear.compose.foundation.pager.rememberPagerState
-import androidx.wear.compose.foundation.rememberAmbientModeManager
 import androidx.wear.compose.material3.AnimatedPage
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.HorizontalPagerScaffold
@@ -90,62 +87,64 @@ private fun PreciousAppRoot(preferencesStore: PreferencesStore) {
         }
     }
 
-    val ambientModeManager = rememberAmbientModeManager()
     val backStack = rememberNavBackStack(HomeRoute)
     val swipeDismissableSceneStrategy = rememberSwipeDismissableSceneStrategy<NavKey>()
+    val pushUnique: (NavKey) -> Unit = { key ->
+        if (backStack.lastOrNull() != key) {
+            backStack.add(key)
+        }
+    }
 
     PreciousTheme {
-        CompositionLocalProvider(LocalAmbientModeManager provides ambientModeManager) {
-            AppScaffold {
-                NavDisplay(
-                    backStack = backStack,
-                    onBack = {
-                        if (backStack.size > 1) {
-                            backStack.removeAt(backStack.lastIndex)
-                        }
-                    },
-                    entryDecorators = listOf(
-                        rememberSaveableStateHolderNavEntryDecorator(),
-                        rememberViewModelStoreNavEntryDecorator(),
-                    ),
-                    sceneStrategies = listOf(swipeDismissableSceneStrategy),
-                    entryProvider = entryProvider {
-                        entry<HomeRoute> {
-                            HomePagerScreen(
-                                onOpenDay = { date -> backStack.add(DayDetailNavKey(date.toString())) },
-                                onAddSession = { backStack.add(AddSessionNavKey) },
-                                onOpenMedical = { backStack.add(MedicalNavKey) },
-                                onOpenSettings = { backStack.add(SettingsNavKey) },
-                            )
-                        }
-                        entry<DayDetailNavKey> { key ->
-                            DayDetailRoute(dateIso = key.dateIso)
-                        }
-                        entry<AddSessionNavKey> {
-                            AddSessionRoute(
-                                onFinished = {
-                                    if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
-                                },
-                            )
-                        }
-                        entry<MedicalNavKey> {
-                            MedicalRoute(
-                                onAddTest = { backStack.add(AddSpermTestNavKey) },
-                            )
-                        }
-                        entry<AddSpermTestNavKey> {
-                            AddSpermTestRoute(
-                                onFinished = {
-                                    if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
-                                },
-                            )
-                        }
-                        entry<SettingsNavKey> {
-                            SettingsRoute()
-                        }
-                    },
-                )
-            }
+        AppScaffold {
+            NavDisplay(
+                backStack = backStack,
+                onBack = {
+                    if (backStack.size > 1) {
+                        backStack.removeAt(backStack.lastIndex)
+                    }
+                },
+                entryDecorators = listOf(
+                    rememberSaveableStateHolderNavEntryDecorator(),
+                    rememberViewModelStoreNavEntryDecorator(),
+                ),
+                sceneStrategies = listOf(swipeDismissableSceneStrategy),
+                entryProvider = entryProvider {
+                    entry<HomeRoute> {
+                        HomePagerScreen(
+                            onOpenDay = { date -> pushUnique(DayDetailNavKey(date.toString())) },
+                            onAddSession = { pushUnique(AddSessionNavKey) },
+                            onOpenMedical = { pushUnique(MedicalNavKey) },
+                            onOpenSettings = { pushUnique(SettingsNavKey) },
+                        )
+                    }
+                    entry<DayDetailNavKey> { key ->
+                        DayDetailRoute(dateIso = key.dateIso)
+                    }
+                    entry<AddSessionNavKey> {
+                        AddSessionRoute(
+                            onFinished = {
+                                if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+                            },
+                        )
+                    }
+                    entry<MedicalNavKey> {
+                        MedicalRoute(
+                            onAddTest = { pushUnique(AddSpermTestNavKey) },
+                        )
+                    }
+                    entry<AddSpermTestNavKey> {
+                        AddSpermTestRoute(
+                            onFinished = {
+                                if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+                            },
+                        )
+                    }
+                    entry<SettingsNavKey> {
+                        SettingsRoute()
+                    }
+                },
+            )
         }
     }
 }

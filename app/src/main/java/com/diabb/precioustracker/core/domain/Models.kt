@@ -37,6 +37,7 @@ data class ActiveWearProgress(
     val estimatedGoalEnd: Instant? = null,
     val pausedSince: Instant? = null,
     val activeSessionId: Long? = null,
+    val continuousSince: Instant? = null,
 )
 
 @Immutable

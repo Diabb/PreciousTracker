@@ -10,7 +10,10 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import timber.log.Timber
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 @AndroidEntryPoint
 class SystemTimeChangeReceiver : BroadcastReceiver() {
@@ -27,7 +30,9 @@ class SystemTimeChangeReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + ioDispatcher).launch {
             try {
-                handleAction(action)
+                runCatching {
+                    withTimeout(RECEIVER_TIMEOUT_MS.milliseconds) { handleAction(action) }
+                }.onFailure { Timber.w(it, "System time change resync failed for %s", action) }
             } finally {
                 pending.finish()
             }
@@ -40,6 +45,7 @@ class SystemTimeChangeReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        private const val RECEIVER_TIMEOUT_MS = 8_000L
         internal val ALLOWED_ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,

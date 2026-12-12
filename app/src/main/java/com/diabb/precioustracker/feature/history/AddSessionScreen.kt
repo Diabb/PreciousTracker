@@ -56,27 +56,50 @@ private enum class AddSessionStep {
 
 private const val DEFAULT_START_HOUR = 8
 private const val DEFAULT_END_HOUR = 23
+private const val DEFAULT_GOAL_HOURS = 15
+
+internal fun defaultManualEndTime(selectedDate: LocalDate, today: LocalDate, startTime: LocalTime, goalHours: Int, nowTime: LocalTime): LocalTime {
+    val targetDateTime = selectedDate.atTime(startTime).plusHours(goalHours.toLong())
+    if (selectedDate == today && nowTime.isAfter(startTime)) {
+        val nowDateTime = today.atTime(nowTime)
+        if (targetDateTime.isAfter(nowDateTime)) {
+            return nowTime.withSecond(0).withNano(0)
+        }
+    }
+    return targetDateTime.toLocalTime()
+}
 
 @Composable
 fun AddSessionRoute(onFinished: () -> Unit, viewModel: HistoryViewModel = hiltViewModel()) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val today = remember(viewModel) { viewModel.currentDate() }
+    val nowTime = remember(viewModel) { viewModel.currentNow().atZone(viewModel.currentZoneId()).toLocalTime() }
+    val goalHours by viewModel.goalHours.collectAsStateWithLifecycle()
     var errorResult by remember { mutableStateOf<ManualSessionResult?>(null) }
+    var isSubmitting by remember { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
                 ManualSessionEvent.Saved -> onFinished()
-                is ManualSessionEvent.Error -> errorResult = event.result
+                is ManualSessionEvent.Error -> {
+                    isSubmitting = false
+                    errorResult = event.result
+                }
             }
         }
     }
 
     AddSessionScreen(
-        today = uiState.today,
+        today = today,
+        nowTime = nowTime,
+        goalHours = goalHours,
         errorResult = errorResult,
         onDismissError = { errorResult = null },
         onSubmit = { date, start, end ->
-            viewModel.onAction(HistoryAction.AddManualSession(date, start, end))
+            if (!isSubmitting) {
+                isSubmitting = true
+                viewModel.onAction(HistoryAction.AddManualSession(date, start, end))
+            }
         },
     )
 }
@@ -88,11 +111,13 @@ fun AddSessionScreen(
     onDismissError: () -> Unit,
     onSubmit: (LocalDate, LocalTime, LocalTime) -> Unit,
     modifier: Modifier = Modifier,
+    nowTime: LocalTime = LocalTime.of(DEFAULT_END_HOUR, 0),
+    goalHours: Int = DEFAULT_GOAL_HOURS,
 ) {
     var step by remember { mutableStateOf(AddSessionStep.PICK_DAY) }
     var selectedDate by remember { mutableStateOf(today) }
     var selectedStart by remember { mutableStateOf(LocalTime.of(DEFAULT_START_HOUR, 0)) }
-    val defaultEnd = remember { LocalTime.of(DEFAULT_END_HOUR, 0) }
+    var selectedEnd by remember { mutableStateOf<LocalTime?>(null) }
 
     val errorMessage = when (errorResult) {
         ManualSessionResult.InvalidRange -> stringResource(R.string.manual_err_range)
@@ -138,7 +163,10 @@ fun AddSessionScreen(
         AddSessionStep.PICK_DAY -> DayChoiceStep(
             today = today,
             onPickDate = { date ->
-                selectedDate = date
+                if (date != selectedDate) {
+                    selectedDate = date
+                    selectedEnd = null
+                }
                 step = AddSessionStep.PICK_START
             },
             onOpenCalendar = { step = AddSessionStep.CUSTOM_DATE },
@@ -153,7 +181,10 @@ fun AddSessionScreen(
                 initialDate = selectedDate,
                 maxValidDate = today,
                 onDatePicked = { date ->
-                    selectedDate = date
+                    if (date != selectedDate) {
+                        selectedDate = date
+                        selectedEnd = null
+                    }
                     step = AddSessionStep.PICK_START
                 },
             )
@@ -172,6 +203,15 @@ fun AddSessionScreen(
                 initialTime = selectedStart,
                 timePickerType = timePickerType,
                 onTimePicked = { time ->
+                    if (time != selectedStart || selectedEnd == null) {
+                        selectedEnd = defaultManualEndTime(
+                            selectedDate = selectedDate,
+                            today = today,
+                            startTime = time,
+                            goalHours = goalHours,
+                            nowTime = nowTime,
+                        )
+                    }
                     selectedStart = time
                     step = AddSessionStep.PICK_END
                 },
@@ -187,10 +227,18 @@ fun AddSessionScreen(
             } else {
                 TimePickerType.HoursMinutesAmPm12H
             }
+            val initialEnd = selectedEnd ?: defaultManualEndTime(
+                selectedDate = selectedDate,
+                today = today,
+                startTime = selectedStart,
+                goalHours = goalHours,
+                nowTime = nowTime,
+            )
             TimePicker(
-                initialTime = defaultEnd,
+                initialTime = initialEnd,
                 timePickerType = timePickerType,
                 onTimePicked = { endTime ->
+                    selectedEnd = endTime
                     onSubmit(selectedDate, selectedStart, endTime)
                 },
             )
@@ -216,7 +264,7 @@ private fun DayChoiceStep(today: LocalDate, onPickDate: (LocalDate) -> Unit, onO
             state = columnState,
             contentPadding = contentPadding,
         ) {
-            item(key = "manual_header") {
+            item(key = "manual_header", contentType = "header") {
                 ListHeader(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -231,7 +279,7 @@ private fun DayChoiceStep(today: LocalDate, onPickDate: (LocalDate) -> Unit, onO
                 }
             }
 
-            item(key = "day_today") {
+            item(key = "day_today", contentType = "day_option") {
                 DayQuickOption(
                     label = stringResource(R.string.history_today),
                     iconRes = R.drawable.ic_today,
@@ -244,7 +292,7 @@ private fun DayChoiceStep(today: LocalDate, onPickDate: (LocalDate) -> Unit, onO
                 )
             }
 
-            item(key = "day_yesterday") {
+            item(key = "day_yesterday", contentType = "day_option") {
                 DayQuickOption(
                     label = stringResource(R.string.history_yesterday),
                     iconRes = R.drawable.ic_history,
@@ -257,7 +305,7 @@ private fun DayChoiceStep(today: LocalDate, onPickDate: (LocalDate) -> Unit, onO
                 )
             }
 
-            item(key = "day_two_ago") {
+            item(key = "day_two_ago", contentType = "day_option") {
                 DayQuickOption(
                     label = stringResource(R.string.manual_two_days_ago),
                     iconRes = R.drawable.ic_history,
@@ -270,7 +318,7 @@ private fun DayChoiceStep(today: LocalDate, onPickDate: (LocalDate) -> Unit, onO
                 )
             }
 
-            item(key = "day_other") {
+            item(key = "day_other", contentType = "day_option") {
                 DayQuickOption(
                     label = stringResource(R.string.manual_other_day),
                     iconRes = R.drawable.ic_calendar,

@@ -48,6 +48,10 @@ class PreciousTestRule(
         private set
     var reminderSyncCalls: Int = 0
         private set
+    var cancelAllCalls: Int = 0
+        private set
+    var lastMinDailyLeadSeconds: Long = 0L
+        private set
     var dismissAlertsCalls: Int = 0
         private set
 
@@ -61,6 +65,8 @@ class PreciousTestRule(
         syncSignals = Channel(Channel.UNLIMITED)
         syncCalls = 0
         reminderSyncCalls = 0
+        cancelAllCalls = 0
+        lastMinDailyLeadSeconds = 0L
         dismissAlertsCalls = 0
 
         val dir = Files.createTempDirectory("precious_test_").toFile()
@@ -76,11 +82,13 @@ class PreciousTestRule(
             preferences = prefs,
             timeSource = timeSource,
             reminders = object : ReminderCoordinator {
-                override suspend fun syncSchedules(progress: ActiveWearProgress, settings: AppSettings) {
+                override suspend fun syncSchedules(progress: ActiveWearProgress, settings: AppSettings, minDailyLeadSeconds: Long) {
                     reminderSyncCalls++
+                    lastMinDailyLeadSeconds = minDailyLeadSeconds
                 }
 
                 override fun cancelAll() {
+                    cancelAllCalls++
                     reminderSyncCalls = 0
                 }
 

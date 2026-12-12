@@ -1,8 +1,10 @@
 # PreciousTracker v2 — Plan Directeur
 
+> **Note d'archive (v2.2+) :** Ce document constitue le plan directeur initial de la refonte v2.0 (*Cadran Horloger* / `PreciousDial`). Depuis `v2.2.0`, l'identité visuelle du cadran et de la Tuile a évolué vers le **Cadran Anneau Unique** (`OneRingProgressIndicator` / `OneRingRenderer`, inscription Tengwar Annatar, progression thermique vers l'or incandescent à 100 % et Tuile 360°). Pour les spécifications techniques actuelles, consulter [`AGENTS.md`](../AGENTS.md) et [`README.md`](../README.md).
+
 - **Statut :** Livré sur `main` (`v2.x`) — l'ancienne branche v0.x est conservée sous `archive/v0.4-main` et `archive/v0.x-datastore`.
 - **Scope livré :** Lots **1 à 6** (Watch v2 complète, conformité multi-skills, R8, sauvegarde JSON durcie — export CSV retiré en `v2.0.1`). Pas d'export PDF ; module compagnon téléphone `:mobile` éventuel hors scope.
-- **Identité visuelle :** **Cadran Horloger** (*Obsidian `#000000` + Ambre `#E6A14A` + Sauge `#72C894`* + runes elfiques progressives).
+- **Identité visuelle (v2.0 initiale) :** **Cadran Horloger** (*Obsidian `#000000` + Ambre `#E6A14A` + Sauge `#72C894`*), remplacé en `v2.2.0` sur le cadran principal et la Tuile par l'Anneau Unique Tengwar.
 - **Base Room :** Nouvelle base dédiée `precious_v2.db` (rupture assumée avec la v0.4 ; schéma actuellement en version 2 via `MIGRATION_1_2`).
 
 ---

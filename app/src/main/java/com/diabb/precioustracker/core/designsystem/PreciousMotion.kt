@@ -1,8 +1,6 @@
 package com.diabb.precioustracker.core.designsystem
 
 import android.provider.Settings
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -13,11 +11,6 @@ object PreciousMotion {
     const val STATE_FADE_MS = 220
 
     fun dialSpec() = tween<Float>(durationMillis = DIAL_DURATION_MS)
-
-    fun crispSpring() = spring<Float>(
-        dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = Spring.StiffnessMediumLow,
-    )
 }
 
 @Composable

@@ -15,18 +15,21 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 - **Icône adaptative & Splash Screen Wear OS** : icône adaptative (foreground + background + monochrome) et icône de démarrage conforme aux directives `48 dp` Wear OS.
 
 ### ⚡ Performances & Autonomie
-- **Rendu GPU mis en cache** : couche `rememberGraphicsLayer(Offscreen)` et cache de shaders quantifiés sur `OneRingProgressIndicator`, plus préchargement asynchrone de la police `tngani.ttf` au démarrage de l'application (`PreciousApp`).
-- **Tuile & Complication économes** : `Timeline` ProtoLayout multi-minutes (jusqu'à 9 tranches) avec anneau WebP opaque mis en cache (`v5`), et Complication temps réel via `TimeDifferenceComplicationText` + `DynamicFloat` (`UPDATE_PERIOD_SECONDS = 3600`).
-- **Historique & Tracker** : requête fenêtrée adaptative (`60 → 180 → 365 → tout`) dans `HistoryViewModel`, déduplication des ticks par minute dans `TrackerViewModel`.
-- **Packaging & AOT** : Baseline Profile embarqué (`baseline-prof.txt` + `androidx.profileinstaller`), suppression de `androidx.wear:wear` inutilisé et exclusion des métadonnées superflues dans l'APK (~3,7 Mo en `staging`).
+- **Rendu GPU mis en cache** : couche `rememberGraphicsLayer(Offscreen)`, cache de shaders quantifiés et réutilisation thread-safe du moteur de rendu WebP Tuile dans `OneRingRenderer`, plus préchargement asynchrone de la police `tngani.ttf` au démarrage (`PreciousApp`).
+- **Always-On Display ciblé & phase dessin** : `rememberAmbientModeManager()` scopé au cadran `TrackerRoute` (évite de maintenir les écrans secondaires allumés en AOD) et décalage anti burn-in déplacé en phase dessin (`Modifier.offset { IntOffset(...) }`).
+- **Tuile & Complication économes** : `Timeline` ProtoLayout multi-minutes (jusqu'à 9 tranches) avec anneau WebP opaque mis en cache (`v5`) et sémantique TalkBack, Complication temps réel via `TimeDifferenceComplicationText` + `DynamicFloat` (`UPDATE_PERIOD_SECONDS = 3600`), cache du `ComplicationDataSourceUpdateRequester` et des canaux de notification par locale, et suppression des rafraîchissements Tuile/Complication inutiles sur les toggles de rappels.
+- **Historique, Listes & Écrans de saisie** : requête fenêtrée adaptative (`60 → 180 → 365 → tout`) dans `HistoryViewModel`, lecture directe de la date/objectif dans `AddSessionRoute` et `AddSpermTestRoute` (sans charger tout l'historique), `snapshotFlow` sur `SwipeToReveal` et `contentType` homogène sur les listes `TransformingLazyColumn`.
+- **Packaging & AOT** : Baseline Profile embarqué (`baseline-prof.txt` + `androidx.profileinstaller`), suppression de `androidx.wear:wear` et des icônes vectorielles inutilisées, et exclusion des métadonnées superflues dans l'APK (~3,7 Mo en `staging`).
 
 ### 🐛 Corrections & Fiabilité
-- **Alerte objectif atteint** : marge de sécurité `+2 s` + déduplication à la seconde dans `WorkReminderCoordinator` et replanification automatique si `GoalReachedWorker` se réveille légèrement avant l'échéance.
-- **Export / Import JSON d'une session active** : les segments ouverts au moment de l'export sont désormais bornés à `exportedAtEpochMs` lors de l'import afin de conserver les heures déjà portées.
-- **Tuile, Complication & Suppression** : annulation propre (`completer.setCancelled()`) sur `CancellationException` dans `PreciousTileService`, `contentDescription` temps réel pour TalkBack sur la Complication active, et suppression d'alerte ciblée uniquement sur la session active dans `TrackingController.deleteSession`.
+- **Enregistrement de spermogramme fiable** : persistance atomique sous `NonCancellable` avec événement `MedicalEvent.Saved` dans `MedicalViewModel` et protection anti double-tap dans `AddSpermTestRoute` et `AddSessionRoute`, empêchant toute annulation silencieuse lors de la fermeture de l'écran.
+- **Rappels quotidiens, pause & réinitialisation** : replanification sûre après `clearAll()` (conservation des rappels matin/soir actifs), fenêtre anti-doublon (`120 s` + marge `2 s`) sur `MorningReminderWorker` / `EveningNoWearReminderWorker`, non-redéclenchement d'une alerte de pause déjà dépassée, et `withTimeout(8 s)` dans `NotificationActionReceiver` et `SystemTimeChangeReceiver`.
+- **Alerte objectif atteint & Tuile 24 h** : marge de sécurité `+2 s` + déduplication à la seconde dans `WorkReminderCoordinator`, replanification automatique si `GoalReachedWorker` se réveille en avance, et suivi `continuousSince` dans `PreciousTileService` pour ne déclencher l'overtime 24 h que sur du port continu.
+- **Durcissement stockage & UX** : écriture atomique par fichier temporaire dans `BackupFileStore`, `ReplaceFileCorruptionHandler` sur DataStore (`PreferencesStore`), garde anti-doublon sur le backstack Navigation 3, mobilité optionnelle (`--` / `0–100 %`) sur les spermogrammes, heure de fin intelligente et mémorisée sur la saisie manuelle, et respect de `rememberReducedMotion()` + `LiveRegionMode.Polite` sur les toasts.
+- **Export / Import JSON d'une session active** : les segments ouverts au moment de l'export sont bornés à `exportedAtEpochMs` lors de l'import afin de conserver les heures déjà portées.
 
 ### 🔧 Tests & CI
-- Unification des harnesses de tests via `PreciousTestRule`, centralisation `robolectric.properties` (`sdk=34`), migration de `TrackerScreenTest` sous Robolectric JVM, nouveaux tests `ReceiversTest`, Tuile, Complication et Workers (**88 tests** 100 % hors-ligne), et factorisation CI via `.github/actions/setup-android`.
+- Unification des harnesses de tests via `PreciousTestRule`, centralisation `robolectric.properties` (`sdk=34`), tests UI Compose Robolectric (`TrackerScreenTest`, `FeatureScreensTest`), tests `ReceiversTest`, Tuile, Complication et Workers (**100 tests** 100 % hors-ligne), factorisation CI via `.github/actions/setup-android`, et garde-fous de vérification `tag == versionName` + exécution des tests unitaires dans `release.yml`.
 
 ---
 

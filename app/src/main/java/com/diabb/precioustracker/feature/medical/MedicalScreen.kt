@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -144,7 +145,7 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
             state = columnState,
             contentPadding = contentPadding,
         ) {
-            item(key = "medical_header") {
+            item(key = "medical_header", contentType = "header") {
                 ListHeader(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -159,7 +160,7 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
                 }
             }
 
-            item(key = "medical_add_test") {
+            item(key = "medical_add_test", contentType = "action") {
                 CompactButton(
                     onClick = onAddTest,
                     icon = {
@@ -183,7 +184,7 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
                 )
             }
 
-            item(key = "medical_countdown") {
+            item(key = "medical_countdown", contentType = "countdown") {
                 NextTestCard(
                     uiState = uiState,
                     dateFormatter = dateFormatter,
@@ -197,7 +198,7 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
             }
 
             if (uiState.tests.isEmpty()) {
-                item(key = "medical_empty") {
+                item(key = "medical_empty", contentType = "empty") {
                     Text(
                         text = stringResource(R.string.medical_empty),
                         style = MaterialTheme.typography.bodyMedium,
@@ -212,12 +213,13 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
                 items(
                     items = uiState.tests,
                     key = { it.id },
+                    contentType = { "test_card" },
                 ) { test ->
                     SpermTestCard(
                         test = test,
                         zoneId = uiState.zoneId,
                         dateFormatter = dateFormatter,
-                        isListScrolling = columnState.isScrollInProgress,
+                        isListScrolling = { columnState.isScrollInProgress },
                         dismissRevealCounter = dismissRevealCounter,
                         onDeleteClick = { pendingDeleteId = test.id },
                         transformation = SurfaceTransformation(transformationSpec),
@@ -281,7 +283,7 @@ private fun SpermTestCard(
     test: SpermTest,
     zoneId: ZoneId,
     dateFormatter: DateTimeFormatter,
-    isListScrolling: Boolean,
+    isListScrolling: () -> Boolean,
     dismissRevealCounter: Int,
     onDeleteClick: () -> Unit,
     transformation: SurfaceTransformation,
@@ -294,9 +296,11 @@ private fun SpermTestCard(
     val scope = rememberCoroutineScope()
     val deleteLabel = stringResource(R.string.action_delete)
 
-    LaunchedEffect(isListScrolling) {
-        if (isListScrolling && revealState.currentValue != RevealValue.Covered) {
-            revealState.animateTo(RevealValue.Covered)
+    LaunchedEffect(revealState) {
+        snapshotFlow(isListScrolling).collect { scrolling ->
+            if (scrolling && revealState.currentValue != RevealValue.Covered) {
+                revealState.animateTo(RevealValue.Covered)
+            }
         }
     }
     LaunchedEffect(dismissRevealCounter) {

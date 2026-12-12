@@ -113,4 +113,32 @@ class TrackingControllerTest {
         harness.controller.deleteSession(activeId)
         assertEquals(dismissBefore + 1, harness.dismissAlertsCalls)
     }
+
+    @Test
+    fun `clearAll cancels work then reschedules still-enabled daily reminders`() = runTest {
+        harness.controller.start()
+        harness.timeSource.advanceHours(1)
+
+        harness.controller.clearAll()
+
+        assertEquals(1, harness.cancelAllCalls)
+        assertEquals(1, harness.reminderSyncCalls)
+        assertEquals(0, harness.db.sessionDao().getAllSessions().size)
+    }
+
+    @Test
+    fun `notification preference changes sync reminders without refreshing surfaces`() = runTest {
+        val syncBefore = harness.syncCalls
+        val remindersBefore = harness.reminderSyncCalls
+
+        harness.controller.setGoalNotifEnabled(false)
+        harness.controller.setPauseNotifEnabled(false)
+        harness.controller.setMorningNotifEnabled(true)
+        harness.controller.setMorningReminderTime(7, 30)
+        harness.controller.setEveningNotifEnabled(true)
+        harness.controller.setEveningReminderTime(21, 15)
+
+        assertEquals(syncBefore, harness.syncCalls)
+        assertEquals(remindersBefore + 6, harness.reminderSyncCalls)
+    }
 }

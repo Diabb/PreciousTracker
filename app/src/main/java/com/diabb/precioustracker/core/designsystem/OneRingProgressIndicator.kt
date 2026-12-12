@@ -480,6 +480,8 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
     companion object {
         @Volatile
         private var cachedTypeface: Typeface? = null
+        private val tileRendererLock = Any()
+        private val tileRenderer = OneRingRenderer(OneRingArcSpec.TileFullCircle)
 
         fun loadTengwarTypeface(context: Context): Typeface? {
             cachedTypeface?.let { return it }
@@ -496,22 +498,24 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
          */
         fun renderTileWebpBytes(context: Context, sizePx: Int, progress: Float, status: WearStatus, isGoalReached: Boolean, isOvertime24h: Boolean): ByteArray {
             val safeSize = sizePx.coerceAtLeast(1)
+            val typeface = loadTengwarTypeface(context)
             val bitmap = createBitmap(safeSize, safeSize, Bitmap.Config.ARGB_8888)
             try {
                 val canvas = AndroidCanvas(bitmap)
                 canvas.drawColor(AndroidColor.BLACK)
-                val renderer = OneRingRenderer(OneRingArcSpec.TileFullCircle)
-                renderer.draw(
-                    canvas = canvas,
-                    width = safeSize.toFloat(),
-                    height = safeSize.toFloat(),
-                    typeface = loadTengwarTypeface(context),
-                    progress = progress,
-                    status = status,
-                    isGoalReached = isGoalReached,
-                    isOvertime24h = isOvertime24h,
-                    isAmbient = false,
-                )
+                synchronized(tileRendererLock) {
+                    tileRenderer.draw(
+                        canvas = canvas,
+                        width = safeSize.toFloat(),
+                        height = safeSize.toFloat(),
+                        typeface = typeface,
+                        progress = progress,
+                        status = status,
+                        isGoalReached = isGoalReached,
+                        isOvertime24h = isOvertime24h,
+                        isAmbient = false,
+                    )
+                }
                 val output = ByteArrayOutputStream()
                 bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, WEBP_QUALITY, output)
                 return output.toByteArray()

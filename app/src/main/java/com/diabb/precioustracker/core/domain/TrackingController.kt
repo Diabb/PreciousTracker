@@ -6,8 +6,10 @@ import com.diabb.precioustracker.core.data.SessionWithSegments
 import com.diabb.precioustracker.core.data.SpermTestDao
 import com.diabb.precioustracker.core.data.SpermTestEntity
 import com.diabb.precioustracker.core.data.WearSessionDao
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
@@ -129,44 +131,46 @@ class TrackingController @Inject constructor(
 
     suspend fun setGoalNotifEnabled(enabled: Boolean) {
         preferences.setGoalNotifEnabled(enabled)
-        syncAfterMutation()
+        syncRemindersOnly()
     }
 
     suspend fun setPauseNotifEnabled(enabled: Boolean) {
         preferences.setPauseNotifEnabled(enabled)
-        syncAfterMutation()
+        syncRemindersOnly()
     }
 
     suspend fun setMorningNotifEnabled(enabled: Boolean) {
         preferences.setMorningNotifEnabled(enabled)
-        syncAfterMutation()
+        syncRemindersOnly()
     }
 
     suspend fun setMorningReminderTime(hour: Int, minute: Int) {
         preferences.setMorningReminderTime(hour, minute)
-        syncAfterMutation()
+        syncRemindersOnly()
     }
 
     suspend fun setEveningNotifEnabled(enabled: Boolean) {
         preferences.setEveningNotifEnabled(enabled)
-        syncAfterMutation()
+        syncRemindersOnly()
     }
 
     suspend fun setEveningReminderTime(hour: Int, minute: Int) {
         preferences.setEveningReminderTime(hour, minute)
-        syncAfterMutation()
+        syncRemindersOnly()
     }
 
     suspend fun setNextTestOverride(date: Instant?) {
         preferences.setNextTestOverride(date)
     }
 
-    suspend fun clearAll() {
+    suspend fun clearAll() = withContext(NonCancellable) {
         sessionDao.deleteAllSessions()
         spermTestDao.deleteAll()
         preferences.clearOverrides()
         reminders.cancelAll()
         reminders.dismissActiveAlerts()
+        // Re-schedule recurring morning/evening reminders if still enabled in preferences.
+        syncRemindersOnly()
         surfaceSync.requestRefresh()
     }
 
@@ -175,28 +179,27 @@ class TrackingController @Inject constructor(
         syncAfterMutation()
     }
 
+    suspend fun resyncAfterDailyReminder() {
+        reminders.invalidateSchedules()
+        syncRemindersOnly(minDailyLeadSeconds = DAILY_RESCHEDULE_LEAD_SECONDS)
+    }
+
     suspend fun syncAfterMutation() {
-        val now = timeSource.now()
-        val zone = timeSource.zoneId()
-        val settings = preferences.getSettings()
-        val active = sessionDao.getActiveSession()
-        val referenceInstant = active?.session?.startedAt ?: now
-        val todaySessions = sessionDao.getSessionsEndingAfter(startOfLocalDay(referenceInstant, zone))
-        val progress = WearEngine.computeActiveProgress(
-            activeSession = active,
-            allSessions = todaySessions,
-            goalHours = settings.goalHours,
-            now = now,
-            zone = zone,
-        )
-        reminders.syncSchedules(progress, settings)
+        syncRemindersOnly()
         surfaceSync.requestRefresh()
     }
 
-    suspend fun currentProgressSnapshot(): ActiveWearProgress {
+    suspend fun syncRemindersOnly(minDailyLeadSeconds: Long = 0L) {
+        val settings = preferences.getSettings()
+        val progress = computeSnapshot(settings)
+        reminders.syncSchedules(progress, settings, minDailyLeadSeconds = minDailyLeadSeconds)
+    }
+
+    suspend fun currentProgressSnapshot(): ActiveWearProgress = computeSnapshot(preferences.getSettings())
+
+    private suspend fun computeSnapshot(settings: AppSettings): ActiveWearProgress {
         val now = timeSource.now()
         val zone = timeSource.zoneId()
-        val settings = preferences.getSettings()
         val active = sessionDao.getActiveSession()
         val referenceInstant = active?.session?.startedAt ?: now
         return WearEngine.computeActiveProgress(
@@ -213,5 +216,6 @@ class TrackingController @Inject constructor(
     companion object {
         const val MIN_ABSTINENCE_DAYS = 1
         const val MAX_ABSTINENCE_DAYS = 30
+        internal const val DAILY_RESCHEDULE_LEAD_SECONDS = 120L
     }
 }

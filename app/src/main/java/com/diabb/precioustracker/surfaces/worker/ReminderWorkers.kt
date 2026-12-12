@@ -67,7 +67,7 @@ class MorningReminderWorker @AssistedInject constructor(
         if (progress.status == WearStatus.IDLE && !progress.isGoalReached) {
             notifications.showMorningReminder()
         }
-        controller.resyncAfterSystemChange()
+        controller.resyncAfterDailyReminder()
         return Result.success()
     }
 }
@@ -87,7 +87,7 @@ class EveningNoWearReminderWorker @AssistedInject constructor(
         if (progress.status == WearStatus.IDLE && progress.wornMillis == 0L) {
             notifications.showEveningNoWearReminder()
         }
-        controller.resyncAfterSystemChange()
+        controller.resyncAfterDailyReminder()
         return Result.success()
     }
 }

@@ -10,7 +10,10 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import timber.log.Timber
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 @AndroidEntryPoint
 class NotificationActionReceiver : BroadcastReceiver() {
@@ -29,7 +32,9 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + ioDispatcher).launch {
             try {
-                handleAction(action)
+                runCatching {
+                    withTimeout(RECEIVER_TIMEOUT_MS.milliseconds) { handleAction(action) }
+                }.onFailure { Timber.w(it, "Notification action %s failed", action) }
             } finally {
                 pending.finish()
             }
@@ -57,5 +62,6 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val ACTION_START = "com.diabb.precioustracker.action.START"
         const val ACTION_RESUME = "com.diabb.precioustracker.action.RESUME"
         const val ACTION_FINISH = "com.diabb.precioustracker.action.FINISH"
+        private const val RECEIVER_TIMEOUT_MS = 8_000L
     }
 }

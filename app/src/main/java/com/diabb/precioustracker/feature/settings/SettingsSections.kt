@@ -40,7 +40,7 @@ internal const val MIN_GOAL_HOURS = 1
 internal const val MAX_GOAL_HOURS = 24
 
 internal fun TransformingLazyColumnScope.settingsGoalSection(goalHours: Int, transformationSpec: TransformationSpec, onSetGoal: (Int) -> Unit) {
-    item(key = "section_goal") {
+    item(key = "section_goal", contentType = "subheader") {
         ListHeader(
             modifier = Modifier
                 .fillMaxWidth()
@@ -57,7 +57,7 @@ internal fun TransformingLazyColumnScope.settingsGoalSection(goalHours: Int, tra
         }
     }
 
-    item(key = "goal_stepper") {
+    item(key = "goal_stepper", contentType = "stepper") {
         GoalStepperRow(
             goalHours = goalHours,
             onDecrement = { onSetGoal((goalHours - 1).coerceAtLeast(MIN_GOAL_HOURS)) },
@@ -73,7 +73,7 @@ internal fun TransformingLazyColumnScope.settingsRemindersSection(
     onEditMorningTime: () -> Unit,
     onEditEveningTime: () -> Unit,
 ) {
-    item(key = "section_notifications") {
+    item(key = "section_notifications", contentType = "subheader") {
         ListHeader(
             modifier = Modifier
                 .fillMaxWidth()
@@ -90,7 +90,7 @@ internal fun TransformingLazyColumnScope.settingsRemindersSection(
         }
     }
 
-    item(key = "notif_goal") {
+    item(key = "notif_goal", contentType = "toggle") {
         ReminderToggleItem(
             label = stringResource(R.string.settings_notif_goal),
             checked = settings.goalNotifEnabled,
@@ -103,7 +103,7 @@ internal fun TransformingLazyColumnScope.settingsRemindersSection(
         )
     }
 
-    item(key = "notif_pause") {
+    item(key = "notif_pause", contentType = "toggle") {
         ReminderToggleItem(
             label = stringResource(R.string.settings_notif_pause),
             checked = settings.pauseNotifEnabled,
@@ -116,7 +116,7 @@ internal fun TransformingLazyColumnScope.settingsRemindersSection(
         )
     }
 
-    item(key = "notif_morning") {
+    item(key = "notif_morning", contentType = "toggle") {
         ReminderToggleItem(
             label = stringResource(R.string.settings_notif_morning),
             checked = settings.morningNotifEnabled,
@@ -130,7 +130,7 @@ internal fun TransformingLazyColumnScope.settingsRemindersSection(
     }
 
     if (settings.morningNotifEnabled) {
-        item(key = "notif_morning_time") {
+        item(key = "notif_morning_time", contentType = "time_action") {
             val context = LocalContext.current
             val locale = LocalConfiguration.current.locales[0]
             val formattedTime = DurationFormat.formatLocalTime(
@@ -152,7 +152,7 @@ internal fun TransformingLazyColumnScope.settingsRemindersSection(
         }
     }
 
-    item(key = "notif_evening") {
+    item(key = "notif_evening", contentType = "toggle") {
         ReminderToggleItem(
             label = stringResource(R.string.settings_notif_evening),
             checked = settings.eveningNotifEnabled,
@@ -166,7 +166,7 @@ internal fun TransformingLazyColumnScope.settingsRemindersSection(
     }
 
     if (settings.eveningNotifEnabled) {
-        item(key = "notif_evening_time") {
+        item(key = "notif_evening_time", contentType = "time_action") {
             val context = LocalContext.current
             val locale = LocalConfiguration.current.locales[0]
             val formattedTime = DurationFormat.formatLocalTime(
@@ -195,7 +195,7 @@ internal fun TransformingLazyColumnScope.settingsDataSection(
     onAction: (SettingsAction) -> Unit,
     onRequestClearAll: () -> Unit,
 ) {
-    item(key = "section_data") {
+    item(key = "section_data", contentType = "subheader") {
         ListHeader(
             modifier = Modifier
                 .fillMaxWidth()
@@ -212,7 +212,7 @@ internal fun TransformingLazyColumnScope.settingsDataSection(
         }
     }
 
-    item(key = "backup_json") {
+    item(key = "backup_json", contentType = "data_action") {
         DataActionButton(
             label = stringResource(R.string.settings_backup_json),
             iconRes = R.drawable.ic_export,
@@ -227,7 +227,7 @@ internal fun TransformingLazyColumnScope.settingsDataSection(
         )
     }
 
-    item(key = "restore_json") {
+    item(key = "restore_json", contentType = "data_action") {
         DataActionButton(
             label = stringResource(R.string.settings_restore_json),
             iconRes = R.drawable.ic_import,
@@ -241,7 +241,7 @@ internal fun TransformingLazyColumnScope.settingsDataSection(
         )
     }
 
-    item(key = "clear_all") {
+    item(key = "clear_all", contentType = "destructive_action") {
         CompactButton(
             onClick = onRequestClearAll,
             enabled = !isBusy,

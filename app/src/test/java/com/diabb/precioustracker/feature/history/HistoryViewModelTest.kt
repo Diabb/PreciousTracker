@@ -173,4 +173,46 @@ class HistoryViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `defaultManualEndTime caps at current time on today and adds goalHours on past days`() {
+        val today = java.time.LocalDate.of(2026, 11, 28)
+        val yesterday = today.minusDays(1)
+
+        // Today at 14:36, start 08:00, goal 15h (23:00 > 14:36) -> capped to 14:36
+        assertEquals(
+            LocalTime.of(14, 36),
+            defaultManualEndTime(
+                selectedDate = today,
+                today = today,
+                startTime = LocalTime.of(8, 0),
+                goalHours = 15,
+                nowTime = LocalTime.of(14, 36, 42),
+            ),
+        )
+
+        // Today at 23:30, start 08:00, goal 15h (23:00 <= 23:30) -> 23:00
+        assertEquals(
+            LocalTime.of(23, 0),
+            defaultManualEndTime(
+                selectedDate = today,
+                today = today,
+                startTime = LocalTime.of(8, 0),
+                goalHours = 15,
+                nowTime = LocalTime.of(23, 30),
+            ),
+        )
+
+        // Past day, start 09:00, goal 15h -> 00:00 next day
+        assertEquals(
+            LocalTime.of(0, 0),
+            defaultManualEndTime(
+                selectedDate = yesterday,
+                today = today,
+                startTime = LocalTime.of(9, 0),
+                goalHours = 15,
+                nowTime = LocalTime.of(14, 36),
+            ),
+        )
+    }
 }

@@ -2,6 +2,7 @@ package com.diabb.precioustracker.core.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -22,6 +23,7 @@ import javax.inject.Singleton
 
 private val Context.preciousDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "precious_v2_prefs",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
 
 @Singleton

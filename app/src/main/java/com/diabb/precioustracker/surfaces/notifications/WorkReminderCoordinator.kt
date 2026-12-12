@@ -38,12 +38,12 @@ class WorkReminderCoordinator @Inject constructor(
     private var lastMorningKey: ScheduledKey? = null
     private var lastEveningKey: ScheduledKey? = null
 
-    override suspend fun syncSchedules(progress: ActiveWearProgress, settings: AppSettings) {
+    override suspend fun syncSchedules(progress: ActiveWearProgress, settings: AppSettings, minDailyLeadSeconds: Long) {
         synchronized(cacheLock) {
             syncGoalWork(progress)
             syncPauseWork(progress, settings)
-            syncMorningWork(settings)
-            syncEveningWork(settings)
+            syncMorningWork(settings, minDailyLeadSeconds)
+            syncEveningWork(settings, minDailyLeadSeconds)
         }
     }
 
@@ -99,8 +99,10 @@ class WorkReminderCoordinator @Inject constructor(
 
     private fun syncPauseWork(progress: ActiveWearProgress, settings: AppSettings) {
         val pausedSince = progress.pausedSince
-        val desired = if (settings.pauseNotifEnabled && (progress.status == WearStatus.PAUSED) && (pausedSince != null)) {
-            ScheduledKey.Active((pausedSince + Duration.ofHours(PAUSE_REMINDER_HOURS)).truncatedTo(ChronoUnit.SECONDS))
+        val triggerAt = pausedSince?.let { (it + Duration.ofHours(PAUSE_REMINDER_HOURS)).truncatedTo(ChronoUnit.SECONDS) }
+        val isPauseActive = settings.pauseNotifEnabled && progress.status == WearStatus.PAUSED
+        val desired = if (isPauseActive && triggerAt != null && triggerAt.isAfter(timeSource.now())) {
+            ScheduledKey.Active(triggerAt)
         } else {
             ScheduledKey.Disabled
         }
@@ -119,18 +121,19 @@ class WorkReminderCoordinator @Inject constructor(
         lastPauseKey = desired
     }
 
-    private fun syncMorningWork(settings: AppSettings) {
+    private fun syncMorningWork(settings: AppSettings, minDailyLeadSeconds: Long) {
         val zone = timeSource.zoneId()
         val desired = if (!settings.morningNotifEnabled) {
             ScheduledKey.Disabled
         } else {
-            ScheduledKey.Active(nextDailyTrigger(settings.morningHour, settings.morningMinute, zone), zone)
+            ScheduledKey.Active(nextDailyTrigger(settings.morningHour, settings.morningMinute, zone, minDailyLeadSeconds), zone)
         }
         if (desired == lastMorningKey) return
 
         when (desired) {
             is ScheduledKey.Active -> {
-                val delayMs = Duration.between(timeSource.now(), desired.triggerAt).toMillis().coerceAtLeast(MIN_DAILY_DELAY_MS)
+                val delayMs = Duration.between(timeSource.now(), desired.triggerAt).toMillis()
+                    .coerceAtLeast(MIN_DAILY_DELAY_MS) + DAILY_SAFETY_BUFFER_MS
                 val request = OneTimeWorkRequestBuilder<MorningReminderWorker>()
                     .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
                     .build()
@@ -141,18 +144,19 @@ class WorkReminderCoordinator @Inject constructor(
         lastMorningKey = desired
     }
 
-    private fun syncEveningWork(settings: AppSettings) {
+    private fun syncEveningWork(settings: AppSettings, minDailyLeadSeconds: Long) {
         val zone = timeSource.zoneId()
         val desired = if (!settings.eveningNotifEnabled) {
             ScheduledKey.Disabled
         } else {
-            ScheduledKey.Active(nextDailyTrigger(settings.eveningHour, settings.eveningMinute, zone), zone)
+            ScheduledKey.Active(nextDailyTrigger(settings.eveningHour, settings.eveningMinute, zone, minDailyLeadSeconds), zone)
         }
         if (desired == lastEveningKey) return
 
         when (desired) {
             is ScheduledKey.Active -> {
-                val delayMs = Duration.between(timeSource.now(), desired.triggerAt).toMillis().coerceAtLeast(MIN_DAILY_DELAY_MS)
+                val delayMs = Duration.between(timeSource.now(), desired.triggerAt).toMillis()
+                    .coerceAtLeast(MIN_DAILY_DELAY_MS) + DAILY_SAFETY_BUFFER_MS
                 val request = OneTimeWorkRequestBuilder<EveningNoWearReminderWorker>()
                     .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
                     .build()
@@ -163,10 +167,11 @@ class WorkReminderCoordinator @Inject constructor(
         lastEveningKey = desired
     }
 
-    private fun nextDailyTrigger(hour: Int, minute: Int, zone: ZoneId): Instant {
+    private fun nextDailyTrigger(hour: Int, minute: Int, zone: ZoneId, minLeadSeconds: Long): Instant {
         val nowZoned = ZonedDateTime.ofInstant(timeSource.now(), zone)
+        val threshold = nowZoned.plusSeconds(minLeadSeconds.coerceAtLeast(0L))
         var next = nowZoned.withHour(hour).withMinute(minute).withSecond(0).withNano(0)
-        if (!next.isAfter(nowZoned)) {
+        if (!next.isAfter(threshold)) {
             next = next.plusDays(1)
         }
         return next.toInstant()
@@ -180,5 +185,6 @@ class WorkReminderCoordinator @Inject constructor(
         private const val PAUSE_REMINDER_HOURS = 2L
         private const val MIN_DAILY_DELAY_MS = 60_000L
         private const val GOAL_SAFETY_BUFFER_MS = 2_000L
+        private const val DAILY_SAFETY_BUFFER_MS = 2_000L
     }
 }

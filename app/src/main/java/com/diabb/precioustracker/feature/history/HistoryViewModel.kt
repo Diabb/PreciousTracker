@@ -130,6 +130,15 @@ class HistoryViewModel @Inject constructor(
             ),
         )
 
+    val goalHours: StateFlow<Int> = controller.settingsFlow
+        .map { it.goalHours }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            initialValue = DEFAULT_GOAL_HOURS,
+        )
+
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observeDaySummary(date: LocalDate): Flow<DaySummary?> = refreshTicks
         .onStart { emit(Unit) }
@@ -152,6 +161,8 @@ class HistoryViewModel @Inject constructor(
                 ).firstOrNull { it.date == date }
             }
         }.flowOn(defaultDispatcher)
+
+    fun currentNow(): Instant = timeSource.now()
 
     fun currentDate(): LocalDate = timeSource.now().atZone(timeSource.zoneId()).toLocalDate()
 
@@ -190,6 +201,7 @@ class HistoryViewModel @Inject constructor(
 
     companion object {
         private const val STOP_TIMEOUT_MS = 5_000L
+        private const val DEFAULT_GOAL_HOURS = 15
         internal const val INITIAL_HISTORY_WINDOW_DAYS = 60
         private const val MEDIUM_HISTORY_WINDOW_DAYS = 180
         private const val LONG_HISTORY_WINDOW_DAYS = 365

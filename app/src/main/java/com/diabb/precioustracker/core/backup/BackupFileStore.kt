@@ -96,7 +96,18 @@ internal class BackupFileStore(private val context: Context, private val maxImpo
         val dir = File(baseDir, EXPORTS_DIR_NAME)
         check(dir.exists() || dir.mkdirs()) { "Unable to create exports directory" }
         check(dir.isDirectory) { "Exports path is not a directory" }
-        File(dir, fileName).writeText(content, Charsets.UTF_8)
+        val target = File(dir, fileName)
+        val temp = File(dir, "$fileName.tmp")
+        runCatching {
+            temp.writeText(content, Charsets.UTF_8)
+            if (target.exists()) target.delete()
+            if (!temp.renameTo(target)) {
+                temp.copyTo(target, overwrite = true)
+                temp.delete()
+            }
+        }.onFailure {
+            runCatching { temp.delete() }
+        }.getOrThrow()
         pruneOldLocalExports(dir, prefix, suffix)
         true
     }.onFailure { Timber.w(it, "Local export copy failed") }.getOrDefault(false)

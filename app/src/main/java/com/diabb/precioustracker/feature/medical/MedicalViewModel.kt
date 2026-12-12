@@ -13,15 +13,20 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -48,12 +53,19 @@ sealed interface MedicalAction {
     data object Refresh : MedicalAction
 }
 
+sealed interface MedicalEvent {
+    data object Saved : MedicalEvent
+}
+
 @HiltViewModel
 class MedicalViewModel @Inject constructor(
     private val controller: TrackingController,
     private val timeSource: TimeSource,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
+    private val _events = Channel<MedicalEvent>(Channel.BUFFERED)
+    val events: Flow<MedicalEvent> = _events.receiveAsFlow()
+
     private val refreshTicks = MutableSharedFlow<Unit>(
         extraBufferCapacity = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
@@ -85,6 +97,8 @@ class MedicalViewModel @Inject constructor(
             ),
         )
 
+    fun currentDate(): LocalDate = timeSource.now().atZone(timeSource.zoneId()).toLocalDate()
+
     fun onAction(action: MedicalAction) {
         when (action) {
             MedicalAction.Refresh -> {
@@ -95,13 +109,16 @@ class MedicalViewModel @Inject constructor(
                     .atTime(LocalTime.NOON)
                     .atZone(timeSource.zoneId())
                     .toInstant()
-                controller.addSpermTest(
-                    date = instant,
-                    concentrationMillionPerMl = action.concentrationMillionPerMl,
-                    mobilityPercent = action.mobilityPercent,
-                    abstinenceDays = action.abstinenceDays,
-                )
-                controller.setNextTestOverride(null)
+                withContext(NonCancellable) {
+                    controller.addSpermTest(
+                        date = instant,
+                        concentrationMillionPerMl = action.concentrationMillionPerMl,
+                        mobilityPercent = action.mobilityPercent,
+                        abstinenceDays = action.abstinenceDays,
+                    )
+                    controller.setNextTestOverride(null)
+                }
+                _events.send(MedicalEvent.Saved)
             }
             is MedicalAction.DeleteTest -> viewModelScope.launch {
                 controller.deleteSpermTest(action.id)

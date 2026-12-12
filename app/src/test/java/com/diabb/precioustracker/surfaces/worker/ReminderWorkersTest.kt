@@ -16,15 +16,18 @@ import com.diabb.precioustracker.core.domain.WearStatus
 import com.diabb.precioustracker.surfaces.notifications.NotificationDispatcher
 import com.diabb.precioustracker.surfaces.notifications.WorkReminderCoordinator
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -142,6 +145,7 @@ class ReminderWorkersTest {
         assertEquals(ListenableWorker.Result.success(), worker.doWork())
         verify(exactly = 1) { notifications.showMorningReminder() }
         assertEquals(beforeSyncs + 1, reminderSyncCount)
+        assertTrue(harness.lastMinDailyLeadSeconds > 0L)
     }
 
     @Test
@@ -155,6 +159,7 @@ class ReminderWorkersTest {
         assertEquals(ListenableWorker.Result.success(), worker.doWork())
         verify(exactly = 1) { notifications.showEveningNoWearReminder() }
         assertEquals(beforeSyncs + 1, reminderSyncCount)
+        assertTrue(harness.lastMinDailyLeadSeconds > 0L)
 
         // After logging any wear today, evening reminder must stay silent
         controller.start()
@@ -226,5 +231,53 @@ class ReminderWorkersTest {
 
         coordinator.dismissActiveAlerts()
         verify(exactly = 1) { notifications.dismissAll() }
+    }
+
+    @Test
+    fun `WorkReminderCoordinator skips imminent daily trigger to tomorrow when minDailyLeadSeconds is set`() = runTest {
+        val workManager = mockk<WorkManager>(relaxed = true)
+        val coordinator = WorkReminderCoordinator(workManager, timeSource, notifications)
+        timeSource.current = Instant.parse("2026-11-28T07:59:58Z")
+        val settings = AppSettings(
+            morningNotifEnabled = true,
+            morningHour = 8,
+            morningMinute = 0,
+            eveningNotifEnabled = false,
+        )
+        val requestSlot = slot<androidx.work.OneTimeWorkRequest>()
+
+        coordinator.syncSchedules(
+            progress = ActiveWearProgress(status = WearStatus.IDLE),
+            settings = settings,
+            minDailyLeadSeconds = 120L,
+        )
+
+        verify(exactly = 1) {
+            workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_MORNING, any(), capture(requestSlot))
+        }
+        assertTrue(
+            "Expected tomorrow scheduling (> 23h delay), got ${requestSlot.captured.workSpec.initialDelay}ms",
+            requestSlot.captured.workSpec.initialDelay > 23 * 3_600_000L,
+        )
+    }
+
+    @Test
+    fun `WorkReminderCoordinator cancels pause reminder when threshold already elapsed`() = runTest {
+        val workManager = mockk<WorkManager>(relaxed = true)
+        val coordinator = WorkReminderCoordinator(workManager, timeSource, notifications)
+        val settings = AppSettings(pauseNotifEnabled = true, morningNotifEnabled = false, eveningNotifEnabled = false)
+        val longPaused = ActiveWearProgress(
+            status = WearStatus.PAUSED,
+            wornMillis = 2 * 3_600_000L,
+            goalHours = 15,
+            pausedSince = timeSource.now().minusSeconds(3 * 3_600L),
+        )
+
+        coordinator.syncSchedules(longPaused, settings)
+
+        verify(exactly = 0) {
+            workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_PAUSE, any(), any<androidx.work.OneTimeWorkRequest>())
+        }
+        verify(exactly = 1) { workManager.cancelUniqueWork(WorkReminderCoordinator.WORK_PAUSE) }
     }
 }

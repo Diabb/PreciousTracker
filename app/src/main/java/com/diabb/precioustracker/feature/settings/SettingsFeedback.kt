@@ -1,6 +1,8 @@
 package com.diabb.precioustracker.feature.settings
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -29,6 +31,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Icon
@@ -39,6 +44,7 @@ import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.backup.BackupOutcome
 import com.diabb.precioustracker.core.designsystem.LocalPreciousColors
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
+import com.diabb.precioustracker.core.designsystem.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -66,10 +72,11 @@ internal fun FeedbackToastOverlay(outcome: BackupOutcome?, onDismiss: () -> Unit
         }
     }
 
+    val reducedMotion = rememberReducedMotion()
     AnimatedVisibility(
         visible = outcome != null,
-        enter = fadeIn(tween(FEEDBACK_FADE_IN_MS)),
-        exit = fadeOut(tween(FEEDBACK_FADE_OUT_MS)),
+        enter = if (reducedMotion) EnterTransition.None else fadeIn(tween(FEEDBACK_FADE_IN_MS)),
+        exit = if (reducedMotion) ExitTransition.None else fadeOut(tween(FEEDBACK_FADE_OUT_MS)),
         modifier = modifier,
     ) {
         val displayed = lastOutcome ?: return@AnimatedVisibility
@@ -107,6 +114,7 @@ private fun FeedbackToastPill(outcome: BackupOutcome, onDismiss: () -> Unit, mod
 
     Row(
         modifier = modifier
+            .semantics { liveRegion = LiveRegionMode.Polite }
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .border(1.dp, accent.copy(alpha = FEEDBACK_BORDER_ALPHA), CircleShape)
