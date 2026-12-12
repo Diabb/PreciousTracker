@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -87,6 +88,18 @@ private const val AMBIENT_CLOCK_ALPHA = 0.72f
 private const val AMBIENT_SUBTITLE_ALPHA = 0.55f
 private const val FINISH_BG_ALPHA = 0.14f
 private const val FINISH_BORDER_ALPHA = 0.42f
+private const val SECONDS_PER_MINUTE = 60L
+private const val AMBIENT_SHIFT_STEP_DP = 2
+private val AMBIENT_BURN_IN_OFFSETS_DP: List<Pair<Int, Int>> = listOf(
+    0 to 0,
+    AMBIENT_SHIFT_STEP_DP to 0,
+    AMBIENT_SHIFT_STEP_DP to AMBIENT_SHIFT_STEP_DP,
+    0 to AMBIENT_SHIFT_STEP_DP,
+    -AMBIENT_SHIFT_STEP_DP to AMBIENT_SHIFT_STEP_DP,
+    -AMBIENT_SHIFT_STEP_DP to 0,
+    -AMBIENT_SHIFT_STEP_DP to -AMBIENT_SHIFT_STEP_DP,
+    0 to -AMBIENT_SHIFT_STEP_DP,
+)
 
 @Immutable
 private data class TrackerSubtitleState(val text: String, val asPill: Boolean, val color: Color)
@@ -166,6 +179,13 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
         else -> 56.dp
     }
 
+    val (ambientShiftX, ambientShiftY) = if (isAmbient) {
+        val minuteBucket = (uiState.now.epochSecond / SECONDS_PER_MINUTE).mod(AMBIENT_BURN_IN_OFFSETS_DP.size)
+        AMBIENT_BURN_IN_OFFSETS_DP[minuteBucket]
+    } else {
+        0 to 0
+    }
+
     ScreenScaffold(
         modifier = modifier,
         timeText = {},
@@ -182,6 +202,7 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
                 status = progress.status,
                 isGoalReached = progress.isGoalReached,
                 isOvertime24h = progress.isOvertime24h,
+                modifier = Modifier.offset(x = ambientShiftX.dp, y = ambientShiftY.dp),
             )
 
             TrackerCenterContent(
@@ -192,10 +213,12 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
                     haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                     showFinishDialog = true
                 },
-                modifier = Modifier.padding(
-                    top = centerTopPadding,
-                    bottom = centerBottomPadding,
-                ),
+                modifier = Modifier
+                    .offset(x = ambientShiftX.dp, y = ambientShiftY.dp)
+                    .padding(
+                        top = centerTopPadding,
+                        bottom = centerBottomPadding,
+                    ),
             )
 
             if (!isAmbient) {

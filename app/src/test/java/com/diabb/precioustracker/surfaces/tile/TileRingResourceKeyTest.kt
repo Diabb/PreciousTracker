@@ -2,6 +2,7 @@ package com.diabb.precioustracker.surfaces.tile
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.diabb.precioustracker.core.designsystem.OneRingArcSpec
 import com.diabb.precioustracker.core.designsystem.OneRingRenderer
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.WearStatus
@@ -40,6 +41,35 @@ class TileRingResourceKeyTest {
         assertNull(TileRingResourceKey.decodeOrNull("v2_1"))
         assertNull(TileRingResourceKey.decodeOrNull("v3:454:50:UNKNOWN:0:0"))
         assertNull(TileRingResourceKey.decodeOrNull(""))
+    }
+
+    @Test
+    fun tileFullCircle_clipArcNeverWrapsPast360OrOverlapsTail() {
+        val renderer = OneRingRenderer(OneRingArcSpec.TileFullCircle)
+
+        val (startLow, sweepLow) = renderer.computeClipArc(0.015f)
+        assertEquals(90f, startLow, 0.01f)
+        assertTrue(sweepLow in 1f..10f)
+
+        val (startNearFull, sweepNearFull) = renderer.computeClipArc(0.995f)
+        assertEquals(90f, startNearFull, 0.01f)
+        assertTrue("Sweep must stay strictly below 360 to avoid Path.arcTo wrap", sweepNearFull < 360f)
+        assertTrue(sweepNearFull > 350f)
+    }
+
+    @Test
+    fun trackerOpenBottom_clipArcIncludesLeftOverhangMargin() {
+        val renderer = OneRingRenderer(OneRingArcSpec.TrackerOpenBottom)
+        val (start, sweep) = renderer.computeClipArc(0.5f)
+        assertEquals(126f, start, 0.01f)
+        assertEquals(144f, sweep, 0.01f)
+    }
+
+    @Test
+    fun freshnessInterval_onlyWakesTileWhileWearing() {
+        assertEquals(PreciousTileService.ACTIVE_FRESHNESS_MS, PreciousTileService.freshnessIntervalFor(WearStatus.WEARING))
+        assertEquals(PreciousTileService.IDLE_FRESHNESS_MS, PreciousTileService.freshnessIntervalFor(WearStatus.IDLE))
+        assertEquals(PreciousTileService.IDLE_FRESHNESS_MS, PreciousTileService.freshnessIntervalFor(WearStatus.PAUSED))
     }
 
     @Test

@@ -60,6 +60,8 @@ private const val GLOW_BLUR_RADIUS_PX = 12f
 private const val EMBER_STROKE_WIDTH_PX = 3.4f
 private const val GLOW_STROKE_WIDTH_PX = 2.0f
 private const val CLIP_EDGE_MARGIN_DEG = 4f
+private const val FULL_ARC_MARGIN_THRESHOLD_DEG = 355f
+private const val MAX_CLIP_SWEEP_DEG = 359.5f
 private const val MIN_TEXT_SIZE_PX = 16f
 private const val FULL_CIRCLE_DEG = 360.0
 private const val FULL_CIRCLE_DEG_F = 360f
@@ -358,17 +360,34 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
         vOffset = textSize * spec.vOffsetRatio
     }
 
+    internal fun computeClipArc(progress: Float): Pair<Float, Float> {
+        val clamped = progress.coerceIn(0f, 1f)
+        val margin = if (spec.sweepAngle >= FULL_ARC_MARGIN_THRESHOLD_DEG) 0f else CLIP_EDGE_MARGIN_DEG
+        val start = spec.startAngle - margin
+        val sweep = ((spec.sweepAngle * clamped) + margin).coerceIn(0f, MAX_CLIP_SWEEP_DEG)
+        return start to sweep
+    }
+
     private fun updateClipWedge(cx: Float, cy: Float, progress: Float) {
         clipPath.rewind()
-        val start = spec.startAngle - CLIP_EDGE_MARGIN_DEG
-        val sweep = (spec.sweepAngle * progress) + CLIP_EDGE_MARGIN_DEG
+        val (start, sweep) = computeClipArc(progress)
         clipPath.moveTo(cx, cy)
         clipPath.arcTo(wedgeRect, start, sweep, false)
         clipPath.close()
     }
 
     companion object {
-        fun loadTengwarTypeface(context: Context): Typeface? = runCatching { ResourcesCompat.getFont(context, R.font.tngani) }.getOrNull()
+        @Volatile
+        private var cachedTypeface: Typeface? = null
+
+        fun loadTengwarTypeface(context: Context): Typeface? {
+            cachedTypeface?.let { return it }
+            val loaded = runCatching { ResourcesCompat.getFont(context, R.font.tngani) }.getOrNull()
+            if (loaded != null) {
+                cachedTypeface = loaded
+            }
+            return loaded
+        }
 
         /**
          * Renders the One Ring progress indicator to compressed PNG bytes for Wear OS Tiles.

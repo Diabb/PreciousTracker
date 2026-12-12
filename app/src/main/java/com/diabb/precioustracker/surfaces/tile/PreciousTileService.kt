@@ -108,8 +108,12 @@ class PreciousTileService : TileService() {
 
     private val serviceScope by lazy { CoroutineScope(SupervisorJob() + ioDispatcher) }
 
+    @Volatile
+    private var lastRenderedRing: Pair<TileRingResourceKey, ByteArray>? = null
+
     override fun onDestroy() {
         serviceScope.cancel()
+        lastRenderedRing = null
         super.onDestroy()
     }
 
@@ -129,7 +133,7 @@ class PreciousTileService : TileService() {
                     val layout = buildTileLayout(requestParams, progress)
                     TileBuilders.Tile.Builder()
                         .setResourcesVersion(resourceKey.encode())
-                        .setFreshnessIntervalMillis(FRESHNESS_MS)
+                        .setFreshnessIntervalMillis(freshnessIntervalFor(progress.status))
                         .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(layout))
                         .build()
                 }.onSuccess(completer::set).onFailure(completer::setException)
@@ -149,14 +153,21 @@ class PreciousTileService : TileService() {
                         )
                         TileRingResourceKey.fromProgress(snapshot, ringSizePx)
                     }
-                    val ringPngBytes = OneRingRenderer.renderTilePngBytes(
-                        context = this@PreciousTileService,
-                        sizePx = key.sizePx,
-                        progress = key.progressPercent / PERCENT_SCALE,
-                        status = key.status,
-                        isGoalReached = key.isGoalReached,
-                        isOvertime24h = key.isOvertime24h,
-                    )
+                    val cached = lastRenderedRing
+                    val ringPngBytes = if (cached != null && cached.first == key) {
+                        cached.second
+                    } else {
+                        OneRingRenderer.renderTilePngBytes(
+                            context = this@PreciousTileService,
+                            sizePx = key.sizePx,
+                            progress = key.progressPercent / PERCENT_SCALE,
+                            status = key.status,
+                            isGoalReached = key.isGoalReached,
+                            isOvertime24h = key.isOvertime24h,
+                        ).also { bytes ->
+                            lastRenderedRing = key to bytes
+                        }
+                    }
                     ResourceBuilders.Resources.Builder()
                         .setVersion(requestParams.version.ifEmpty { key.encode() })
                         .addIdToImageMapping(
@@ -408,7 +419,11 @@ class PreciousTileService : TileService() {
     }
 
     companion object {
-        private const val FRESHNESS_MS = 60_000L
+        internal const val ACTIVE_FRESHNESS_MS = 60_000L
+        internal const val IDLE_FRESHNESS_MS = 0L
+
+        internal fun freshnessIntervalFor(status: WearStatus): Long = if (status == WearStatus.WEARING) ACTIVE_FRESHNESS_MS else IDLE_FRESHNESS_MS
+
         private const val CLICK_TOGGLE = "toggle_tracking"
         private const val CLICK_OPEN_APP = "open_app"
         private const val RES_ONE_RING = "one_ring_bg"
