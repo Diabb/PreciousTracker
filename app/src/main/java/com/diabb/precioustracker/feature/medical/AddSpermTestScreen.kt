@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -31,7 +31,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.ButtonDefaults
@@ -68,7 +67,6 @@ private const val CONCENTRATION_MEDIUM_STEP = 0.5
 private const val CONCENTRATION_COARSE_STEP = 1.0
 private const val CONCENTRATION_MAX = 150.0
 private const val CONCENTRATION_ROUND_FACTOR = 10.0
-private const val DEFAULT_MOBILITY = 10
 private const val MOBILITY_STEP = 5
 private const val MOBILITY_MAX = 100
 private const val ABSTINENCE_MAX = 30
@@ -92,24 +90,49 @@ internal fun stepConcentration(current: Double, increment: Boolean): Double {
         .coerceIn(0.0, CONCENTRATION_MAX)
 }
 
+internal fun stepMobility(current: Int?, increment: Boolean): Int? = if (increment) {
+    when (current) {
+        null -> 0
+        else -> (current + MOBILITY_STEP).coerceAtMost(MOBILITY_MAX)
+    }
+} else {
+    when {
+        current == null || current <= 0 -> null
+        else -> (current - MOBILITY_STEP).coerceAtLeast(0)
+    }
+}
+
 @Composable
 fun AddSpermTestRoute(onFinished: () -> Unit, viewModel: MedicalViewModel = hiltViewModel()) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val today = remember(viewModel) { viewModel.currentDate() }
+    var isSaving by remember { mutableStateOf(false) }
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                MedicalEvent.Saved -> onFinished()
+            }
+        }
+    }
+
     AddSpermTestScreen(
-        today = uiState.today,
+        today = today,
+        isSaving = isSaving,
         onSave = { date, concentration, mobility, abstinenceDays ->
-            viewModel.onAction(MedicalAction.AddTest(date, concentration, mobility, abstinenceDays))
-            onFinished()
+            if (!isSaving) {
+                isSaving = true
+                viewModel.onAction(MedicalAction.AddTest(date, concentration, mobility, abstinenceDays))
+            }
         },
     )
 }
 
 @Composable
-fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int, Int?) -> Unit, modifier: Modifier = Modifier) {
+fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int?, Int?) -> Unit, modifier: Modifier = Modifier, isSaving: Boolean = false) {
     val haptic = LocalHapticFeedback.current
     var date by remember { mutableStateOf(today) }
     var concentration by remember { mutableDoubleStateOf(DEFAULT_CONCENTRATION) }
-    var mobility by remember { mutableIntStateOf(DEFAULT_MOBILITY) }
+    var mobility by remember { mutableStateOf<Int?>(null) }
     var abstinenceDays by remember { mutableStateOf<Int?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
 
@@ -150,6 +173,7 @@ fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int, Int?) 
                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                     onSave(date, concentration, mobility, abstinenceDays)
                 },
+                enabled = !isSaving,
                 buttonSize = EdgeButtonSize.Small,
                 modifier = Modifier.scrollable(
                     columnState,
@@ -181,7 +205,7 @@ fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int, Int?) 
             state = columnState,
             contentPadding = contentPadding,
         ) {
-            item(key = "add_test_header") {
+            item(key = "add_test_header", contentType = "header") {
                 ListHeader(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -196,7 +220,7 @@ fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int, Int?) 
                 }
             }
 
-            item(key = "add_test_date") {
+            item(key = "add_test_date", contentType = "date") {
                 FilledTonalButton(
                     onClick = { showDatePicker = true },
                     transformation = SurfaceTransformation(transformationSpec),
@@ -220,7 +244,7 @@ fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int, Int?) 
                 }
             }
 
-            item(key = "add_test_concentration") {
+            item(key = "add_test_concentration", contentType = "stepper") {
                 val label = stringResource(R.string.medical_concentration_label)
                 ValueStepperRow(
                     label = label,
@@ -232,19 +256,20 @@ fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int, Int?) 
                 )
             }
 
-            item(key = "add_test_mobility") {
+            item(key = "add_test_mobility", contentType = "stepper") {
                 val label = stringResource(R.string.medical_mobility_label)
+                val valueText = mobility?.let { "$it%" } ?: stringResource(R.string.medical_abstinence_unset)
                 ValueStepperRow(
                     label = label,
-                    valueText = "$mobility%",
-                    canDecrement = mobility > 0,
-                    canIncrement = mobility < MOBILITY_MAX,
-                    onDecrement = { mobility = (mobility - MOBILITY_STEP).coerceAtLeast(0) },
-                    onIncrement = { mobility = (mobility + MOBILITY_STEP).coerceAtMost(MOBILITY_MAX) },
+                    valueText = valueText,
+                    canDecrement = mobility != null,
+                    canIncrement = (mobility ?: -1) < MOBILITY_MAX,
+                    onDecrement = { mobility = stepMobility(mobility, increment = false) },
+                    onIncrement = { mobility = stepMobility(mobility, increment = true) },
                 )
             }
 
-            item(key = "add_test_abstinence") {
+            item(key = "add_test_abstinence", contentType = "stepper") {
                 AbstinenceStepperRow(
                     abstinenceDays = abstinenceDays,
                     onValueChange = { abstinenceDays = it },

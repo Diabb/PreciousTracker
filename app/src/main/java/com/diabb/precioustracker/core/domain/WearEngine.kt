@@ -78,6 +78,7 @@ object WearEngine {
             estimatedGoalEnd = estimatedGoalEnd,
             pausedSince = pausedSince,
             activeSessionId = activeSession.session.id,
+            continuousSince = if (status == WearStatus.WEARING) continuousSince else null,
         )
     }
 

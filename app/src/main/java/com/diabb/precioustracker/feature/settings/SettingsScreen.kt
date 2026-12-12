@@ -131,7 +131,9 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
                 val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                     data = Uri.fromParts("package", context.packageName, null)
                 }
-                context.startActivity(intent)
+                runCatching { context.startActivity(intent) }.onFailure {
+                    pendingNotifAction = null
+                }
             },
             onDismiss = {
                 showOpenSettingsDialog = false
@@ -235,7 +237,7 @@ fun SettingsScreen(
             state = columnState,
             contentPadding = contentPadding,
         ) {
-            item(key = "settings_header") {
+            item(key = "settings_header", contentType = "header") {
                 ListHeader(
                     modifier = Modifier
                         .fillMaxWidth()

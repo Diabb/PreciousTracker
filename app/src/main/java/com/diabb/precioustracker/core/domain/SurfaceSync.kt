@@ -17,16 +17,23 @@ interface SurfaceSync {
 
 @Singleton
 class WearSurfaceSync @Inject constructor(@param:ApplicationContext private val context: Context) : SurfaceSync {
+    private val complicationComponent by lazy {
+        ComponentName(context, PreciousComplicationService::class.java)
+    }
+    private val complicationRequester by lazy {
+        ComplicationDataSourceUpdateRequester.create(
+            context = context,
+            complicationDataSourceComponent = complicationComponent,
+        )
+    }
+
     override fun requestRefresh() {
         runCatching {
             TileService.getUpdater(context).requestUpdate(PreciousTileService::class.java)
         }.onFailure { Timber.w(it, "Tile refresh request failed") }
 
         runCatching {
-            ComplicationDataSourceUpdateRequester.create(
-                context = context,
-                complicationDataSourceComponent = ComponentName(context, PreciousComplicationService::class.java),
-            ).requestUpdateAll()
+            complicationRequester.requestUpdateAll()
         }.onFailure { Timber.w(it, "Complication refresh request failed") }
     }
 }

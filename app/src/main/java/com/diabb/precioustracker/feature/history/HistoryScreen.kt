@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -533,7 +534,7 @@ fun DayDetailScreen(
             state = columnState,
             contentPadding = contentPadding,
         ) {
-            item(key = "detail_header") {
+            item(key = "detail_header", contentType = "header") {
                 ListHeader(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -549,7 +550,7 @@ fun DayDetailScreen(
             }
 
             if (daySummary == null) {
-                item(key = "detail_empty") {
+                item(key = "detail_empty", contentType = "empty") {
                     Text(
                         text = stringResource(R.string.history_empty),
                         style = MaterialTheme.typography.bodyMedium,
@@ -561,7 +562,7 @@ fun DayDetailScreen(
                     )
                 }
             } else {
-                item(key = "detail_total") {
+                item(key = "detail_total", contentType = "total") {
                     val totalA11y = stringResource(
                         if (daySummary.goalReached) {
                             R.string.a11y_total_goal_reached
@@ -585,6 +586,7 @@ fun DayDetailScreen(
                 items(
                     items = daySummary.sessions,
                     key = { it.sessionId },
+                    contentType = { "session_card" },
                 ) { session ->
                     SessionCard(
                         session = session,
@@ -592,7 +594,7 @@ fun DayDetailScreen(
                         zoneId = zoneId,
                         is24Hour = is24Hour,
                         locale = locale,
-                        isListScrolling = columnState.isScrollInProgress,
+                        isListScrolling = { columnState.isScrollInProgress },
                         dismissRevealCounter = dismissRevealCounter,
                         onDeleteClick = { sessionPendingDelete = session.sessionId },
                         transformation = SurfaceTransformation(transformationSpec),
@@ -614,7 +616,7 @@ private fun SessionCard(
     zoneId: ZoneId,
     is24Hour: Boolean,
     locale: Locale,
-    isListScrolling: Boolean,
+    isListScrolling: () -> Boolean,
     dismissRevealCounter: Int,
     onDeleteClick: () -> Unit,
     transformation: SurfaceTransformation,
@@ -624,9 +626,11 @@ private fun SessionCard(
     val scope = rememberCoroutineScope()
     val deleteLabel = stringResource(R.string.action_delete)
 
-    LaunchedEffect(isListScrolling) {
-        if (isListScrolling && revealState.currentValue != RevealValue.Covered) {
-            revealState.animateTo(RevealValue.Covered)
+    LaunchedEffect(revealState) {
+        snapshotFlow(isListScrolling).collect { scrolling ->
+            if (scrolling && revealState.currentValue != RevealValue.Covered) {
+                revealState.animateTo(RevealValue.Covered)
+            }
         }
     }
     LaunchedEffect(dismissRevealCounter) {

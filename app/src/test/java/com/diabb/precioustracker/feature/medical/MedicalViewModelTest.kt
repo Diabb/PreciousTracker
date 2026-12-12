@@ -8,6 +8,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -110,5 +111,41 @@ class MedicalViewModelTest {
         assertEquals(10.0, stepConcentration(11.0, increment = false), 0.0001)
         assertEquals(9.5, stepConcentration(10.0, increment = false), 0.0001)
         assertEquals(150.0, stepConcentration(150.0, increment = true), 0.0001)
+    }
+
+    @Test
+    fun `addTest emits Saved event after persisting and clearing manual override`() = runTest {
+        harness.controller.setNextTestOverride(Instant.parse("2027-01-15T12:00:00Z"))
+
+        viewModel.events.test {
+            viewModel.onAction(
+                MedicalAction.AddTest(
+                    date = LocalDate.of(2026, 11, 20),
+                    concentrationMillionPerMl = 0.4,
+                    mobilityPercent = null,
+                    abstinenceDays = 4,
+                ),
+            )
+            assertEquals(MedicalEvent.Saved, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        val stored = harness.db.spermTestDao().getAll().single()
+        assertEquals(0.4, stored.concentrationMillionPerMl ?: -1.0, 0.0001)
+        assertNull(stored.mobilityPercent)
+        assertEquals(4, stored.abstinenceDays)
+        assertNull(harness.prefs.getSettings().nextTestOverride)
+    }
+
+    @Test
+    fun `stepMobility supports optional null value and 5-percent steps`() {
+        assertNull(stepMobility(null, increment = false))
+        assertEquals(0, stepMobility(null, increment = true))
+        assertEquals(5, stepMobility(0, increment = true))
+        assertNull(stepMobility(0, increment = false))
+        assertEquals(0, stepMobility(5, increment = false))
+        assertEquals(100, stepMobility(95, increment = true))
+        assertEquals(100, stepMobility(100, increment = true))
+        assertEquals(95, stepMobility(100, increment = false))
     }
 }

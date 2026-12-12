@@ -164,6 +164,29 @@ class TileRingResourceKeyTest {
     }
 
     @Test
+    fun computeTimelineSlices_usesContinuousSinceInsteadOfCumulativeWornMillisForOvertime() {
+        val now = Instant.parse("2026-12-13T07:57:00Z")
+        val pausedEarlier = ActiveWearProgress(
+            status = WearStatus.WEARING,
+            wornMillis = 24 * 3_600_000L - 2 * 60_000L,
+            goalHours = 15,
+            progress = 1f,
+            isGoalReached = true,
+            isOvertime24h = false,
+            continuousSince = now.minusSeconds(10 * 3_600L),
+        )
+
+        val fullBatch = PreciousTileService.computeTimelineSlices(pausedEarlier, now)
+        assertEquals(PreciousTileService.MAX_TIMELINE_ENTRIES, fullBatch.size)
+
+        val continuousNear24h = pausedEarlier.copy(
+            continuousSince = now.minusSeconds(24 * 3_600L - 3 * 60L),
+        )
+        val truncated = PreciousTileService.computeTimelineSlices(continuousNear24h, now)
+        assertEquals(3, truncated.size)
+    }
+
+    @Test
     fun renderTileWebpBytes_producesCompactDecodableImageOverOpaqueBlack() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val bytes = OneRingRenderer.renderTileWebpBytes(

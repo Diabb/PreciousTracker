@@ -8,6 +8,7 @@ import com.diabb.precioustracker.core.backup.BackupOutcome
 import com.diabb.precioustracker.core.domain.AppSettings
 import com.diabb.precioustracker.core.domain.TrackingController
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @Immutable
@@ -81,11 +83,13 @@ class SettingsViewModel @Inject constructor(private val controller: TrackingCont
             SettingsAction.ExportJson -> runBackupAction { backupManager.exportJsonBackup() }
             SettingsAction.RestoreJson -> runBackupAction { backupManager.restoreLatestJsonBackup() }
             is SettingsAction.ClearAll -> runBackupAction {
-                controller.clearAll()
-                if (action.deleteBackups) {
-                    backupManager.deleteAllExportFiles()
+                withContext(NonCancellable) {
+                    controller.clearAll()
+                    if (action.deleteBackups) {
+                        backupManager.deleteAllExportFiles()
+                    }
+                    BackupOutcome.Cleared(backupsDeleted = action.deleteBackups)
                 }
-                BackupOutcome.Cleared(backupsDeleted = action.deleteBackups)
             }
         }
     }

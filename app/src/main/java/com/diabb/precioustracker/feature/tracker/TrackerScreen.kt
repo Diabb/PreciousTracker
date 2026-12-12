@@ -1,7 +1,10 @@
 package com.diabb.precioustracker.feature.tracker
 
 import android.text.format.DateFormat
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -43,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -51,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.AmbientMode
 import androidx.wear.compose.foundation.AmbientTickEffect
 import androidx.wear.compose.foundation.LocalAmbientModeManager
+import androidx.wear.compose.foundation.rememberAmbientModeManager
 import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
@@ -75,6 +80,7 @@ import com.diabb.precioustracker.core.designsystem.PreciousDialogConfirmButton
 import com.diabb.precioustracker.core.designsystem.PreciousDialogDismissButton
 import com.diabb.precioustracker.core.designsystem.PreciousMotion
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
+import com.diabb.precioustracker.core.designsystem.rememberReducedMotion
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.DurationFormat
 import com.diabb.precioustracker.core.domain.WearStatus
@@ -107,7 +113,11 @@ private data class TrackerSubtitleState(val text: String, val asPill: Boolean, v
 @Composable
 fun TrackerRoute(viewModel: TrackerViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val ambientManager = LocalAmbientModeManager.current
+    val ambientManager = if (LocalActivity.current != null) {
+        rememberAmbientModeManager()
+    } else {
+        LocalAmbientModeManager.current
+    }
     val isAmbient = ambientManager?.currentAmbientMode is AmbientMode.Ambient
 
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
@@ -202,7 +212,9 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
                 status = progress.status,
                 isGoalReached = progress.isGoalReached,
                 isOvertime24h = progress.isOvertime24h,
-                modifier = Modifier.offset(x = ambientShiftX.dp, y = ambientShiftY.dp),
+                modifier = Modifier.offset {
+                    IntOffset(ambientShiftX.dp.roundToPx(), ambientShiftY.dp.roundToPx())
+                },
             )
 
             TrackerCenterContent(
@@ -214,7 +226,9 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
                     showFinishDialog = true
                 },
                 modifier = Modifier
-                    .offset(x = ambientShiftX.dp, y = ambientShiftY.dp)
+                    .offset {
+                        IntOffset(ambientShiftX.dp.roundToPx(), ambientShiftY.dp.roundToPx())
+                    }
                     .padding(
                         top = centerTopPadding,
                         bottom = centerBottomPadding,
@@ -300,11 +314,16 @@ private fun TrackerCenterContent(uiState: TrackerUiState, isAmbient: Boolean, is
 
         Spacer(modifier = Modifier.height(if (showEstimatedEndPill && !isCompact) 4.dp else 2.dp))
 
+        val reducedMotion = rememberReducedMotion()
         AnimatedContent(
             targetState = TrackerSubtitleState(subtitle, showEstimatedEndPill, subtitleColor),
             transitionSpec = {
-                fadeIn(tween(PreciousMotion.STATE_FADE_MS)) togetherWith
-                    fadeOut(tween(PreciousMotion.STATE_FADE_MS))
+                if (isAmbient || reducedMotion) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    fadeIn(tween(PreciousMotion.STATE_FADE_MS)) togetherWith
+                        fadeOut(tween(PreciousMotion.STATE_FADE_MS))
+                }
             },
             label = "tracker_subtitle",
         ) { state ->

@@ -30,13 +30,6 @@ object DurationFormat {
         }
     }
 
-    fun formatVerbose(millis: Long): String {
-        val totalMinutes = (millis.coerceAtLeast(0L)) / MILLIS_PER_MINUTE
-        val hours = totalMinutes / MINUTES_PER_HOUR
-        val minutes = totalMinutes % MINUTES_PER_HOUR
-        return if (hours > 0L) "${hours}h ${minutes}m" else "${minutes}m"
-    }
-
     fun formatTimeOfDay(instant: Instant, zoneId: ZoneId, is24Hour: Boolean = true, locale: Locale = Locale.getDefault()): String {
         val zoned = instant.atZone(zoneId)
         return formatLocalTime(zoned.hour, zoned.minute, is24Hour, locale)

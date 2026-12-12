@@ -14,49 +14,61 @@ import com.diabb.precioustracker.MainActivity
 import com.diabb.precioustracker.R
 import dagger.hilt.android.qualifiers.ApplicationContext
 import timber.log.Timber
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class NotificationDispatcher @Inject constructor(@param:ApplicationContext private val context: Context) {
+    private val channelLock = Any()
+
+    @Volatile
+    private var channelsEnsuredLocale: Locale? = null
+
     fun ensureChannels() {
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.deleteNotificationChannel(LEGACY_CHANNEL_ACTIVE)
-        val channels = listOf(
-            NotificationChannel(
-                CHANNEL_GOAL,
-                context.getString(R.string.notif_channel_goal_name),
-                NotificationManager.IMPORTANCE_HIGH,
-            ).apply {
-                description = context.getString(R.string.notif_channel_goal_desc)
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
-            },
-            NotificationChannel(
-                CHANNEL_PAUSE,
-                context.getString(R.string.notif_channel_pause_name),
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply {
-                description = context.getString(R.string.notif_channel_pause_desc)
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
-            },
-            NotificationChannel(
-                CHANNEL_MORNING,
-                context.getString(R.string.notif_channel_morning_name),
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply {
-                description = context.getString(R.string.notif_channel_morning_desc)
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
-            },
-            NotificationChannel(
-                CHANNEL_EVENING,
-                context.getString(R.string.notif_channel_evening_name),
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply {
-                description = context.getString(R.string.notif_channel_evening_desc)
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
-            },
-        )
-        channels.forEach(manager::createNotificationChannel)
+        val currentLocale = context.resources.configuration.locales[0] ?: Locale.getDefault()
+        if (channelsEnsuredLocale == currentLocale) return
+        synchronized(channelLock) {
+            if (channelsEnsuredLocale == currentLocale) return
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.deleteNotificationChannel(LEGACY_CHANNEL_ACTIVE)
+            val channels = listOf(
+                NotificationChannel(
+                    CHANNEL_GOAL,
+                    context.getString(R.string.notif_channel_goal_name),
+                    NotificationManager.IMPORTANCE_HIGH,
+                ).apply {
+                    description = context.getString(R.string.notif_channel_goal_desc)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+                },
+                NotificationChannel(
+                    CHANNEL_PAUSE,
+                    context.getString(R.string.notif_channel_pause_name),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply {
+                    description = context.getString(R.string.notif_channel_pause_desc)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+                },
+                NotificationChannel(
+                    CHANNEL_MORNING,
+                    context.getString(R.string.notif_channel_morning_name),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply {
+                    description = context.getString(R.string.notif_channel_morning_desc)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+                },
+                NotificationChannel(
+                    CHANNEL_EVENING,
+                    context.getString(R.string.notif_channel_evening_name),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply {
+                    description = context.getString(R.string.notif_channel_evening_desc)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+                },
+            )
+            channels.forEach(manager::createNotificationChannel)
+            channelsEnsuredLocale = currentLocale
+        }
     }
 
     fun showGoalReached(goalHours: Int) {

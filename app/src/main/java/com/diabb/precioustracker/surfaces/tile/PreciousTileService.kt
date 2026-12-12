@@ -282,6 +282,11 @@ class PreciousTileService : TileService() {
             WearStatus.IDLE -> getString(R.string.tracker_action_start)
         }
         val subtitle = resolveTileSubtitle(progress, at)
+        val tileA11y = getString(
+            R.string.a11y_wear_duration,
+            DurationFormat.hoursOf(progress.wornMillis),
+            DurationFormat.minutesOf(progress.wornMillis),
+        ) + ", " + subtitle
 
         val toggleClickable = clickable(
             id = CLICK_TOGGLE,
@@ -325,6 +330,11 @@ class PreciousTileService : TileService() {
                                 .build(),
                         )
                         .setClickable(openAppClickable)
+                        .setSemantics(
+                            ModifiersBuilders.Semantics.Builder()
+                                .setContentDescription(tileA11y)
+                                .build(),
+                        )
                         .build(),
                 )
                 .addContent(
@@ -483,6 +493,7 @@ class PreciousTileService : TileService() {
 
             val goalMillis = progress.goalHours * MILLIS_PER_HOUR
             val overtimeMillis = OVERTIME_HOURS * MILLIS_PER_HOUR
+            val continuousSinceMs = progress.continuousSince?.toEpochMilli()
             val firstStepMs = MILLIS_PER_MINUTE - Math.floorMod(progress.wornMillis, MILLIS_PER_MINUTE)
             val slices = ArrayList<TileTimelineSlice>(MAX_TIMELINE_ENTRIES)
 
@@ -490,8 +501,13 @@ class PreciousTileService : TileService() {
             var elapsedOffsetMs = 0L
             for (index in 0 until MAX_TIMELINE_ENTRIES) {
                 val sliceWornMillis = progress.wornMillis + elapsedOffsetMs
+                val continuousMillis = if (continuousSinceMs != null) {
+                    (nowMs - continuousSinceMs).coerceAtLeast(0L) + elapsedOffsetMs
+                } else {
+                    sliceWornMillis
+                }
                 val goalFlipped = !progress.isGoalReached && sliceWornMillis >= goalMillis
-                val overtimeFlipped = !progress.isOvertime24h && sliceWornMillis >= overtimeMillis
+                val overtimeFlipped = !progress.isOvertime24h && continuousMillis >= overtimeMillis
                 if (index > 0 && (goalFlipped || overtimeFlipped)) break
 
                 val stepMs = if (index == 0) firstStepMs else MILLIS_PER_MINUTE
