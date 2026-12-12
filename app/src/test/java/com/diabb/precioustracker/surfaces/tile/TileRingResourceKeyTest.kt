@@ -48,31 +48,46 @@ class TileRingResourceKeyTest {
     @Test
     fun decodeOrNull_rejectsMalformedOrOutdatedVersion() {
         assertNull(TileRingResourceKey.decodeOrNull("v2_1"))
-        assertNull(TileRingResourceKey.decodeOrNull("v3:454:50:WEARING:0:0"))
-        assertNull(TileRingResourceKey.decodeOrNull("v4:454:50:UNKNOWN:0:0"))
+        assertNull(TileRingResourceKey.decodeOrNull("v4:454:50:WEARING:0:0"))
+        assertNull(TileRingResourceKey.decodeOrNull("v5:454:50:UNKNOWN:0:0"))
         assertNull(TileRingResourceKey.decodeOrNull(""))
     }
 
     @Test
-    fun tileFullCircle_clipArcNeverWrapsPast360OrOverlapsTail() {
+    fun tileFullCircle_featheredStopsAreStrictlyMonotonicAndNeverWrapPastOne() {
         val renderer = OneRingRenderer(OneRingArcSpec.TileFullCircle)
 
-        val (startLow, sweepLow) = renderer.computeClipArc(0.015f)
-        assertEquals(90f, startLow, 0.01f)
-        assertTrue(sweepLow in 1f..10f)
+        listOf(0.015f, 0.25f, 0.58f, 0.95f, 0.995f).forEach { progress ->
+            val core = renderer.computeThermalCoreFeather(progress)
+            val glow = renderer.computeSingleColorFeather(0xFFFF6D00.toInt(), progress, 26f)
 
-        val (startNearFull, sweepNearFull) = renderer.computeClipArc(0.995f)
-        assertEquals(90f, startNearFull, 0.01f)
-        assertTrue("Sweep must stay strictly below 360 to avoid Path.arcTo wrap", sweepNearFull < 360f)
-        assertTrue(sweepNearFull > 350f)
+            assertEquals(90f, core.startAngle, 0.01f)
+            assertEquals(core.colors.size, core.positions.size)
+            assertEquals(0f, core.positions.first(), 0.0001f)
+            assertEquals(1f, core.positions.last(), 0.0001f)
+            assertEquals(0, android.graphics.Color.alpha(core.colors.last()))
+            assertTrue("Fade end must stay strictly below 1f to avoid wrap", core.positions[core.positions.lastIndex - 1] < 1f)
+            for (i in 1 until core.positions.size) {
+                assertTrue("Core stops must be strictly monotonic at progress=$progress", core.positions[i] > core.positions[i - 1])
+            }
+
+            assertEquals(glow.colors.size, glow.positions.size)
+            assertEquals(0, android.graphics.Color.alpha(glow.colors.last()))
+            for (i in 1 until glow.positions.size) {
+                assertTrue("Glow stops must be strictly monotonic at progress=$progress", glow.positions[i] > glow.positions[i - 1])
+            }
+        }
     }
 
     @Test
-    fun trackerOpenBottom_clipArcIncludesLeftOverhangMargin() {
+    fun trackerOpenBottom_featheredCoreIncludesLeftMarginAndSoftTail() {
         val renderer = OneRingRenderer(OneRingArcSpec.TrackerOpenBottom)
-        val (start, sweep) = renderer.computeClipArc(0.5f)
-        assertEquals(126f, start, 0.01f)
-        assertEquals(144f, sweep, 0.01f)
+        val spec = renderer.computeThermalCoreFeather(0.5f)
+        assertEquals(124f, spec.startAngle, 0.01f)
+        val activeFrac = spec.positions[2]
+        val fadeEnd = spec.positions[5]
+        val featherDegrees = (fadeEnd - activeFrac) * 360f
+        assertEquals(21f, featherDegrees, 0.5f)
     }
 
     @Test
@@ -203,7 +218,7 @@ class TileRingResourceKeyTest {
 
         assertEquals(PreciousTileService.MAX_TIMELINE_ENTRIES, tile.tileTimeline?.timelineEntries?.size)
         assertTrue(tile.freshnessIntervalMillis >= PreciousTileService.MIN_ACTIVE_FRESHNESS_MS)
-        assertTrue(tile.resourcesVersion.startsWith("v4:454:0:WEARING:"))
+        assertTrue(tile.resourcesVersion.startsWith("v5:454:0:WEARING:"))
 
         val resourcesRequest = RequestBuilders.ResourcesRequest.Builder()
             .setDeviceConfiguration(deviceParams)

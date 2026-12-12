@@ -29,7 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.createBitmap
-import androidx.core.graphics.withClip
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
@@ -64,9 +63,22 @@ private const val EMBER_BLUR_RADIUS_PX = 16f
 private const val GLOW_BLUR_RADIUS_PX = 12f
 private const val EMBER_STROKE_WIDTH_PX = 3.4f
 private const val GLOW_STROKE_WIDTH_PX = 2.0f
-private const val CLIP_EDGE_MARGIN_DEG = 4f
+private const val SHADER_LEFT_MARGIN_DEG = 6f
 private const val FULL_ARC_MARGIN_THRESHOLD_DEG = 355f
-private const val MAX_CLIP_SWEEP_DEG = 359.5f
+private const val CORE_FEATHER_DEG = 21f
+private const val GLOW_FEATHER_DEG = 26f
+private const val EMBER_FEATHER_DEG = 32f
+private const val SOFT_FEATHER_DEG = 18f
+private const val MIN_ACTIVE_FRAC = 0.01f
+private const val MAX_ACTIVE_FRAC = 0.992f
+private const val MAX_FEATHER_END_FRAC = 0.998f
+private const val MIN_FEATHER_SPAN = 0.006f
+private const val FEATHER_STEP_1_RATIO = 0.30f
+private const val FEATHER_STEP_2_RATIO = 0.65f
+private const val SINGLE_FEATHER_STEP_1_RATIO = 0.40f
+private const val SINGLE_FEATHER_STEP_2_RATIO = 0.72f
+private const val SINGLE_FEATHER_ALPHA_1 = 0.48f
+private const val SINGLE_FEATHER_ALPHA_2 = 0.16f
 private const val MIN_TEXT_SIZE_PX = 16f
 private const val FULL_CIRCLE_DEG = 360.0
 private const val FULL_CIRCLE_DEG_F = 360f
@@ -76,7 +88,6 @@ private const val MIN_ACTIVE_IGNITION = 0.015f
 private const val SHADER_QUANTIZE_STEPS = 100
 private const val PROGRESS_CACHE_STEPS = 400
 private const val SHADER_MID_RATIO = 0.62f
-private const val SHADER_TAIL_EPSILON = 0.02f
 private const val WEBP_QUALITY = 92
 
 // Thermal forged-metal palette (zero green — pure copper-bronze to white-hot incandescent gold)
@@ -86,6 +97,9 @@ private const val ACTIVE_GLOW_ORANGE = 0xFFFF6D00.toInt()
 private const val CORE_MOLTEN_AMBER = 0xFFFFB300.toInt()
 private const val CORE_INCANDESCENT_GOLD = 0xFFFFD54F.toInt()
 private const val CORE_WHITE_HOT_GOLD = 0xFFFFF5CC.toInt()
+private const val CORE_FEATHER_AMBER = 0xBFFF9E00.toInt()
+private const val CORE_FEATHER_ORANGE = 0x4DFF6D00.toInt()
+private const val CORE_FEATHER_TRANSPARENT = 0x00D84300
 private const val OVERTIME_EMBER_CRIMSON = 0xFFB71C1C.toInt()
 private const val OVERTIME_GLOW_RED = 0xFFFF5252.toInt()
 private const val OVERTIME_CORE_CORAL = 0xFFFFCDD2.toInt()
@@ -127,6 +141,12 @@ data class OneRingArcSpec(
     }
 }
 
+internal enum class RingVisualMode { THERMAL, PAUSED, OVERTIME, AMBIENT }
+
+private data class ShaderCacheKey(val bucket: Int, val mode: RingVisualMode, val isFullRing: Boolean)
+
+internal class FeatheredGradientSpec(val startAngle: Float, val colors: IntArray, val positions: FloatArray)
+
 /**
  * Reusable cached renderer for the One Ring Tengwar inscription.
  *
@@ -136,9 +156,7 @@ data class OneRingArcSpec(
  */
 class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerOpenBottom) {
     private val arcPath = Path()
-    private val clipPath = Path()
     private val arcRect = RectF()
-    private val wedgeRect = RectF()
     private val shaderMatrix = Matrix()
     private val emberBlurFilter = BlurMaskFilter(EMBER_BLUR_RADIUS_PX, BlurMaskFilter.Blur.NORMAL)
     private val glowBlurFilter = BlurMaskFilter(GLOW_BLUR_RADIUS_PX, BlurMaskFilter.Blur.NORMAL)
@@ -165,9 +183,10 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
     private var cachedWidth: Float = -1f
     private var cachedHeight: Float = -1f
     private var cachedTypeface: Typeface? = null
-    private var cachedShaderBucket: Int = -1
-    private var cachedShaderGoal: Boolean = false
-    private var cachedThermalShader: SweepGradient? = null
+    private var cachedShaderKey: ShaderCacheKey? = null
+    private var cachedCoreShader: SweepGradient? = null
+    private var cachedGlowShader: SweepGradient? = null
+    private var cachedEmberShader: SweepGradient? = null
     private var hOffset: Float = 0f
     private var vOffset: Float = 0f
 
@@ -190,16 +209,9 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
             status == WearStatus.WEARING && clampedProgress < MIN_ACTIVE_IGNITION -> MIN_ACTIVE_IGNITION
             else -> clampedProgress
         }
-        val hasGlow = !isAmbient && status != WearStatus.PAUSED
-        configurePaints(
-            cx = width / 2f,
-            cy = height / 2f,
-            effectiveProgress = effectiveProgress,
-            status = status,
-            isGoalReached = isGoalReached,
-            isOvertime24h = isOvertime24h,
-            isAmbient = isAmbient,
-        )
+        val mode = resolveVisualMode(status, isOvertime24h, isAmbient)
+        val hasGlow = mode == RingVisualMode.THERMAL || mode == RingVisualMode.OVERTIME
+        val isFullRing = isGoalReached || effectiveProgress >= PROGRESS_FULL
 
         // 1. Engraved dark copper-bronze base (hidden in Ambient mode for AMOLED battery savings)
         if (!isAmbient) {
@@ -212,17 +224,24 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
             )
         }
 
-        // 2. Incandescent active progress (full ring without clip when forged, wedge clip otherwise)
+        // 2. Incandescent active progress with organic alpha-feathered thermal leading edge
         if (effectiveProgress > PROGRESS_EPSILON) {
-            if (effectiveProgress >= PROGRESS_FULL) {
-                drawActiveLayers(canvas, hasGlow)
-            } else {
-                updateClipWedge(width / 2f, height / 2f, effectiveProgress)
-                canvas.withClip(clipPath) {
-                    drawActiveLayers(this, hasGlow)
-                }
-            }
+            configurePaints(
+                cx = width / 2f,
+                cy = height / 2f,
+                effectiveProgress = effectiveProgress,
+                mode = mode,
+                isFullRing = isFullRing,
+            )
+            drawActiveLayers(canvas, hasGlow)
         }
+    }
+
+    private fun resolveVisualMode(status: WearStatus, isOvertime24h: Boolean, isAmbient: Boolean): RingVisualMode = when {
+        isAmbient -> RingVisualMode.AMBIENT
+        status == WearStatus.PAUSED -> RingVisualMode.PAUSED
+        isOvertime24h -> RingVisualMode.OVERTIME
+        else -> RingVisualMode.THERMAL
     }
 
     private fun drawActiveLayers(canvas: AndroidCanvas, hasGlow: Boolean) {
@@ -233,93 +252,184 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
         canvas.drawTextOnPath(ONE_RING_INSCRIPTION, arcPath, hOffset, vOffset, corePaint)
     }
 
-    private fun configurePaints(
-        cx: Float,
-        cy: Float,
-        effectiveProgress: Float,
-        status: WearStatus,
-        isGoalReached: Boolean,
-        isOvertime24h: Boolean,
-        isAmbient: Boolean,
-    ) {
-        when {
-            isAmbient -> {
+    private fun configurePaints(cx: Float, cy: Float, effectiveProgress: Float, mode: RingVisualMode, isFullRing: Boolean) {
+        updateShadersIfNeeded(cx, cy, effectiveProgress, mode, isFullRing)
+
+        when (mode) {
+            RingVisualMode.AMBIENT -> {
                 emberPaint.maskFilter = null
+                emberPaint.shader = null
                 glowPaint.maskFilter = null
-                corePaint.shader = null
+                glowPaint.shader = null
                 corePaint.color = AMBIENT_RUNE
+                corePaint.shader = cachedCoreShader
             }
-            status == WearStatus.PAUSED -> {
+            RingVisualMode.PAUSED -> {
                 emberPaint.maskFilter = null
+                emberPaint.shader = null
                 glowPaint.maskFilter = null
-                corePaint.shader = null
+                glowPaint.shader = null
                 corePaint.color = PAUSED_COOLED_BRONZE
+                corePaint.shader = cachedCoreShader
             }
-            isOvertime24h -> {
+            RingVisualMode.OVERTIME -> {
                 emberPaint.color = OVERTIME_EMBER_CRIMSON
                 emberPaint.maskFilter = emberBlurFilter
+                emberPaint.shader = cachedEmberShader
                 glowPaint.color = OVERTIME_GLOW_RED
                 glowPaint.maskFilter = glowBlurFilter
-                corePaint.shader = null
+                glowPaint.shader = cachedGlowShader
                 corePaint.color = OVERTIME_CORE_CORAL
+                corePaint.shader = cachedCoreShader
             }
-            else -> {
+            RingVisualMode.THERMAL -> {
                 emberPaint.color = EMBER_OUTER_RED_ORANGE
                 emberPaint.maskFilter = emberBlurFilter
+                emberPaint.shader = cachedEmberShader
                 glowPaint.color = ACTIVE_GLOW_ORANGE
                 glowPaint.maskFilter = glowBlurFilter
+                glowPaint.shader = cachedGlowShader
                 corePaint.color = CORE_INCANDESCENT_GOLD
-                corePaint.shader = resolveThermalShader(cx, cy, effectiveProgress, isGoalReached)
+                corePaint.shader = cachedCoreShader
             }
         }
     }
 
-    private fun resolveThermalShader(cx: Float, cy: Float, effectiveProgress: Float, isGoalReached: Boolean): SweepGradient {
-        val bucket = (effectiveProgress * SHADER_QUANTIZE_STEPS).roundToInt().coerceIn(1, SHADER_QUANTIZE_STEPS)
-        val existing = cachedThermalShader
-        if (existing != null && cachedShaderBucket == bucket && cachedShaderGoal == isGoalReached) {
-            return existing
-        }
-        cachedShaderBucket = bucket
-        cachedShaderGoal = isGoalReached
-
-        val gradient = if (isGoalReached || effectiveProgress >= PROGRESS_FULL) {
-            // Fully forged ring: continuous incandescent gold with white-hot forged shimmer
-            SweepGradient(
-                cx,
-                cy,
-                intArrayOf(
-                    CORE_INCANDESCENT_GOLD,
-                    CORE_WHITE_HOT_GOLD,
-                    CORE_INCANDESCENT_GOLD,
-                    CORE_WHITE_HOT_GOLD,
-                    CORE_INCANDESCENT_GOLD,
-                ),
-                floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f),
-            )
+    private fun updateShadersIfNeeded(cx: Float, cy: Float, effectiveProgress: Float, mode: RingVisualMode, isFullRing: Boolean) {
+        val bucket = if (isFullRing) {
+            SHADER_QUANTIZE_STEPS
         } else {
-            // Heated metal gradient: glowing molten amber -> bright gold -> white-hot leading edge
-            val activeFrac = ((spec.sweepAngle * effectiveProgress) / FULL_CIRCLE_DEG_F).coerceIn(0.04f, 0.96f)
-            val midFrac = activeFrac * SHADER_MID_RATIO
-            val afterFrac = (activeFrac + SHADER_TAIL_EPSILON).coerceAtMost(1f)
-            SweepGradient(
-                cx,
-                cy,
-                intArrayOf(
-                    CORE_MOLTEN_AMBER,
-                    CORE_INCANDESCENT_GOLD,
-                    CORE_WHITE_HOT_GOLD,
-                    CORE_INCANDESCENT_GOLD,
-                    CORE_MOLTEN_AMBER,
-                ),
-                floatArrayOf(0f, midFrac, activeFrac, afterFrac, 1f),
-            )
+            (effectiveProgress * SHADER_QUANTIZE_STEPS).roundToInt().coerceIn(1, SHADER_QUANTIZE_STEPS)
+        }
+        val key = ShaderCacheKey(bucket = bucket, mode = mode, isFullRing = isFullRing)
+        if (cachedShaderKey == key) return
+        cachedShaderKey = key
+
+        if (isFullRing) {
+            cachedEmberShader = null
+            cachedGlowShader = null
+            cachedCoreShader = if (mode == RingVisualMode.THERMAL) {
+                buildFullForgedGoldShader(cx, cy)
+            } else {
+                null
+            }
+            return
         }
 
+        val quantizedProgress = bucket / SHADER_QUANTIZE_STEPS.toFloat()
+        when (mode) {
+            RingVisualMode.THERMAL -> {
+                cachedCoreShader = buildSweepGradient(cx, cy, computeThermalCoreFeather(quantizedProgress))
+                cachedGlowShader = buildSweepGradient(cx, cy, computeSingleColorFeather(ACTIVE_GLOW_ORANGE, quantizedProgress, GLOW_FEATHER_DEG))
+                cachedEmberShader = buildSweepGradient(cx, cy, computeSingleColorFeather(EMBER_OUTER_RED_ORANGE, quantizedProgress, EMBER_FEATHER_DEG))
+            }
+            RingVisualMode.OVERTIME -> {
+                cachedCoreShader = buildSweepGradient(cx, cy, computeSingleColorFeather(OVERTIME_CORE_CORAL, quantizedProgress, CORE_FEATHER_DEG))
+                cachedGlowShader = buildSweepGradient(cx, cy, computeSingleColorFeather(OVERTIME_GLOW_RED, quantizedProgress, GLOW_FEATHER_DEG))
+                cachedEmberShader = buildSweepGradient(cx, cy, computeSingleColorFeather(OVERTIME_EMBER_CRIMSON, quantizedProgress, EMBER_FEATHER_DEG))
+            }
+            RingVisualMode.PAUSED -> {
+                cachedCoreShader = buildSweepGradient(cx, cy, computeSingleColorFeather(PAUSED_COOLED_BRONZE, quantizedProgress, SOFT_FEATHER_DEG))
+                cachedGlowShader = null
+                cachedEmberShader = null
+            }
+            RingVisualMode.AMBIENT -> {
+                cachedCoreShader = buildSweepGradient(cx, cy, computeSingleColorFeather(AMBIENT_RUNE, quantizedProgress, SOFT_FEATHER_DEG))
+                cachedGlowShader = null
+                cachedEmberShader = null
+            }
+        }
+    }
+
+    private fun buildFullForgedGoldShader(cx: Float, cy: Float): SweepGradient = SweepGradient(
+        cx,
+        cy,
+        intArrayOf(
+            CORE_INCANDESCENT_GOLD,
+            CORE_WHITE_HOT_GOLD,
+            CORE_INCANDESCENT_GOLD,
+            CORE_WHITE_HOT_GOLD,
+            CORE_INCANDESCENT_GOLD,
+        ),
+        floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f),
+    ).apply {
         shaderMatrix.setRotate(spec.startAngle, cx, cy)
-        gradient.setLocalMatrix(shaderMatrix)
-        cachedThermalShader = gradient
-        return gradient
+        setLocalMatrix(shaderMatrix)
+    }
+
+    private fun buildSweepGradient(cx: Float, cy: Float, gradientSpec: FeatheredGradientSpec): SweepGradient = SweepGradient(
+        cx,
+        cy,
+        gradientSpec.colors,
+        gradientSpec.positions,
+    ).apply {
+        shaderMatrix.setRotate(gradientSpec.startAngle, cx, cy)
+        setLocalMatrix(shaderMatrix)
+    }
+
+    internal fun computeThermalCoreFeather(progress: Float): FeatheredGradientSpec {
+        val leftMarginDeg = resolveLeftMarginDeg()
+        val activeFrac = resolveActiveFraction(progress, leftMarginDeg)
+        val midFrac = activeFrac * SHADER_MID_RATIO
+        val fadeEnd = (activeFrac + CORE_FEATHER_DEG / FULL_CIRCLE_DEG_F)
+            .coerceIn(activeFrac + MIN_FEATHER_SPAN, MAX_FEATHER_END_FRAC)
+        val available = fadeEnd - activeFrac
+        val fade1 = activeFrac + (available * FEATHER_STEP_1_RATIO)
+        val fade2 = activeFrac + (available * FEATHER_STEP_2_RATIO)
+        return FeatheredGradientSpec(
+            startAngle = spec.startAngle - leftMarginDeg,
+            colors = intArrayOf(
+                CORE_MOLTEN_AMBER,
+                CORE_INCANDESCENT_GOLD,
+                CORE_WHITE_HOT_GOLD,
+                CORE_FEATHER_AMBER,
+                CORE_FEATHER_ORANGE,
+                CORE_FEATHER_TRANSPARENT,
+                CORE_FEATHER_TRANSPARENT,
+            ),
+            positions = floatArrayOf(0f, midFrac, activeFrac, fade1, fade2, fadeEnd, 1f),
+        )
+    }
+
+    internal fun computeSingleColorFeather(baseColor: Int, progress: Float, featherDeg: Float): FeatheredGradientSpec {
+        val leftMarginDeg = resolveLeftMarginDeg()
+        val activeFrac = resolveActiveFraction(progress, leftMarginDeg)
+        val fadeEnd = (activeFrac + featherDeg / FULL_CIRCLE_DEG_F)
+            .coerceIn(activeFrac + MIN_FEATHER_SPAN, MAX_FEATHER_END_FRAC)
+        val available = fadeEnd - activeFrac
+        val fade1 = activeFrac + (available * SINGLE_FEATHER_STEP_1_RATIO)
+        val fade2 = activeFrac + (available * SINGLE_FEATHER_STEP_2_RATIO)
+        val transparent = withAlphaRatio(baseColor, 0f)
+        return FeatheredGradientSpec(
+            startAngle = spec.startAngle - leftMarginDeg,
+            colors = intArrayOf(
+                baseColor,
+                baseColor,
+                withAlphaRatio(baseColor, SINGLE_FEATHER_ALPHA_1),
+                withAlphaRatio(baseColor, SINGLE_FEATHER_ALPHA_2),
+                transparent,
+                transparent,
+            ),
+            positions = floatArrayOf(0f, activeFrac, fade1, fade2, fadeEnd, 1f),
+        )
+    }
+
+    private fun resolveLeftMarginDeg(): Float = if (spec.sweepAngle >= FULL_ARC_MARGIN_THRESHOLD_DEG) 0f else SHADER_LEFT_MARGIN_DEG
+
+    private fun resolveActiveFraction(progress: Float, leftMarginDeg: Float): Float {
+        val clamped = progress.coerceIn(0f, 1f)
+        return ((leftMarginDeg + spec.sweepAngle * clamped) / FULL_CIRCLE_DEG_F)
+            .coerceIn(MIN_ACTIVE_FRAC, MAX_ACTIVE_FRAC)
+    }
+
+    private fun withAlphaRatio(color: Int, ratio: Float): Int {
+        val alpha = (AndroidColor.alpha(color) * ratio.coerceIn(0f, 1f)).roundToInt()
+        return AndroidColor.argb(
+            alpha,
+            AndroidColor.red(color),
+            AndroidColor.green(color),
+            AndroidColor.blue(color),
+        )
     }
 
     private fun updateGeometryIfNeeded(width: Float, height: Float, typeface: Typeface?) {
@@ -327,7 +437,10 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
         cachedWidth = width
         cachedHeight = height
         cachedTypeface = typeface
-        cachedThermalShader = null
+        cachedShaderKey = null
+        cachedCoreShader = null
+        cachedGlowShader = null
+        cachedEmberShader = null
 
         val minDim = minOf(width, height)
         val cx = width / 2f
@@ -338,8 +451,6 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
         arcRect.set(cx - arcRadius, cy - arcRadius, cx + arcRadius, cy + arcRadius)
         arcPath.rewind()
         arcPath.addArc(arcRect, spec.startAngle, spec.sweepAngle)
-
-        wedgeRect.set(cx - minDim, cy - minDim, cx + minDim, cy + minDim)
 
         val resolvedTypeface: Typeface = typeface ?: Typeface.SERIF
         inactivePaint.typeface = resolvedTypeface
@@ -364,22 +475,6 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
 
         hOffset = (arcLength - targetWidth) / 2f
         vOffset = textSize * spec.vOffsetRatio
-    }
-
-    internal fun computeClipArc(progress: Float): Pair<Float, Float> {
-        val clamped = progress.coerceIn(0f, 1f)
-        val margin = if (spec.sweepAngle >= FULL_ARC_MARGIN_THRESHOLD_DEG) 0f else CLIP_EDGE_MARGIN_DEG
-        val start = spec.startAngle - margin
-        val sweep = ((spec.sweepAngle * clamped) + margin).coerceIn(0f, MAX_CLIP_SWEEP_DEG)
-        return start to sweep
-    }
-
-    private fun updateClipWedge(cx: Float, cy: Float, progress: Float) {
-        clipPath.rewind()
-        val (start, sweep) = computeClipArc(progress)
-        clipPath.moveTo(cx, cy)
-        clipPath.arcTo(wedgeRect, start, sweep, false)
-        clipPath.close()
     }
 
     companion object {
@@ -449,10 +544,10 @@ private class RingLayerCache {
  * le long d'un arc ouvert en bas (`130°` sur `280°`), avec ajustement automatique
  * de `textScaleX` à 96 % de la longueur de l'arc, couche bronze/cuivre inactif,
  * et progression thermique incandescente (braises `#D84300`, halo `#FF6D00`, cœur or
- * chauffé à blanc `#FFD54F` → `#FFF5CC`) découpée dynamiquement par `clipPath`.
+ * chauffé à blanc `#FFD54F` → `#FFF5CC`) fondue progressivement par `SweepGradient` alpha.
  *
- * En mode Ambient (AOD), les `BlurMaskFilter` et shaders sont désactivés et les
- * runes inactives sont masquées pour préserver la batterie AMOLED.
+ * En mode Ambient (AOD), les `BlurMaskFilter` sont désactivés et les runes inactives
+ * sont masquées pour préserver la batterie AMOLED.
  */
 @Composable
 fun OneRingProgressIndicator(
