@@ -40,10 +40,10 @@ import kotlin.math.roundToInt
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Color as AndroidColor
 
-// Black Speech Ring-verse encoded for Tengwar Annatar Italic (tngani.ttf):
-// "Ash nazg durbatuluk, ash nazg gimbatul, ash nazg thrakatuluk, agh burzum-ishi krimpatul"
+// Original motto encoded for Tengwar Annatar Italic (tngani.ttf, Dan Smith layout):
+// "PreciousTracker · One Ring to keep them warm, and in the daily routine bind them"
 private const val ONE_RING_INSCRIPTION =
-    "AE5,Dx26Hw1Ej^zYH= AE5,DxxwP%1Ej^ AE5,Dx37zD1Ej^zYH= X#w6HktYAT`Bz7qpT1Ej^"
+    "q7AR`N8 17zE6R= y5^ 7b% 1`M z~Vq 4t\$ y6Et= 5#2 5% 4`V 2lDj`B 7.J1~B5 w5%2 4t\$"
 
 private const val TRACKER_ARC_START_ANGLE = 130f
 private const val TRACKER_ARC_SWEEP_ANGLE = 280f
@@ -544,7 +544,7 @@ private class RingLayerCache {
 /**
  * Indicateur de progression circulaire « Anneau Unique » pour Wear OS.
  *
- * Dessine l'inscription du Noir Parler en police Tengwar Annatar ([R.font.tngani])
+ * Dessine une inscription calligraphique originale en police Tengwar Annatar ([R.font.tngani])
  * le long d'un arc ouvert en bas (`130°` sur `280°`), avec ajustement automatique
  * de `textScaleX` à 96 % de la longueur de l'arc, couche bronze/cuivre inactif,
  * et progression thermique incandescente (braises `#D84300`, halo `#FF6D00`, cœur or

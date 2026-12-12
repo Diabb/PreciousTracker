@@ -16,7 +16,7 @@ La **contraception thermique par anneau** demande une rigueur quotidienne : port
 **PreciousTracker** répond à ce besoin avec trois principes directeurs :
 
 1. **Autonomie au poignet** : tout se pilote directement depuis la montre (démarrage, pause, saisie nocturne, Tuile Wear OS, Complication de cadran), sans application compagnon sur téléphone.
-2. **Discrétion & Lisibilité horlogère** : cadran OLED noir absolu (`#000000`) serti de l'inscription Tengwar de l'Anneau Unique à progression thermique (cuivre gravé → braises et or incandescent chauffé à blanc), avec notifications privées sur écran verrouillé (`VISIBILITY_PRIVATE`).
+2. **Discrétion & Lisibilité horlogère** : cadran OLED noir absolu (`#000000`) serti d'une inscription calligraphique Tengwar originale à progression thermique (cuivre gravé → braises et or incandescent chauffé à blanc), avec notifications privées sur écran verrouillé (`VISIBILITY_PRIVATE`).
 3. **Confidentialité absolue** : les données de santé intime n'ont rien à faire sur un serveur tiers. L'application ne demande **aucune permission `INTERNET`**, ne contient aucun traceur et stocke tout localement avec export/import **JSON**.
 
 > *Avertissement : PreciousTracker est un carnet de suivi personnel. Il ne constitue pas un dispositif médical et ne remplace ni l'avis d'un professionnel de santé ni les spermogrammes de contrôle.*
@@ -72,7 +72,7 @@ La **contraception thermique par anneau** demande une rigueur quotidienne : port
 
 ## Fonctionnalités clés
 
-- **Cadran Anneau Unique OLED & Progression thermique** : Inscription Tengwar du Noir Parler sur fond noir absolu `#000000` — la partie restante est gravée en bronze/cuivre sombre (`#5A3B22`) tandis que la progression s'embrase en braises ardentes (`#D84300` / `#FF6D00`) et or incandescent chauffé à blanc (`#FFD54F` → `#FFF5CC`) jusqu'à l'objectif atteint (avec célébration one-shot + vibration signature, et respiration douce en pause) — avec pastille d'heure de fin estimée (12h/24h système), bouton direct *Terminer*, alerte de dépassement continu `> 24h` et mode **Ambient (AOD)** optimisé sans flou.
+- **Cadran Anneau Unique OLED & Progression thermique** : Inscription calligraphique Tengwar originale sur fond noir absolu `#000000` — la partie restante est gravée en bronze/cuivre sombre (`#5A3B22`) tandis que la progression s'embrase en braises ardentes (`#D84300` / `#FF6D00`) et or incandescent chauffé à blanc (`#FFD54F` → `#FFF5CC`) jusqu'à l'objectif atteint (avec célébration one-shot + vibration signature, et respiration douce en pause) — avec pastille d'heure de fin estimée (12h/24h système), bouton direct *Terminer*, alerte de dépassement continu `> 24h` et mode **Ambient (AOD)** optimisé sans flou.
 - **Contrôle rapide au poignet** : Démarrer / Pause / Reprendre via `EdgeButton`, geste à une main (**One-Handed Gesture**), Tuile interactive Wear OS à **anneau Tengwar continu 360°** et Complication de cadran (`SHORT_TEXT` et `RANGED_VALUE`).
 - **Historique & Saisie manuelle** : Série de jours consécutifs (*streak*), graphique des 7 derniers jours, suivi continu des sessions à cheval sur minuit (rattachées à leur jour de début), suppression sécurisée par glissement (`SwipeToReveal`) et ajout manuel de sessions (y compris les nuits traversant minuit).
 - **Suivi médical intégré** : Enregistrement des spermogrammes (concentration en M/mL avec seuils visuels `< 1`, `1–15`, `> 15 M/mL`, mobilité en % et jours d'abstinence optionnels `1–30 j`), calcul automatique de la prochaine échéance (`+90 jours`) ajustable par pas de `±7 jours` avec aperçu en direct et suppression par glissement (`SwipeToReveal`).
@@ -181,4 +181,4 @@ L'APK signé est généré dans `app/build/outputs/apk/release/app-release.apk`.
 ## Licence & Crédits
 
 - **Code source :** distribué sous licence **MIT**. Consultez [LICENSE](LICENSE) pour plus de détails.
-- **Police Tengwar :** *Tengwar Annatar* (v1.10, `tngani.ttf`) par **Johan Winge** — distribuée gratuitement pour un usage non commercial (*freeware for non-commercial use*).
+- **Police Tengwar :** *Tengwar Annatar* (v1.20) par **Johan Winge** — distribuée gratuitement pour un usage non commercial (*freeware for non-commercial use*). Conformément à sa licence de redistribution, la distribution officielle complète et non modifiée (les 8 polices `.ttf`, la documentation `tngandoc.pdf` et [`readme.txt`](third_party/tengwar-annatar/readme.txt)) est incluse dans [`third_party/tengwar-annatar/`](third_party/tengwar-annatar/) ; seule `tngani.ttf` est embarquée dans l'APK. L'inscription affichée sur le cadran est un texte original (*« PreciousTracker · One Ring to keep them warm, and in the daily routine bind them »*).

@@ -48,8 +48,8 @@ class TileRingResourceKeyTest {
     @Test
     fun decodeOrNull_rejectsMalformedOrOutdatedVersion() {
         assertNull(TileRingResourceKey.decodeOrNull("v2_1"))
-        assertNull(TileRingResourceKey.decodeOrNull("v4:454:50:WEARING:0:0"))
-        assertNull(TileRingResourceKey.decodeOrNull("v5:454:50:UNKNOWN:0:0"))
+        assertNull(TileRingResourceKey.decodeOrNull("v5:454:50:WEARING:0:0"))
+        assertNull(TileRingResourceKey.decodeOrNull("v6:454:50:UNKNOWN:0:0"))
         assertNull(TileRingResourceKey.decodeOrNull(""))
     }
 
@@ -241,7 +241,7 @@ class TileRingResourceKeyTest {
 
         assertEquals(PreciousTileService.MAX_TIMELINE_ENTRIES, tile.tileTimeline?.timelineEntries?.size)
         assertTrue(tile.freshnessIntervalMillis >= PreciousTileService.MIN_ACTIVE_FRESHNESS_MS)
-        assertTrue(tile.resourcesVersion.startsWith("v5:454:0:WEARING:"))
+        assertTrue(tile.resourcesVersion.startsWith("v6:454:0:WEARING:"))
 
         val resourcesRequest = RequestBuilders.ResourcesRequest.Builder()
             .setDeviceConfiguration(deviceParams)

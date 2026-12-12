@@ -7,10 +7,17 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [Unreleased]
+
+### 🎨 Conformité & Contenu
+- **Inscription Tengwar originale & licence *Tengwar Annatar* v1.20** : remplacement de l'inscription du cadran par une devise originale (*« PreciousTracker · One Ring to keep them warm, and in the daily routine bind them »*), mise à jour de `tngani.ttf` vers la version officielle `1.20`, inclusion de la distribution complète non modifiée (10 fichiers) dans `third_party/tengwar-annatar/` conformément à la licence freeware non commerciale de Johan Winge, et incrément du cache Tuile (`v6`).
+
+---
+
 ## [2.2.0] - 2026-12-12
 
 ### ✨ Nouveautés & Design
-- **Cadran Anneau Unique (Tengwar)** : nouvel indicateur circulaire (`OneRingProgressIndicator` / `OneRingRenderer`) gravant l'inscription du Noir Parler en police Tengwar Annatar (`tngani.ttf`) sur fond OLED noir absolu `#000000`, avec progression thermique du cuivre-bronze vers les braises et l'or incandescent chauffé à blanc, fondu progressif sur les 2–3 runes suivantes (`SweepGradient` alpha) et mode Ambient (AOD) anti burn-in sans flou.
+- **Cadran Anneau Unique (Tengwar)** : nouvel indicateur circulaire (`OneRingProgressIndicator` / `OneRingRenderer`) gravant une inscription calligraphique en police Tengwar Annatar (`tngani.ttf`) sur fond OLED noir absolu `#000000`, avec progression thermique du cuivre-bronze vers les braises et l'or incandescent chauffé à blanc, fondu progressif sur les 2–3 runes suivantes (`SweepGradient` alpha) et mode Ambient (AOD) anti burn-in sans flou.
 - **Célébration « Anneau forgé », respiration en pause & libellés** : effet one-shot au franchissement de l'objectif (halo doré sur l'arc 280°, onde concentrique, 22 braises vers l'intérieur + haptique signature court-court-long via `VibratorManager`, différé jusqu'au réveil en cas de franchissement en Ambient), respiration douce de l'anneau en pause en phase dessin (`TrackerEffects`, coupée en Ambient et en mode animations réduites), et renommage du rappel du soir en **« Rappel d'oubli »** (`Missed wear alert`).
 - **Tuile Wear OS 360°** : anneau Tengwar continu `360°` sur toute la lunette avec pilule d'heure de fin estimée et bouton pilule `compactButton` centré.
 - **Icône adaptative & Splash Screen Wear OS** : nouvelle icône adaptative Anneau Unique doré à gravures Tengwar lumineuses (`drawable-xxxhdpi` transparent + fond dégradé Brun Expresso ambré + silhouette monochrome) et icône de démarrage conforme aux directives `48 dp` Wear OS.
