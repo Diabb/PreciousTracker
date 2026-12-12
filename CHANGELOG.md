@@ -7,6 +7,14 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [Non publié] - Audit v2.2.0
+
+### 🔧 Build & CI
+- **Validation renforcée du keystore release** : le task `checkReleaseSigning` exécute désormais `keytool -list` sur le keystore pour détecter un fichier corrompu ou un mot de passe incorrect avant le build, au lieu de seulement vérifier la présence du fichier.
+- **Documentation build staging** : ajout dans `CONTRIBUTING.md` d'un avertissement explicite interdisant la distribution publique des builds `staging` (signés clé debug).
+
+---
+
 ## [2.2.0] - 2026-12-12
 
 ### ✨ Nouveautés & Design

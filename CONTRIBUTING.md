@@ -46,3 +46,11 @@ Assurez-vous que l'ensemble des vérifications suivantes passe localement :
 ./gradlew :app:assembleDebug
 ./gradlew :app:assembleStaging
 ```
+
+---
+
+## ⚠️ Build Staging — Ne jamais distribuer publiquement
+
+Le build type `staging` est signé avec la **clé de debug** (`signingConfig = debug`) et porte le suffixe `.debug` dans son `applicationId`. Il est destiné exclusivement aux tests de performance (R8, Baseline Profile, profilable) en local ou en CI.
+
+**Ne publiez jamais un APK/AAB `staging` sur le Play Store, GitHub Releases, ou tout canal public.** Seuls les builds `release` (signés via `KEYSTORE_PATH` + secrets CI) sont destinés à la distribution.

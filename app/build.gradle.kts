@@ -63,12 +63,28 @@ android {
             val hasReleaseKeystore = releaseSigning.storeFile != null
             val checkReleaseSigning = tasks.register("checkReleaseSigning") {
                 group = "verification"
-                description = "Verifies release signing keystore configuration before building release artifacts."
+                description = "Verifies release signing keystore configuration and validity before building release artifacts."
                 doLast {
                     if (!hasReleaseKeystore) {
                         throw GradleException(
                             "Build release sans keystore : définissez KEYSTORE_PATH, KEYSTORE_PASSWORD, " +
                                 "KEY_ALIAS et KEY_PASSWORD (ou utilisez assembleDebug).",
+                        )
+                    }
+                    val keystorePath = releaseSigning.storeFile!!.absolutePath
+                    val keystorePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
+                    val keytoolResult = providers.exec {
+                        commandLine(
+                            "keytool", "-list",
+                            "-keystore", keystorePath,
+                            "-storepass", keystorePassword,
+                        )
+                        isIgnoreExitValue = true
+                    }.result.get()
+                    if (keytoolResult.exitValue != 0) {
+                        throw GradleException(
+                            "Keystore invalide ou mot de passe incorrect : keytool -list a échoué sur $keystorePath. " +
+                                "Vérifiez KEYSTORE_PATH et KEYSTORE_PASSWORD.",
                         )
                     }
                 }
