@@ -7,6 +7,29 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [2.2.0] - 2026-12-12
+
+### ✨ Nouveautés & Design
+- **Cadran Anneau Unique (Tengwar)** : nouvel indicateur circulaire (`OneRingProgressIndicator` / `OneRingRenderer`) gravant l'inscription du Noir Parler en police Tengwar Annatar (`tngani.ttf`) sur fond OLED noir absolu `#000000`, avec progression thermique du cuivre-bronze vers les braises et l'or incandescent chauffé à blanc, fondu progressif sur les 2–3 runes suivantes (`SweepGradient` alpha) et mode Ambient (AOD) anti burn-in sans flou.
+- **Tuile Wear OS 360°** : anneau Tengwar continu `360°` sur toute la lunette avec pilule d'heure de fin estimée et bouton pilule `compactButton` centré.
+- **Icône adaptative & Splash Screen Wear OS** : icône adaptative (foreground + background + monochrome) et icône de démarrage conforme aux directives `48 dp` Wear OS.
+
+### ⚡ Performances & Autonomie
+- **Rendu GPU mis en cache** : couche `rememberGraphicsLayer(Offscreen)` et cache de shaders quantifiés sur `OneRingProgressIndicator`, plus préchargement asynchrone de la police `tngani.ttf` au démarrage de l'application (`PreciousApp`).
+- **Tuile & Complication économes** : `Timeline` ProtoLayout multi-minutes (jusqu'à 9 tranches) avec anneau WebP opaque mis en cache (`v5`), et Complication temps réel via `TimeDifferenceComplicationText` + `DynamicFloat` (`UPDATE_PERIOD_SECONDS = 3600`).
+- **Historique & Tracker** : requête fenêtrée adaptative (`60 → 180 → 365 → tout`) dans `HistoryViewModel`, déduplication des ticks par minute dans `TrackerViewModel`.
+- **Packaging & AOT** : Baseline Profile embarqué (`baseline-prof.txt` + `androidx.profileinstaller`), suppression de `androidx.wear:wear` inutilisé et exclusion des métadonnées superflues dans l'APK (~3,7 Mo en `staging`).
+
+### 🐛 Corrections & Fiabilité
+- **Alerte objectif atteint** : marge de sécurité `+2 s` + déduplication à la seconde dans `WorkReminderCoordinator` et replanification automatique si `GoalReachedWorker` se réveille légèrement avant l'échéance.
+- **Export / Import JSON d'une session active** : les segments ouverts au moment de l'export sont désormais bornés à `exportedAtEpochMs` lors de l'import afin de conserver les heures déjà portées.
+- **Tuile, Complication & Suppression** : annulation propre (`completer.setCancelled()`) sur `CancellationException` dans `PreciousTileService`, `contentDescription` temps réel pour TalkBack sur la Complication active, et suppression d'alerte ciblée uniquement sur la session active dans `TrackingController.deleteSession`.
+
+### 🔧 Tests & CI
+- Unification des harnesses de tests via `PreciousTestRule`, centralisation `robolectric.properties` (`sdk=34`), migration de `TrackerScreenTest` sous Robolectric JVM, nouveaux tests `ReceiversTest`, Tuile, Complication et Workers (**88 tests** 100 % hors-ligne), et factorisation CI via `.github/actions/setup-android`.
+
+---
+
 ## [2.1.2] - 2026-12-11
 
 ### 🐛 Corrections & Fiabilité
