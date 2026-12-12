@@ -21,8 +21,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withClip
@@ -35,6 +39,7 @@ import java.io.ByteArrayOutputStream
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Color as AndroidColor
 
 // Black Speech Ring-verse encoded for Tengwar Annatar Italic (tngani.ttf):
 // "Ash nazg durbatuluk, ash nazg gimbatul, ash nazg thrakatuluk, agh burzum-ishi krimpatul"
@@ -69,9 +74,10 @@ private const val PROGRESS_EPSILON = 0.001f
 private const val PROGRESS_FULL = 0.999f
 private const val MIN_ACTIVE_IGNITION = 0.015f
 private const val SHADER_QUANTIZE_STEPS = 100
+private const val PROGRESS_CACHE_STEPS = 400
 private const val SHADER_MID_RATIO = 0.62f
 private const val SHADER_TAIL_EPSILON = 0.02f
-private const val PNG_QUALITY = 100
+private const val WEBP_QUALITY = 92
 
 // Thermal forged-metal palette (zero green — pure copper-bronze to white-hot incandescent gold)
 private const val INACTIVE_COPPER_BRONZE = 0xFF5A3B22.toInt()
@@ -390,13 +396,15 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
         }
 
         /**
-         * Renders the One Ring progress indicator to compressed PNG bytes for Wear OS Tiles.
+         * Renders the One Ring progress indicator over opaque black to compressed WebP bytes
+         * for Wear OS Tiles (minimizing Binder IPC payload size).
          */
-        fun renderTilePngBytes(context: Context, sizePx: Int, progress: Float, status: WearStatus, isGoalReached: Boolean, isOvertime24h: Boolean): ByteArray {
+        fun renderTileWebpBytes(context: Context, sizePx: Int, progress: Float, status: WearStatus, isGoalReached: Boolean, isOvertime24h: Boolean): ByteArray {
             val safeSize = sizePx.coerceAtLeast(1)
             val bitmap = createBitmap(safeSize, safeSize, Bitmap.Config.ARGB_8888)
             try {
                 val canvas = AndroidCanvas(bitmap)
+                canvas.drawColor(AndroidColor.BLACK)
                 val renderer = OneRingRenderer(OneRingArcSpec.TileFullCircle)
                 renderer.draw(
                     canvas = canvas,
@@ -410,13 +418,28 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
                     isAmbient = false,
                 )
                 val output = ByteArrayOutputStream()
-                bitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, output)
+                bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, WEBP_QUALITY, output)
                 return output.toByteArray()
             } finally {
                 bitmap.recycle()
             }
         }
     }
+}
+
+private data class RingLayerKey(
+    val widthPx: Int,
+    val heightPx: Int,
+    val progressStep: Int,
+    val status: WearStatus,
+    val isGoalReached: Boolean,
+    val isOvertime24h: Boolean,
+    val isAmbient: Boolean,
+    val hasTypeface: Boolean,
+)
+
+private class RingLayerCache {
+    var lastKey: RingLayerKey? = null
 }
 
 /**
@@ -445,6 +468,10 @@ fun OneRingProgressIndicator(
         OneRingRenderer.loadTengwarTypeface(context)
     }
     val renderer = remember { OneRingRenderer(OneRingArcSpec.TrackerOpenBottom) }
+    val ringLayer = rememberGraphicsLayer().apply {
+        compositingStrategy = CompositingStrategy.Offscreen
+    }
+    val layerCache = remember { RingLayerCache() }
     val reducedMotion = rememberReducedMotion()
     val clampedProgress = progress.coerceIn(0f, 1f)
     val animatedProgressState = animateFloatAsState(
@@ -454,20 +481,39 @@ fun OneRingProgressIndicator(
     )
 
     Canvas(modifier = modifier.fillMaxSize()) {
-        if (size.minDimension <= 0f) return@Canvas
-        drawIntoCanvas { canvas ->
-            renderer.draw(
-                canvas = canvas.nativeCanvas,
-                width = size.width,
-                height = size.height,
-                typeface = typeface,
-                progress = animatedProgressState.value,
-                status = status,
-                isGoalReached = isGoalReached,
-                isOvertime24h = isOvertime24h,
-                isAmbient = isAmbient,
-            )
+        val widthPx = size.width.roundToInt()
+        val heightPx = size.height.roundToInt()
+        if (widthPx <= 0 || heightPx <= 0) return@Canvas
+        val currentProgress = animatedProgressState.value
+        val key = RingLayerKey(
+            widthPx = widthPx,
+            heightPx = heightPx,
+            progressStep = (currentProgress * PROGRESS_CACHE_STEPS).roundToInt(),
+            status = status,
+            isGoalReached = isGoalReached,
+            isOvertime24h = isOvertime24h,
+            isAmbient = isAmbient,
+            hasTypeface = typeface != null,
+        )
+        if (layerCache.lastKey != key) {
+            ringLayer.record(size = IntSize(widthPx, heightPx)) {
+                drawIntoCanvas { canvas ->
+                    renderer.draw(
+                        canvas = canvas.nativeCanvas,
+                        width = size.width,
+                        height = size.height,
+                        typeface = typeface,
+                        progress = currentProgress,
+                        status = status,
+                        isGoalReached = isGoalReached,
+                        isOvertime24h = isOvertime24h,
+                        isAmbient = isAmbient,
+                    )
+                }
+            }
+            layerCache.lastKey = key
         }
+        drawLayer(ringLayer)
     }
 }
 

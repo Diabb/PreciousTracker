@@ -7,10 +7,10 @@ navigation3 = "1.2.2"
 lifecycleCompose = "2.11.1"
 activityCompose = "1.13.0"
 coreSplashscreen = "1.2.0"
+profileinstaller = "1.4.1"
 tiles = "1.6.2"
 protolayout = "1.4.2"
 watchfaceComplicationsDataSourceKtx = "1.3.0"
-wear = "1.4.0"
 room = "2.8.5"
 hilt = "2.61"
 hiltLifecycleViewModelCompose = "1.4.0"
@@ -51,12 +51,12 @@ lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-ru
 lifecycle-viewmodel-navigation3 = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-navigation3", version.ref = "lifecycleCompose" }
 activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "coreSplashscreen" }
+profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 tiles = { group = "androidx.wear.tiles", name = "tiles", version.ref = "tiles" }
 protolayout = { group = "androidx.wear.protolayout", name = "protolayout", version.ref = "protolayout" }
 protolayout-material3 = { group = "androidx.wear.protolayout", name = "protolayout-material3", version.ref = "protolayout" }
 concurrent-futures-ktx = { group = "androidx.concurrent", name = "concurrent-futures-ktx", version.ref = "concurrentFutures" }
 watchface-complications-data-source-ktx = { group = "androidx.wear.watchface", name = "watchface-complications-data-source-ktx", version.ref = "watchfaceComplicationsDataSourceKtx" }
-wear-core = { group = "androidx.wear", name = "wear", version.ref = "wear" }
 room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }

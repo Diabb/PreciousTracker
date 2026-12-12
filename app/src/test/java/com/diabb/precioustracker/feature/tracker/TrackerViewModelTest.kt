@@ -195,6 +195,30 @@ class TrackerViewModelTest {
         }
     }
 
+    @Test
+    fun `redundant TickNow within same minute does not emit duplicate uiState`() = runTest(mainDispatcherRule.dispatcher) {
+        timeSource.current = java.time.Instant.parse("2026-11-28T10:00:00Z")
+        viewModel.uiState.test {
+            awaitUntil { it.progress.status == WearStatus.IDLE }
+
+            viewModel.onAction(TrackerAction.TogglePrimary)
+            syncSignals.receive()
+            awaitUntil { it.progress.status == WearStatus.WEARING }
+
+            // Simulate AmbientTickEffect firing 20s later in the exact same minute
+            timeSource.current = java.time.Instant.parse("2026-11-28T10:00:20Z")
+            viewModel.onAction(TrackerAction.TickNow)
+            expectNoEvents()
+
+            // Once the minute actually rolls over, uiState emits normally
+            timeSource.current = java.time.Instant.parse("2026-11-28T10:01:00Z")
+            viewModel.onAction(TrackerAction.TickNow)
+            val nextMinute = awaitUntil { it.progress.wornMillis == 60_000L }
+            assertEquals(60_000L, nextMinute.progress.wornMillis)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private suspend fun ReceiveTurbine<TrackerUiState>.awaitUntil(predicate: (TrackerUiState) -> Boolean): TrackerUiState {
         while (true) {
             val item = awaitItem()

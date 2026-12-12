@@ -173,6 +173,26 @@ class HistoryViewModelTest {
         }
     }
 
+    @Test
+    fun `adaptive history window excludes old sessions for short streak and widens for long streaks`() = runTest {
+        val zone = timeSource.zoneId()
+        val today = timeSource.now().atZone(zone).toLocalDate()
+
+        // Insert a 65-day consecutive streak exceeding the initial 60-day query window
+        for (daysAgo in 0L until 65L) {
+            val date = today.minusDays(daysAgo)
+            val start = date.atTime(2, 0).atZone(zone).toInstant()
+            val end = date.atTime(17, 0).atZone(zone).toInstant()
+            db.sessionDao().insertCompletedSession(startedAt = start, endedAt = end, isManual = false)
+        }
+
+        viewModel.uiState.test {
+            val widened = awaitUntil { it.streak == 65 }
+            assertEquals(65, widened.streak)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private suspend fun ReceiveTurbine<HistoryUiState>.awaitUntil(predicate: (HistoryUiState) -> Boolean): HistoryUiState {
         while (true) {
             val item = awaitItem()

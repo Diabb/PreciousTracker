@@ -107,6 +107,16 @@ android {
         buildConfig = true
     }
 
+    packaging {
+        resources {
+            excludes += listOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "META-INF/*.version",
+                "DebugProbesKt.bin",
+            )
+        }
+    }
+
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
@@ -209,6 +219,7 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.navigation3)
     implementation(libs.ui.tooling.preview)
     implementation(libs.core.splashscreen)
+    implementation(libs.profileinstaller)
     implementation(libs.protolayout)
     implementation(libs.protolayout.material3)
     implementation(libs.tiles)
@@ -217,7 +228,6 @@ dependencies {
     implementation(libs.watchface.complications.data.source.ktx) {
         exclude(group = "androidx.preference", module = "preference")
     }
-    implementation(libs.wear.core)
     implementation(libs.work.runtime.ktx)
     implementation(libs.datastore.preferences)
     implementation(libs.concurrent.futures.ktx)

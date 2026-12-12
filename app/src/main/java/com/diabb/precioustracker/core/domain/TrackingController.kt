@@ -40,6 +40,8 @@ class TrackingController @Inject constructor(
 
     fun todaySessionsFlow(dayStart: Instant): Flow<List<SessionWithSegments>> = sessionDao.observeSessionsEndingAfter(dayStart)
 
+    fun sessionsEndingAfterFlow(since: Instant): Flow<List<SessionWithSegments>> = sessionDao.observeSessionsEndingAfter(since)
+
     fun sessionsOverlappingFlow(start: Instant, end: Instant): Flow<List<SessionWithSegments>> = sessionDao.observeSessionsOverlapping(start, end)
 
     suspend fun start() {

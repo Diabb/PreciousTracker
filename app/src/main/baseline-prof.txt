@@ -1,0 +1,51 @@
+# PreciousTracker Wear OS Baseline Profile
+# Merged with Jetpack Compose / Wear Compose / Room / Hilt library profiles into
+# assets/dexopt/baseline.prof at build time and installed via androidx.profileinstaller.
+
+# Cold start & root navigation
+HSPLcom/diabb/precioustracker/PreciousApp;->**(**)**
+Lcom/diabb/precioustracker/PreciousApp;
+HSPLcom/diabb/precioustracker/MainActivity**->**(**)**
+Lcom/diabb/precioustracker/MainActivity;
+HSPLcom/diabb/precioustracker/MainActivityKt**->**(**)**
+HSPLcom/diabb/precioustracker/navigation/**->**(**)**
+
+# Theme & One Ring thermal dial renderer (hot path + swipe frames)
+HSPLcom/diabb/precioustracker/core/designsystem/PreciousThemeKt**->**(**)**
+HSPLcom/diabb/precioustracker/core/designsystem/PreciousColorsKt**->**(**)**
+HSPLcom/diabb/precioustracker/core/designsystem/PreciousTypographyKt**->**(**)**
+HSPLcom/diabb/precioustracker/core/designsystem/OneRingProgressIndicatorKt**->**(**)**
+HSPLcom/diabb/precioustracker/core/designsystem/OneRingRenderer**->**(**)**
+Lcom/diabb/precioustracker/core/designsystem/OneRingRenderer;
+Lcom/diabb/precioustracker/core/designsystem/OneRingArcSpec;
+
+# Primary tracker screen & ViewModel
+HSPLcom/diabb/precioustracker/feature/tracker/TrackerScreenKt**->**(**)**
+HSPLcom/diabb/precioustracker/feature/tracker/TrackerViewModel**->**(**)**
+Lcom/diabb/precioustracker/feature/tracker/TrackerViewModel;
+Lcom/diabb/precioustracker/feature/tracker/TrackerUiState;
+
+# Domain engine, controller & local persistence (Room + DataStore)
+HSPLcom/diabb/precioustracker/core/domain/WearEngine**->**(**)**
+HSPLcom/diabb/precioustracker/core/domain/DurationFormat**->**(**)**
+HSPLcom/diabb/precioustracker/core/domain/TrackingController**->**(**)**
+HSPLcom/diabb/precioustracker/core/data/PreciousDatabase**->**(**)**
+HSPLcom/diabb/precioustracker/core/data/WearSessionDao**->**(**)**
+HSPLcom/diabb/precioustracker/core/data/PreferencesStore**->**(**)**
+Lcom/diabb/precioustracker/core/data/PreciousDatabase;
+Lcom/diabb/precioustracker/core/data/WearSessionEntity;
+Lcom/diabb/precioustracker/core/data/WearSegmentEntity;
+Lcom/diabb/precioustracker/core/data/SessionWithSegments;
+
+# Wear OS Tile & Complication surfaces
+HPLcom/diabb/precioustracker/surfaces/tile/PreciousTileService**->**(**)**
+HPLcom/diabb/precioustracker/surfaces/tile/TileRingResourceKey**->**(**)**
+HPLcom/diabb/precioustracker/surfaces/complication/PreciousComplicationService**->**(**)**
+HPLcom/diabb/precioustracker/core/domain/WearSurfaceSync**->**(**)**
+
+# Secondary pager destinations (post-startup swipe & scroll)
+PLcom/diabb/precioustracker/feature/history/HistoryScreenKt**->**(**)**
+PLcom/diabb/precioustracker/feature/history/HistoryViewModel**->**(**)**
+PLcom/diabb/precioustracker/feature/hub/MoreScreenKt**->**(**)**
+PLcom/diabb/precioustracker/feature/medical/MedicalScreenKt**->**(**)**
+PLcom/diabb/precioustracker/feature/settings/SettingsScreenKt**->**(**)**

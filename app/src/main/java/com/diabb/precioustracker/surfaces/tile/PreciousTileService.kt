@@ -40,9 +40,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.util.Locale
 import javax.inject.Inject
 import kotlin.math.roundToInt
+
+internal data class TileTimelineSlice(val startMillis: Long, val endMillis: Long, val progress: ActiveWearProgress, val at: Instant)
 
 internal data class TileRingResourceKey(
     val sizePx: Int,
@@ -54,7 +57,7 @@ internal data class TileRingResourceKey(
     fun encode(): String = "$VERSION_PREFIX:$sizePx:$progressPercent:${status.name}:${if (isGoalReached) 1 else 0}:${if (isOvertime24h) 1 else 0}"
 
     companion object {
-        private const val VERSION_PREFIX = "v3"
+        private const val VERSION_PREFIX = "v4"
         private const val EXPECTED_PARTS = 6
         private const val IDX_SIZE = 1
         private const val IDX_PROGRESS = 2
@@ -124,17 +127,37 @@ class PreciousTileService : TileService() {
                     if (requestParams.currentState.lastClickableId == CLICK_TOGGLE) {
                         controller.togglePrimaryAction()
                     }
+                    val now = timeSource.now()
                     val progress = controller.currentProgressSnapshot()
                     val ringSizePx = computeRingSizePx(
                         screenWidthDp = requestParams.deviceConfiguration.screenWidthDp,
                         screenDensity = requestParams.deviceConfiguration.screenDensity,
                     )
                     val resourceKey = TileRingResourceKey.fromProgress(progress, ringSizePx)
-                    val layout = buildTileLayout(requestParams, progress)
+                    val slices = computeTimelineSlices(progress, now)
+                    val timelineBuilder = TimelineBuilders.Timeline.Builder()
+                    slices.forEachIndexed { index, slice ->
+                        val layout = buildTileLayout(requestParams, slice.progress, slice.at)
+                        val isFinalFallback = index == slices.lastIndex
+                        val entry = if (isFinalFallback) {
+                            TimelineBuilders.TimelineEntry.fromLayoutElement(layout)
+                        } else {
+                            TimelineBuilders.TimelineEntry.Builder()
+                                .setValidity(
+                                    TimelineBuilders.TimeInterval.Builder()
+                                        .setStartMillis(slice.startMillis)
+                                        .setEndMillis(slice.endMillis)
+                                        .build(),
+                                )
+                                .setLayout(LayoutElementBuilders.Layout.fromLayoutElement(layout))
+                                .build()
+                        }
+                        timelineBuilder.addTimelineEntry(entry)
+                    }
                     TileBuilders.Tile.Builder()
                         .setResourcesVersion(resourceKey.encode())
-                        .setFreshnessIntervalMillis(freshnessIntervalFor(progress.status))
-                        .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(layout))
+                        .setFreshnessIntervalMillis(freshnessIntervalFor(progress.status, slices, now))
+                        .setTileTimeline(timelineBuilder.build())
                         .build()
                 }.onSuccess(completer::set).onFailure(completer::setException)
             }
@@ -154,10 +177,10 @@ class PreciousTileService : TileService() {
                         TileRingResourceKey.fromProgress(snapshot, ringSizePx)
                     }
                     val cached = lastRenderedRing
-                    val ringPngBytes = if (cached != null && cached.first == key) {
+                    val ringImageBytes = if (cached != null && cached.first == key) {
                         cached.second
                     } else {
-                        OneRingRenderer.renderTilePngBytes(
+                        OneRingRenderer.renderTileWebpBytes(
                             context = this@PreciousTileService,
                             sizePx = key.sizePx,
                             progress = key.progressPercent / PERCENT_SCALE,
@@ -175,7 +198,7 @@ class PreciousTileService : TileService() {
                             ResourceBuilders.ImageResource.Builder()
                                 .setInlineResource(
                                     ResourceBuilders.InlineImageResource.Builder()
-                                        .setData(ringPngBytes)
+                                        .setData(ringImageBytes)
                                         .setWidthPx(key.sizePx)
                                         .setHeightPx(key.sizePx)
                                         .build(),
@@ -209,7 +232,7 @@ class PreciousTileService : TileService() {
         }
 
     @Suppress("DEPRECATION")
-    private fun buildTileLayout(requestParams: RequestBuilders.TileRequest, progress: ActiveWearProgress): LayoutElementBuilders.LayoutElement {
+    private fun buildTileLayout(requestParams: RequestBuilders.TileRequest, progress: ActiveWearProgress, at: Instant): LayoutElementBuilders.LayoutElement {
         val showEstimatedEndPill = progress.status == WearStatus.WEARING &&
             !progress.isGoalReached &&
             !progress.isOvertime24h &&
@@ -234,7 +257,7 @@ class PreciousTileService : TileService() {
             WearStatus.PAUSED -> getString(R.string.tracker_action_resume)
             WearStatus.IDLE -> getString(R.string.tracker_action_start)
         }
-        val subtitle = resolveTileSubtitle(progress)
+        val subtitle = resolveTileSubtitle(progress, at)
 
         val toggleClickable = clickable(
             id = CLICK_TOGGLE,
@@ -388,14 +411,14 @@ class PreciousTileService : TileService() {
         }
     }
 
-    private fun resolveTileSubtitle(progress: ActiveWearProgress): String = when {
+    private fun resolveTileSubtitle(progress: ActiveWearProgress, at: Instant): String = when {
         progress.isOvertime24h -> getString(R.string.tracker_overtime_alert)
         progress.isGoalReached -> getString(R.string.tracker_goal_reached_subtitle)
         progress.status == WearStatus.PAUSED -> getString(R.string.tracker_paused_subtitle)
         progress.status == WearStatus.WEARING && progress.estimatedGoalEnd != null -> {
             val estimatedEnd = DurationFormat.formatEstimatedEnd(
                 estimatedGoalEnd = progress.estimatedGoalEnd,
-                now = timeSource.now(),
+                now = at,
                 zoneId = timeSource.zoneId(),
                 is24Hour = DateFormat.is24HourFormat(this),
                 locale = Locale.getDefault(),
@@ -419,10 +442,53 @@ class PreciousTileService : TileService() {
     }
 
     companion object {
-        internal const val ACTIVE_FRESHNESS_MS = 60_000L
+        internal const val MIN_ACTIVE_FRESHNESS_MS = 60_000L
+        internal const val MAX_TIMELINE_ENTRIES = 9
+        internal const val MAX_ACTIVE_FRESHNESS_MS = MAX_TIMELINE_ENTRIES * MIN_ACTIVE_FRESHNESS_MS
         internal const val IDLE_FRESHNESS_MS = 0L
 
-        internal fun freshnessIntervalFor(status: WearStatus): Long = if (status == WearStatus.WEARING) ACTIVE_FRESHNESS_MS else IDLE_FRESHNESS_MS
+        private const val MILLIS_PER_MINUTE = 60_000L
+        private const val MILLIS_PER_HOUR = 3_600_000L
+        private const val OVERTIME_HOURS = 24L
+
+        internal fun computeTimelineSlices(progress: ActiveWearProgress, now: Instant): List<TileTimelineSlice> {
+            val nowMs = now.toEpochMilli()
+            if (progress.status != WearStatus.WEARING) {
+                return listOf(TileTimelineSlice(nowMs, nowMs, progress, now))
+            }
+
+            val goalMillis = progress.goalHours * MILLIS_PER_HOUR
+            val overtimeMillis = OVERTIME_HOURS * MILLIS_PER_HOUR
+            val firstStepMs = MILLIS_PER_MINUTE - Math.floorMod(progress.wornMillis, MILLIS_PER_MINUTE)
+            val slices = ArrayList<TileTimelineSlice>(MAX_TIMELINE_ENTRIES)
+
+            var sliceStartMs = nowMs
+            var elapsedOffsetMs = 0L
+            for (index in 0 until MAX_TIMELINE_ENTRIES) {
+                val sliceWornMillis = progress.wornMillis + elapsedOffsetMs
+                val goalFlipped = !progress.isGoalReached && sliceWornMillis >= goalMillis
+                val overtimeFlipped = !progress.isOvertime24h && sliceWornMillis >= overtimeMillis
+                if (index > 0 && (goalFlipped || overtimeFlipped)) break
+
+                val stepMs = if (index == 0) firstStepMs else MILLIS_PER_MINUTE
+                val sliceEndMs = sliceStartMs + stepMs
+                slices += TileTimelineSlice(
+                    startMillis = sliceStartMs,
+                    endMillis = sliceEndMs,
+                    progress = progress.copy(wornMillis = sliceWornMillis),
+                    at = Instant.ofEpochMilli(sliceStartMs),
+                )
+                sliceStartMs = sliceEndMs
+                elapsedOffsetMs += stepMs
+            }
+            return slices
+        }
+
+        internal fun freshnessIntervalFor(status: WearStatus, slices: List<TileTimelineSlice>, now: Instant): Long {
+            if (status != WearStatus.WEARING) return IDLE_FRESHNESS_MS
+            val coveredMs = (slices.lastOrNull()?.endMillis ?: now.toEpochMilli()) - now.toEpochMilli()
+            return coveredMs.coerceIn(MIN_ACTIVE_FRESHNESS_MS, MAX_ACTIVE_FRESHNESS_MS)
+        }
 
         private const val CLICK_TOGGLE = "toggle_tracking"
         private const val CLICK_OPEN_APP = "open_app"

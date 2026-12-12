@@ -3,6 +3,7 @@ package com.diabb.precioustracker.feature.history
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.diabb.precioustracker.core.data.SessionWithSegments
 import com.diabb.precioustracker.core.di.DefaultDispatcher
 import com.diabb.precioustracker.core.domain.DayBarPoint
 import com.diabb.precioustracker.core.domain.DaySummary
@@ -19,6 +20,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -71,8 +73,28 @@ class HistoryViewModel @Inject constructor(
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
 
+    private val windowDays = MutableStateFlow<Int?>(INITIAL_HISTORY_WINDOW_DAYS)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val windowedSessions: Flow<List<SessionWithSegments>> = combine(
+        windowDays,
+        refreshTicks.onStart { emit(Unit) },
+    ) { days, _ ->
+        val zone = timeSource.zoneId()
+        val today = timeSource.now().atZone(zone).toLocalDate()
+        days?.let { today.minusDays(it.toLong()).atStartOfDay(zone).toInstant() }
+    }
+        .distinctUntilChanged()
+        .flatMapLatest { since ->
+            if (since == null) {
+                controller.allSessionsFlow
+            } else {
+                controller.sessionsEndingAfterFlow(since)
+            }
+        }
+
     val uiState: StateFlow<HistoryUiState> = combine(
-        controller.allSessionsFlow,
+        windowedSessions,
         controller.settingsFlow,
         refreshTicks.onStart { emit(Unit) },
     ) { sessions, settings, _ ->
@@ -85,10 +107,15 @@ class HistoryViewModel @Inject constructor(
             now = now,
             zone = zone,
         )
+        val streak = WearEngine.computeStreak(summaries, today)
+        val currentWindow = windowDays.value
+        if (currentWindow != null && streak >= currentWindow - WINDOW_SAFETY_MARGIN_DAYS) {
+            windowDays.value = nextWindowDays(currentWindow)
+        }
         HistoryUiState(
             days = summaries,
             last7Days = WearEngine.computeLast7Days(summaries, settings.goalHours, today),
-            streak = WearEngine.computeStreak(summaries, today),
+            streak = streak,
             goalHours = settings.goalHours,
             today = today,
             zoneId = zone,
@@ -163,5 +190,15 @@ class HistoryViewModel @Inject constructor(
 
     companion object {
         private const val STOP_TIMEOUT_MS = 5_000L
+        internal const val INITIAL_HISTORY_WINDOW_DAYS = 60
+        private const val MEDIUM_HISTORY_WINDOW_DAYS = 180
+        private const val LONG_HISTORY_WINDOW_DAYS = 365
+        private const val WINDOW_SAFETY_MARGIN_DAYS = 2
+
+        internal fun nextWindowDays(current: Int): Int? = when {
+            current < MEDIUM_HISTORY_WINDOW_DAYS -> MEDIUM_HISTORY_WINDOW_DAYS
+            current < LONG_HISTORY_WINDOW_DAYS -> LONG_HISTORY_WINDOW_DAYS
+            else -> null
+        }
     }
 }

@@ -10,6 +10,7 @@ import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearEngine
+import com.diabb.precioustracker.core.domain.WearStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -108,7 +110,8 @@ class TrackerViewModel @Inject constructor(
             now = now,
             zoneId = zone,
         )
-    }.flowOn(defaultDispatcher)
+    }.distinctUntilChangedBy { it.toDisplayedMinuteKey() }
+        .flowOn(defaultDispatcher)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
@@ -144,8 +147,33 @@ class TrackerViewModel @Inject constructor(
         }
     }
 
+    private fun TrackerUiState.toDisplayedMinuteKey(): DisplayedMinuteKey = DisplayedMinuteKey(
+        status = progress.status,
+        activeSessionId = progress.activeSessionId,
+        wornMinutes = progress.wornMillis / TICK_INTERVAL_MS,
+        goalHours = progress.goalHours,
+        isGoalReached = progress.isGoalReached,
+        isOvertime24h = progress.isOvertime24h,
+        estimatedGoalEndMinute = progress.estimatedGoalEnd?.epochSecond?.floorDiv(SECONDS_PER_MINUTE),
+        nowEpochMinute = now.epochSecond.floorDiv(SECONDS_PER_MINUTE),
+        zoneId = zoneId,
+    )
+
+    private data class DisplayedMinuteKey(
+        val status: WearStatus,
+        val activeSessionId: Long?,
+        val wornMinutes: Long,
+        val goalHours: Int,
+        val isGoalReached: Boolean,
+        val isOvertime24h: Boolean,
+        val estimatedGoalEndMinute: Long?,
+        val nowEpochMinute: Long,
+        val zoneId: ZoneId,
+    )
+
     companion object {
         internal const val TICK_INTERVAL_MS = 60_000L
         internal const val STOP_TIMEOUT_MS = 5_000L
+        private const val SECONDS_PER_MINUTE = 60L
     }
 }

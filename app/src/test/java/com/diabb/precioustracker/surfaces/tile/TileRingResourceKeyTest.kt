@@ -13,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -39,7 +40,8 @@ class TileRingResourceKeyTest {
     @Test
     fun decodeOrNull_rejectsMalformedOrOutdatedVersion() {
         assertNull(TileRingResourceKey.decodeOrNull("v2_1"))
-        assertNull(TileRingResourceKey.decodeOrNull("v3:454:50:UNKNOWN:0:0"))
+        assertNull(TileRingResourceKey.decodeOrNull("v3:454:50:WEARING:0:0"))
+        assertNull(TileRingResourceKey.decodeOrNull("v4:454:50:UNKNOWN:0:0"))
         assertNull(TileRingResourceKey.decodeOrNull(""))
     }
 
@@ -66,16 +68,82 @@ class TileRingResourceKeyTest {
     }
 
     @Test
-    fun freshnessInterval_onlyWakesTileWhileWearing() {
-        assertEquals(PreciousTileService.ACTIVE_FRESHNESS_MS, PreciousTileService.freshnessIntervalFor(WearStatus.WEARING))
-        assertEquals(PreciousTileService.IDLE_FRESHNESS_MS, PreciousTileService.freshnessIntervalFor(WearStatus.IDLE))
-        assertEquals(PreciousTileService.IDLE_FRESHNESS_MS, PreciousTileService.freshnessIntervalFor(WearStatus.PAUSED))
+    fun computeTimelineSlices_idleAndPausedProduceSingleSliceAndZeroFreshness() {
+        val now = Instant.parse("2026-12-12T10:00:00Z")
+        val idle = ActiveWearProgress(status = WearStatus.IDLE)
+        val paused = ActiveWearProgress(status = WearStatus.PAUSED, wornMillis = 3_600_000L)
+
+        val idleSlices = PreciousTileService.computeTimelineSlices(idle, now)
+        val pausedSlices = PreciousTileService.computeTimelineSlices(paused, now)
+
+        assertEquals(1, idleSlices.size)
+        assertEquals(1, pausedSlices.size)
+        assertEquals(PreciousTileService.IDLE_FRESHNESS_MS, PreciousTileService.freshnessIntervalFor(WearStatus.IDLE, idleSlices, now))
+        assertEquals(PreciousTileService.IDLE_FRESHNESS_MS, PreciousTileService.freshnessIntervalFor(WearStatus.PAUSED, pausedSlices, now))
     }
 
     @Test
-    fun renderTilePngBytes_producesValidPngWithinBinderBudget() {
+    fun computeTimelineSlices_wearingGeneratesMultiMinuteBatchAlignedToWornMinutes() {
+        val now = Instant.parse("2026-12-12T10:00:15Z")
+        val wearing = ActiveWearProgress(
+            status = WearStatus.WEARING,
+            wornMillis = 8 * 3_600_000L + 42 * 60_000L + 40_000L,
+            goalHours = 15,
+            progress = 0.58f,
+        )
+
+        val slices = PreciousTileService.computeTimelineSlices(wearing, now)
+
+        assertEquals(PreciousTileService.MAX_TIMELINE_ENTRIES, slices.size)
+        // First slice ends in 20s when wornMillis crosses 08:43:00
+        assertEquals(20_000L, slices[0].endMillis - slices[0].startMillis)
+        assertEquals(8 * 3_600_000L + 43 * 60_000L, slices[1].progress.wornMillis)
+        assertEquals(60_000L, slices[1].endMillis - slices[1].startMillis)
+        assertEquals(
+            8 * 60_000L + 20_000L,
+            PreciousTileService.freshnessIntervalFor(WearStatus.WEARING, slices, now),
+        )
+    }
+
+    @Test
+    fun computeTimelineSlices_stopsBeforeGoalReachedTransitionSoTileRefreshesRing() {
+        val now = Instant.parse("2026-12-12T22:58:00Z")
+        val nearGoal = ActiveWearProgress(
+            status = WearStatus.WEARING,
+            wornMillis = 15 * 3_600_000L - 2 * 60_000L,
+            goalHours = 15,
+            progress = 0.997f,
+            isGoalReached = false,
+        )
+
+        val slices = PreciousTileService.computeTimelineSlices(nearGoal, now)
+
+        assertEquals(2, slices.size)
+        assertEquals(2 * 60_000L, PreciousTileService.freshnessIntervalFor(WearStatus.WEARING, slices, now))
+    }
+
+    @Test
+    fun computeTimelineSlices_stopsBeforeOvertimeTransition() {
+        val now = Instant.parse("2026-12-13T07:57:00Z")
+        val nearOvertime = ActiveWearProgress(
+            status = WearStatus.WEARING,
+            wornMillis = 24 * 3_600_000L - 3 * 60_000L,
+            goalHours = 15,
+            progress = 1f,
+            isGoalReached = true,
+            isOvertime24h = false,
+        )
+
+        val slices = PreciousTileService.computeTimelineSlices(nearOvertime, now)
+
+        assertEquals(3, slices.size)
+        assertEquals(3 * 60_000L, PreciousTileService.freshnessIntervalFor(WearStatus.WEARING, slices, now))
+    }
+
+    @Test
+    fun renderTileWebpBytes_producesCompactDecodableImageOverOpaqueBlack() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val pngBytes = OneRingRenderer.renderTilePngBytes(
+        val bytes = OneRingRenderer.renderTileWebpBytes(
             context = context,
             sizePx = 454,
             progress = 0.65f,
@@ -84,11 +152,24 @@ class TileRingResourceKeyTest {
             isOvertime24h = false,
         )
 
-        // PNG magic header: 0x89 0x50 0x4E 0x47
-        assertTrue(pngBytes.size > 100)
-        assertEquals(0x89.toByte(), pngBytes[0])
-        assertEquals(0x50.toByte(), pngBytes[1])
-        assertEquals(0x4E.toByte(), pngBytes[2])
-        assertEquals(0x47.toByte(), pngBytes[3])
+        assertTrue(bytes.size > 100)
+        assertTrue("Expected compact image payload (< 60 KB), got ${bytes.size}", bytes.size < 60_000)
+
+        // Real Android API 30+ produces RIFF/WEBP; Robolectric's Bitmap.compress falls back to PNG
+        val isWebp = bytes.size >= 12 &&
+            bytes[0] == 'R'.code.toByte() &&
+            bytes[1] == 'I'.code.toByte() &&
+            bytes[2] == 'F'.code.toByte() &&
+            bytes[3] == 'F'.code.toByte() &&
+            bytes[8] == 'W'.code.toByte() &&
+            bytes[9] == 'E'.code.toByte() &&
+            bytes[10] == 'B'.code.toByte() &&
+            bytes[11] == 'P'.code.toByte()
+        val isPng = bytes.size >= 4 &&
+            bytes[0] == 0x89.toByte() &&
+            bytes[1] == 0x50.toByte() &&
+            bytes[2] == 0x4E.toByte() &&
+            bytes[3] == 0x47.toByte()
+        assertTrue("Expected WebP or PNG encoded image header", isWebp || isPng)
     }
 }
