@@ -34,7 +34,7 @@ androidxTestExtJunit = "1.2.1"
 androidxTestRunner = "1.6.1"
 androidxTestRules = "1.6.1"
 detekt = "1.23.8"
-ktlint = "14.2.0"
+ktlint = "15.0.0"
 kover = "0.9.11"
 
 [libraries]
