@@ -93,7 +93,6 @@ import com.diabb.precioustracker.core.domain.WearStatus
 import com.diabb.precioustracker.feature.TrackerTestTags
 import kotlinx.coroutines.launch
 import java.time.Instant
-import java.time.LocalTime
 import java.time.ZoneId
 
 private const val COMPACT_SCREEN_DP = 210
@@ -180,7 +179,7 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
 
     val reducedMotion = rememberReducedMotion()
     val breathingModifier = rememberPauseBreathing(progress.status, isAmbient, reducedMotion)
-    val ignitionProgress = rememberIgnitionProgress(progress.status, isAmbient, reducedMotion)
+    rememberIgnitionProgress(progress.status, isAmbient, reducedMotion)
 
     if (showFinishDialog && !isAmbient) {
         AlertDialog(

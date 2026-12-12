@@ -485,7 +485,7 @@ class PreciousTileService : TileService() {
                 dotProgress > 0f -> COLOR_PRECIOUS_AMBER
                 else -> COLOR_WARM_STONE
             }
-            val alpha = if (dotProgress > 0f) 0xFF else 0x33
+            val alpha = if (dotProgress > 0f) ALPHA_OPAQUE else ALPHA_DIM
             rowBuilder.addContent(
                 LayoutElementBuilders.Box.Builder()
                     .setWidth(DimensionBuilders.dp(WEEK_DOT_SIZE_DP))
@@ -494,10 +494,10 @@ class PreciousTileService : TileService() {
                         ModifiersBuilders.Modifiers.Builder()
                             .setBackground(
                                 ModifiersBuilders.Background.Builder()
-                                    .setColor(ColorBuilders.argb((alpha shl 24) or (dotColor and 0x00FFFFFF)))
+                                    .setColor(ColorBuilders.argb((alpha shl ALPHA_SHIFT) or (dotColor and COLOR_MASK)))
                                     .setCorner(
                                         ModifiersBuilders.Corner.Builder()
-                                            .setRadius(DimensionBuilders.dp(WEEK_DOT_SIZE_DP / 2f))
+                                            .setRadius(DimensionBuilders.dp(WEEK_DOT_SIZE_DP / HALF_DIVISOR))
                                             .build(),
                                     )
                                     .build(),
@@ -654,6 +654,11 @@ class PreciousTileService : TileService() {
         private const val WEEK_TO_CLOCK_GAP_DP = 4f
         private const val WEEK_DOT_SIZE_DP = 5f
         private const val WEEK_DOT_GAP_DP = 4f
+        private const val ALPHA_OPAQUE = 0xFF
+        private const val ALPHA_DIM = 0x33
+        private const val ALPHA_SHIFT = 24
+        private const val COLOR_MASK = 0x00FFFFFF
+        private const val HALF_DIVISOR = 2f
         private const val PILL_CORNER_RADIUS_DP = 999f
         private const val PILL_HORIZONTAL_PADDING_DP = 10f
         private const val PILL_VERTICAL_PADDING_DP = 3f

@@ -77,7 +77,13 @@ fun EmberGoalBurstOverlay(visible: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-private fun DrawScope.drawEmbers(particles: List<EmberParticle>, progress: Float, gravityPx: Float, spreadPx: Float, canvasSize: androidx.compose.ui.geometry.Size) {
+private fun DrawScope.drawEmbers(
+    particles: List<EmberParticle>,
+    progress: Float,
+    gravityPx: Float,
+    spreadPx: Float,
+    canvasSize: androidx.compose.ui.geometry.Size,
+) {
     val cx = canvasSize.width / 2f
     val cy = canvasSize.height / 2f
     val radius = minOf(canvasSize.width, canvasSize.height) * 0.42f
