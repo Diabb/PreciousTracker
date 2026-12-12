@@ -74,6 +74,8 @@ import androidx.wear.compose.material3.onehandedgesture.rememberOneHandedGesture
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
 import com.diabb.precioustracker.R
+import com.diabb.precioustracker.core.designsystem.EmberGoalBurstOverlay
+import com.diabb.precioustracker.core.designsystem.GoalReachedFlashOverlay
 import com.diabb.precioustracker.core.designsystem.LocalPreciousColors
 import com.diabb.precioustracker.core.designsystem.OneRingProgressIndicator
 import com.diabb.precioustracker.core.designsystem.PreciousDialogConfirmButton
@@ -87,6 +89,7 @@ import com.diabb.precioustracker.core.domain.WearStatus
 import com.diabb.precioustracker.feature.TrackerTestTags
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 
 private const val COMPACT_SCREEN_DP = 210
@@ -96,6 +99,8 @@ private const val FINISH_BG_ALPHA = 0.14f
 private const val FINISH_BORDER_ALPHA = 0.42f
 private const val SECONDS_PER_MINUTE = 60L
 private const val AMBIENT_SHIFT_STEP_DP = 2
+private const val DEEP_NIGHT_START_HOUR = 22
+private const val DEEP_NIGHT_END_HOUR = 6
 private val AMBIENT_BURN_IN_OFFSETS_DP: List<Pair<Int, Int>> = listOf(
     0 to 0,
     AMBIENT_SHIFT_STEP_DP to 0,
@@ -138,8 +143,30 @@ fun TrackerRoute(viewModel: TrackerViewModel = hiltViewModel()) {
 @Composable
 fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (TrackerAction) -> Unit, modifier: Modifier = Modifier) {
     val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
     var showFinishDialog by remember { mutableStateOf(false) }
     val progress = uiState.progress
+
+    val previousGoalReached = remember { mutableStateOf(progress.isGoalReached) }
+    var goalBurstActive by remember { mutableStateOf(false) }
+    var goalFlashActive by remember { mutableStateOf(false) }
+
+    if (progress.isGoalReached && !previousGoalReached.value && !isAmbient) {
+        goalBurstActive = true
+        goalFlashActive = true
+        previousGoalReached.value = true
+        PreciousMotion.performGoalReachedHaptic(
+            context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? android.os.Vibrator,
+        )
+    } else if (!progress.isGoalReached) {
+        previousGoalReached.value = false
+    }
+
+    val isDeepNight = run {
+        val localTime = uiState.now.atZone(uiState.zoneId).toLocalTime()
+        localTime.hour >= DEEP_NIGHT_START_HOUR || localTime.hour < DEEP_NIGHT_END_HOUR
+    }
+    val ambientShiftEnabled = isAmbient && !isDeepNight
 
     if (showFinishDialog && !isAmbient) {
         AlertDialog(
@@ -189,7 +216,7 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
         else -> 56.dp
     }
 
-    val (ambientShiftX, ambientShiftY) = if (isAmbient) {
+    val (ambientShiftX, ambientShiftY) = if (ambientShiftEnabled) {
         val minuteBucket = (uiState.now.epochSecond / SECONDS_PER_MINUTE).mod(AMBIENT_BURN_IN_OFFSETS_DP.size)
         AMBIENT_BURN_IN_OFFSETS_DP[minuteBucket]
     } else {
@@ -216,6 +243,11 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
                     IntOffset(ambientShiftX.dp.roundToPx(), ambientShiftY.dp.roundToPx())
                 },
             )
+
+            if (!isAmbient) {
+                GoalReachedFlashOverlay(visible = goalFlashActive)
+                EmberGoalBurstOverlay(visible = goalBurstActive)
+            }
 
             TrackerCenterContent(
                 uiState = uiState,

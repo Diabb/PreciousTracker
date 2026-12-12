@@ -7,6 +7,16 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [Non publié] - Effets Wahou (batterie-safe)
+
+### ✨ Effets visuels
+- **Burst de braises à l'objectif atteint** (`EmberGoalBurstOverlay`) : 14 particules de braise/or/cuivre, durée 2 s, arrêt complet du rendu après — zéro coût batterie en continu. Rendu additif (`BlendMode.Plus`) sur fond OLED noir.
+- **Flash blanc 1 frame** (`GoalReachedFlashOverlay`) : pulse de luminosité subtil (alpha 0.35 → 0 en 150 ms) au moment de l'objectif.
+- **Haptique signature** (`PreciousMotion.performGoalReachedHaptic`) : pattern short-short-long (50 ms + 200 ms) via `VibrationEffect.createWaveform`.
+- **Mode nuit profonde** (22h–6h) : en AOD, le décalage anti burn-in est désactivé (position fixe) pour économiser encore plus de batterie la nuit.
+
+---
+
 ## [2.2.0] - 2026-12-12
 
 ### ✨ Nouveautés & Design
