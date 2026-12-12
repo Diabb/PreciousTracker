@@ -35,28 +35,15 @@ jobs:
       - name: Setup Android environment
         uses: ./.github/actions/setup-android
 
-      - name: Cache Gradle dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            ~/.gradle/caches/jars-9
-            ~/.gradle/caches/transforms-4
-          key: ${{ runner.os }}-gradle-deps-${{ hashFiles('gradle/libs.versions.toml', 'gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-deps-
-
-      - name: Run Ktlint, Detekt & Unit Tests
-        run: ./gradlew ktlintCheck detekt :app:testDebugUnitTest -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
-
-      - name: Run Kover coverage check
-        run: ./gradlew :app:koverVerify -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
+      - name: Run Ktlint, Detekt, Unit Tests & Coverage
+        run: ./gradlew ktlintCheck detekt :app:koverHtmlReportDebug :app:koverVerifyDebug -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
 
       - name: Upload coverage report
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kover-coverage-report
-          path: app/build/reports/kover/html/
+          path: app/build/reports/kover/htmlDebug/
           if-no-files-found: warn
           retention-days: 30
 
@@ -71,19 +58,8 @@ jobs:
       - name: Setup Android environment
         uses: ./.github/actions/setup-android
 
-      - name: Cache Gradle dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            ~/.gradle/caches/jars-9
-            ~/.gradle/caches/transforms-4
-          key: ${{ runner.os }}-gradle-deps-${{ hashFiles('gradle/libs.versions.toml', 'gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-deps-
-
-      - name: Run Lint & Assemble Debug APK
-        run: ./gradlew :app:lintDebug :app:assembleDebug -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
+      - name: Run Lint, AndroidTest Compilation & Assemble Debug APK
+        run: ./gradlew :app:lintDebug :app:compileDebugAndroidTestKotlin :app:assembleDebug -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
 
   build-r8:
     name: Staging R8 Check
@@ -96,17 +72,6 @@ jobs:
 
       - name: Setup Android environment
         uses: ./.github/actions/setup-android
-
-      - name: Cache Gradle dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            ~/.gradle/caches/jars-9
-            ~/.gradle/caches/transforms-4
-          key: ${{ runner.os }}-gradle-deps-${{ hashFiles('gradle/libs.versions.toml', 'gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-deps-
 
       - name: Assemble Staging APK (R8 check)
         run: ./gradlew :app:assembleStaging -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"

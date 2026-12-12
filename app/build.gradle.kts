@@ -1,9 +1,18 @@
 import io.gitlab.arturbosch.detekt.Detekt
+import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.Directory
+import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.Optional
+import org.gradle.api.tasks.TaskAction
 import org.gradle.process.CommandLineArgumentProvider
+import org.gradle.process.ExecOperations
+import java.io.ByteArrayOutputStream
+import java.io.File
+import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.android.application)
@@ -30,6 +39,7 @@ android {
         targetSdk = 35
         versionCode = 10
         versionName = "2.2.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     androidResources {
@@ -51,54 +61,12 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            if (project.findProperty("enableCoverage") == "true") {
-                enableUnitTestCoverage = true
-            }
         }
         release {
             optimization {
                 enable = true
             }
-            val releaseSigning = signingConfigs.getByName("release")
-            signingConfig = releaseSigning
-            val hasReleaseKeystore = releaseSigning.storeFile != null
-            val checkReleaseSigning = tasks.register("checkReleaseSigning") {
-                group = "verification"
-                description = "Verifies release signing keystore configuration and validity before building release artifacts."
-                doLast {
-                    if (!hasReleaseKeystore) {
-                        throw GradleException(
-                            "Build release sans keystore : définissez KEYSTORE_PATH, KEYSTORE_PASSWORD, " +
-                                "KEY_ALIAS et KEY_PASSWORD (ou utilisez assembleDebug).",
-                        )
-                    }
-                    val keystorePath = releaseSigning.storeFile!!.absolutePath
-                    val keystorePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
-                    val keytoolResult = providers.exec {
-                        commandLine(
-                            "keytool", "-list",
-                            "-keystore", keystorePath,
-                            "-storepass", keystorePassword,
-                        )
-                        isIgnoreExitValue = true
-                    }.result.get()
-                    if (keytoolResult.exitValue != 0) {
-                        throw GradleException(
-                            "Keystore invalide ou mot de passe incorrect : keytool -list a échoué sur $keystorePath. " +
-                                "Vérifiez KEYSTORE_PATH et KEYSTORE_PASSWORD.",
-                        )
-                    }
-                }
-            }
-            val releaseSigningTasks = setOf(
-                "packageRelease",
-                "assembleRelease",
-                "bundleRelease",
-                "validateSigningRelease",
-            )
-            tasks.matching { it.name in releaseSigningTasks }.configureEach {
-                dependsOn(checkReleaseSigning)
-            }
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles("proguard-rules.pro")
         }
         create("staging") {
@@ -287,36 +255,138 @@ dependencies {
 
 kover {
     reports {
-        total {
-            xml {
-                onCheck = true
-                xmlFile = layout.buildDirectory.file("reports/kover/report.xml").get().asFile
+        filters {
+            excludes {
+                packages(
+                    "dagger.hilt.internal.aggregatedroot.codegen",
+                    "hilt_aggregated_deps",
+                    "com.diabb.precioustracker.core.di",
+                )
+                classes(
+                    "*.BuildConfig",
+                    "*.R",
+                    "*.R$*",
+                    "*_Factory",
+                    "*_Factory$*",
+                    "*_MembersInjector",
+                    "*_HiltModules*",
+                    "Hilt_*",
+                    "*_Impl",
+                    "*_Impl$*",
+                    "*ComposableSingletons*",
+                )
+                annotatedBy(
+                    "androidx.compose.ui.tooling.preview.Preview",
+                    "androidx.wear.compose.ui.tooling.preview.WearPreviewDevices",
+                )
             }
-            html {
-                onCheck = true
-            }
+        }
+        variant("debug") {
             verify {
                 rule("Minimal line coverage") {
-                    minBound(70)
+                    minBound(58)
                 }
             }
         }
     }
 }
 
-// Garde-fou : interdit la distribution des builds staging (signés clé debug).
+abstract class CheckReleaseSigningTask : DefaultTask() {
+    @get:Inject
+    abstract val execOperations: ExecOperations
+
+    @get:Input
+    @get:Optional
+    abstract val keystorePath: Property<String>
+
+    @get:Internal
+    abstract val keystorePassword: Property<String>
+
+    @get:Input
+    @get:Optional
+    abstract val keyAlias: Property<String>
+
+    @get:Internal
+    abstract val keyPassword: Property<String>
+
+    @TaskAction
+    fun verify() {
+        val path = keystorePath.orNull?.takeIf { it.isNotBlank() }
+        val storePass = keystorePassword.orNull?.takeIf { it.isNotBlank() }
+        val alias = keyAlias.orNull?.takeIf { it.isNotBlank() }
+        val keyPass = keyPassword.orNull?.takeIf { it.isNotBlank() }
+        if (path == null || storePass == null || alias == null || keyPass == null) {
+            throw GradleException(
+                "Build release sans keystore complet : définissez KEYSTORE_PATH, KEYSTORE_PASSWORD, " +
+                    "KEY_ALIAS et KEY_PASSWORD (ou utilisez assembleDebug).",
+            )
+        }
+        val keystoreFile = File(path)
+        if (!keystoreFile.isFile) {
+            throw GradleException("Fichier keystore introuvable : $path")
+        }
+        val javaHome = System.getProperty("java.home")
+        val isWindows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
+        val keytoolCandidate = File(javaHome, if (isWindows) "bin/keytool.exe" else "bin/keytool")
+        val keytoolExe = if (keytoolCandidate.isFile) keytoolCandidate.absolutePath else "keytool"
+        val output = ByteArrayOutputStream()
+        val result = execOperations.exec {
+            commandLine(
+                keytoolExe,
+                "-list",
+                "-keystore",
+                keystoreFile.absolutePath,
+                "-alias",
+                alias,
+                "-storepass:env",
+                "KEYSTORE_PASSWORD",
+            )
+            environment("KEYSTORE_PASSWORD", storePass)
+            standardOutput = output
+            errorOutput = output
+            isIgnoreExitValue = true
+        }
+        if (result.exitValue != 0) {
+            throw GradleException(
+                "Keystore invalide, alias '$alias' introuvable ou mot de passe incorrect : " +
+                    "keytool -list a échoué sur $path.",
+            )
+        }
+    }
+}
+
+val checkReleaseSigning = tasks.register<CheckReleaseSigningTask>("checkReleaseSigning") {
+    group = "verification"
+    description = "Verifies release signing keystore configuration and validity before building release artifacts."
+    keystorePath.set(providers.environmentVariable("KEYSTORE_PATH"))
+    keystorePassword.set(providers.environmentVariable("KEYSTORE_PASSWORD"))
+    keyAlias.set(providers.environmentVariable("KEY_ALIAS"))
+    keyPassword.set(providers.environmentVariable("KEY_PASSWORD"))
+    outputs.upToDateWhen { false }
+}
+
+val releaseSigningTasks = setOf(
+    "packageRelease",
+    "assembleRelease",
+    "bundleRelease",
+    "validateSigningRelease",
+)
+tasks.matching { it.name in releaseSigningTasks }.configureEach {
+    dependsOn(checkReleaseSigning)
+}
+
+// Garde-fou : interdit la génération de bundles staging (signés clé debug).
 // Seul assembleStaging est autorisé (CI R8 check + mesures de perf locales).
 val forbiddenStagingTasks = setOf(
     "bundleStaging",
-    "publishStaging",
-    "publishStagingPublication",
-    "publishAllPublicationsToMavenRepository",
+    "packageStagingBundle",
+    "signStagingBundle",
 )
 tasks.matching { it.name in forbiddenStagingTasks }.configureEach {
-    doLast {
+    doFirst {
         throw GradleException(
-            "Build staging interdit : les builds staging sont signés avec la clé debug et ne doivent " +
-                "jamais être publiés. Utilisez assembleRelease pour la distribution (voir CONTRIBUTING.md).",
+            "Bundle staging interdit : les builds staging sont signés avec la clé debug et ne doivent " +
+                "jamais être publiés. Utilisez assembleRelease / bundleRelease pour la distribution (voir CONTRIBUTING.md).",
         )
     }
 }

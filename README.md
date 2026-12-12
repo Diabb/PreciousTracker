@@ -5,7 +5,6 @@
 ![Wear OS 5+](https://img.shields.io/badge/Wear%20OS-5%2B%20(API%2034%2B)-E6A14A?style=flat-square)
 ![Offline Only](https://img.shields.io/badge/Confidentialit%C3%A9-100%25%20Hors--ligne-72C894?style=flat-square)
 [![Release](https://img.shields.io/badge/Release-Derni%C3%A8re%20version-informational?style=flat-square)](https://github.com/Diabb/PreciousTracker/releases/latest)
-[![Coverage](https://img.shields.io/badge/Couverture-Kover%20CI-7C5CFC?style=flat-square)](https://github.com/Diabb/PreciousTracker/actions/workflows/ci.yml)
 ![License MIT](https://img.shields.io/badge/Licence-MIT-lightgrey?style=flat-square)
 
 ---

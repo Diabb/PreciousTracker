@@ -50,18 +50,11 @@ PLcom/diabb/precioustracker/feature/hub/MoreScreenKt**->**(**)**
 PLcom/diabb/precioustracker/feature/medical/MedicalScreenKt**->**(**)**
 PLcom/diabb/precioustracker/feature/settings/SettingsScreenKt**->**(**)**
 
-# Navigation transitions, dialogs & pickers (frequent user interactions)
+# Interactive dialogs, pickers & secondary flows
 PLcom/diabb/precioustracker/feature/history/AddSessionScreenKt**->**(**)**
-PLcom/diabb/precioustracker/feature/history/DayDetailScreenKt**->**(**)**
 PLcom/diabb/precioustracker/feature/medical/AddSpermTestScreenKt**->**(**)**
 PLcom/diabb/precioustracker/feature/medical/MedicalViewModel**->**(**)**
 PLcom/diabb/precioustracker/feature/settings/SettingsViewModel**->**(**)**
 PLcom/diabb/precioustracker/core/designsystem/PreciousDialogButtonsKt**->**(**)**
 PLcom/diabb/precioustracker/core/designsystem/PreciousPickerScaffoldKt**->**(**)**
 PLcom/diabb/precioustracker/core/designsystem/PreciousMotionKt**->**(**)**
-
-# Backup & notification surfaces (periodic background paths)
-PLcom/diabb/precioustracker/core/backup/BackupManager**->**(**)**
-PLcom/diabb/precioustracker/core/backup/BackupFileStore**->**(**)**
-PLcom/diabb/precioustracker/surfaces/notifications/NotificationDispatcher**->**(**)**
-PLcom/diabb/precioustracker/surfaces/notifications/WorkReminderCoordinator**->**(**)**,

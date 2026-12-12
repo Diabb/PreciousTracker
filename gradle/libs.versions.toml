@@ -35,7 +35,7 @@ androidxTestRunner = "1.6.1"
 androidxTestRules = "1.6.1"
 detekt = "1.23.8"
 ktlint = "14.2.0"
-kover = "0.9.3"
+kover = "0.9.11"
 
 [libraries]
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }

@@ -7,28 +7,6 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
-## [Non publié] - Audit v2.2.0
-
-### 🔧 Build & CI
-- **Validation renforcée du keystore release** : le task `checkReleaseSigning` exécute désormais `keytool -list` sur le keystore pour détecter un fichier corrompu ou un mot de passe incorrect avant le build, au lieu de seulement vérifier la présence du fichier.
-- **Documentation build staging** : ajout dans `CONTRIBUTING.md` d'un avertissement explicite interdisant la distribution publique des builds `staging` (signés clé debug).
-- **Garde-fou technique staging** : les tâches `bundleStaging`, `publishStaging` et variantes lèvent désormais une `GradleException` — seul `assembleStaging` reste autorisé (CI R8 check).
-- **Couverture de code Kover** : plugin Kover 0.9.3 ajouté avec vérification CI (seuil 70% de couverture ligne) et upload du rapport HTML en artifact.
-- **Cache Gradle CI** : les 3 jobs CI (`static-and-tests`, `lint-and-debug`, `build-r8`) cachent désormais `~/.gradle/caches` pour accélérer les builds.
-- **Dependabot** : nouveau groupe `compose-wear` pour les mises à jour groupées Compose / Wear / Navigation 3 / Lifecycle.
-- **Badge couverture** dans le README pointant vers la CI Kover.
-- **ADR-001** (`docs/ADR-001-no-internet.md`) : justification formelle de l'invariant "zéro permission INTERNET".
-- **Screenshot tests** (`ScreenshotTest`) : 5 captures d'écran de référence (tracker wearing/idle, history, hub, settings) via Compose `captureToImage()`.
-- **Baseline Profile élargi** : ajout des classes de navigation secondaire, dialogues, pickers, backup et notifications.
-
-### 🧪 Tests
-- **Test instrumenté smoke on-device** : ajout d'un `androidTest` minimal (`SmokeInstrumentedTest`) vérifiant que `MainActivity` se lance sans crash sur Wear OS, avec les dépendances `androidx.test:runner` et `androidx.test:rules`.
-
-### ♻️ Refactoring
-- **`PreciousApp.appScope`** : remplacé le `by lazy` par une initialisation explicite dans `onCreate()` via `lateinit var`, pattern plus idiomatique pour un `CoroutineScope` application-level. Choix documenté dans `docs/ARCHITECTURE.md`.
-
----
-
 ## [2.2.0] - 2026-12-12
 
 ### ✨ Nouveautés & Design
@@ -51,7 +29,7 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 - **Export / Import JSON d'une session active** : les segments ouverts au moment de l'export sont bornés à `exportedAtEpochMs` lors de l'import afin de conserver les heures déjà portées.
 
 ### 🔧 Tests & CI
-- Unification des harnesses de tests via `PreciousTestRule`, centralisation `robolectric.properties` (`sdk=34`), tests UI Compose Robolectric (`TrackerScreenTest`, `FeatureScreensTest`), tests `ReceiversTest`, Tuile, Complication et Workers (**100 tests** 100 % hors-ligne), factorisation CI via `.github/actions/setup-android`, et garde-fous de vérification `tag == versionName` + exécution des tests unitaires dans `release.yml`.
+- Unification des harnesses de tests via `PreciousTestRule`, centralisation `robolectric.properties` (`sdk=34`), tests UI Compose Robolectric (`TrackerScreenTest`, `FeatureScreensTest`), tests `ReceiversTest`, Tuile, Complication et Workers (**100 tests** 100 % hors-ligne), test instrumenté smoke (`SmokeInstrumentedTest`), rapport de couverture Kover en CI, factorisation CI via `.github/actions/setup-android`, groupe Dependabot `compose-wear`, garde-fou `bundleStaging`, validation `keytool -list` du keystore release et vérification `tag == versionName` dans `release.yml`.
 
 ---
 
