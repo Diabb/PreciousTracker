@@ -59,6 +59,65 @@ internal data class TileRingResourceKey(
 ) {
     fun encode(): String = "$VERSION_PREFIX:$sizePx:$progressPercent:${status.name}:${if (isGoalReached) 1 else 0}:${if (isOvertime24h) 1 else 0}"
 
+
+    private suspend fun computeWeekConstellation(now: Instant): List<Float> {
+        val zone = timeSource.zoneId()
+        val daysInWeek = 7
+        val weekAgo = now.atZone(zone).toLocalDate().minusDays((daysInWeek - 1).toLong()).atStartOfDay(zone).toInstant()
+        val sessions = controller.sessionsEndingAfterFlow(weekAgo).first()
+        val settings = controller.settingsFlow.first()
+        val summaries = WearEngine.computeDailySummaries(sessions, settings.goalHours, now, zone)
+        val goalMillis = settings.goalHours.toLong() * WearEngine.MILLIS_PER_HOUR
+        return (0 until daysInWeek).map { daysAgo ->
+            val date = now.atZone(zone).toLocalDate().minusDays(daysAgo.toLong())
+            val summary = summaries.firstOrNull { it.date == date }
+            val millis = summary?.totalMillis ?: 0L
+            (millis.toFloat() / goalMillis).coerceIn(0f, 1f)
+        }.reversed()
+    }
+
+    private fun buildWeekConstellationRow(weekDots: List<Float>): LayoutElementBuilders.LayoutElement {
+        val rowBuilder = LayoutElementBuilders.Row.Builder()
+            .setWidth(DimensionBuilders.wrap())
+            .setHeight(DimensionBuilders.wrap())
+        weekDots.forEachIndexed { index, dotProgress ->
+            val dotColor = when {
+                dotProgress >= 1f -> COLOR_INCANDESCENT_GOLD
+                dotProgress > 0f -> COLOR_PRECIOUS_AMBER
+                else -> COLOR_WARM_STONE
+            }
+            val alpha = if (dotProgress > 0f) 0xFF else 0x33
+            rowBuilder.addContent(
+                LayoutElementBuilders.Box.Builder()
+                    .setWidth(DimensionBuilders.dp(5f))
+                    .setHeight(DimensionBuilders.dp(5f))
+                    .setModifiers(
+                        ModifiersBuilders.Modifiers.Builder()
+                            .setBackground(
+                                ModifiersBuilders.Background.Builder()
+                                    .setColor(ColorBuilders.argb((alpha shl 24) or (dotColor and 0x00FFFFFF)))
+                                    .setCorner(
+                                        ModifiersBuilders.Corner.Builder()
+                                            .setRadius(DimensionBuilders.dp(2.5f))
+                                            .build(),
+                                    )
+                                    .build(),
+                            )
+                            .build(),
+                    )
+                    .build(),
+            )
+            if (index < weekDots.lastIndex) {
+                rowBuilder.addContent(
+                    LayoutElementBuilders.Spacer.Builder()
+                        .setWidth(DimensionBuilders.dp(4f))
+                        .build(),
+                )
+            }
+        }
+        return rowBuilder.build()
+    }
+
     companion object {
         private const val VERSION_PREFIX = "v5"
         private const val EXPECTED_PARTS = 6
@@ -181,22 +240,6 @@ class PreciousTileService : TileService() {
             .build()
     }
 
-    private suspend fun computeWeekConstellation(now: Instant): List<Float> {
-        val zone = timeSource.zoneId()
-        val daysInWeek = 7
-        val sevenDaysAgo = now.atZone(zone).toLocalDate().minusDays((daysInWeek - 1).toLong()).atStartOfDay(zone).toInstant()
-        val sessions = controller.sessionsEndingAfterFlow(sevenDaysAgo).first()
-        val settings = controller.settingsFlow.first()
-        val summaries = WearEngine.computeDailySummaries(sessions, settings.goalHours, now, zone)
-        val goalMillis = settings.goalHours.toLong() * WearEngine.MILLIS_PER_HOUR
-        return (0 until daysInWeek).map { daysAgo ->
-            val date = now.atZone(zone).toLocalDate().minusDays(daysAgo.toLong())
-            val summary = summaries.firstOrNull { it.date == date }
-            val millis = summary?.totalMillis ?: 0L
-            (millis.toFloat() / goalMillis).coerceIn(0f, 1f)
-        }.reversed()
-    }
-
     override fun onTileResourcesRequest(requestParams: RequestBuilders.ResourcesRequest): ListenableFuture<ResourceBuilders.Resources> =
         CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
@@ -275,12 +318,7 @@ class PreciousTileService : TileService() {
     }
 
     @Suppress("DEPRECATION")
-    private fun buildTileLayout(
-        requestParams: RequestBuilders.TileRequest,
-        progress: ActiveWearProgress,
-        at: Instant,
-        weekDots: List<Float> = emptyList(),
-    ): LayoutElementBuilders.LayoutElement {
+    private fun buildTileLayout(requestParams: RequestBuilders.TileRequest, progress: ActiveWearProgress, at: Instant, weekDots: List<Float>): LayoutElementBuilders.LayoutElement {
         val showEstimatedEndPill = progress.status == WearStatus.WEARING &&
             !progress.isGoalReached &&
             !progress.isOvertime24h &&
@@ -340,184 +378,101 @@ class PreciousTileService : TileService() {
                 subtitleColorHex = subtitleColorHex,
                 asPill = showEstimatedEndPill,
             )
-            buildTileBox(
-                params = TileBoxParams(
-                    tileA11y = tileA11y,
-                    openAppClickable = openAppClickable,
-                    weekDots = weekDots,
-                    progress = progress,
-                    styledSubtitle = styledSubtitle,
-                    toggleClickable = toggleClickable,
-                    buttonContainerHex = buttonContainerHex,
-                    buttonContentHex = buttonContentHex,
-                    actionIconId = actionIconId,
-                    actionLabel = actionLabel,
-                ),
-            )
-        }
-    }
 
-    private data class TileBoxParams(
-        val tileA11y: String,
-        val openAppClickable: ModifiersBuilders.Clickable,
-        val weekDots: List<Float>,
-        val progress: ActiveWearProgress,
-        val styledSubtitle: LayoutElementBuilders.LayoutElement,
-        val toggleClickable: ModifiersBuilders.Clickable,
-        val buttonContainerHex: Int,
-        val buttonContentHex: Int,
-        val actionIconId: String,
-        val actionLabel: String,
-    )
-
-    @Suppress("DEPRECATION")
-    private fun MaterialScope.buildTileBox(params: TileBoxParams): LayoutElementBuilders.LayoutElement {
-        return LayoutElementBuilders.Box.Builder()
-            .setWidth(DimensionBuilders.expand())
-            .setHeight(DimensionBuilders.expand())
-            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
-            .setModifiers(
-                ModifiersBuilders.Modifiers.Builder()
-                    .setBackground(
-                        ModifiersBuilders.Background.Builder()
-                            .setColor(ColorBuilders.argb(COLOR_OBSIDIAN))
-                            .build(),
+            LayoutElementBuilders.Box.Builder()
+                .setWidth(DimensionBuilders.expand())
+                .setHeight(DimensionBuilders.expand())
+                .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+                .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+                .setModifiers(
+                    ModifiersBuilders.Modifiers.Builder()
+                        .setBackground(
+                            ModifiersBuilders.Background.Builder()
+                                .setColor(ColorBuilders.argb(COLOR_OBSIDIAN))
+                                .build(),
                         )
-                    .setClickable(params.openAppClickable)
-                    .setSemantics(
-                        ModifiersBuilders.Semantics.Builder()
-                            .setContentDescription(params.tileA11y)
-                            .build(),
-                    )
-                    .build(),
-            )
-            .addContent(
-                LayoutElementBuilders.Image.Builder()
-                    .setResourceId(RES_ONE_RING)
-                    .setWidth(DimensionBuilders.expand())
-                    .setHeight(DimensionBuilders.expand())
-                    .setContentScaleMode(LayoutElementBuilders.CONTENT_SCALE_MODE_FIT)
-                    .build(),
-            )
-            .addContent(buildTileCenterColumn(params))
-            .build()
-    }
-
-    @Suppress("DEPRECATION")
-    private fun MaterialScope.buildTileCenterColumn(params: TileBoxParams): LayoutElementBuilders.LayoutElement {
-        return LayoutElementBuilders.Column.Builder()
-            .setWidth(DimensionBuilders.wrap())
-            .setHeight(DimensionBuilders.wrap())
-            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-            .setModifiers(
-                ModifiersBuilders.Modifiers.Builder()
-                    .setPadding(
-                        ModifiersBuilders.Padding.Builder()
-                            .setStart(DimensionBuilders.dp(CENTER_HORIZONTAL_PADDING_DP))
-                            .setEnd(DimensionBuilders.dp(CENTER_HORIZONTAL_PADDING_DP))
-                            .setTop(DimensionBuilders.dp(CENTER_TOP_OFFSET_DP))
-                            .build(),
-                    )
-                    .build(),
-            )
-            .addContent(
-                if (params.weekDots.isNotEmpty()) {
-                    buildWeekConstellationRow(params.weekDots)
-                } else {
-                    LayoutElementBuilders.Spacer.Builder()
-                        .setHeight(DimensionBuilders.dp(0f))
-                        .build()
-                },
-            )
-            .addContent(
-                LayoutElementBuilders.Spacer.Builder()
-                    .setHeight(DimensionBuilders.dp(WEEK_TO_CLOCK_GAP_DP))
-                    .build(),
-            )
-            .addContent(
-                text(
-                    text = DurationFormat.formatClock(params.progress.wornMillis).layoutString,
-                    typography = Typography.DISPLAY_MEDIUM,
-                    color = COLOR_ALABASTER.argb,
-                    maxLines = 1,
-                ),
-            )
-            .addContent(
-                LayoutElementBuilders.Spacer.Builder()
-                    .setHeight(DimensionBuilders.dp(CLOCK_TO_SUBTITLE_GAP_DP))
-                    .build(),
-            )
-            .addContent(params.styledSubtitle)
-            .addContent(
-                LayoutElementBuilders.Spacer.Builder()
-                    .setHeight(DimensionBuilders.dp(SUBTITLE_TO_BUTTON_GAP_DP))
-                    .build(),
-            )
-            .addContent(
-                compactButton(
-                    onClick = params.toggleClickable,
-                    horizontalAlignment = LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER,
-                    colors = ButtonColors(
-                        containerColor = params.buttonContainerHex.argb,
-                        iconColor = params.buttonContentHex.argb,
-                        labelColor = params.buttonContentHex.argb,
-                    ),
-                    iconContent = {
-                        icon(protoLayoutResourceId = params.actionIconId)
-                    },
-                    labelContent = {
-                        text(
-                            text = params.actionLabel.layoutString,
-                            maxLines = 1,
+                        .setClickable(openAppClickable)
+                        .setSemantics(
+                            ModifiersBuilders.Semantics.Builder()
+                                .setContentDescription(tileA11y)
+                                .build(),
                         )
-                    },
-                    modifier = LayoutModifier.contentDescription(params.actionLabel),
-                ),
-            )
-            .build()
-    }
-
-    private fun buildWeekConstellationRow(weekDots: List<Float>): LayoutElementBuilders.LayoutElement {
-        val rowBuilder = LayoutElementBuilders.Row.Builder()
-            .setWidth(DimensionBuilders.wrap())
-            .setHeight(DimensionBuilders.wrap())
-        weekDots.forEachIndexed { index, dotProgress ->
-            val dotColor = when {
-                dotProgress >= 1f -> COLOR_INCANDESCENT_GOLD
-                dotProgress > 0f -> COLOR_PRECIOUS_AMBER
-                else -> COLOR_WARM_STONE
-            }
-            val alpha = if (dotProgress > 0f) ALPHA_OPAQUE else ALPHA_DIM
-            rowBuilder.addContent(
-                LayoutElementBuilders.Box.Builder()
-                    .setWidth(DimensionBuilders.dp(WEEK_DOT_SIZE_DP))
-                    .setHeight(DimensionBuilders.dp(WEEK_DOT_SIZE_DP))
-                    .setModifiers(
-                        ModifiersBuilders.Modifiers.Builder()
-                            .setBackground(
-                                ModifiersBuilders.Background.Builder()
-                                    .setColor(ColorBuilders.argb((alpha shl ALPHA_SHIFT) or (dotColor and COLOR_MASK)))
-                                    .setCorner(
-                                        ModifiersBuilders.Corner.Builder()
-                                            .setRadius(DimensionBuilders.dp(WEEK_DOT_SIZE_DP / HALF_DIVISOR))
-                                            .build(),
-                                    )
-                                    .build(),
-                            )
-                            .build(),
-                    )
-                    .build(),
-            )
-            if (index < weekDots.lastIndex) {
-                rowBuilder.addContent(
-                    LayoutElementBuilders.Spacer.Builder()
-                        .setWidth(DimensionBuilders.dp(WEEK_DOT_GAP_DP))
                         .build(),
                 )
-            }
+                .addContent(
+                    LayoutElementBuilders.Image.Builder()
+                        .setResourceId(RES_ONE_RING)
+                        .setWidth(DimensionBuilders.expand())
+                        .setHeight(DimensionBuilders.expand())
+                        .setContentScaleMode(LayoutElementBuilders.CONTENT_SCALE_MODE_FIT)
+                        .build(),
+                )
+                .addContent(
+                    LayoutElementBuilders.Column.Builder()
+                        .setWidth(DimensionBuilders.wrap())
+                        .setHeight(DimensionBuilders.wrap())
+                        .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+                        .setModifiers(
+                            ModifiersBuilders.Modifiers.Builder()
+                                .setPadding(
+                                    ModifiersBuilders.Padding.Builder()
+                                        .setStart(DimensionBuilders.dp(CENTER_HORIZONTAL_PADDING_DP))
+                                        .setEnd(DimensionBuilders.dp(CENTER_HORIZONTAL_PADDING_DP))
+                                        .setTop(DimensionBuilders.dp(CENTER_TOP_OFFSET_DP))
+                                        .build(),
+                                )
+                                .build(),
+                        )
+                        .addContent(buildWeekConstellationRow(weekDots))
+                        .addContent(
+                            LayoutElementBuilders.Spacer.Builder()
+                                .setHeight(DimensionBuilders.dp(4f))
+                                .build(),
+                        )
+                        .addContent(
+                            text(
+                                text = DurationFormat.formatClock(progress.wornMillis).layoutString,
+                                typography = Typography.DISPLAY_MEDIUM,
+                                color = COLOR_ALABASTER.argb,
+                                maxLines = 1,
+                            ),
+                        )
+                        .addContent(
+                            LayoutElementBuilders.Spacer.Builder()
+                                .setHeight(DimensionBuilders.dp(CLOCK_TO_SUBTITLE_GAP_DP))
+                                .build(),
+                        )
+                        .addContent(styledSubtitle)
+                        .addContent(
+                            LayoutElementBuilders.Spacer.Builder()
+                                .setHeight(DimensionBuilders.dp(SUBTITLE_TO_BUTTON_GAP_DP))
+                                .build(),
+                        )
+                        .addContent(
+                            compactButton(
+                                onClick = toggleClickable,
+                                horizontalAlignment = LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER,
+                                colors = ButtonColors(
+                                    containerColor = buttonContainerHex.argb,
+                                    iconColor = buttonContentHex.argb,
+                                    labelColor = buttonContentHex.argb,
+                                ),
+                                iconContent = {
+                                    icon(protoLayoutResourceId = actionIconId)
+                                },
+                                labelContent = {
+                                    text(
+                                        text = actionLabel.layoutString,
+                                        maxLines = 1,
+                                    )
+                                },
+                                modifier = LayoutModifier.contentDescription(actionLabel),
+                            ),
+                        )
+                        .build(),
+                )
+                .build()
         }
-        return rowBuilder.build()
     }
 
     private fun MaterialScope.buildSubtitleElement(subtitle: String, subtitleColorHex: Int, asPill: Boolean): LayoutElementBuilders.LayoutElement {
@@ -654,14 +609,6 @@ class PreciousTileService : TileService() {
         private const val CENTER_TOP_OFFSET_DP = 6f
         private const val CLOCK_TO_SUBTITLE_GAP_DP = 4f
         private const val SUBTITLE_TO_BUTTON_GAP_DP = 4f
-        private const val WEEK_TO_CLOCK_GAP_DP = 4f
-        private const val WEEK_DOT_SIZE_DP = 5f
-        private const val WEEK_DOT_GAP_DP = 4f
-        private const val ALPHA_OPAQUE = 0xFF
-        private const val ALPHA_DIM = 0x33
-        private const val ALPHA_SHIFT = 24
-        private const val COLOR_MASK = 0x00FFFFFF
-        private const val HALF_DIVISOR = 2f
         private const val PILL_CORNER_RADIUS_DP = 999f
         private const val PILL_HORIZONTAL_PADDING_DP = 10f
         private const val PILL_VERTICAL_PADDING_DP = 3f
