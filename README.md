@@ -107,12 +107,12 @@ Les variantes disponibles :
 ### Qualité du code & Tests
 
 ```bash
-./gradlew ktlintCheck            # Style Kotlin
-./gradlew detekt                 # Analyse statique (0 tolérance)
-./gradlew :app:lintDebug         # Android Lint
-./gradlew :app:testDebugUnitTest # Suite de tests unitaires (Room, Moteur, Backup, ViewModels, Workers, UI Compose)
-./gradlew :app:koverVerifyDebug  # Vérification du seuil de couverture Kover
+./gradlew :app:testDebugUnitTest :app:koverHtmlReportDebug :app:koverVerifyDebug :app:detekt :app:ktlintCheck :app:lintDebug :app:compileDebugAndroidTestKotlin
 ```
+
+Le seuil minimal de couverture est fixé à **58 %** dans `app/build.gradle.kts`; le rapport HTML est généré dans `app/build/reports/kover/htmlDebug/`.
+
+Pour inclure les builds de vérification avant une PR, utilisez la [commande complète du guide de contribution](CONTRIBUTING.md#-validation-avant-pull-request).
 
 ---
 
@@ -164,6 +164,8 @@ L'APK signé est généré dans `app/build/outputs/apk/release/app-release.apk`.
 - `KEYSTORE_PASSWORD`
 - `KEY_ALIAS`
 - `KEY_PASSWORD`
+
+Le tag de version doit correspondre exactement à `versionName` dans `app/build.gradle.kts`. Par exemple, la version `2.2.1` utilise le tag `v2.2.1`; le workflow refuse toute publication dont les valeurs diffèrent.
 
 ---
 
