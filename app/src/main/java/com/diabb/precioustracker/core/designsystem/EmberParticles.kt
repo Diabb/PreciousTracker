@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -28,14 +29,7 @@ private const val EMBER_GRAVITY_DP = 12f
 private const val EMBER_SPREAD_DP = 8f
 private const val EMBER_SIZE_DP = 2.5f
 
-private data class EmberParticle(
-    val angle: Float,
-    val distance: Float,
-    val speed: Float,
-    val size: Float,
-    val delayFrac: Float,
-    val hueShift: Float
-)
+private data class EmberParticle(val angle: Float, val distance: Float, val speed: Float, val size: Float, val delayFrac: Float, val hueShift: Float)
 
 private fun generateEmbers(): List<EmberParticle> {
     val rng = Random.Default
@@ -51,18 +45,8 @@ private fun generateEmbers(): List<EmberParticle> {
     }
 }
 
-/**
- * Brief ember particle burst shown when the daily goal is reached.
- *
- * Renders for [EMBER_DURATION_MS] only, then stops invalidating — zero battery cost
- * after the animation completes. Uses additive blending on pure black OLED background
- * so only the ember pixels consume power.
- */
 @Composable
-fun EmberGoalBurstOverlay(
-    visible: Boolean,
-    modifier: Modifier = Modifier,
-) {
+fun EmberGoalBurstOverlay(visible: Boolean, modifier: Modifier = Modifier) {
     var active by remember { mutableStateOf(false) }
     val particles = remember { generateEmbers() }
 
@@ -93,13 +77,7 @@ fun EmberGoalBurstOverlay(
     }
 }
 
-private fun DrawScope.drawEmbers(
-    particles: List<EmberParticle>,
-    progress: Float,
-    gravityPx: Float,
-    spreadPx: Float,
-    canvasSize: androidx.compose.ui.geometry.Size,
-) {
+private fun DrawScope.drawEmbers(particles: List<EmberParticle>, progress: Float, gravityPx: Float, spreadPx: Float, canvasSize: androidx.compose.ui.geometry.Size) {
     val cx = canvasSize.width / 2f
     val cy = canvasSize.height / 2f
     val radius = minOf(canvasSize.width, canvasSize.height) * 0.42f
@@ -126,7 +104,7 @@ private fun DrawScope.drawEmbers(
         drawContext.canvas.drawCircle(
             center = Offset(emberX, emberY),
             radius = ember.size * (1f - localProgress * 0.5f),
-            paint = androidx.compose.ui.graphics.Paint().apply {
+            paint = Paint().apply {
                 color = emberColor.copy(alpha = alpha * 0.9f)
                 blendMode = BlendMode.Plus
             },
@@ -134,16 +112,8 @@ private fun DrawScope.drawEmbers(
     }
 }
 
-/**
- * Single-frame white flash overlay shown when the goal is reached.
- * Alpha animates from 0.35 to 0 in 150ms — imperceptible as a "flash" but
- * creates a subtle brightness pulse on the OLED. Costs one frame of extra pixels.
- */
 @Composable
-fun GoalReachedFlashOverlay(
-    visible: Boolean,
-    modifier: Modifier = Modifier,
-) {
+fun GoalReachedFlashOverlay(visible: Boolean, modifier: Modifier = Modifier) {
     var active by remember { mutableStateOf(false) }
 
     LaunchedEffect(visible) {

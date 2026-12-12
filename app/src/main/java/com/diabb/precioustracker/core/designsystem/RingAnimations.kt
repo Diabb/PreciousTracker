@@ -16,17 +16,8 @@ private const val PAUSE_BREATHE_DURATION_MS = 2_400
 private const val PAUSE_BREATHE_SCALE_MIN = 0.985f
 private const val IGNITION_DURATION_MS = 1_800
 
-/**
- * Subtle breathing scale for the ring when the session is paused.
- * Only applies when the screen is active (not ambient) to save battery.
- * Returns a Modifier that scales the content by a gentle oscillation.
- */
 @Composable
-fun rememberPauseBreathing(
-    status: WearStatus,
-    isAmbient: Boolean,
-    reducedMotion: Boolean,
-): Modifier {
+fun rememberPauseBreathing(status: WearStatus, isAmbient: Boolean, reducedMotion: Boolean): Modifier {
     var phase by remember { mutableStateOf(0f) }
 
     LaunchedEffect(status, isAmbient, reducedMotion) {
@@ -46,17 +37,8 @@ fun rememberPauseBreathing(
     return if (phase > 0f) Modifier.scale(scale) else Modifier
 }
 
-/**
- * One-shot ignition animation: runes light up progressively when a session starts.
- * Returns a progress value 0→1 over [IGNITION_DURATION_MS], or null if not active.
- * Battery-safe: animation runs once, then stops.
- */
 @Composable
-fun rememberIgnitionProgress(
-    status: WearStatus,
-    isAmbient: Boolean,
-    reducedMotion: Boolean,
-): Float? {
+fun rememberIgnitionProgress(status: WearStatus, isAmbient: Boolean, reducedMotion: Boolean): Float? {
     var ignitionActive by remember { mutableStateOf(false) }
     var hasTriggered by remember { mutableStateOf(false) }
 
