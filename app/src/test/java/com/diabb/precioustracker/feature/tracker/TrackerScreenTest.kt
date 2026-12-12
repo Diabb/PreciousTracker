@@ -12,9 +12,12 @@ import com.diabb.precioustracker.feature.TrackerTestTags
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import java.time.Instant
 import java.time.ZoneId
 
+@RunWith(RobolectricTestRunner::class)
 class TrackerScreenTest {
     @get:Rule
     val composeRule = createComposeRule()

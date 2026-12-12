@@ -123,113 +123,124 @@ class PreciousTileService : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> =
         CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
-                runCatching {
-                    if (requestParams.currentState.lastClickableId == CLICK_TOGGLE) {
-                        controller.togglePrimaryAction()
-                    }
-                    val now = timeSource.now()
-                    val progress = controller.currentProgressSnapshot()
-                    val ringSizePx = computeRingSizePx(
-                        screenWidthDp = requestParams.deviceConfiguration.screenWidthDp,
-                        screenDensity = requestParams.deviceConfiguration.screenDensity,
-                    )
-                    val resourceKey = TileRingResourceKey.fromProgress(progress, ringSizePx)
-                    val slices = computeTimelineSlices(progress, now)
-                    val timelineBuilder = TimelineBuilders.Timeline.Builder()
-                    slices.forEachIndexed { index, slice ->
-                        val layout = buildTileLayout(requestParams, slice.progress, slice.at)
-                        val isFinalFallback = index == slices.lastIndex
-                        val entry = if (isFinalFallback) {
-                            TimelineBuilders.TimelineEntry.fromLayoutElement(layout)
-                        } else {
-                            TimelineBuilders.TimelineEntry.Builder()
-                                .setValidity(
-                                    TimelineBuilders.TimeInterval.Builder()
-                                        .setStartMillis(slice.startMillis)
-                                        .setEndMillis(slice.endMillis)
-                                        .build(),
-                                )
-                                .setLayout(LayoutElementBuilders.Layout.fromLayoutElement(layout))
-                                .build()
-                        }
-                        timelineBuilder.addTimelineEntry(entry)
-                    }
-                    TileBuilders.Tile.Builder()
-                        .setResourcesVersion(resourceKey.encode())
-                        .setFreshnessIntervalMillis(freshnessIntervalFor(progress.status, slices, now))
-                        .setTileTimeline(timelineBuilder.build())
-                        .build()
-                }.onSuccess(completer::set).onFailure(completer::setException)
+                runCatching { buildTile(requestParams) }
+                    .onSuccess(completer::set)
+                    .onFailure(completer::setException)
             }
             "PreciousTileRequest"
         }
 
+    internal suspend fun buildTile(
+        requestParams: RequestBuilders.TileRequest,
+        clickedId: String = requestParams.currentState.lastClickableId,
+    ): TileBuilders.Tile {
+        if (clickedId == CLICK_TOGGLE) {
+            controller.togglePrimaryAction()
+        }
+        val now = timeSource.now()
+        val progress = controller.currentProgressSnapshot()
+        val ringSizePx = computeRingSizePx(
+            screenWidthDp = requestParams.deviceConfiguration.screenWidthDp,
+            screenDensity = requestParams.deviceConfiguration.screenDensity,
+        )
+        val resourceKey = TileRingResourceKey.fromProgress(progress, ringSizePx)
+        val slices = computeTimelineSlices(progress, now)
+        val timelineBuilder = TimelineBuilders.Timeline.Builder()
+        slices.forEachIndexed { index, slice ->
+            val layout = buildTileLayout(requestParams, slice.progress, slice.at)
+            val isFinalFallback = index == slices.lastIndex
+            val entry = if (isFinalFallback) {
+                TimelineBuilders.TimelineEntry.fromLayoutElement(layout)
+            } else {
+                TimelineBuilders.TimelineEntry.Builder()
+                    .setValidity(
+                        TimelineBuilders.TimeInterval.Builder()
+                            .setStartMillis(slice.startMillis)
+                            .setEndMillis(slice.endMillis)
+                            .build(),
+                    )
+                    .setLayout(LayoutElementBuilders.Layout.fromLayoutElement(layout))
+                    .build()
+            }
+            timelineBuilder.addTimelineEntry(entry)
+        }
+        return TileBuilders.Tile.Builder()
+            .setResourcesVersion(resourceKey.encode())
+            .setFreshnessIntervalMillis(freshnessIntervalFor(progress.status, slices, now))
+            .setTileTimeline(timelineBuilder.build())
+            .build()
+    }
+
     override fun onTileResourcesRequest(requestParams: RequestBuilders.ResourcesRequest): ListenableFuture<ResourceBuilders.Resources> =
         CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
-                runCatching {
-                    val key = TileRingResourceKey.decodeOrNull(requestParams.version) ?: run {
-                        val snapshot = controller.currentProgressSnapshot()
-                        val ringSizePx = computeRingSizePx(
-                            screenWidthDp = requestParams.deviceConfiguration.screenWidthDp,
-                            screenDensity = requestParams.deviceConfiguration.screenDensity,
-                        )
-                        TileRingResourceKey.fromProgress(snapshot, ringSizePx)
-                    }
-                    val cached = lastRenderedRing
-                    val ringImageBytes = if (cached != null && cached.first == key) {
-                        cached.second
-                    } else {
-                        OneRingRenderer.renderTileWebpBytes(
-                            context = this@PreciousTileService,
-                            sizePx = key.sizePx,
-                            progress = key.progressPercent / PERCENT_SCALE,
-                            status = key.status,
-                            isGoalReached = key.isGoalReached,
-                            isOvertime24h = key.isOvertime24h,
-                        ).also { bytes ->
-                            lastRenderedRing = key to bytes
-                        }
-                    }
-                    ResourceBuilders.Resources.Builder()
-                        .setVersion(requestParams.version.ifEmpty { key.encode() })
-                        .addIdToImageMapping(
-                            RES_ONE_RING,
-                            ResourceBuilders.ImageResource.Builder()
-                                .setInlineResource(
-                                    ResourceBuilders.InlineImageResource.Builder()
-                                        .setData(ringImageBytes)
-                                        .setWidthPx(key.sizePx)
-                                        .setHeightPx(key.sizePx)
-                                        .build(),
-                                )
-                                .build(),
-                        )
-                        .addIdToImageMapping(
-                            RES_PLAY,
-                            ResourceBuilders.ImageResource.Builder()
-                                .setAndroidResourceByResId(
-                                    ResourceBuilders.AndroidImageResourceByResId.Builder()
-                                        .setResourceId(R.drawable.ic_play)
-                                        .build(),
-                                )
-                                .build(),
-                        )
-                        .addIdToImageMapping(
-                            RES_PAUSE,
-                            ResourceBuilders.ImageResource.Builder()
-                                .setAndroidResourceByResId(
-                                    ResourceBuilders.AndroidImageResourceByResId.Builder()
-                                        .setResourceId(R.drawable.ic_pause)
-                                        .build(),
-                                )
-                                .build(),
-                        )
-                        .build()
-                }.onSuccess(completer::set).onFailure(completer::setException)
+                runCatching { buildResources(requestParams) }
+                    .onSuccess(completer::set)
+                    .onFailure(completer::setException)
             }
             "PreciousTileResources"
         }
+
+    internal suspend fun buildResources(requestParams: RequestBuilders.ResourcesRequest): ResourceBuilders.Resources {
+        val key = TileRingResourceKey.decodeOrNull(requestParams.version) ?: run {
+            val snapshot = controller.currentProgressSnapshot()
+            val ringSizePx = computeRingSizePx(
+                screenWidthDp = requestParams.deviceConfiguration.screenWidthDp,
+                screenDensity = requestParams.deviceConfiguration.screenDensity,
+            )
+            TileRingResourceKey.fromProgress(snapshot, ringSizePx)
+        }
+        val cached = lastRenderedRing
+        val ringImageBytes = if (cached != null && cached.first == key) {
+            cached.second
+        } else {
+            OneRingRenderer.renderTileWebpBytes(
+                context = this@PreciousTileService,
+                sizePx = key.sizePx,
+                progress = key.progressPercent / PERCENT_SCALE,
+                status = key.status,
+                isGoalReached = key.isGoalReached,
+                isOvertime24h = key.isOvertime24h,
+            ).also { bytes ->
+                lastRenderedRing = key to bytes
+            }
+        }
+        return ResourceBuilders.Resources.Builder()
+            .setVersion(requestParams.version.ifEmpty { key.encode() })
+            .addIdToImageMapping(
+                RES_ONE_RING,
+                ResourceBuilders.ImageResource.Builder()
+                    .setInlineResource(
+                        ResourceBuilders.InlineImageResource.Builder()
+                            .setData(ringImageBytes)
+                            .setWidthPx(key.sizePx)
+                            .setHeightPx(key.sizePx)
+                            .build(),
+                    )
+                    .build(),
+            )
+            .addIdToImageMapping(
+                RES_PLAY,
+                ResourceBuilders.ImageResource.Builder()
+                    .setAndroidResourceByResId(
+                        ResourceBuilders.AndroidImageResourceByResId.Builder()
+                            .setResourceId(R.drawable.ic_play)
+                            .build(),
+                    )
+                    .build(),
+            )
+            .addIdToImageMapping(
+                RES_PAUSE,
+                ResourceBuilders.ImageResource.Builder()
+                    .setAndroidResourceByResId(
+                        ResourceBuilders.AndroidImageResourceByResId.Builder()
+                            .setResourceId(R.drawable.ic_pause)
+                            .build(),
+                    )
+                    .build(),
+            )
+            .build()
+    }
 
     @Suppress("DEPRECATION")
     private fun buildTileLayout(requestParams: RequestBuilders.TileRequest, progress: ActiveWearProgress, at: Instant): LayoutElementBuilders.LayoutElement {

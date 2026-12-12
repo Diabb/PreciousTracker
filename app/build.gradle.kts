@@ -164,20 +164,13 @@ val robolectricSdk34 =
         isTransitive = false
     }
 
-val robolectricSdk35 =
-    configurations.create("robolectricSdk35") {
-        isCanBeConsumed = false
-        isCanBeResolved = true
-        isTransitive = false
-    }
-
 val robolectricDepsDir = layout.buildDirectory.dir("robolectric-deps")
 
 val syncRobolectricSdk =
     tasks.register<Sync>("syncRobolectricSdk") {
         group = "verification"
-        description = "Copies Robolectric SDK jars resolved by Gradle for offline unit tests."
-        from(robolectricSdk34, robolectricSdk35)
+        description = "Copies Robolectric SDK 34 jar resolved by Gradle for offline unit tests."
+        from(robolectricSdk34)
         into(robolectricDepsDir)
     }
 
@@ -254,22 +247,16 @@ dependencies {
         debugImplementation(libs.leakcanary.android)
     }
 
-    // Unit tests
+    // Unit & Robolectric Compose UI tests
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.ui.test.junit4)
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
     testImplementation(libs.turbine)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     robolectricSdk34(libs.robolectricSdk34)
-    robolectricSdk35(libs.robolectricSdk35)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.work.testing)
-    testImplementation(libs.room.testing)
-
-    // Instrumented tests
-    androidTestImplementation(platform(libs.compose.bom))
-    androidTestImplementation(libs.ui.test.junit4)
-    androidTestImplementation(libs.mockk.android)
-    androidTestImplementation(libs.room.testing)
 }

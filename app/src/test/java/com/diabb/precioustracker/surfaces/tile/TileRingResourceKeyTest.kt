@@ -2,22 +2,30 @@ package com.diabb.precioustracker.surfaces.tile
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import androidx.wear.protolayout.DeviceParametersBuilders
+import androidx.wear.tiles.RequestBuilders
+import com.diabb.precioustracker.PreciousTestRule
 import com.diabb.precioustracker.core.designsystem.OneRingArcSpec
 import com.diabb.precioustracker.core.designsystem.OneRingRenderer
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.WearStatus
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class TileRingResourceKeyTest {
+    @get:Rule
+    val harness = PreciousTestRule(prefsFileName = "tile_prefs.preferences_pb")
 
     @Test
     fun encodeAndDecode_roundTripsAllFields() {
@@ -171,5 +179,43 @@ class TileRingResourceKeyTest {
             bytes[2] == 0x4E.toByte() &&
             bytes[3] == 0x47.toByte()
         assertTrue("Expected WebP or PNG encoded image header", isWebp || isPng)
+    }
+
+    @Test
+    fun tileService_toggleClickStartsSessionAndResourcesRequestCachesRingBytes() = runTest {
+        val service = Robolectric.buildService(PreciousTileService::class.java).create().get().apply {
+            controller = harness.controller
+            timeSource = harness.timeSource
+            ioDispatcher = harness.dispatcher
+        }
+        val deviceParams = DeviceParametersBuilders.DeviceParameters.Builder()
+            .setScreenWidthDp(227)
+            .setScreenHeightDp(227)
+            .setScreenDensity(2f)
+            .build()
+
+        val tile = service.buildTile(
+            requestParams = RequestBuilders.TileRequest.Builder()
+                .setDeviceConfiguration(deviceParams)
+                .build(),
+            clickedId = "toggle_tracking",
+        )
+
+        assertEquals(PreciousTileService.MAX_TIMELINE_ENTRIES, tile.tileTimeline?.timelineEntries?.size)
+        assertTrue(tile.freshnessIntervalMillis >= PreciousTileService.MIN_ACTIVE_FRESHNESS_MS)
+        assertTrue(tile.resourcesVersion.startsWith("v4:454:0:WEARING:"))
+
+        val resourcesRequest = RequestBuilders.ResourcesRequest.Builder()
+            .setDeviceConfiguration(deviceParams)
+            .setVersion(tile.resourcesVersion)
+            .build()
+        val firstResources = service.buildResources(resourcesRequest)
+        val secondResources = service.buildResources(resourcesRequest)
+
+        val firstRing = firstResources.idToImageMapping["one_ring_bg"]?.inlineResource?.data
+        val secondRing = secondResources.idToImageMapping["one_ring_bg"]?.inlineResource?.data
+        assertNotNull(firstRing)
+        assertNotNull(secondRing)
+        assertArrayEquals(firstRing, secondRing)
     }
 }

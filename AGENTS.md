@@ -37,7 +37,7 @@ Ce document sert de référence pour les développeurs et assistants IA interven
 
 ## 5. Build, Tests Hors-ligne & CI
 - Le cache de build Gradle est activé (`org.gradle.caching=true` dans `gradle.properties`) et les 3 jobs GitHub Actions s'exécutent en parallèle.
-- Les tests Robolectric tournent **100 % hors-ligne** : la tâche `syncRobolectricSdk` copie les JAR `android-all-instrumented` résolus par Gradle (`robolectricSdk34` et `robolectricSdk35` dans `gradle/libs.versions.toml`) et injecte `-Drobolectric.offline=true`. Lors d'une montée de version de Robolectric, mettre à jour ces deux coordonnées si la révision attendue change.
+- Les tests Robolectric (y compris les tests UI Compose) tournent **100 % hors-ligne** sur SDK 34 (`app/src/test/resources/robolectric.properties`) : la tâche `syncRobolectricSdk` copie le JAR `android-all-instrumented` résolu par Gradle (`robolectricSdk34` dans `gradle/libs.versions.toml`) et injecte `-Drobolectric.offline=true`. Lors d'une montée de version de Robolectric, mettre à jour cette coordonnée si la révision attendue change.
 - Les triggers SQLite de `PreciousDatabase` étant créés dans `onCreate`, toute future `Migration` qui recréerait `wear_sessions` doit recréer ces triggers.
 
 ## 6. Commandes de vérification obligatoires

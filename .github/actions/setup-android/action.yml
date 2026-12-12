@@ -1,0 +1,42 @@
+name: Setup Android Build Environment
+description: Configures JDK 21, caches Android SDK 37.1, accepts licenses, and sets up Gradle.
+
+runs:
+  using: composite
+  steps:
+    - name: Set up JDK 21
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: 'temurin'
+        java-version: '21'
+
+    - name: Locate Android SDK
+      id: android-sdk
+      shell: bash
+      run: echo "dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" >> "$GITHUB_OUTPUT"
+
+    - name: Cache Android SDK 37.1
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.android-sdk.outputs.dir }}/platforms/android-37.1
+          ${{ steps.android-sdk.outputs.dir }}/build-tools/36.0.0
+          ${{ steps.android-sdk.outputs.dir }}/build-tools/37.0.0
+        key: ${{ runner.os }}-sdk37.1-${{ hashFiles('gradle/libs.versions.toml') }}
+        restore-keys: |
+          ${{ runner.os }}-sdk37.1-
+
+    - name: Accept Android SDK licenses
+      shell: bash
+      run: |
+        SDKMANAGER="${{ steps.android-sdk.outputs.dir }}/cmdline-tools/latest/bin/sdkmanager"
+        if [ -x "$SDKMANAGER" ]; then
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+        fi
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+    - name: Grant execute permission for gradlew
+      shell: bash
+      run: chmod +x gradlew

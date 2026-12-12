@@ -27,15 +27,20 @@ class SystemTimeChangeReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + ioDispatcher).launch {
             try {
-                controller.resyncAfterSystemChange()
+                handleAction(action)
             } finally {
                 pending.finish()
             }
         }
     }
 
+    internal suspend fun handleAction(action: String?) {
+        if (action == null || action !in ALLOWED_ACTIONS) return
+        controller.resyncAfterSystemChange()
+    }
+
     companion object {
-        private val ALLOWED_ACTIONS = setOf(
+        internal val ALLOWED_ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
