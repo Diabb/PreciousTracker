@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -9,11 +10,11 @@
             <gradient
                 android:centerX="54"
                 android:centerY="54"
-                android:gradientRadius="50"
+                android:gradientRadius="42"
                 android:type="radial">
-                <item android:color="#FF1A1107" android:offset="0.0" />
-                <item android:color="#FF0D0803" android:offset="0.58" />
-                <item android:color="#FF000000" android:offset="1.0" />
+                <item android:color="#FF3A3E47" android:offset="0.0" />
+                <item android:color="#FF2D313A" android:offset="0.6" />
+                <item android:color="#FF24272F" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
