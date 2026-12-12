@@ -1,86 +1,42 @@
 package com.diabb.precioustracker.feature.medical
 
-import android.content.Context
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.lifecycle.ViewModelStore
-import androidx.test.core.app.ApplicationProvider
-import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
-import com.diabb.precioustracker.FakeTimeSource
 import com.diabb.precioustracker.MainDispatcherRule
-import com.diabb.precioustracker.core.data.PreciousDatabase
-import com.diabb.precioustracker.core.data.PreferencesStore
-import com.diabb.precioustracker.core.domain.ActiveWearProgress
-import com.diabb.precioustracker.core.domain.AppSettings
-import com.diabb.precioustracker.core.domain.ReminderCoordinator
-import com.diabb.precioustracker.core.domain.SurfaceSync
-import com.diabb.precioustracker.core.domain.TrackingController
+import com.diabb.precioustracker.PreciousTestRule
+import com.diabb.precioustracker.awaitUntil
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
-import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class MedicalViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
     @get:Rule
-    val tempFolder = TemporaryFolder()
+    val harness = PreciousTestRule(
+        initialInstant = Instant.parse("2026-11-28T12:00:00Z"),
+        prefsFileName = "medical_vm.preferences_pb",
+    )
 
-    private lateinit var db: PreciousDatabase
-    private lateinit var timeSource: FakeTimeSource
-    private lateinit var controller: TrackingController
-    private lateinit var viewModelStore: ViewModelStore
     private lateinit var viewModel: MedicalViewModel
 
     @Before
     fun setUp() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        db = PreciousDatabase.createInMemory(context)
-        timeSource = FakeTimeSource(current = Instant.parse("2026-11-28T12:00:00Z"))
-        val dataStore = PreferenceDataStoreFactory.create(
-            scope = TestScope(UnconfinedTestDispatcher()),
-            produceFile = { File(tempFolder.newFolder(), "medical_vm.preferences_pb") },
+        viewModel = harness.register(
+            "medical",
+            MedicalViewModel(harness.controller, harness.timeSource, mainDispatcherRule.dispatcher),
         )
-        val prefs = PreferencesStore.forTesting(dataStore)
-        controller = TrackingController(
-            sessionDao = db.sessionDao(),
-            spermTestDao = db.spermTestDao(),
-            preferences = prefs,
-            timeSource = timeSource,
-            reminders = object : ReminderCoordinator {
-                override suspend fun syncSchedules(progress: ActiveWearProgress, settings: AppSettings) = Unit
-                override fun cancelAll() = Unit
-            },
-            surfaceSync = object : SurfaceSync {
-                override fun requestRefresh() = Unit
-            },
-        )
-        viewModel = MedicalViewModel(controller, timeSource, mainDispatcherRule.dispatcher)
-        viewModelStore = ViewModelStore().apply { put("medical", viewModel) }
-    }
-
-    @After
-    fun tearDown() {
-        viewModelStore.clear()
-        db.close()
     }
 
     @Test
@@ -132,7 +88,7 @@ class MedicalViewModelTest {
             assertEquals(LocalDate.of(2026, 11, 28), initial.today)
             assertEquals(63L, initial.daysUntilNextTest)
 
-            timeSource.advanceHours(48)
+            harness.timeSource.advanceHours(48)
             viewModel.onAction(MedicalAction.Refresh)
 
             val refreshed = awaitUntil { it.today == LocalDate.of(2026, 11, 30) }
@@ -154,12 +110,5 @@ class MedicalViewModelTest {
         assertEquals(10.0, stepConcentration(11.0, increment = false), 0.0001)
         assertEquals(9.5, stepConcentration(10.0, increment = false), 0.0001)
         assertEquals(150.0, stepConcentration(150.0, increment = true), 0.0001)
-    }
-
-    private suspend fun ReceiveTurbine<MedicalUiState>.awaitUntil(predicate: (MedicalUiState) -> Boolean): MedicalUiState {
-        while (true) {
-            val item = awaitItem()
-            if (predicate(item)) return item
-        }
     }
 }

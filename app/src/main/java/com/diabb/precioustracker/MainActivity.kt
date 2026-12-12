@@ -26,6 +26,7 @@ import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.PagerDefaults
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.foundation.rememberAmbientModeManager
+import androidx.wear.compose.material3.AnimatedPage
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.HorizontalPagerScaffold
 import androidx.wear.compose.material3.PagerScaffoldDefaults
@@ -171,16 +172,18 @@ private fun HomePagerScreen(onOpenDay: (java.time.LocalDate) -> Unit, onAddSessi
             flingBehavior = flingBehavior,
             key = { it },
         ) { page ->
-            when (page) {
-                PAGE_TRACKER -> TrackerRoute()
-                PAGE_HISTORY -> HistoryRoute(
-                    onOpenDay = onOpenDay,
-                    onAddSession = onAddSession,
-                )
-                PAGE_MORE -> MoreRoute(
-                    onOpenMedical = onOpenMedical,
-                    onOpenSettings = onOpenSettings,
-                )
+            AnimatedPage(pageIndex = page, pagerState = pagerState) {
+                when (page) {
+                    PAGE_TRACKER -> TrackerRoute()
+                    PAGE_HISTORY -> HistoryRoute(
+                        onOpenDay = onOpenDay,
+                        onAddSession = onAddSession,
+                    )
+                    PAGE_MORE -> MoreRoute(
+                        onOpenMedical = onOpenMedical,
+                        onOpenSettings = onOpenSettings,
+                    )
+                }
             }
         }
     }

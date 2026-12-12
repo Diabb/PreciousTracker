@@ -3,44 +3,68 @@
     android:height="200dp"
     android:viewportWidth="200"
     android:viewportHeight="200">
-    <!-- Obsidian background -->
+    <!-- Pure AMOLED obsidian background -->
     <path
         android:fillColor="#FF000000"
         android:pathData="M100,100m-100,0a100,100 0,1 1,200 0a100,100 0,1 1,-200 0" />
-    <!-- Dial track -->
+
+    <!-- Full 360° engraved copper-bronze ring track (remaining portion) -->
     <path
-        android:pathData="M100,14 A86,86 0 1,1 99.9,14"
-        android:strokeWidth="6"
-        android:strokeColor="#FF24201B"
+        android:pathData="M100,185 A85,85 0 1,1 100.1,185"
+        android:strokeWidth="5.5"
+        android:strokeColor="#FF5A3B22"
         android:strokeLineCap="round" />
-    <!-- Active PreciousAmber progress arc (~65%) -->
+    <!-- Subtle inner filigree ring evoking Tengwar flourishes -->
     <path
-        android:pathData="M100,14 A86,86 0 1,1 30.4,150.5"
-        android:strokeWidth="6"
-        android:strokeColor="#FFE6A14A"
+        android:pathData="M100,178 A78,78 0 1,1 100.1,178"
+        android:strokeWidth="1.4"
+        android:strokeColor="#885A3B22" />
+
+    <!-- Active incandescent progress (~62% clockwise from 6h through left & top) -->
+    <!-- Deep fiery ember outer bloom -->
+    <path
+        android:pathData="M100,185 A85,85 0 1,1 158,38"
+        android:strokeWidth="10"
+        android:strokeColor="#55D84300"
         android:strokeLineCap="round" />
-    <!-- Stylized clock hands / ring core -->
+    <!-- Fiery orange mid halo -->
     <path
-        android:pathData="M100,66 m-16,0 a16,16 0,1 1,32 0 a16,16 0,1 1,-32 0"
-        android:strokeWidth="3.5"
-        android:strokeColor="#FFF5EFE6" />
-    <path
-        android:pathData="M100,66 L100,56 M100,66 L108,71"
-        android:strokeWidth="2.5"
-        android:strokeColor="#FFE6A14A"
+        android:pathData="M100,185 A85,85 0 1,1 158,38"
+        android:strokeWidth="6.5"
+        android:strokeColor="#AAFF6D00"
         android:strokeLineCap="round" />
-    <!-- Subtle time bar representation -->
+    <!-- Incandescent gold core -->
+    <path
+        android:pathData="M100,185 A85,85 0 1,1 158,38"
+        android:strokeWidth="3.2"
+        android:strokeColor="#FFFFD54F"
+        android:strokeLineCap="round" />
+    <!-- White-hot thermal leading front -->
+    <path
+        android:pathData="M142,27 A85,85 0 0,1 158,38"
+        android:strokeWidth="3.4"
+        android:strokeColor="#FFFFF5CC"
+        android:strokeLineCap="round" />
+
+    <!-- Centered clock representation (08:42) -->
     <path
         android:fillColor="#FFF5EFE6"
-        android:pathData="M62,96 h76 a4,4 0 0,1 0,8 h-76 a4,4 0 0,1 0,-8 z" />
+        android:pathData="M62,74 h76 a6,6 0,0 1,0 12 h-76 a6,6 0,0 1,0 -12 z" />
+
+    <!-- Estimated-end dark pill -->
+    <path
+        android:fillColor="#FF1E1A16"
+        android:pathData="M58,96 h84 a8,8 0,0 1,0 16 h-84 a8,8 0,0 1,0 -16 z" />
     <path
         android:fillColor="#FFB8AEA1"
-        android:pathData="M74,114 h52 a2.5,2.5 0 0,1 0,5 h-52 a2.5,2.5 0 0,1 0,-5 z" />
-    <!-- Bottom PreciousAmber iconButton pill -->
+        android:pathData="M70,102 h60 a2,2 0,0 1,0 4 h-60 a2,2 0,0 1,0 -4 z" />
+
+    <!-- Centered Material 3 compact pill button (Pause) well clear of 6h ring -->
     <path
-        android:fillColor="#FFE6A14A"
-        android:pathData="M100,152 m-20,0 a20,20 0,1 1,40 0 a20,20 0,1 1,-40 0" />
+        android:fillColor="#FF26211B"
+        android:pathData="M66,122 h68 a13,13 0,0 1,0 26 h-68 a13,13 0,0 1,0 -26 z" />
+    <!-- Pause icon + label bar -->
     <path
-        android:fillColor="#FF1A1004"
-        android:pathData="M95,144 v16 l13,-8 z" />
+        android:fillColor="#FFF5EFE6"
+        android:pathData="M80,130 h3 v10 h-3 z M85,130 h3 v10 h-3 z M94,133 h24 a2,2 0,0 1,0 4 h-24 a2,2 0,0 1,0 -4 z" />
 </vector>

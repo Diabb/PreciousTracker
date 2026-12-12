@@ -40,6 +40,8 @@ class TrackingController @Inject constructor(
 
     fun todaySessionsFlow(dayStart: Instant): Flow<List<SessionWithSegments>> = sessionDao.observeSessionsEndingAfter(dayStart)
 
+    fun sessionsEndingAfterFlow(since: Instant): Flow<List<SessionWithSegments>> = sessionDao.observeSessionsEndingAfter(since)
+
     fun sessionsOverlappingFlow(start: Instant, end: Instant): Flow<List<SessionWithSegments>> = sessionDao.observeSessionsOverlapping(start, end)
 
     suspend fun start() {
@@ -96,8 +98,11 @@ class TrackingController @Inject constructor(
     }
 
     suspend fun deleteSession(sessionId: Long) {
+        val wasActive = sessionDao.getActiveSession()?.session?.id == sessionId
         sessionDao.deleteSession(sessionId)
-        reminders.dismissActiveAlerts()
+        if (wasActive) {
+            reminders.dismissActiveAlerts()
+        }
         syncAfterMutation()
     }
 

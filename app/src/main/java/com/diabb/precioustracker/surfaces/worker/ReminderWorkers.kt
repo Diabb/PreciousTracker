@@ -22,10 +22,11 @@ class GoalReachedWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         val settings = preferences.getSettings()
         val progress = controller.currentProgressSnapshot()
-        if (progress.status == WearStatus.WEARING && progress.isGoalReached) {
-            if (settings.goalNotifEnabled) {
+        if (progress.status == WearStatus.WEARING) {
+            if (progress.isGoalReached && settings.goalNotifEnabled) {
                 notifications.showGoalReached(settings.goalHours)
             }
+            // Refresh surfaces when reached, or reschedule WORK_GOAL if WorkManager woke slightly early.
             controller.resyncAfterSystemChange()
         }
         return Result.success()

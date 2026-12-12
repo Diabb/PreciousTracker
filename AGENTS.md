@@ -14,15 +14,15 @@ Ce document sert de référence pour les développeurs et assistants IA interven
   - `DurationFormat` & `Models` : formatage des durées et des heures au format système 12h/24h (`formatTimeOfDay`, `formatLocalTime`, `formatEstimatedEnd`), seuils de concentration (`SpermConcentrationThreshold`).
   - `TrackingController` : façade métier unique coordonnant DAO, préférences, rappels (`ReminderCoordinator`) et rafraîchissement Tuile/Complication (`SurfaceSync`).
 - `core/backup/` : `BackupManager` et `BackupFileStore` (export/import JSON transactionnel incluant `abstinenceDays` et `notes`, écriture atomique `MediaStore` `IS_PENDING` + dossier privé `exports/`, rotation à 5 fichiers, lecture bornée à `2 Mo`).
-- `core/designsystem/` : Thème OLED (`PreciousColors`, `PreciousTypography`, `PreciousMotion`), `PreciousDial`, `ElvishRunes` (rendu mis en cache GPU via `drawWithCache`), `PreciousDialogButtons` et `PreciousPickerScaffold`.
+- `core/designsystem/` : Thème OLED (`PreciousColors`, `PreciousTypography`, `PreciousMotion`), `OneRingProgressIndicator` & `OneRingRenderer` (inscription du Noir Parler en police Tengwar Annatar `R.font.tngani` sur arc `130°`/`280°` ou cercle complet `360°` pour la Tuile, progression thermique cuivre/braises/or incandescent, cache `Paint`/`Path`/`SweepGradient` + cache GPU `rememberGraphicsLayer(Offscreen)` et mode Ambient sans flou), `PreciousDialogButtons` et `PreciousPickerScaffold`.
 - `feature/` : Écrans Wear Compose Material 3 découpés en `XxxRoute` (stateful Hilt) et `XxxScreen` (stateless `@Immutable` + `@WearPreviewDevices`) :
-  - `tracker/` (cadran principal + pastille fin estimée + pilule *Terminer* + `OneHandedGesture` + mode Ambient),
-  - `history/` (liste 30 jours, graphique 7j, détail jour avec `SwipeToReveal`, saisie manuelle via `PreciousPickerScaffold`),
+  - `tracker/` (cadran Anneau Unique sur fond noir pur `#000000` + `ScreenScaffold(timeText = {})` + pastille fin estimée + pilule *Terminer* + `OneHandedGesture` + mode Ambient avec anti burn-in et déduplication des ticks par minute),
+  - `history/` (liste 30 jours avec requête fenêtrée adaptative 60j+, graphique 7j, détail jour avec `SwipeToReveal`, saisie manuelle via `PreciousPickerScaffold`),
   - `hub/` (`MoreScreen`),
   - `medical/` (spermogrammes avec seuils et abstinence, `SwipeToReveal`, ajustement `±7j` avec aperçu de date),
   - `settings/` (objectif, rappels dont soir sans port + flux 3 états `POST_NOTIFICATIONS`, export/import JSON, réinitialisation).
 - `navigation/` : Clés typées `@Serializable` (`NavKey`) propulsées par Jetpack **Navigation 3** (`NavDisplay` + `rememberSwipeDismissableSceneStrategy` + décorateurs `SaveableStateHolder` et `ViewModelStore`).
-- `surfaces/` : `PreciousTileService` (ProtoLayout M3), `PreciousComplicationService`, `NotificationDispatcher` (notifications ponctuelles en `VISIBILITY_PRIVATE` sans notification permanente), `NotificationActionReceiver` (actions *Démarrer* / *Reprendre* / *Terminer*), `WorkReminderCoordinator`, `SystemTimeChangeReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED`) et `ReminderWorkers`.
+- `surfaces/` : `PreciousTileService` (ProtoLayout M3 avec anneau Tengwar continu 360° rendu en WebP opaque `InlineImageResource`, `Timeline` multi-minutes jusqu'à 9 min et bouton pilule `compactButton`), `PreciousComplicationService` (`TimeDifferenceComplicationText` + `DynamicFloat` temps réel en port), `NotificationDispatcher` (notifications ponctuelles en `VISIBILITY_PRIVATE` sans notification permanente), `NotificationActionReceiver` (actions *Démarrer* / *Reprendre* / *Terminer*), `WorkReminderCoordinator`, `SystemTimeChangeReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED`) et `ReminderWorkers`.
 
 ## 3. Règles Wear Compose Material 3 & R8
 - Toujours associer `ScreenScaffold(scrollState = ...)` et `EdgeButton` muni de `Modifier.scrollable(columnState, Orientation.Vertical, reverseDirection = true, overscrollEffect = rememberOverscrollEffect())` sur les écrans à `TransformingLazyColumn`.
@@ -33,11 +33,11 @@ Ce document sert de référence pour les développeurs et assistants IA interven
 
 ## 4. Variantes de Build & Déploiement Montre
 - `debug` et `staging` utilisent `applicationIdSuffix = ".debug"` (`com.diabb.precioustracker.debug`) afin de cohabiter sans risque avec l'application `release` (`com.diabb.precioustracker`) installée sur la montre.
-- Privilégier `staging` (`./gradlew :app:assembleStaging`) pour valider les performances réelles (R8 activé, non-debuggable, profilable).
+- Privilégier `staging` (`./gradlew :app:assembleStaging`) pour valider les performances réelles (R8 activé, Baseline Profile compilé depuis `app/src/main/baseline-prof.txt` + `androidx.profileinstaller`, non-debuggable, profilable).
 
 ## 5. Build, Tests Hors-ligne & CI
 - Le cache de build Gradle est activé (`org.gradle.caching=true` dans `gradle.properties`) et les 3 jobs GitHub Actions s'exécutent en parallèle.
-- Les tests Robolectric tournent **100 % hors-ligne** : la tâche `syncRobolectricSdk` copie les JAR `android-all-instrumented` résolus par Gradle (`robolectricSdk34` et `robolectricSdk35` dans `gradle/libs.versions.toml`) et injecte `-Drobolectric.offline=true`. Lors d'une montée de version de Robolectric, mettre à jour ces deux coordonnées si la révision attendue change.
+- Les tests Robolectric (y compris les tests UI Compose) tournent **100 % hors-ligne** sur SDK 34 (`app/src/test/resources/robolectric.properties`) : la tâche `syncRobolectricSdk` copie le JAR `android-all-instrumented` résolu par Gradle (`robolectricSdk34` dans `gradle/libs.versions.toml`) et injecte `-Drobolectric.offline=true`. Lors d'une montée de version de Robolectric, mettre à jour cette coordonnée si la révision attendue change.
 - Les triggers SQLite de `PreciousDatabase` étant créés dans `onCreate`, toute future `Migration` qui recréerait `wear_sessions` doit recréer ces triggers.
 
 ## 6. Commandes de vérification obligatoires

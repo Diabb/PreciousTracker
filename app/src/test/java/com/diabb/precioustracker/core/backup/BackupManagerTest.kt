@@ -3,22 +3,15 @@ package com.diabb.precioustracker.core.backup
 import android.content.ContentResolver
 import android.content.Context
 import android.content.ContextWrapper
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.test.core.app.ApplicationProvider
 import com.diabb.precioustracker.FakeTimeSource
+import com.diabb.precioustracker.PreciousTestRule
 import com.diabb.precioustracker.core.data.PreciousDatabase
 import com.diabb.precioustracker.core.data.PreferencesStore
-import com.diabb.precioustracker.core.domain.ActiveWearProgress
-import com.diabb.precioustracker.core.domain.AppSettings
-import com.diabb.precioustracker.core.domain.ReminderCoordinator
-import com.diabb.precioustracker.core.domain.SurfaceSync
 import com.diabb.precioustracker.core.domain.TrackingController
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestDispatcher
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.After
@@ -28,52 +21,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.io.File
 import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class BackupManagerTest {
     @get:Rule
-    val tempFolder = TemporaryFolder()
+    val harness = PreciousTestRule(prefsFileName = "backup_prefs.preferences_pb")
 
-    private lateinit var context: Context
-    private lateinit var db: PreciousDatabase
-    private lateinit var prefs: PreferencesStore
-    private lateinit var timeSource: FakeTimeSource
-    private lateinit var controller: TrackingController
-    private lateinit var dispatcher: TestDispatcher
+    private val context: Context get() = harness.context
+    private val db: PreciousDatabase get() = harness.db
+    private val prefs: PreferencesStore get() = harness.prefs
+    private val timeSource: FakeTimeSource get() = harness.timeSource
+    private val controller: TrackingController get() = harness.controller
+    private val dispatcher: TestDispatcher get() = harness.dispatcher
     private lateinit var backupManager: BackupManager
 
     @Before
     fun setUp() {
-        context = ApplicationProvider.getApplicationContext()
-        db = PreciousDatabase.createInMemory(context)
-        timeSource = FakeTimeSource()
-        dispatcher = UnconfinedTestDispatcher()
-        val dataStore = PreferenceDataStoreFactory.create(
-            scope = TestScope(dispatcher),
-            produceFile = { File(tempFolder.newFolder(), "backup_prefs.preferences_pb") },
-        )
-        prefs = PreferencesStore.forTesting(dataStore)
-        controller = TrackingController(
-            sessionDao = db.sessionDao(),
-            spermTestDao = db.spermTestDao(),
-            preferences = prefs,
-            timeSource = timeSource,
-            reminders = object : ReminderCoordinator {
-                override suspend fun syncSchedules(progress: ActiveWearProgress, settings: AppSettings) = Unit
-                override fun cancelAll() = Unit
-            },
-            surfaceSync = object : SurfaceSync {
-                override fun requestRefresh() = Unit
-            },
-        )
         backupManager = BackupManager.forTesting(
             context = context,
             database = db,
@@ -89,7 +57,6 @@ class BackupManagerTest {
     @After
     fun tearDown() {
         File(context.getExternalFilesDir(null), "exports").deleteRecursively()
-        db.close()
     }
 
     @Test
@@ -270,7 +237,7 @@ class BackupManagerTest {
         timeSource.advanceHours(1)
         controller.finish()
 
-        val blockingFile = tempFolder.newFile("not_a_dir")
+        val blockingFile = harness.newTempFile("not_a_dir")
         val failingResolver = mockk<ContentResolver>(relaxed = true) {
             every { insert(any(), any()) } returns null
         }
@@ -515,5 +482,31 @@ class BackupManagerTest {
         val restoredSession = db.sessionDao().getAllSessions().single()
         assertEquals(Instant.parse("2026-11-28T08:00:00Z"), restoredSession.session.startedAt)
         assertEquals(Instant.parse("2026-11-28T10:00:00Z"), restoredSession.session.endedAt)
+    }
+
+    @Test
+    fun `json export during active session preserves worn hours up to export timestamp on restore`() = runTest {
+        timeSource.current = Instant.parse("2026-11-28T08:00:00Z")
+        controller.start()
+        timeSource.advanceHours(3) // 11:00
+        controller.pause()
+        timeSource.advanceHours(1) // 12:00
+        controller.resume()
+        timeSource.advanceHours(4) // 16:00 — still ACTIVE during export
+
+        val exported = backupManager.exportJsonBackup()
+        assertTrue(exported is BackupOutcome.Exported)
+        val fileName = (exported as BackupOutcome.Exported).fileName
+        val savedJson = File(File(context.getExternalFilesDir(null), "exports"), fileName).readText()
+
+        controller.clearAll()
+        val restored = backupManager.importJsonContent(savedJson)
+        assertEquals(BackupOutcome.Restored(sessionsImported = 1, spermTestsImported = 0), restored)
+
+        val restoredSession = db.sessionDao().getAllSessions().single()
+        assertEquals(2, restoredSession.segments.size)
+        assertEquals(Instant.parse("2026-11-28T08:00:00Z"), restoredSession.session.startedAt)
+        assertEquals(Instant.parse("2026-11-28T16:00:00Z"), restoredSession.session.endedAt)
+        assertEquals(Instant.parse("2026-11-28T16:00:00Z"), restoredSession.segments.last().endedAt)
     }
 }

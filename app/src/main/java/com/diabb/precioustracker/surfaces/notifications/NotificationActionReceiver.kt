@@ -29,22 +29,26 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + ioDispatcher).launch {
             try {
-                when (action) {
-                    ACTION_START -> {
-                        controller.start()
-                        notifications.dismissAll()
-                    }
-                    ACTION_RESUME -> {
-                        controller.resume()
-                        notifications.dismissAll()
-                    }
-                    ACTION_FINISH -> {
-                        controller.finish()
-                        notifications.dismissAll()
-                    }
-                }
+                handleAction(action)
             } finally {
                 pending.finish()
+            }
+        }
+    }
+
+    internal suspend fun handleAction(action: String) {
+        when (action) {
+            ACTION_START -> {
+                controller.start()
+                notifications.dismissAll()
+            }
+            ACTION_RESUME -> {
+                controller.resume()
+                notifications.dismissAll()
+            }
+            ACTION_FINISH -> {
+                controller.finish()
+                notifications.dismissAll()
             }
         }
     }

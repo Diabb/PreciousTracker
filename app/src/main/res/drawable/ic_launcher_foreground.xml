@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -5,27 +6,20 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Subtle warm golden aura beneath the floating Ring -->
-    <path
-        android:pathData="M54,28 A26,26 0 1,0 54,80 A26,26 0 1,0 54,28 Z"
-        android:strokeAlpha="0.14"
-        android:strokeColor="#FFF09B38"
-        android:strokeWidth="10" />
-
-    <!-- Sculpted 3D Golden One Ring seen in graceful 3/4 jewelry perspective -->
+    <!-- Sculpted 3D Golden One Ring sized within the 66x66 dp adaptive icon safe zone -->
     <group
         android:pivotX="54"
         android:pivotY="54"
         android:rotation="-18">
 
-        <!-- 1. Inner back wall (visible inside the band, shaded in warm antique bronze-gold) -->
-        <path android:pathData="M33.76,54.0 A22.5,12.6 0 1,1 74.24,54.0 A22.5,12.6 0 0,0 33.76,54.0 Z">
+        <!-- 1. Inner back wall (warm antique bronze-gold interior) -->
+        <path android:pathData="M33.29,54.0 A23.0,13.8 0 1,1 74.71,54.0 A23.0,13.8 0 0,0 33.29,54.0 Z">
             <aapt:attr name="android:fillColor">
                 <gradient
-                    android:endX="74.24"
+                    android:endX="74.71"
                     android:endY="48"
-                    android:startX="33.76"
-                    android:startY="42"
+                    android:startX="33.29"
+                    android:startY="41"
                     android:type="linear">
                     <item android:color="#FF6E3E0B" android:offset="0.0" />
                     <item android:color="#FFC27D28" android:offset="0.38" />
@@ -36,12 +30,12 @@
         </path>
 
         <!-- 2. Outer front band wall (curved solid gold exterior) -->
-        <path android:pathData="M27.0,48.5 L27.0,59.5 A27.0,15.2 0 0,0 81.0,59.5 L81.0,48.5 A27.0,15.2 0 0,1 27.0,48.5 Z">
+        <path android:pathData="M25.0,48.0 L25.0,60.0 A29.0,17.5 0 0,0 83.0,60.0 L83.0,48.0 A29.0,17.5 0 0,1 25.0,48.0 Z">
             <aapt:attr name="android:fillColor">
                 <gradient
-                    android:endX="81.0"
-                    android:endY="62"
-                    android:startX="27.0"
+                    android:endX="83.0"
+                    android:endY="63"
+                    android:startX="25.0"
                     android:startY="56"
                     android:type="linear">
                     <item android:color="#FF9C5D14" android:offset="0.0" />
@@ -56,22 +50,22 @@
 
         <!-- Soft lower bevel shadow along the bottom exterior edge -->
         <path
-            android:pathData="M27.6,59.8 A26.5,14.9 0 0,0 80.4,59.8"
+            android:pathData="M25.7,60.3 A28.4,17.1 0 0,0 82.3,60.3"
             android:strokeAlpha="0.45"
             android:strokeColor="#FF522C05"
             android:strokeLineCap="round"
             android:strokeWidth="1.2" />
 
-        <!-- 3. Top polished gold rim (sleek beveled crown of the band) -->
+        <!-- 3. Top polished gold rim (beveled crown of the band) -->
         <path
             android:fillType="evenOdd"
-            android:pathData="M27.0,48.5 A27.0,15.2 0 1,0 81.0,48.5 A27.0,15.2 0 1,0 27.0,48.5 Z M31.5,48.5 A22.5,12.6 0 1,1 76.5,48.5 A22.5,12.6 0 1,1 31.5,48.5 Z">
+            android:pathData="M25.0,48.0 A29.0,17.5 0 1,0 83.0,48.0 A29.0,17.5 0 1,0 25.0,48.0 Z M31.0,48.0 A23.0,13.8 0 1,1 77.0,48.0 A23.0,13.8 0 1,1 31.0,48.0 Z">
             <aapt:attr name="android:fillColor">
                 <gradient
-                    android:endX="81.0"
-                    android:endY="62"
-                    android:startX="27.0"
-                    android:startY="35"
+                    android:endX="83.0"
+                    android:endY="63"
+                    android:startX="25.0"
+                    android:startY="32"
                     android:type="linear">
                     <item android:color="#FFFFF2C9" android:offset="0.0" />
                     <item android:color="#FFF2BE6A" android:offset="0.35" />
@@ -83,16 +77,16 @@
 
         <!-- Crisp specular gold catch-lights -->
         <path
-            android:pathData="M28.6,45.4 A26.0,14.4 0 0,1 54.0,33.9"
+            android:pathData="M26.8,44.2 A27.8,16.5 0 0,1 54.0,31.4"
             android:strokeAlpha="0.88"
             android:strokeColor="#FFFFFAE6"
             android:strokeLineCap="round"
-            android:strokeWidth="1.15" />
+            android:strokeWidth="1.2" />
         <path
-            android:pathData="M34.0,61.6 A25.0,13.6 0 0,0 53.5,67.8"
+            android:pathData="M32.0,63.2 A27.0,15.8 0 0,0 53.5,70.2"
             android:strokeAlpha="0.55"
             android:strokeColor="#FFFFF4D2"
             android:strokeLineCap="round"
-            android:strokeWidth="1.0" />
+            android:strokeWidth="1.1" />
     </group>
 </vector>

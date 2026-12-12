@@ -1,20 +1,16 @@
 package com.diabb.precioustracker.surfaces.worker
 
 import android.content.Context
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.diabb.precioustracker.FakeTimeSource
-import com.diabb.precioustracker.core.data.PreciousDatabase
+import com.diabb.precioustracker.PreciousTestRule
 import com.diabb.precioustracker.core.data.PreferencesStore
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.AppSettings
-import com.diabb.precioustracker.core.domain.ReminderCoordinator
-import com.diabb.precioustracker.core.domain.SurfaceSync
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearStatus
 import com.diabb.precioustracker.surfaces.notifications.NotificationDispatcher
@@ -22,34 +18,26 @@ import com.diabb.precioustracker.surfaces.notifications.WorkReminderCoordinator
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
-import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class ReminderWorkersTest {
     @get:Rule
-    val tempFolder = TemporaryFolder()
+    val harness = PreciousTestRule(prefsFileName = "worker_prefs.preferences_pb")
 
-    private lateinit var context: Context
-    private lateinit var db: PreciousDatabase
-    private lateinit var prefs: PreferencesStore
-    private lateinit var timeSource: FakeTimeSource
-    private lateinit var controller: TrackingController
+    private val context: Context get() = harness.context
+    private val prefs: PreferencesStore get() = harness.prefs
+    private val timeSource: FakeTimeSource get() = harness.timeSource
+    private val controller: TrackingController get() = harness.controller
+    private val reminderSyncCount: Int get() = harness.reminderSyncCalls
     private lateinit var notifications: NotificationDispatcher
-    private var reminderSyncCount = 0
 
     private val workerFactory = object : WorkerFactory() {
         override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker? =
@@ -88,48 +76,20 @@ class ReminderWorkersTest {
 
     @Before
     fun setUp() {
-        context = ApplicationProvider.getApplicationContext()
-        db = PreciousDatabase.createInMemory(context)
-        timeSource = FakeTimeSource()
-        val dataStore = PreferenceDataStoreFactory.create(
-            scope = TestScope(UnconfinedTestDispatcher()),
-            produceFile = { File(tempFolder.newFolder(), "worker_prefs.preferences_pb") },
-        )
-        prefs = PreferencesStore.forTesting(dataStore)
         notifications = mockk(relaxed = true)
-        reminderSyncCount = 0
-        controller = TrackingController(
-            sessionDao = db.sessionDao(),
-            spermTestDao = db.spermTestDao(),
-            preferences = prefs,
-            timeSource = timeSource,
-            reminders = object : ReminderCoordinator {
-                override suspend fun syncSchedules(progress: ActiveWearProgress, settings: AppSettings) {
-                    reminderSyncCount++
-                }
-
-                override fun cancelAll() = Unit
-            },
-            surfaceSync = object : SurfaceSync {
-                override fun requestRefresh() = Unit
-            },
-        )
-    }
-
-    @After
-    fun tearDown() {
-        db.close()
     }
 
     @Test
-    fun `GoalReachedWorker notifies only when wearing and goal reached`() = runTest {
+    fun `GoalReachedWorker reschedules if awakened early and notifies once goal is reached`() = runTest {
         controller.start()
         timeSource.advanceHours(4)
+        val beforeEarlySyncs = reminderSyncCount
         val earlyWorker = TestListenableWorkerBuilder<GoalReachedWorker>(context)
             .setWorkerFactory(workerFactory)
             .build()
         assertEquals(ListenableWorker.Result.success(), earlyWorker.doWork())
         verify(exactly = 0) { notifications.showGoalReached(any()) }
+        assertEquals(beforeEarlySyncs + 1, reminderSyncCount)
 
         timeSource.advanceHours(11)
         val reachedWorker = TestListenableWorkerBuilder<GoalReachedWorker>(context)
@@ -218,7 +178,7 @@ class ReminderWorkersTest {
         )
 
         coordinator.syncSchedules(wearing, settings)
-        coordinator.syncSchedules(wearing, settings)
+        coordinator.syncSchedules(wearing.copy(estimatedGoalEnd = end.plusMillis(450)), settings)
 
         verify(exactly = 1) { workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_GOAL, any(), any<androidx.work.OneTimeWorkRequest>()) }
         verify(exactly = 1) { workManager.enqueueUniqueWork(WorkReminderCoordinator.WORK_EVENING, any(), any<androidx.work.OneTimeWorkRequest>()) }
