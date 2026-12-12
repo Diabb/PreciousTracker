@@ -5,7 +5,7 @@ Règles concises chargées à chaque session. Pour la carte d'architecture compl
 ## 1. Contraintes non négociables
 - **Wear OS autonome & confidentiel :** `standalone = true`, **zéro permission `INTERNET`**, zéro SDK réseau/analytics, `android:allowBackup="false"`, notifications en `VISIBILITY_PRIVATE`.
 - **Langues :** parité stricte Anglais (`values/strings.xml`) et Français (`values-fr/strings.xml`), filtrées via `localeFilters += listOf("en", "fr")`, **zéro emoji** dans les textes UI et notifications.
-- **Cohabitation montre :** `debug` et `staging` conservent `applicationIdSuffix = ".debug"` pour cohabiter sans risque avec `release` (`com.diabb.precioustracker`). Privilégier `staging` pour mesurer les performances réelles (R8 + Baseline Profile + profilable).
+- **Cohabitation montre :** `debug` et `staging` conservent `applicationIdSuffix = ".debug"` pour cohabiter sans risque avec `release` (`com.diabb.precioustracker`). Privilégier `staging` pour mesurer les performances réelles (R8 + Baseline Profile + profilable). **Ne jamais distribuer un build `staging` publiquement** (signé clé debug — voir `CONTRIBUTING.md`).
 
 ## 2. Règles d'ingénierie clés
 - **Flux & état :** UDF stricte (`XxxRoute` stateful Hilt + `XxxScreen` stateless `@Immutable`). Toute mutation passe par `TrackingController` (`syncAfterMutation()` vs `syncRemindersOnly()`), avec `withContext(NonCancellable)` avant fermeture d'écran sous Navigation 3.

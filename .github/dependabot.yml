@@ -7,9 +7,22 @@ updates:
       day: "monday"
     open-pull-requests-limit: 5
     groups:
+      compose-wear:
+        patterns:
+          - "androidx.compose*"
+          - "androidx.wear*"
+          - "androidx.navigation3*"
+          - "androidx.lifecycle*"
+          - "androidx.activity*"
       androidx:
         patterns:
           - "androidx.*"
+        exclude-patterns:
+          - "androidx.compose*"
+          - "androidx.wear*"
+          - "androidx.navigation3*"
+          - "androidx.lifecycle*"
+          - "androidx.activity*"
       kotlin:
         patterns:
           - "org.jetbrains.kotlin*"

@@ -29,7 +29,7 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 - **Export / Import JSON d'une session active** : les segments ouverts au moment de l'export sont bornés à `exportedAtEpochMs` lors de l'import afin de conserver les heures déjà portées.
 
 ### 🔧 Tests & CI
-- Unification des harnesses de tests via `PreciousTestRule`, centralisation `robolectric.properties` (`sdk=34`), tests UI Compose Robolectric (`TrackerScreenTest`, `FeatureScreensTest`), tests `ReceiversTest`, Tuile, Complication et Workers (**100 tests** 100 % hors-ligne), factorisation CI via `.github/actions/setup-android`, et garde-fous de vérification `tag == versionName` + exécution des tests unitaires dans `release.yml`.
+- Unification des harnesses de tests via `PreciousTestRule`, centralisation `robolectric.properties` (`sdk=34`), tests UI Compose Robolectric (`TrackerScreenTest`, `FeatureScreensTest`), tests `ReceiversTest`, Tuile, Complication et Workers (**100 tests** 100 % hors-ligne), test instrumenté smoke (`SmokeInstrumentedTest`), rapport de couverture Kover en CI, factorisation CI via `.github/actions/setup-android`, groupe Dependabot `compose-wear`, garde-fou `bundleStaging`, validation `keytool -list` du keystore release et vérification `tag == versionName` dans `release.yml`.
 
 ---
 
