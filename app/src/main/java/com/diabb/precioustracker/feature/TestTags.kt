@@ -5,6 +5,7 @@ object TrackerTestTags {
     const val SUBTITLE_TEXT = "tracker_subtitle_text"
     const val PRIMARY_BUTTON = "tracker_primary_button"
     const val FINISH_BUTTON = "tracker_finish_button"
+    const val GOAL_FORGED_OVERLAY = "tracker_goal_forged_overlay"
 }
 
 object HistoryTestTags {
