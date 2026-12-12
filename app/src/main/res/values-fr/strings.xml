@@ -94,7 +94,7 @@
     <string name="settings_notif_goal">Objectif atteint</string>
     <string name="settings_notif_pause">Rappel de pause (2h)</string>
     <string name="settings_notif_morning">Rappel du matin</string>
-    <string name="settings_notif_evening">Soir sans port</string>
+    <string name="settings_notif_evening">Rappel d\'oubli</string>
     <string name="settings_picker_morning">Matin</string>
     <string name="settings_picker_evening">Soir</string>
     <string name="settings_reminder_time">Heure : %1$s</string>
@@ -132,7 +132,7 @@
     <string name="notif_channel_pause_desc">Alerte après 2 heures de pause</string>
     <string name="notif_channel_morning_name">Rappel du matin</string>
     <string name="notif_channel_morning_desc">Rappel quotidien pour démarrer le port</string>
-    <string name="notif_channel_evening_name">Rappel du soir</string>
+    <string name="notif_channel_evening_name">Rappel d\'oubli</string>
     <string name="notif_channel_evening_desc">Alerte si aucun port n\'a été enregistré aujourd\'hui</string>
     <string name="notif_goal_title">L\'Anneau est forgé</string>
     <string name="notif_goal_body">%1$d heures de port accomplies aujourd\'hui.</string>

@@ -93,7 +93,7 @@
     <string name="settings_notif_goal">Goal reached</string>
     <string name="settings_notif_pause">Pause alert (2h)</string>
     <string name="settings_notif_morning">Morning reminder</string>
-    <string name="settings_notif_evening">Evening no-wear</string>
+    <string name="settings_notif_evening">Missed wear alert</string>
     <string name="settings_picker_morning">Morning</string>
     <string name="settings_picker_evening">Evening</string>
     <string name="settings_reminder_time">Time: %1$s</string>
@@ -131,7 +131,7 @@
     <string name="notif_channel_pause_desc">Alert when paused for over 2 hours</string>
     <string name="notif_channel_morning_name">Morning reminder</string>
     <string name="notif_channel_morning_desc">Daily reminder to start wearing</string>
-    <string name="notif_channel_evening_name">Evening reminder</string>
+    <string name="notif_channel_evening_name">Missed wear alert</string>
     <string name="notif_channel_evening_desc">Alert if no wear has been logged today</string>
     <string name="notif_goal_title">The Ring is forged</string>
     <string name="notif_goal_body">%1$d hours of wear completed today.</string>

@@ -27,10 +27,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,12 +77,14 @@ import androidx.wear.compose.material3.onehandedgesture.rememberOneHandedGesture
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
 import com.diabb.precioustracker.R
+import com.diabb.precioustracker.core.designsystem.GoalForgedEffectOverlay
 import com.diabb.precioustracker.core.designsystem.LocalPreciousColors
 import com.diabb.precioustracker.core.designsystem.OneRingProgressIndicator
 import com.diabb.precioustracker.core.designsystem.PreciousDialogConfirmButton
 import com.diabb.precioustracker.core.designsystem.PreciousDialogDismissButton
 import com.diabb.precioustracker.core.designsystem.PreciousMotion
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
+import com.diabb.precioustracker.core.designsystem.rememberPauseBreathingModifier
 import com.diabb.precioustracker.core.designsystem.rememberReducedMotion
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.DurationFormat
@@ -138,8 +143,34 @@ fun TrackerRoute(viewModel: TrackerViewModel = hiltViewModel()) {
 @Composable
 fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (TrackerAction) -> Unit, modifier: Modifier = Modifier) {
     val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val reducedMotion = rememberReducedMotion()
     var showFinishDialog by remember { mutableStateOf(false) }
     val progress = uiState.progress
+
+    var previousGoalReached by rememberSaveable { mutableStateOf(progress.isGoalReached) }
+    var pendingGoalCelebration by rememberSaveable { mutableStateOf(false) }
+    var goalForgedTrigger by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(progress.isGoalReached, isAmbient) {
+        if (progress.isGoalReached && !previousGoalReached) {
+            pendingGoalCelebration = true
+        } else if (!progress.isGoalReached) {
+            pendingGoalCelebration = false
+        }
+        previousGoalReached = progress.isGoalReached
+        if (pendingGoalCelebration && !isAmbient) {
+            pendingGoalCelebration = false
+            goalForgedTrigger += 1
+            PreciousMotion.performGoalReachedHaptic(context)
+        }
+    }
+
+    val pauseBreathingModifier = rememberPauseBreathingModifier(
+        isPaused = progress.status == WearStatus.PAUSED,
+        isAmbient = isAmbient,
+        reducedMotion = reducedMotion,
+    )
 
     if (showFinishDialog && !isAmbient) {
         AlertDialog(
@@ -212,10 +243,17 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
                 status = progress.status,
                 isGoalReached = progress.isGoalReached,
                 isOvertime24h = progress.isOvertime24h,
-                modifier = Modifier.offset {
+                modifier = pauseBreathingModifier.offset {
                     IntOffset(ambientShiftX.dp.roundToPx(), ambientShiftY.dp.roundToPx())
                 },
             )
+
+            if (!isAmbient) {
+                GoalForgedEffectOverlay(
+                    triggerKey = goalForgedTrigger,
+                    reducedMotion = reducedMotion,
+                )
+            }
 
             TrackerCenterContent(
                 uiState = uiState,

@@ -11,8 +11,9 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ### ✨ Nouveautés & Design
 - **Cadran Anneau Unique (Tengwar)** : nouvel indicateur circulaire (`OneRingProgressIndicator` / `OneRingRenderer`) gravant l'inscription du Noir Parler en police Tengwar Annatar (`tngani.ttf`) sur fond OLED noir absolu `#000000`, avec progression thermique du cuivre-bronze vers les braises et l'or incandescent chauffé à blanc, fondu progressif sur les 2–3 runes suivantes (`SweepGradient` alpha) et mode Ambient (AOD) anti burn-in sans flou.
+- **Célébration « Anneau forgé », respiration en pause & libellés** : effet one-shot au franchissement de l'objectif (halo doré sur l'arc 280°, onde concentrique, 22 braises vers l'intérieur + haptique signature court-court-long via `VibratorManager`, différé jusqu'au réveil en cas de franchissement en Ambient), respiration douce de l'anneau en pause en phase dessin (`TrackerEffects`, coupée en Ambient et en mode animations réduites), et renommage du rappel du soir en **« Rappel d'oubli »** (`Missed wear alert`).
 - **Tuile Wear OS 360°** : anneau Tengwar continu `360°` sur toute la lunette avec pilule d'heure de fin estimée et bouton pilule `compactButton` centré.
-- **Icône adaptative & Splash Screen Wear OS** : icône adaptative (foreground + background + monochrome) et icône de démarrage conforme aux directives `48 dp` Wear OS.
+- **Icône adaptative & Splash Screen Wear OS** : nouvelle icône adaptative Anneau Unique doré à gravures Tengwar lumineuses (`drawable-xxxhdpi` transparent + fond dégradé Brun Expresso ambré + silhouette monochrome) et icône de démarrage conforme aux directives `48 dp` Wear OS.
 
 ### ⚡ Performances & Autonomie
 - **Rendu GPU mis en cache** : couche `rememberGraphicsLayer(Offscreen)`, cache de shaders quantifiés et réutilisation thread-safe du moteur de rendu WebP Tuile dans `OneRingRenderer`, plus préchargement asynchrone de la police `tngani.ttf` au démarrage (`PreciousApp`).
@@ -29,7 +30,7 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 - **Export / Import JSON d'une session active** : les segments ouverts au moment de l'export sont bornés à `exportedAtEpochMs` lors de l'import afin de conserver les heures déjà portées.
 
 ### 🔧 Tests & CI
-- Unification des harnesses de tests via `PreciousTestRule`, centralisation `robolectric.properties` (`sdk=34`), tests UI Compose Robolectric (`TrackerScreenTest`, `FeatureScreensTest`), tests `ReceiversTest`, Tuile, Complication et Workers (**100 tests** 100 % hors-ligne), test instrumenté smoke (`SmokeInstrumentedTest`), rapport de couverture Kover en CI, factorisation CI via `.github/actions/setup-android`, groupe Dependabot `compose-wear`, garde-fou `bundleStaging`, validation `keytool -list` du keystore release et vérification `tag == versionName` dans `release.yml`.
+- Unification des harnesses de tests via `PreciousTestRule`, centralisation `robolectric.properties` (`sdk=34`), tests UI Compose Robolectric (`TrackerScreenTest`, `FeatureScreensTest`), tests `ReceiversTest`, Tuile, Complication et Workers (**107 tests** 100 % hors-ligne), test instrumenté smoke (`SmokeInstrumentedTest`), rapport de couverture Kover en CI, factorisation CI via `.github/actions/setup-android`, groupe Dependabot `compose-wear`, garde-fou `bundleStaging`, validation `keytool -list` du keystore release et vérification `tag == versionName` dans `release.yml`.
 
 ---
 
