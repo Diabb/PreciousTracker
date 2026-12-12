@@ -34,7 +34,7 @@ private data class EmberParticle(
     val speed: Float,
     val size: Float,
     val delayFrac: Float,
-    val hueShift: Float,
+    val hueShift: Float
 )
 
 private fun generateEmbers(): List<EmberParticle> {

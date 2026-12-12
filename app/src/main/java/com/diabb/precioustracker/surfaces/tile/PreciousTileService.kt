@@ -274,7 +274,12 @@ class PreciousTileService : TileService() {
     }
 
     @Suppress("DEPRECATION")
-    private fun buildTileLayout(requestParams: RequestBuilders.TileRequest, progress: ActiveWearProgress, at: Instant, weekDots: List<Float> = emptyList()): LayoutElementBuilders.LayoutElement {
+    private fun buildTileLayout(
+        requestParams: RequestBuilders.TileRequest,
+        progress: ActiveWearProgress,
+        at: Instant,
+        weekDots: List<Float> = emptyList(),
+    ): LayoutElementBuilders.LayoutElement {
         val showEstimatedEndPill = progress.status == WearStatus.WEARING &&
             !progress.isGoalReached &&
             !progress.isOvertime24h &&
@@ -334,10 +339,37 @@ class PreciousTileService : TileService() {
                 subtitleColorHex = subtitleColorHex,
                 asPill = showEstimatedEndPill,
             )
+            buildTileBox(
+                tileA11y = tileA11y,
+                openAppClickable = openAppClickable,
+                weekDots = weekDots,
+                progress = progress,
+                styledSubtitle = styledSubtitle,
+                toggleClickable = toggleClickable,
+                buttonContainerHex = buttonContainerHex,
+                buttonContentHex = buttonContentHex,
+                actionIconId = actionIconId,
+                actionLabel = actionLabel,
+            )
+        }
+    }
 
-            LayoutElementBuilders.Box.Builder()
-                .setWidth(DimensionBuilders.expand())
-                .setHeight(DimensionBuilders.expand())
+    @Suppress("DEPRECATION")
+    private fun MaterialScope.buildTileBox(
+        tileA11y: String,
+        openAppClickable: ModifiersBuilders.Clickable,
+        weekDots: List<Float>,
+        progress: ActiveWearProgress,
+        styledSubtitle: LayoutElementBuilders.LayoutElement,
+        toggleClickable: ModifiersBuilders.Clickable,
+        buttonContainerHex: Int,
+        buttonContentHex: Int,
+        actionIconId: String,
+        actionLabel: String,
+    ): LayoutElementBuilders.LayoutElement {
+        return LayoutElementBuilders.Box.Builder()
+            .setWidth(DimensionBuilders.expand())
+            .setHeight(DimensionBuilders.expand())
                 .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
                 .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
                 .setModifiers(
@@ -380,7 +412,13 @@ class PreciousTileService : TileService() {
                                 .build(),
                         )
                         .addContent(
-                            if (weekDots.isNotEmpty()) buildWeekConstellationRow(weekDots) else null,
+                            if (weekDots.isNotEmpty()) {
+                                buildWeekConstellationRow(weekDots)
+                            } else {
+                                LayoutElementBuilders.Spacer.Builder()
+                                    .setHeight(DimensionBuilders.dp(0f))
+                                    .build()
+                            },
                         )
                         .addContent(
                             LayoutElementBuilders.Spacer.Builder()
@@ -430,14 +468,12 @@ class PreciousTileService : TileService() {
                         .build(),
                 )
                 .build()
-        }
     }
 
     private fun buildWeekConstellationRow(weekDots: List<Float>): LayoutElementBuilders.LayoutElement {
         val rowBuilder = LayoutElementBuilders.Row.Builder()
             .setWidth(DimensionBuilders.wrap())
             .setHeight(DimensionBuilders.wrap())
-            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
         weekDots.forEachIndexed { index, dotProgress ->
             val dotColor = when {
                 dotProgress >= 1f -> COLOR_INCANDESCENT_GOLD

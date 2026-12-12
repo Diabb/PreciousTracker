@@ -155,7 +155,13 @@ private fun PreciousAppRoot(preferencesStore: PreferencesStore, glanceableHelper
 }
 
 @Composable
-private fun HomePagerScreen(onOpenDay: (java.time.LocalDate) -> Unit, onAddSession: () -> Unit, onOpenMedical: () -> Unit, onOpenSettings: () -> Unit, glanceableHelper: GlanceableCardHelper) {
+private fun HomePagerScreen(
+    onOpenDay: (java.time.LocalDate) -> Unit,
+    onAddSession: () -> Unit,
+    onOpenMedical: () -> Unit,
+    onOpenSettings: () -> Unit,
+    glanceableHelper: GlanceableCardHelper,
+) {
     val pagerState = rememberPagerState(initialPage = PAGE_TRACKER) { HOME_PAGE_COUNT }
     val flingBehavior = PagerDefaults.snapFlingBehavior(
         state = pagerState,

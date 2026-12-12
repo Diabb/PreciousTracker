@@ -61,7 +61,8 @@ fun rememberIgnitionProgress(
     var hasTriggered by remember { mutableStateOf(false) }
 
     LaunchedEffect(status) {
-        if (status == WearStatus.WEARING && !hasTriggered && !isAmbient && !reducedMotion) {
+        val shouldIgnite = status == WearStatus.WEARING && !hasTriggered && !isAmbient && !reducedMotion
+        if (shouldIgnite) {
             hasTriggered = true
             ignitionActive = true
         } else if (status != WearStatus.WEARING) {

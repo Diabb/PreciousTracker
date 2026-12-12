@@ -60,12 +60,13 @@ class PreciousComplicationService : SuspendingComplicationDataSourceService() {
     private suspend fun computeWeeklyProgress(): ActiveWearProgress {
         val now = timeSource.now()
         val zone = timeSource.zoneId()
-        val weekAgo = now.atZone(zone).toLocalDate().minusDays(6).atStartOfDay(zone).toInstant()
+        val daysInWeek = 7
+        val weekAgo = now.atZone(zone).toLocalDate().minusDays((daysInWeek - 1).toLong()).atStartOfDay(zone).toInstant()
         val sessions = controller.sessionsEndingAfterFlow(weekAgo).first()
         val settings = controller.settingsFlow.first()
         val summaries = WearEngine.computeDailySummaries(sessions, settings.goalHours, now, zone)
-        val weekGoalMillis = settings.goalHours.toLong() * WearEngine.MILLIS_PER_HOUR * 7
-        val weekWornMillis = summaries.take(7).sumOf { it.totalMillis }
+        val weekGoalMillis = settings.goalHours.toLong() * WearEngine.MILLIS_PER_HOUR * daysInWeek
+        val weekWornMillis = summaries.take(daysInWeek).sumOf { it.totalMillis }
         val weekProgress = (weekWornMillis.toFloat() / weekGoalMillis).coerceIn(0f, 1f)
         return ActiveWearProgress(
             status = WearStatus.WEARING,

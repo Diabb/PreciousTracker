@@ -221,7 +221,6 @@ dependencies {
     implementation(libs.watchface.complications.data.source.ktx) {
         exclude(group = "androidx.preference", module = "preference")
     }
-    implementation(libs.wear.ongoing)
     implementation(libs.work.runtime.ktx)
     implementation(libs.datastore.preferences)
     implementation(libs.concurrent.futures.ktx)

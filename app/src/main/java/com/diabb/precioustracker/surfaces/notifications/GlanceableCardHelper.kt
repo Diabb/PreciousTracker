@@ -7,8 +7,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
-import androidx.wear.ongoing.OngoingActivity
-import androidx.wear.ongoing.Status
 import com.diabb.precioustracker.MainActivity
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
@@ -51,38 +49,25 @@ class GlanceableCardHelper @Inject constructor(@param:ApplicationContext private
         } else {
             context.getString(R.string.tracker_ready_subtitle, progress.goalHours)
         }
+        val contentText = context.getString(R.string.glanceable_template, "$title / ${progress.goalHours}h — $subtitle")
 
-        val ongoingActivity = OngoingActivity.Builder(context, NOTIF_ID_GLANCEABLE, notificationBuilder(channel))
-            .setAnimatedIcon(R.drawable.ic_precious)
-            .setStaticIcon(R.drawable.ic_precious)
-            .setTouchDelegate(pendingIntent)
-            .setStatus(Status.Builder().addTemplate(context.getString(R.string.glanceable_template)).build())
-            .addPart(Status.TextPart(title))
-            .addPart(Status.TextPart(" / ${progress.goalHours}h — $subtitle"))
+        val notification = NotificationCompat.Builder(context, channel.id)
+            .setSmallIcon(R.drawable.ic_precious)
+            .setContentTitle(title)
+            .setContentText(contentText)
+            .setContentIntent(pendingIntent)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setOnlyAlertOnce(true)
+            .setOngoing(false)
             .build()
-            .apply {
-                apply(context)
-            }
 
-        notificationManager.notify(NOTIF_ID_GLANCEABLE, ongoingActivity.notification)
+        notificationManager.notify(NOTIF_ID_GLANCEABLE, notification)
     }
 
     fun dismissGlanceableCard() {
         notificationManager.cancel(NOTIF_ID_GLANCEABLE)
     }
-
-    private fun notificationBuilder(channel: NotificationChannel): NotificationCompat.Builder =
-        NotificationCompat.Builder(context, channel.id)
-            .setSmallIcon(R.drawable.ic_precious)
-            .setContentIntent(PendingIntent.getActivity(
-                context,
-                REQ_GLANCEABLE,
-                Intent(context, MainActivity::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            ))
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setOngoing(false)
-            .setOnlyAlertOnce(true)
 
     companion object {
         const val CHANNEL_GLANCEABLE = "precious_glanceable"
