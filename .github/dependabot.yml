@@ -10,6 +10,13 @@ updates:
       androidx:
         patterns:
           - "androidx.*"
+      compose-wear:
+        patterns:
+          - "androidx.compose*"
+          - "androidx.wear*"
+          - "androidx.navigation3*"
+          - "androidx.lifecycle*"
+          - "androidx.activity*"
       kotlin:
         patterns:
           - "org.jetbrains.kotlin*"

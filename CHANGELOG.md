@@ -14,6 +14,12 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 - **Documentation build staging** : ajout dans `CONTRIBUTING.md` d'un avertissement explicite interdisant la distribution publique des builds `staging` (signés clé debug).
 - **Garde-fou technique staging** : les tâches `bundleStaging`, `publishStaging` et variantes lèvent désormais une `GradleException` — seul `assembleStaging` reste autorisé (CI R8 check).
 - **Couverture de code Kover** : plugin Kover 0.9.3 ajouté avec vérification CI (seuil 70% de couverture ligne) et upload du rapport HTML en artifact.
+- **Cache Gradle CI** : les 3 jobs CI (`static-and-tests`, `lint-and-debug`, `build-r8`) cachent désormais `~/.gradle/caches` pour accélérer les builds.
+- **Dependabot** : nouveau groupe `compose-wear` pour les mises à jour groupées Compose / Wear / Navigation 3 / Lifecycle.
+- **Badge couverture** dans le README pointant vers la CI Kover.
+- **ADR-001** (`docs/ADR-001-no-internet.md`) : justification formelle de l'invariant "zéro permission INTERNET".
+- **Screenshot tests** (`ScreenshotTest`) : 5 captures d'écran de référence (tracker wearing/idle, history, hub, settings) via Compose `captureToImage()`.
+- **Baseline Profile élargi** : ajout des classes de navigation secondaire, dialogues, pickers, backup et notifications.
 
 ### 🧪 Tests
 - **Test instrumenté smoke on-device** : ajout d'un `androidTest` minimal (`SmokeInstrumentedTest`) vérifiant que `MainActivity` se lance sans crash sur Wear OS, avec les dépendances `androidx.test:runner` et `androidx.test:rules`.

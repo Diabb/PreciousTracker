@@ -35,6 +35,17 @@ jobs:
       - name: Setup Android environment
         uses: ./.github/actions/setup-android
 
+      - name: Cache Gradle dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/jars-9
+            ~/.gradle/caches/transforms-4
+          key: ${{ runner.os }}-gradle-deps-${{ hashFiles('gradle/libs.versions.toml', 'gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-deps-
+
       - name: Run Ktlint, Detekt & Unit Tests
         run: ./gradlew ktlintCheck detekt :app:testDebugUnitTest -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
 
@@ -60,6 +71,17 @@ jobs:
       - name: Setup Android environment
         uses: ./.github/actions/setup-android
 
+      - name: Cache Gradle dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/jars-9
+            ~/.gradle/caches/transforms-4
+          key: ${{ runner.os }}-gradle-deps-${{ hashFiles('gradle/libs.versions.toml', 'gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-deps-
+
       - name: Run Lint & Assemble Debug APK
         run: ./gradlew :app:lintDebug :app:assembleDebug -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
 
@@ -74,6 +96,17 @@ jobs:
 
       - name: Setup Android environment
         uses: ./.github/actions/setup-android
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/jars-9
+            ~/.gradle/caches/transforms-4
+          key: ${{ runner.os }}-gradle-deps-${{ hashFiles('gradle/libs.versions.toml', 'gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-deps-
 
       - name: Assemble Staging APK (R8 check)
         run: ./gradlew :app:assembleStaging -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
