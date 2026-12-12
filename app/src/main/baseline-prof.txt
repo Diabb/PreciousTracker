@@ -58,3 +58,4 @@ PLcom/diabb/precioustracker/feature/settings/SettingsViewModel**->**(**)**
 PLcom/diabb/precioustracker/core/designsystem/PreciousDialogButtonsKt**->**(**)**
 PLcom/diabb/precioustracker/core/designsystem/PreciousPickerScaffoldKt**->**(**)**
 PLcom/diabb/precioustracker/core/designsystem/PreciousMotionKt**->**(**)**
+PLcom/diabb/precioustracker/core/designsystem/TrackerEffectsKt**->**(**)**

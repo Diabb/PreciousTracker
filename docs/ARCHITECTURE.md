@@ -91,7 +91,7 @@ flowchart TD
 | `core/data/` | Source de vérité locale : Room (`PreciousDatabase` v2 → `precious_v2.db`, entités `WearSessionEntity`, `WearSegmentEntity`, `SpermTestEntity`, `Daos`, `Converters`) et DataStore (`PreferencesStore` → `precious_v2_prefs`). | Room, DataStore |
 | `core/domain/` | Logique métier pure et orchestration : `WearEngine` (calculs sans état Android), `TrackingController` (façade unique de lecture/écriture), `Models`, `DurationFormat`, `Clock` (`TimeSource`), interfaces `ReminderCoordinator` et `SurfaceSync`. | Kotlin stdlib, `java.time`, `core/data` |
 | `core/backup/` | Export/import JSON transactionnel (`BackupManager`) et persistance fichiers (`BackupFileStore` : `MediaStore IS_PENDING` + copie privée `exports/`, rotation 5 fichiers, lecture bornée `2 Mo`). | `kotlinx.serialization`, `core/data`, `core/domain` |
-| `core/designsystem/` | Système visuel OLED (`PreciousTheme`, `PreciousColors`, `PreciousTypography`, `PreciousMotion`), composants partagés (`OneRingProgressIndicator` / `OneRingRenderer`, `PreciousDialogButtons`, `PreciousPickerScaffold`). | Wear Compose M3 |
+| `core/designsystem/` | Système visuel OLED (`PreciousTheme`, `PreciousColors`, `PreciousTypography`, `PreciousMotion`, `TrackerEffects`), composants partagés (`OneRingProgressIndicator` / `OneRingRenderer`, `PreciousDialogButtons`, `PreciousPickerScaffold`). | Wear Compose M3 |
 | `core/di/` | Câblage Hilt (`CoreModule`) reliant base Room, `TimeSource`, `WorkReminderCoordinator` et `WearSurfaceSync`. | Hilt |
 | `navigation/` | Clés typées `@Serializable` (`NavKey`) pour Navigation 3 (`HomeRoute`, `DayDetailNavKey`, `AddSessionNavKey`, `MedicalNavKey`, `AddSpermTestNavKey`, `SettingsNavKey`). | Navigation 3 |
 | `feature/*` | Écrans découpés en `XxxRoute` (stateful Hilt + `collectAsStateWithLifecycle`) et `XxxScreen` (stateless `@Immutable` + `@WearPreviewDevices`) : `tracker`, `history`, `hub`, `medical`, `settings`. | `core/domain`, `core/designsystem`, `core/backup` |
@@ -109,7 +109,7 @@ flowchart TD
 | `PreciousComplicationService` | `SuspendingComplicationDataSourceService` | Cadran Wear OS (`SHORT_TEXT`, `RANGED_VALUE`) | Expose la progression temps réel via `TimeDifferenceComplicationText` et `DynamicFloat` sans réveil fréquent. |
 | `NotificationActionReceiver` | `BroadcastReceiver` (non exporté) | Bouton d'action sur notification | Exécute *Démarrer*, *Reprendre* ou *Terminer* en arrière-plan via `goAsync()` puis synchronise rappels et surfaces. |
 | `SystemTimeChangeReceiver` | `BroadcastReceiver` (non exporté) | `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED` | Invalide le cache de planification et replanifie rappels + rafraîchit Tuile/Complication. |
-| `ReminderWorkers` | `CoroutineWorker` (Hilt) | `WorkManager` (`WorkReminderCoordinator`) | Déclenche les alertes ponctuelles : objectif atteint, pause prolongée, rappel matin, rappel soir sans port. |
+| `ReminderWorkers` | `CoroutineWorker` (Hilt) | `WorkManager` (`WorkReminderCoordinator`) | Déclenche les alertes ponctuelles : objectif atteint, pause prolongée, rappel matin, rappel d'oubli (soir). |
 
 ---
 

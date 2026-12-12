@@ -74,11 +74,11 @@ Pour en savoir plus sur la méthode thermique, consultez la [ressource dédiée 
 
 ## Fonctionnalités clés
 
-- **Cadran Anneau Unique OLED & Progression thermique** : Inscription Tengwar du Noir Parler sur fond noir absolu `#000000` — la partie restante est gravée en bronze/cuivre sombre (`#5A3B22`) tandis que la progression s'embrase en braises ardentes (`#D84300` / `#FF6D00`) et or incandescent chauffé à blanc (`#FFD54F` → `#FFF5CC`) jusqu'à l'objectif atteint — avec pastille d'heure de fin estimée (12h/24h système), bouton direct *Terminer*, alerte de dépassement continu `> 24h` et mode **Ambient (AOD)** optimisé sans flou.
+- **Cadran Anneau Unique OLED & Progression thermique** : Inscription Tengwar du Noir Parler sur fond noir absolu `#000000` — la partie restante est gravée en bronze/cuivre sombre (`#5A3B22`) tandis que la progression s'embrase en braises ardentes (`#D84300` / `#FF6D00`) et or incandescent chauffé à blanc (`#FFD54F` → `#FFF5CC`) jusqu'à l'objectif atteint (avec célébration one-shot + vibration signature, et respiration douce en pause) — avec pastille d'heure de fin estimée (12h/24h système), bouton direct *Terminer*, alerte de dépassement continu `> 24h` et mode **Ambient (AOD)** optimisé sans flou.
 - **Contrôle rapide au poignet** : Démarrer / Pause / Reprendre via `EdgeButton`, geste à une main (**One-Handed Gesture**), Tuile interactive Wear OS à **anneau Tengwar continu 360°** et Complication de cadran (`SHORT_TEXT` et `RANGED_VALUE`).
 - **Historique & Saisie manuelle** : Série de jours consécutifs (*streak*), graphique des 7 derniers jours, suivi continu des sessions à cheval sur minuit (rattachées à leur jour de début), suppression sécurisée par glissement (`SwipeToReveal`) et ajout manuel de sessions (y compris les nuits traversant minuit).
 - **Suivi médical intégré** : Enregistrement des spermogrammes (concentration en M/mL avec seuils visuels `< 1`, `1–15`, `> 15 M/mL`, mobilité en % et jours d'abstinence optionnels `1–30 j`), calcul automatique de la prochaine échéance (`+90 jours`) ajustable par pas de `±7 jours` avec aperçu en direct et suppression par glissement (`SwipeToReveal`).
-- **Rappels discrets** : Alertes ponctuelles optionnelles avec actions directes — rappel matinal et **rappel du soir sans port** (21h00 par défaut) avec bouton *Démarrer*, objectif atteint et pause prolongée `> 2h` avec bouton *Terminer* — recalées automatiquement après redémarrage ou changement de fuseau horaire, avec visibilité protégée sur écran verrouillé (`VISIBILITY_PRIVATE`).
+- **Rappels discrets** : Alertes ponctuelles optionnelles avec actions directes — rappel matinal et **rappel d'oubli** le soir (21h00 par défaut) avec bouton *Démarrer*, objectif atteint et pause prolongée `> 2h` avec bouton *Terminer* — recalées automatiquement après redémarrage ou changement de fuseau horaire, avec visibilité protégée sur écran verrouillé (`VISIBILITY_PRIVATE`).
 - **Sauvegarde & Portabilité** : Export/Import complet au format **JSON** (sessions multi-segments, spermogrammes avec abstinence et notes, réglages), rotation automatique des 5 derniers exports et suppression complète optionnelle.
 - **Confidentialité absolue** : Zéro permission `INTERNET`, zéro télémétrie/analytics, `android:allowBackup="false"`. Voir [PRIVACY.md](PRIVACY.md).
 
@@ -112,7 +112,8 @@ Les variantes disponibles :
 ./gradlew ktlintCheck            # Style Kotlin
 ./gradlew detekt                 # Analyse statique (0 tolérance)
 ./gradlew :app:lintDebug         # Android Lint
-./gradlew :app:testDebugUnitTest # Suite de tests unitaires (Room, Moteur, Backup, ViewModels, Workers)
+./gradlew :app:testDebugUnitTest # Suite de tests unitaires (Room, Moteur, Backup, ViewModels, Workers, UI Compose)
+./gradlew :app:koverVerifyDebug  # Vérification du seuil de couverture Kover
 ```
 
 ---
