@@ -13,6 +13,12 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 - **Validation renforcée du keystore release** : le task `checkReleaseSigning` exécute désormais `keytool -list` sur le keystore pour détecter un fichier corrompu ou un mot de passe incorrect avant le build, au lieu de seulement vérifier la présence du fichier.
 - **Documentation build staging** : ajout dans `CONTRIBUTING.md` d'un avertissement explicite interdisant la distribution publique des builds `staging` (signés clé debug).
 
+### 🧪 Tests
+- **Test instrumenté smoke on-device** : ajout d'un `androidTest` minimal (`SmokeInstrumentedTest`) vérifiant que `MainActivity` se lance sans crash sur Wear OS, avec les dépendances `androidx.test:runner` et `androidx.test:rules`.
+
+### ♻️ Refactoring
+- **`PreciousApp.appScope`** : remplacé le `by lazy` par une initialisation explicite dans `onCreate()` via `lateinit var`, pattern plus idiomatique pour un `CoroutineScope` application-level.
+
 ---
 
 ## [2.2.0] - 2026-12-12

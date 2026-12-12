@@ -33,7 +33,7 @@ class PreciousApp :
     @IoDispatcher
     lateinit var ioDispatcher: CoroutineDispatcher
 
-    private val appScope by lazy { CoroutineScope(SupervisorJob() + defaultDispatcher) }
+    private lateinit var appScope: CoroutineScope
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
@@ -45,6 +45,7 @@ class PreciousApp :
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
         }
+        appScope = CoroutineScope(SupervisorJob() + defaultDispatcher)
         appScope.launch {
             notificationDispatcher.ensureChannels()
         }
