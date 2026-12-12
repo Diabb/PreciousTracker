@@ -128,7 +128,6 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 - **Room v2** : ajout du schéma de migration et index unique `index_single_active_session` créé dans `onCreate` et dans la migration 1 → 2.
 
 ### 🛡️ Confidentialité & Sécurité
-- **Garde-fou CI** : rejet automatique de tout commit signé avec un email personnel (`@users.noreply.github.com` requis) — `.github/workflows/ci.yml`.
 - **Documentation contributeur** : section « Confidentialité des métadonnées git » dans CONTRIBUTING.md.
 
 ---

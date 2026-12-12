@@ -21,8 +21,6 @@ La **contraception thermique par anneau** demande une rigueur quotidienne : port
 
 > *Avertissement : PreciousTracker est un carnet de suivi personnel. Il ne constitue pas un dispositif médical et ne remplace ni l'avis d'un professionnel de santé ni les spermogrammes de contrôle.*
 
-Pour en savoir plus sur la méthode thermique, consultez la [ressource dédiée sur Notion](https://samflam.notion.site/Otoko-Contraception-Autonome-93fd30b3034d465096fc939959ce01d8).
-
 ---
 
 ## Captures d'écran
@@ -142,7 +140,7 @@ keytool -genkeypair -v \
   -keystore precious-tracker-release.keystore \
   -alias precious-tracker \
   -keyalg RSA -keysize 4096 -validity 10000 \
-  -dname "CN=PreciousTracker, OU=Personal, O=Diabb, C=FR"
+  -dname "CN=PreciousTracker, OU=Personal, O=Example, C=FR"
 ```
 
 > Conservez précieusement ce fichier hors du dépôt Git (`*.keystore` est ignoré). Sa perte empêche toute mise à jour ultérieure de l'application sans désinstallation.
