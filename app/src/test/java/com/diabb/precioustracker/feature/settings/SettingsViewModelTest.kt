@@ -22,10 +22,10 @@ import java.io.File
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class SettingsViewModelTest {
-    @get:Rule
+    @get:Rule(order = 0)
     val mainDispatcherRule = MainDispatcherRule()
 
-    @get:Rule
+    @get:Rule(order = 1)
     val harness = PreciousTestRule(prefsFileName = "settings_vm.preferences_pb")
 
     private lateinit var viewModel: SettingsViewModel

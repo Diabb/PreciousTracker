@@ -14,6 +14,7 @@ import com.diabb.precioustracker.core.domain.ReminderCoordinator
 import com.diabb.precioustracker.core.domain.SurfaceSync
 import com.diabb.precioustracker.core.domain.TrackingController
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -56,6 +57,7 @@ class PreciousTestRule(
         private set
 
     private var tempDir: File? = null
+    private var dataStoreScope: TestScope? = null
 
     override fun before() {
         context = ApplicationProvider.getApplicationContext()
@@ -71,8 +73,10 @@ class PreciousTestRule(
 
         val dir = Files.createTempDirectory("precious_test_").toFile()
         tempDir = dir
+        val scope = TestScope(dispatcher)
+        dataStoreScope = scope
         val dataStore = PreferenceDataStoreFactory.create(
-            scope = TestScope(dispatcher),
+            scope = scope,
             produceFile = { File(dir, prefsFileName) },
         )
         prefs = PreferencesStore.forTesting(dataStore)
@@ -114,6 +118,8 @@ class PreciousTestRule(
 
     override fun after() {
         viewModelStore.clear()
+        dataStoreScope?.cancel()
+        dataStoreScope = null
         db.close()
         tempDir?.deleteRecursively()
         tempDir = null

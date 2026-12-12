@@ -21,10 +21,10 @@ import java.time.LocalDate
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class MedicalViewModelTest {
-    @get:Rule
+    @get:Rule(order = 0)
     val mainDispatcherRule = MainDispatcherRule()
 
-    @get:Rule
+    @get:Rule(order = 1)
     val harness = PreciousTestRule(
         initialInstant = Instant.parse("2026-11-28T12:00:00Z"),
         prefsFileName = "medical_vm.preferences_pb",

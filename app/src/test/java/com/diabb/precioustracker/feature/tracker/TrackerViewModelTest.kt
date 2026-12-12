@@ -19,10 +19,10 @@ import java.time.Instant
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class TrackerViewModelTest {
-    @get:Rule
+    @get:Rule(order = 0)
     val mainDispatcherRule = MainDispatcherRule()
 
-    @get:Rule
+    @get:Rule(order = 1)
     val harness = PreciousTestRule(prefsFileName = "tracker_vm.preferences_pb")
 
     private lateinit var viewModel: TrackerViewModel
@@ -36,7 +36,7 @@ class TrackerViewModelTest {
     }
 
     @Test
-    fun `togglePrimary and finish update status and worn duration`() = runTest {
+    fun `togglePrimary and finish update status and worn duration`() = runTest(mainDispatcherRule.dispatcher) {
         viewModel.uiState.test {
             var latest = awaitItem()
             assertEquals(WearStatus.IDLE, latest.progress.status)
