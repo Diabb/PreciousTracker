@@ -86,11 +86,11 @@ import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.designsystem.rememberIgnitionProgress
 import com.diabb.precioustracker.core.designsystem.rememberPauseBreathing
 import com.diabb.precioustracker.core.designsystem.rememberReducedMotion
-import com.diabb.precioustracker.surfaces.notifications.GlanceableCardHelper
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.DurationFormat
 import com.diabb.precioustracker.core.domain.WearStatus
 import com.diabb.precioustracker.feature.TrackerTestTags
+import com.diabb.precioustracker.surfaces.notifications.GlanceableCardHelper
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -252,9 +252,11 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
                 status = progress.status,
                 isGoalReached = progress.isGoalReached,
                 isOvertime24h = progress.isOvertime24h,
-                modifier = breathingModifier.then(Modifier.offset {
-                    IntOffset(ambientShiftX.dp.roundToPx(), ambientShiftY.dp.roundToPx())
-                }),
+                modifier = breathingModifier.then(
+                    Modifier.offset {
+                        IntOffset(ambientShiftX.dp.roundToPx(), ambientShiftY.dp.roundToPx())
+                    },
+                ),
             )
 
             if (!isAmbient) {

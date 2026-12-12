@@ -375,104 +375,107 @@ class PreciousTileService : TileService() {
         return LayoutElementBuilders.Box.Builder()
             .setWidth(DimensionBuilders.expand())
             .setHeight(DimensionBuilders.expand())
-                .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-                .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
-                .setModifiers(
-                    ModifiersBuilders.Modifiers.Builder()
-                        .setBackground(
-                            ModifiersBuilders.Background.Builder()
-                                .setColor(ColorBuilders.argb(COLOR_OBSIDIAN))
-                                .build(),
+            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+            .setModifiers(
+                ModifiersBuilders.Modifiers.Builder()
+                    .setBackground(
+                        ModifiersBuilders.Background.Builder()
+                            .setColor(ColorBuilders.argb(COLOR_OBSIDIAN))
+                            .build(),
                         )
-                        .setClickable(params.openAppClickable)
-                        .setSemantics(
-                            ModifiersBuilders.Semantics.Builder()
-                                .setContentDescription(params.tileA11y)
-                                .build(),
+                    .setClickable(params.openAppClickable)
+                    .setSemantics(
+                        ModifiersBuilders.Semantics.Builder()
+                            .setContentDescription(params.tileA11y)
+                            .build(),
+                    )
+                    .build(),
+            )
+            .addContent(
+                LayoutElementBuilders.Image.Builder()
+                    .setResourceId(RES_ONE_RING)
+                    .setWidth(DimensionBuilders.expand())
+                    .setHeight(DimensionBuilders.expand())
+                    .setContentScaleMode(LayoutElementBuilders.CONTENT_SCALE_MODE_FIT)
+                    .build(),
+            )
+            .addContent(buildTileCenterColumn(params))
+            .build()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun MaterialScope.buildTileCenterColumn(params: TileBoxParams): LayoutElementBuilders.LayoutElement {
+        return LayoutElementBuilders.Column.Builder()
+            .setWidth(DimensionBuilders.wrap())
+            .setHeight(DimensionBuilders.wrap())
+            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+            .setModifiers(
+                ModifiersBuilders.Modifiers.Builder()
+                    .setPadding(
+                        ModifiersBuilders.Padding.Builder()
+                            .setStart(DimensionBuilders.dp(CENTER_HORIZONTAL_PADDING_DP))
+                            .setEnd(DimensionBuilders.dp(CENTER_HORIZONTAL_PADDING_DP))
+                            .setTop(DimensionBuilders.dp(CENTER_TOP_OFFSET_DP))
+                            .build(),
+                    )
+                    .build(),
+            )
+            .addContent(
+                if (params.weekDots.isNotEmpty()) {
+                    buildWeekConstellationRow(params.weekDots)
+                } else {
+                    LayoutElementBuilders.Spacer.Builder()
+                        .setHeight(DimensionBuilders.dp(0f))
+                        .build()
+                },
+            )
+            .addContent(
+                LayoutElementBuilders.Spacer.Builder()
+                    .setHeight(DimensionBuilders.dp(WEEK_TO_CLOCK_GAP_DP))
+                    .build(),
+            )
+            .addContent(
+                text(
+                    text = DurationFormat.formatClock(params.progress.wornMillis).layoutString,
+                    typography = Typography.DISPLAY_MEDIUM,
+                    color = COLOR_ALABASTER.argb,
+                    maxLines = 1,
+                ),
+            )
+            .addContent(
+                LayoutElementBuilders.Spacer.Builder()
+                    .setHeight(DimensionBuilders.dp(CLOCK_TO_SUBTITLE_GAP_DP))
+                    .build(),
+            )
+            .addContent(params.styledSubtitle)
+            .addContent(
+                LayoutElementBuilders.Spacer.Builder()
+                    .setHeight(DimensionBuilders.dp(SUBTITLE_TO_BUTTON_GAP_DP))
+                    .build(),
+            )
+            .addContent(
+                compactButton(
+                    onClick = params.toggleClickable,
+                    horizontalAlignment = LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER,
+                    colors = ButtonColors(
+                        containerColor = params.buttonContainerHex.argb,
+                        iconColor = params.buttonContentHex.argb,
+                        labelColor = params.buttonContentHex.argb,
+                    ),
+                    iconContent = {
+                        icon(protoLayoutResourceId = params.actionIconId)
+                    },
+                    labelContent = {
+                        text(
+                            text = params.actionLabel.layoutString,
+                            maxLines = 1,
                         )
-                        .build(),
-                )
-                .addContent(
-                    LayoutElementBuilders.Image.Builder()
-                        .setResourceId(RES_ONE_RING)
-                        .setWidth(DimensionBuilders.expand())
-                        .setHeight(DimensionBuilders.expand())
-                        .setContentScaleMode(LayoutElementBuilders.CONTENT_SCALE_MODE_FIT)
-                        .build(),
-                )
-                .addContent(
-                    LayoutElementBuilders.Column.Builder()
-                        .setWidth(DimensionBuilders.wrap())
-                        .setHeight(DimensionBuilders.wrap())
-                        .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-                        .setModifiers(
-                            ModifiersBuilders.Modifiers.Builder()
-                                .setPadding(
-                                    ModifiersBuilders.Padding.Builder()
-                                        .setStart(DimensionBuilders.dp(CENTER_HORIZONTAL_PADDING_DP))
-                                        .setEnd(DimensionBuilders.dp(CENTER_HORIZONTAL_PADDING_DP))
-                                        .setTop(DimensionBuilders.dp(CENTER_TOP_OFFSET_DP))
-                                        .build(),
-                                )
-                                .build(),
-                        )
-                        .addContent(
-                            if (params.weekDots.isNotEmpty()) {
-                                buildWeekConstellationRow(params.weekDots)
-                            } else {
-                                LayoutElementBuilders.Spacer.Builder()
-                                    .setHeight(DimensionBuilders.dp(0f))
-                                    .build()
-                            },
-                        )
-                        .addContent(
-                            LayoutElementBuilders.Spacer.Builder()
-                                .setHeight(DimensionBuilders.dp(WEEK_TO_CLOCK_GAP_DP))
-                                .build(),
-                        )
-                        .addContent(
-                            text(
-                                text = DurationFormat.formatClock(params.progress.wornMillis).layoutString,
-                                typography = Typography.DISPLAY_MEDIUM,
-                                color = COLOR_ALABASTER.argb,
-                                maxLines = 1,
-                            ),
-                        )
-                        .addContent(
-                            LayoutElementBuilders.Spacer.Builder()
-                                .setHeight(DimensionBuilders.dp(CLOCK_TO_SUBTITLE_GAP_DP))
-                                .build(),
-                        )
-                        .addContent(params.styledSubtitle)
-                        .addContent(
-                            LayoutElementBuilders.Spacer.Builder()
-                                .setHeight(DimensionBuilders.dp(SUBTITLE_TO_BUTTON_GAP_DP))
-                                .build(),
-                        )
-                        .addContent(
-                            compactButton(
-                                onClick = params.toggleClickable,
-                                horizontalAlignment = LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER,
-                                colors = ButtonColors(
-                                    containerColor = params.buttonContainerHex.argb,
-                                    iconColor = params.buttonContentHex.argb,
-                                    labelColor = params.buttonContentHex.argb,
-                                ),
-                                iconContent = {
-                                    icon(protoLayoutResourceId = params.actionIconId)
-                                },
-                                labelContent = {
-                                    text(
-                                        text = params.actionLabel.layoutString,
-                                        maxLines = 1,
-                                    )
-                                },
-                                modifier = LayoutModifier.contentDescription(params.actionLabel),
-                            ),
-                        )
-                        .build(),
-                )
-                .build()
+                    },
+                    modifier = LayoutModifier.contentDescription(params.actionLabel),
+                ),
+            )
+            .build()
     }
 
     private fun buildWeekConstellationRow(weekDots: List<Float>): LayoutElementBuilders.LayoutElement {
