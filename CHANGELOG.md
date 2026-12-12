@@ -7,10 +7,13 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
-## [Unreleased]
+## [2.2.1] - 2026-12-12
 
 ### 🎨 Conformité & Contenu
-- **Inscription Tengwar originale & licence *Tengwar Annatar* v1.20** : remplacement de l'inscription du cadran par une devise originale (*« PreciousTracker · One Ring to keep them warm, and in the daily routine bind them »*), mise à jour de `tngani.ttf` vers la version officielle `1.20`, inclusion de la distribution complète non modifiée (10 fichiers) dans `third_party/tengwar-annatar/` conformément à la licence freeware non commerciale de Johan Winge, et incrément du cache Tuile (`v6`).
+- **Inscription Tengwar originale & licence *Tengwar Annatar* v1.20** : remplacement de l'inscription du cadran par une devise originale (*« PreciousTracker · One Ring to keep them warm, and in the daily routine bind them »*), mise à jour de `tngani.ttf` vers la version officielle `1.20`, inclusion de la distribution complète non modifiée (10 fichiers) dans `third_party/tengwar-annatar/` conformément à la licence freeware non commerciale de Johan Winge, régénération des captures d'écran et incrément du cache Tuile (`v6`).
+
+### 🔧 Tests & Qualité
+- **Ordre de teardown JUnit déterministe** : ajout de `@get:Rule(order = 0/1)` dans les tests de `ViewModel` et annulation propre du `TestScope` DataStore dans `PreciousTestRule.after()` afin d'éliminer tout risque de concurrence sur `Dispatchers.resetMain()` en CI.
 
 ---
 
