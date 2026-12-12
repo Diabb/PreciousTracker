@@ -60,6 +60,7 @@ internal data class TileRingResourceKey(
     fun encode(): String = "$VERSION_PREFIX:$sizePx:$progressPercent:${status.name}:${if (isGoalReached) 1 else 0}:${if (isOvertime24h) 1 else 0}"
 
 
+    @Suppress("MagicNumber")
     private suspend fun computeWeekConstellation(now: Instant): List<Float> {
         val zone = timeSource.zoneId()
         val daysInWeek = 7
@@ -76,6 +77,7 @@ internal data class TileRingResourceKey(
         }.reversed()
     }
 
+    @Suppress("MagicNumber")
     private fun buildWeekConstellationRow(weekDots: List<Float>): LayoutElementBuilders.LayoutElement {
         val rowBuilder = LayoutElementBuilders.Row.Builder()
             .setWidth(DimensionBuilders.wrap())
@@ -318,7 +320,12 @@ class PreciousTileService : TileService() {
     }
 
     @Suppress("DEPRECATION")
-    private fun buildTileLayout(requestParams: RequestBuilders.TileRequest, progress: ActiveWearProgress, at: Instant, weekDots: List<Float>): LayoutElementBuilders.LayoutElement {
+    private fun buildTileLayout(
+        requestParams: RequestBuilders.TileRequest,
+        progress: ActiveWearProgress,
+        at: Instant,
+        weekDots: List<Float>,
+    ): LayoutElementBuilders.LayoutElement {
         val showEstimatedEndPill = progress.status == WearStatus.WEARING &&
             !progress.isGoalReached &&
             !progress.isOvertime24h &&
