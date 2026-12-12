@@ -290,11 +290,7 @@ class PreciousTileService : TileService() {
             WearStatus.IDLE -> getString(R.string.tracker_action_start)
         }
         val subtitle = resolveTileSubtitle(progress, at)
-        val tileA11y = getString(
-            R.string.a11y_wear_duration,
-            DurationFormat.hoursOf(progress.wornMillis),
-            DurationFormat.minutesOf(progress.wornMillis),
-        ) + ", " + subtitle
+        val tileA11y = buildTileA11y(progress, subtitle)
 
         val toggleClickable = clickable(
             id = CLICK_TOGGLE,
@@ -548,6 +544,13 @@ class PreciousTileService : TileService() {
         }
         return rowBuilder.build()
     }
+
+    private fun buildTileA11y(progress: ActiveWearProgress, subtitle: String): String =
+        getString(
+            R.string.a11y_wear_duration,
+            DurationFormat.hoursOf(progress.wornMillis),
+            DurationFormat.minutesOf(progress.wornMillis),
+        ) + ", " + subtitle
 
     companion object {
         internal const val MIN_ACTIVE_FRESHNESS_MS = 60_000L
