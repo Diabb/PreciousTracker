@@ -294,7 +294,6 @@ kover {
             }
             html {
                 onCheck = true
-                outputDir = layout.buildDirectory.dir("reports/kover/html").get().asFile
             }
             verify {
                 rule("Minimal line coverage") {
