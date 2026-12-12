@@ -183,12 +183,13 @@ class PreciousTileService : TileService() {
 
     private suspend fun computeWeekConstellation(now: Instant): List<Float> {
         val zone = timeSource.zoneId()
-        val sevenDaysAgo = now.atZone(zone).toLocalDate().minusDays(6).atStartOfDay(zone).toInstant()
+        val daysInWeek = 7
+        val sevenDaysAgo = now.atZone(zone).toLocalDate().minusDays((daysInWeek - 1).toLong()).atStartOfDay(zone).toInstant()
         val sessions = controller.sessionsEndingAfterFlow(sevenDaysAgo).first()
         val settings = controller.settingsFlow.first()
         val summaries = WearEngine.computeDailySummaries(sessions, settings.goalHours, now, zone)
         val goalMillis = settings.goalHours.toLong() * WearEngine.MILLIS_PER_HOUR
-        return (0..6).map { daysAgo ->
+        return (0 until daysInWeek).map { daysAgo ->
             val date = now.atZone(zone).toLocalDate().minusDays(daysAgo.toLong())
             val summary = summaries.firstOrNull { it.date == date }
             val millis = summary?.totalMillis ?: 0L
@@ -340,33 +341,37 @@ class PreciousTileService : TileService() {
                 asPill = showEstimatedEndPill,
             )
             buildTileBox(
-                tileA11y = tileA11y,
-                openAppClickable = openAppClickable,
-                weekDots = weekDots,
-                progress = progress,
-                styledSubtitle = styledSubtitle,
-                toggleClickable = toggleClickable,
-                buttonContainerHex = buttonContainerHex,
-                buttonContentHex = buttonContentHex,
-                actionIconId = actionIconId,
-                actionLabel = actionLabel,
+                params = TileBoxParams(
+                    tileA11y = tileA11y,
+                    openAppClickable = openAppClickable,
+                    weekDots = weekDots,
+                    progress = progress,
+                    styledSubtitle = styledSubtitle,
+                    toggleClickable = toggleClickable,
+                    buttonContainerHex = buttonContainerHex,
+                    buttonContentHex = buttonContentHex,
+                    actionIconId = actionIconId,
+                    actionLabel = actionLabel,
+                ),
             )
         }
     }
 
+    private data class TileBoxParams(
+        val tileA11y: String,
+        val openAppClickable: ModifiersBuilders.Clickable,
+        val weekDots: List<Float>,
+        val progress: ActiveWearProgress,
+        val styledSubtitle: LayoutElementBuilders.LayoutElement,
+        val toggleClickable: ModifiersBuilders.Clickable,
+        val buttonContainerHex: Int,
+        val buttonContentHex: Int,
+        val actionIconId: String,
+        val actionLabel: String,
+    )
+
     @Suppress("DEPRECATION")
-    private fun MaterialScope.buildTileBox(
-        tileA11y: String,
-        openAppClickable: ModifiersBuilders.Clickable,
-        weekDots: List<Float>,
-        progress: ActiveWearProgress,
-        styledSubtitle: LayoutElementBuilders.LayoutElement,
-        toggleClickable: ModifiersBuilders.Clickable,
-        buttonContainerHex: Int,
-        buttonContentHex: Int,
-        actionIconId: String,
-        actionLabel: String,
-    ): LayoutElementBuilders.LayoutElement {
+    private fun MaterialScope.buildTileBox(params: TileBoxParams): LayoutElementBuilders.LayoutElement {
         return LayoutElementBuilders.Box.Builder()
             .setWidth(DimensionBuilders.expand())
             .setHeight(DimensionBuilders.expand())
@@ -379,10 +384,10 @@ class PreciousTileService : TileService() {
                                 .setColor(ColorBuilders.argb(COLOR_OBSIDIAN))
                                 .build(),
                         )
-                        .setClickable(openAppClickable)
+                        .setClickable(params.openAppClickable)
                         .setSemantics(
                             ModifiersBuilders.Semantics.Builder()
-                                .setContentDescription(tileA11y)
+                                .setContentDescription(params.tileA11y)
                                 .build(),
                         )
                         .build(),
@@ -412,8 +417,8 @@ class PreciousTileService : TileService() {
                                 .build(),
                         )
                         .addContent(
-                            if (weekDots.isNotEmpty()) {
-                                buildWeekConstellationRow(weekDots)
+                            if (params.weekDots.isNotEmpty()) {
+                                buildWeekConstellationRow(params.weekDots)
                             } else {
                                 LayoutElementBuilders.Spacer.Builder()
                                     .setHeight(DimensionBuilders.dp(0f))
@@ -427,7 +432,7 @@ class PreciousTileService : TileService() {
                         )
                         .addContent(
                             text(
-                                text = DurationFormat.formatClock(progress.wornMillis).layoutString,
+                                text = DurationFormat.formatClock(params.progress.wornMillis).layoutString,
                                 typography = Typography.DISPLAY_MEDIUM,
                                 color = COLOR_ALABASTER.argb,
                                 maxLines = 1,
@@ -438,7 +443,7 @@ class PreciousTileService : TileService() {
                                 .setHeight(DimensionBuilders.dp(CLOCK_TO_SUBTITLE_GAP_DP))
                                 .build(),
                         )
-                        .addContent(styledSubtitle)
+                        .addContent(params.styledSubtitle)
                         .addContent(
                             LayoutElementBuilders.Spacer.Builder()
                                 .setHeight(DimensionBuilders.dp(SUBTITLE_TO_BUTTON_GAP_DP))
@@ -446,23 +451,23 @@ class PreciousTileService : TileService() {
                         )
                         .addContent(
                             compactButton(
-                                onClick = toggleClickable,
+                                onClick = params.toggleClickable,
                                 horizontalAlignment = LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER,
                                 colors = ButtonColors(
-                                    containerColor = buttonContainerHex.argb,
-                                    iconColor = buttonContentHex.argb,
-                                    labelColor = buttonContentHex.argb,
+                                    containerColor = params.buttonContainerHex.argb,
+                                    iconColor = params.buttonContentHex.argb,
+                                    labelColor = params.buttonContentHex.argb,
                                 ),
                                 iconContent = {
-                                    icon(protoLayoutResourceId = actionIconId)
+                                    icon(protoLayoutResourceId = params.actionIconId)
                                 },
                                 labelContent = {
                                     text(
-                                        text = actionLabel.layoutString,
+                                        text = params.actionLabel.layoutString,
                                         maxLines = 1,
                                     )
                                 },
-                                modifier = LayoutModifier.contentDescription(actionLabel),
+                                modifier = LayoutModifier.contentDescription(params.actionLabel),
                             ),
                         )
                         .build(),
