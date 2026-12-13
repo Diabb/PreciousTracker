@@ -36,7 +36,7 @@ android {
     defaultConfig {
         applicationId = "com.diabb.precioustracker"
         minSdk = 34
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 11
         versionName = "2.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

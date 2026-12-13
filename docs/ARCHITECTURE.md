@@ -23,7 +23,7 @@ Pour se forger une carte mentale exacte du projet en quelques minutes :
 ## 1. Produit, Form Factor & Contraintes Dures
 
 - **Produit :** Application **Wear OS autonome** (`com.google.android.wearable.standalone = true`) de suivi quotidien du port de l'anneau de contraception thermique et des résultats de spermogrammes.
-- **Plateforme :** Mono-module Gradle `:app`, `minSdk = 34`, `targetSdk = 35`, `compileSdk = 37.1`, Wear Compose Material 3, Hilt, Room, DataStore, WorkManager, ProtoLayout / Tiles, Watch Face Complications, Jetpack Navigation 3.
+- **Plateforme :** Mono-module Gradle `:app`, `minSdk = 34`, `targetSdk = 36`, `compileSdk = 37.1`, Wear Compose Material 3, Hilt, Room, DataStore, WorkManager, ProtoLayout / Tiles, Watch Face Complications, Jetpack Navigation 3.
 - **Confidentialité non négociable :**
   - **Zéro permission `INTERNET`** et zéro dépendance réseau, analytics ou crash reporting cloud.
   - `android:allowBackup="false"` et règles `data_extraction_rules.xml` restrictives.

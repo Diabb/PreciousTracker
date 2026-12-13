@@ -7,6 +7,27 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [Non publié]
+
+### ✨ Nouveautés & Design
+- **Cadran 24h Anneau Unique & retrait d'une plage de port** : ajout d'un flux de retrait d'une plage horaire sur une journée (ex. oubli de pause) et unification de l'ajout manuel sur un cadran 24h Anneau Unique interactif (tactile + couronne rotative, pas `±1m`/`±5m`/`±15m`, `OneRingRangeRenderer`, `WearRangeDial`, `RemoveWearTimeScreen`).
+- **Hub *Plus* en Wear Compose M3** : migration de `MoreScreen` vers `TransformingLazyColumn` + `SurfaceTransformation` + `ListHeader`.
+
+### 🐛 Corrections & Fiabilité
+- **Tâches récentes Wear OS** : configuration de `MainActivity` en `singleTask` avec `taskAffinity="${applicationId}"` pour une relance propre depuis les Récents.
+
+### 🎨 Conformité & Contenu
+- **Avertissement export non chiffré** : mention ajoutée dans la section *Sauvegarde* des réglages (EN/FR) pour rappeler que les exports JSON contiennent des données de santé stockées non chiffrées sur la montre.
+- **Accessibilité TalkBack & hygiène** : passage de `dial_a11y_step` en `<plurals>` (EN/FR), documentation des règles métier du cadran 24h, synchronisation des docs/Baseline Profile et suppression de code/dépendance inutilisés.
+
+### 🔧 Tests & Qualité
+- **Tests instrumentés sur émulateur Wear OS en CI** : nouveau job `instrumented-tests` dans `.github/workflows/ci.yml` exécutant `:app:connectedDebugAndroidTest` sur un émulateur Wear OS (API 34, cible `android-wear`, profil `wearos_large_round`, KVM activé, `android-emulator-runner` v2.38.0 épinglé par SHA).
+
+### ⚙️ Build
+- **targetSdk 36** : alignement du `targetSdk` de 35 à 36 (`compileSdk` 37.1 inchangé).
+
+---
+
 ## [2.2.1] - 2026-12-12
 
 ### 🎨 Conformité & Contenu
