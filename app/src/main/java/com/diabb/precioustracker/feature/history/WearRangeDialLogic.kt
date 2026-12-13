@@ -79,6 +79,13 @@ internal sealed interface ResolvedRemoveRange {
     ) : ResolvedRemoveRange
 }
 
+/**
+ * Resolves a manual ADD range on [selectedDate].
+ *
+ * When `endTime < startTime` (overnight session), `selectedDate -> selectedDate + 1` is tried first.
+ * If that end falls in the future (e.g. logging last night while viewing today), the range shifts
+ * backward to `selectedDate - 1 -> selectedDate` so overnight sessions ending today remain valid.
+ */
 internal fun resolveAddTimeRange(selectedDate: LocalDate, startTime: LocalTime, endTime: LocalTime, now: Instant, zone: ZoneId): ResolvedAddRange? {
     if (startTime == endTime) return null
     val crossesMidnight = endTime.isBefore(startTime)
@@ -100,6 +107,13 @@ internal fun resolveAddTimeRange(selectedDate: LocalDate, startTime: LocalTime, 
     )
 }
 
+/**
+ * Resolves candidate removal windows for a session group attached to [selectedDate].
+ *
+ * Because overnight sessions remain attached to their start date, a daytime-looking window
+ * (e.g. `01:00 -> 03:00`) on a past day may target either [selectedDate] itself or the post-midnight
+ * tail on `selectedDate + 1`. Callers evaluate `primary` first and fall back to `nextDay`.
+ */
 internal fun resolveRemoveTimeRanges(selectedDate: LocalDate, startTime: LocalTime, endTime: LocalTime, now: Instant, zone: ZoneId): ResolvedRemoveRange {
     val today = now.atZone(zone).toLocalDate()
     val crossesMidnight = endTime.isBefore(startTime)
@@ -177,6 +191,8 @@ internal fun selectionToDialArc(start: LocalTime, end: LocalTime): DialArc? {
     )
 }
 
+// Projects instants using zoned wall-clock LocalTime so arcs stay aligned with the 24h dial ticks
+// across DST transitions, while preview deltaMillis still reflects true elapsed duration.
 private fun instantRangeToDialArc(start: Instant, end: Instant, zone: ZoneId, minVisibleSeconds: Long = 1L): DialArc? {
     val elapsedSeconds = ChronoUnit.SECONDS.between(start, end)
     if (elapsedSeconds < minVisibleSeconds) return null
@@ -397,6 +413,8 @@ private fun evaluateRemoveCandidates(resolved: ResolvedRemoveRange.Candidates, n
         primaryOverlap > 0L -> DialPreview(deltaMillis = primaryOverlap, validation = DialValidation.VALID)
         nextStart == null || nextEnd == null -> DialPreview(deltaMillis = 0L, validation = DialValidation.NO_WEAR)
         resolved.nextDayEndInFuture -> {
+            // Only report FUTURE_END when the post-midnight window actually intersects active overnight
+            // wear before now; daytime-only past days with no wear in that slot must still show NO_WEAR.
             val hitsOvernightWear = nextStart.isBefore(now) &&
                 WearEngine.computeOverlapMillis(segments, nextStart, now, now) > 0L
             if (hitsOvernightWear) {

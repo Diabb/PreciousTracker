@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -677,7 +678,7 @@ private fun DialCenterContent(
 private fun DialPrecisionPill(stepMinutes: Int, sizing: DialSizing, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(50)
     val label = stringResource(R.string.dial_step_label, stepMinutes)
-    val a11y = stringResource(R.string.dial_a11y_step, stepMinutes)
+    val a11y = pluralStringResource(R.plurals.dial_a11y_step, stepMinutes, stepMinutes)
     Box(
         modifier = modifier
             .clip(shape)
