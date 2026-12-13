@@ -1,19 +1,9 @@
 package com.diabb.precioustracker.feature.hub
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalScrollCaptureInProgress
 import androidx.compose.ui.platform.testTag
@@ -25,13 +15,22 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.ListHeaderDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.ScrollIndicator
+import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
+import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.feature.MoreTestTags
@@ -53,7 +52,8 @@ fun MoreRoute(onOpenMedical: () -> Unit, onOpenSettings: () -> Unit, medicalView
 
 @Composable
 fun MoreScreen(daysUntilNextTest: Long?, onOpenMedical: () -> Unit, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
-    val scrollState = rememberScrollState()
+    val columnState = rememberTransformingLazyColumnState()
+    val transformationSpec = rememberTransformationSpec()
     val secondaryLabel = when {
         daysUntilNextTest == null -> stringResource(R.string.hub_medical_none)
         daysUntilNextTest < 0 -> stringResource(R.string.hub_medical_overdue)
@@ -61,88 +61,97 @@ fun MoreScreen(daysUntilNextTest: Long?, onOpenMedical: () -> Unit, onOpenSettin
     }
 
     ScreenScaffold(
-        scrollState = scrollState,
+        scrollState = columnState,
         modifier = modifier,
         scrollIndicator = {
-            if (scrollState.maxValue > 0 && !LocalScrollCaptureInProgress.current) {
-                ScrollIndicator(state = scrollState)
+            if (!LocalScrollCaptureInProgress.current) {
+                ScrollIndicator(state = columnState)
             }
         },
     ) { contentPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .verticalScroll(scrollState)
-                .padding(contentPadding)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+        TransformingLazyColumn(
+            state = columnState,
+            contentPadding = contentPadding,
         ) {
-            Text(
-                text = stringResource(R.string.hub_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            FilledTonalButton(
-                onClick = onOpenMedical,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag(MoreTestTags.MEDICAL_BUTTON),
-                icon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_science),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                secondaryLabel = {
+            item(key = "hub_header", contentType = "header") {
+                ListHeader(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .transformedHeight(this, transformationSpec)
+                        .minimumVerticalContentPadding(ListHeaderDefaults.minimumTopListContentPadding),
+                    transformation = SurfaceTransformation(transformationSpec),
+                ) {
                     Text(
-                        text = secondaryLabel,
+                        text = stringResource(R.string.hub_title),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+
+            item(key = "hub_medical", contentType = "action") {
+                FilledTonalButton(
+                    onClick = onOpenMedical,
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .transformedHeight(this, transformationSpec)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                        .testTag(MoreTestTags.MEDICAL_BUTTON),
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_science),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                    secondaryLabel = {
+                        Text(
+                            text = secondaryLabel,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.hub_medical),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                },
-            ) {
-                Text(
-                    text = stringResource(R.string.hub_medical),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
-
-            FilledTonalButton(
-                onClick = onOpenSettings,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag(MoreTestTags.SETTINGS_BUTTON),
-                icon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_settings),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
+            item(key = "hub_settings", contentType = "action") {
+                FilledTonalButton(
+                    onClick = onOpenSettings,
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .transformedHeight(this, transformationSpec)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                        .testTag(MoreTestTags.SETTINGS_BUTTON),
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_settings),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.hub_settings),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                },
-            ) {
-                Text(
-                    text = stringResource(R.string.hub_settings),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                }
             }
         }
     }
 }
 
 @WearPreviewDevices
+@WearPreviewFontScales
 @Composable
 private fun MoreScreenPreview() {
     PreciousTheme {
