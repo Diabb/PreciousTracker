@@ -125,6 +125,7 @@
     <string name="settings_section_data">Sauvegarde</string>
     <string name="settings_backup_json">Exporter JSON</string>
     <string name="settings_restore_json">Importer JSON</string>
+    <string name="settings_backup_encryption_warning">Les exports sont des fichiers JSON non chiffrés stockés sur la montre. Conservez-les ou supprimez-les avec précaution.</string>
     <string name="settings_clear_all">Tout supprimer</string>
     <string name="settings_clear_all_title">Tout supprimer ?</string>
     <string name="settings_clear_all_desc">Efface définitivement toutes les sessions et résultats médicaux.</string>

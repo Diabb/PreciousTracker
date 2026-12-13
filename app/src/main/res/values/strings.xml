@@ -123,6 +123,7 @@
     <string name="settings_section_data">Backup &amp; data</string>
     <string name="settings_backup_json">Export JSON</string>
     <string name="settings_restore_json">Import JSON</string>
+    <string name="settings_backup_encryption_warning">Exports are unencrypted JSON files stored on the watch. Keep or delete them carefully.</string>
     <string name="settings_clear_all">Delete all data</string>
     <string name="settings_clear_all_title">Delete all data?</string>
     <string name="settings_clear_all_desc">Erases all sessions and medical records permanently.</string>

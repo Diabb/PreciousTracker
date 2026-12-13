@@ -7,6 +7,19 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [Non publié]
+
+### 🔧 Tests & Qualité
+- **Tests instrumentés sur émulateur Wear OS en CI** : nouveau job `instrumented-tests` dans `.github/workflows/ci.yml` exécutant `:app:connectedDebugAndroidTest` sur un émulateur Wear OS (API 34, profil `wear`, `android-emulator-runner` v2.38.0 épinglé par SHA).
+
+### 🎨 Conformité & Contenu
+- **Avertissement export non chiffré** : mention ajoutée dans la section *Sauvegarde* des réglages (EN/FR) pour rappeler que les exports JSON contiennent des données de santé stockées non chiffrées sur la montre.
+
+### ⚙️ Build
+- **targetSdk 36** : alignement du `targetSdk` de 35 à 36 (`compileSdk` 37.1 inchangé).
+
+---
+
 ## [2.2.1] - 2026-12-12
 
 ### 🎨 Conformité & Contenu

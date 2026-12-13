@@ -75,3 +75,22 @@ jobs:
 
       - name: Assemble Staging APK (R8 check)
         run: ./gradlew :app:assembleStaging -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
+
+  instrumented-tests:
+    name: Instrumented Tests (Wear OS Emulator)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Android environment
+        uses: ./.github/actions/setup-android
+
+      - name: Run instrumented tests on Wear OS emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          profile: wear
+          arch: x86_64
+          script: ./gradlew :app:connectedDebugAndroidTest -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"

@@ -212,6 +212,18 @@ internal fun TransformingLazyColumnScope.settingsDataSection(
         }
     }
 
+    item(key = "backup_encryption_warning", contentType = "caption") {
+        Text(
+            text = stringResource(R.string.settings_backup_encryption_warning),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .transformedHeight(this, transformationSpec),
+        )
+    }
+
     item(key = "backup_json", contentType = "data_action") {
         DataActionButton(
             label = stringResource(R.string.settings_backup_json),
