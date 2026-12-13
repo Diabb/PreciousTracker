@@ -11,6 +11,7 @@ Merci de votre intérêt pour **PreciousTracker** ! Voici les consignes techniqu
 - **Formatage automatique :** Exécutez `./gradlew ktlintFormat` avant de commiter.
 - **Analyse statique :** `./gradlew detekt` (`maxIssues: 0`) et `./gradlew :app:lintDebug` doivent passer sans erreur.
 - **Architecture & flux :** Consultez [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (carte complète, invariants et ADR) et [AGENTS.md](AGENTS.md) (synthèse technique).
+- **Diagnostics mémoire opt-in :** pour activer LeakCanary sur un build debug, utilisez `./gradlew :app:assembleDebug -PenableLeakCanary=true`. Désactivé par défaut pour préserver l'autonomie et la latence GC sur montre.
 
 ---
 
@@ -39,13 +40,10 @@ git config user.email "<id>+<login>@users.noreply.github.com"
 Assurez-vous que l'ensemble des vérifications suivantes passe localement :
 
 ```bash
-./gradlew ktlintCheck
-./gradlew detekt
-./gradlew :app:testDebugUnitTest
-./gradlew :app:lintDebug
-./gradlew :app:assembleDebug
-./gradlew :app:assembleStaging
+./gradlew :app:testDebugUnitTest :app:koverHtmlReportDebug :app:koverVerifyDebug :app:detekt :app:ktlintCheck :app:lintDebug :app:compileDebugAndroidTestKotlin :app:assembleDebug :app:assembleStaging
 ```
+
+La couverture minimale est fixée à **58 %** dans `app/build.gradle.kts`. Le rapport HTML se trouve dans `app/build/reports/kover/htmlDebug/`.
 
 ---
 

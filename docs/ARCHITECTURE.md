@@ -185,17 +185,16 @@ Cette distinction évite de casser des contrats critiques tout en laissant toute
 
 - **Harness de test :** [`PreciousTestRule.kt`](../app/src/test/java/com/diabb/precioustracker/PreciousTestRule.kt) fournit un environnement isolé (base Room in-memory, `FakeTimeSource`, `PreferencesStore` isolé, stubs de rappels/surfaces) couvrant moteur, DAO/migrations, backup, ViewModels, Workers, Receivers, Tuile, Complication et écrans Compose.
 - **Commande complète de vérification avant PR :**
+  voir [`CONTRIBUTING.md`](../CONTRIBUTING.md#-validation-avant-pull-request).
 
-```bash
-./gradlew :app:testDebugUnitTest :app:detekt :app:ktlintCheck :app:lintDebug :app:assembleStaging
-```
+- **Seuil de couverture :** minimum 58 % de lignes sur la variante `debug` (`app/build.gradle.kts`) ; rapport HTML dans `app/build/reports/kover/htmlDebug/`.
 
 - **Audit R8 :** `./gradlew :app:analyzeStagingR8Config` (privilégier les règles consommateurs des bibliothèques ; éviter les `-keep` redondants dans `app/proguard-rules.pro`).
 
 ### CI GitHub Actions
 
 - **`.github/workflows/ci.yml`** exécute 3 jobs en parallèle sur push/PR (hors changements purement Markdown/`docs/**`) :
-  1. `Quality & Unit Tests` (`ktlintCheck`, `detekt`, `:app:testDebugUnitTest`)
-  2. `Lint & Debug APK` (`:app:lintDebug`, `:app:assembleDebug`)
+  1. `Quality & Unit Tests` (`ktlintCheck`, `detekt`, `:app:koverHtmlReportDebug`, `:app:koverVerifyDebug`)
+  2. `Lint & Debug APK` (`:app:lintDebug`, `:app:compileDebugAndroidTestKotlin`, `:app:assembleDebug`)
   3. `Staging R8 Check` (`:app:assembleStaging` sur PR et `main`)
 - **`.github/workflows/release.yml`** compile, signe et publie l'APK `release` sur tag de version.
