@@ -78,7 +78,7 @@ class NotificationDispatcher @Inject constructor(@param:ApplicationContext priva
         val notification = NotificationCompat.Builder(context, CHANNEL_GOAL)
             .setSmallIcon(R.drawable.ic_precious)
             .setContentTitle(context.getString(R.string.notif_goal_title))
-            .setContentText(context.getString(R.string.notif_goal_body, goalHours))
+            .setContentText(context.resources.getQuantityString(R.plurals.notif_goal_body, goalHours, goalHours))
             .setContentIntent(openAppIntent())
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .addAction(R.drawable.ic_stop, context.getString(R.string.tracker_action_finish), finishAction)

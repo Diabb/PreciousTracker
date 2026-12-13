@@ -274,7 +274,7 @@ private fun StreakBadge(streak: Int, modifier: Modifier = Modifier) {
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
-            text = stringResource(R.string.history_streak_days, streak),
+            text = pluralStringResource(R.plurals.history_streak_days, streak, streak),
             style = MaterialTheme.typography.labelMedium,
             color = extended.sage,
             maxLines = 1,
@@ -401,6 +401,8 @@ fun WeeklyBarsChart(points: ImmutableList<DayBarPoint>, modifier: Modifier = Mod
 private fun DaySummaryRow(day: DaySummary, dateLabel: String, onClick: () -> Unit, transformation: SurfaceTransformation, modifier: Modifier = Modifier) {
     val extended = LocalPreciousColors.current
     val durationLabel = DurationFormat.formatClock(day.totalMillis)
+    val hours = DurationFormat.hoursOf(day.totalMillis)
+    val minutes = DurationFormat.minutesOf(day.totalMillis)
     val dayA11y = stringResource(
         if (day.goalReached) {
             R.string.a11y_day_summary_goal_reached
@@ -408,8 +410,8 @@ private fun DaySummaryRow(day: DaySummary, dateLabel: String, onClick: () -> Uni
             R.string.a11y_day_summary_goal_not_reached
         },
         dateLabel,
-        DurationFormat.hoursOf(day.totalMillis),
-        DurationFormat.minutesOf(day.totalMillis),
+        pluralStringResource(R.plurals.a11y_duration_hours, hours, hours),
+        pluralStringResource(R.plurals.a11y_duration_minutes, minutes, minutes),
     )
 
     FilledTonalButton(
@@ -544,14 +546,16 @@ fun DayDetailScreen(
                 }
             } else {
                 item(key = "detail_total", contentType = "total") {
+                    val totalHours = DurationFormat.hoursOf(daySummary.totalMillis)
+                    val totalMinutes = DurationFormat.minutesOf(daySummary.totalMillis)
                     val totalA11y = stringResource(
                         if (daySummary.goalReached) {
                             R.string.a11y_total_goal_reached
                         } else {
                             R.string.a11y_total_goal_not_reached
                         },
-                        DurationFormat.hoursOf(daySummary.totalMillis),
-                        DurationFormat.minutesOf(daySummary.totalMillis),
+                        pluralStringResource(R.plurals.a11y_duration_hours, totalHours, totalHours),
+                        pluralStringResource(R.plurals.a11y_duration_minutes, totalMinutes, totalMinutes),
                     )
                     Text(
                         text = DurationFormat.formatClock(daySummary.totalMillis),

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,15 +96,15 @@ private val ForgedEmbers: List<EmberParticle> = buildList(EMBER_COUNT) {
 }
 
 /**
- * Draw-phase breathing modifier for the ring while PAUSED on an active screen.
+ * Remembers the breathing animation phase (0..1) while PAUSED on an active screen.
  * Allocates zero animations in Ambient mode, reduced-motion mode, or non-paused states.
  */
 @Composable
-fun rememberPauseBreathingModifier(isPaused: Boolean, isAmbient: Boolean, reducedMotion: Boolean): Modifier {
-    if (!isPaused || isAmbient || reducedMotion) return Modifier
+fun rememberPauseBreathingPhase(isPaused: Boolean, isAmbient: Boolean, reducedMotion: Boolean): State<Float>? {
+    if (!isPaused || isAmbient || reducedMotion) return null
 
     val transition = rememberInfiniteTransition(label = "pause_breathe")
-    val phase = transition.animateFloat(
+    return transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -112,8 +113,14 @@ fun rememberPauseBreathingModifier(isPaused: Boolean, isAmbient: Boolean, reduce
         ),
         label = "pause_breathe_phase",
     )
+}
 
-    return Modifier.graphicsLayer {
+/**
+ * Draw-phase breathing modifier for the ring while PAUSED, reading [phase] inside [graphicsLayer].
+ */
+fun Modifier.pauseBreathing(phase: State<Float>?): Modifier {
+    if (phase == null) return this
+    return graphicsLayer {
         val t = phase.value
         val scale = 1f - (1f - PAUSE_BREATHE_SCALE_MIN) * t
         scaleX = scale

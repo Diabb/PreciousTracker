@@ -32,7 +32,11 @@
         <item quantity="many">%1$d derniers jours</item>
         <item quantity="other">%1$d derniers jours</item>
     </plurals>
-    <string name="history_streak_days">Série : %1$d j</string>
+    <plurals name="history_streak_days">
+        <item quantity="one">Série : %1$d j</item>
+        <item quantity="many">Série : %1$d j</item>
+        <item quantity="other">Série : %1$d j</item>
+    </plurals>
     <string name="history_today">Aujourd\'hui</string>
     <string name="history_yesterday">Hier</string>
     <string name="history_date_pattern">EEE d MMM</string>
@@ -160,7 +164,11 @@
     <string name="notif_channel_evening_name">Rappel d\'oubli</string>
     <string name="notif_channel_evening_desc">Alerte si aucun port n\'a été enregistré aujourd\'hui</string>
     <string name="notif_goal_title">L\'Anneau est forgé</string>
-    <string name="notif_goal_body">%1$d heures de port accomplies aujourd\'hui.</string>
+    <plurals name="notif_goal_body">
+        <item quantity="one">%1$d heure de port accomplie aujourd\'hui.</item>
+        <item quantity="many">%1$d heures de port accomplies aujourd\'hui.</item>
+        <item quantity="other">%1$d heures de port accomplies aujourd\'hui.</item>
+    </plurals>
     <string name="notif_pause_title">Le Précieux attend</string>
     <string name="notif_pause_body">Retiré depuis plus de 2 heures. Pensez à le remettre.</string>
     <string name="notif_morning_title">Nouveau jour</string>
@@ -174,7 +182,17 @@
     <string name="complication_a11y">%1$s porté</string>
 
     <!-- Accessibility -->
-    <string name="a11y_wear_duration">Temps de port : %1$d heures %2$d minutes</string>
+    <plurals name="a11y_duration_hours">
+        <item quantity="one">%1$d heure</item>
+        <item quantity="many">%1$d heures</item>
+        <item quantity="other">%1$d heures</item>
+    </plurals>
+    <plurals name="a11y_duration_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="many">%1$d minutes</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="a11y_wear_duration">Temps de port : %1$s %2$s</string>
     <string name="a11y_decrease_goal">Diminuer l\'objectif</string>
     <string name="a11y_increase_goal">Augmenter l\'objectif</string>
     <string name="a11y_decrease_value">Diminuer %1$s</string>
@@ -186,8 +204,8 @@
         <item quantity="many">%1$s : %2$d objectifs atteints sur %3$d</item>
         <item quantity="other">%1$s : %2$d objectifs atteints sur %3$d</item>
     </plurals>
-    <string name="a11y_day_summary_goal_reached">%1$s, %2$d heures %3$d minutes, objectif atteint</string>
-    <string name="a11y_day_summary_goal_not_reached">%1$s, %2$d heures %3$d minutes, objectif non atteint</string>
-    <string name="a11y_total_goal_reached">Temps de port total : %1$d heures %2$d minutes, objectif atteint</string>
-    <string name="a11y_total_goal_not_reached">Temps de port total : %1$d heures %2$d minutes, objectif non atteint</string>
+    <string name="a11y_day_summary_goal_reached">%1$s, %2$s %3$s, objectif atteint</string>
+    <string name="a11y_day_summary_goal_not_reached">%1$s, %2$s %3$s, objectif non atteint</string>
+    <string name="a11y_total_goal_reached">Temps de port total : %1$s %2$s, objectif atteint</string>
+    <string name="a11y_total_goal_not_reached">Temps de port total : %1$s %2$s, objectif non atteint</string>
 </resources>
