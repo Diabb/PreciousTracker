@@ -282,10 +282,12 @@ class PreciousTileService : TileService() {
             WearStatus.IDLE -> getString(R.string.tracker_action_start)
         }
         val subtitle = resolveTileSubtitle(progress, at)
+        val wornHours = DurationFormat.hoursOf(progress.wornMillis)
+        val wornMinutes = DurationFormat.minutesOf(progress.wornMillis)
         val tileA11y = getString(
             R.string.a11y_wear_duration,
-            DurationFormat.hoursOf(progress.wornMillis),
-            DurationFormat.minutesOf(progress.wornMillis),
+            resources.getQuantityString(R.plurals.a11y_duration_hours, wornHours, wornHours),
+            resources.getQuantityString(R.plurals.a11y_duration_minutes, wornMinutes, wornMinutes),
         ) + ", " + subtitle
 
         val toggleClickable = clickable(

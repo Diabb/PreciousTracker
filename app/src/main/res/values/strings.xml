@@ -31,7 +31,10 @@
         <item quantity="one">Last %1$d day</item>
         <item quantity="other">Last %1$d days</item>
     </plurals>
-    <string name="history_streak_days">%1$d day streak</string>
+    <plurals name="history_streak_days">
+        <item quantity="one">%1$d day streak</item>
+        <item quantity="other">%1$d days streak</item>
+    </plurals>
     <string name="history_today">Today</string>
     <string name="history_yesterday">Yesterday</string>
     <string name="history_date_pattern">EEE d MMM</string>
@@ -158,7 +161,10 @@
     <string name="notif_channel_evening_name">Missed wear alert</string>
     <string name="notif_channel_evening_desc">Alert if no wear has been logged today</string>
     <string name="notif_goal_title">The Ring is forged</string>
-    <string name="notif_goal_body">%1$d hours of wear completed today.</string>
+    <plurals name="notif_goal_body">
+        <item quantity="one">%1$d hour of wear completed today.</item>
+        <item quantity="other">%1$d hours of wear completed today.</item>
+    </plurals>
     <string name="notif_pause_title">Your Precious awaits</string>
     <string name="notif_pause_body">Set aside for over 2 hours. Remember to wear it again.</string>
     <string name="notif_morning_title">New day</string>
@@ -172,7 +178,15 @@
     <string name="complication_a11y">%1$s worn</string>
 
     <!-- Accessibility -->
-    <string name="a11y_wear_duration">Wear time: %1$d hours %2$d minutes</string>
+    <plurals name="a11y_duration_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="a11y_duration_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="a11y_wear_duration">Wear time: %1$s %2$s</string>
     <string name="a11y_decrease_goal">Decrease daily goal</string>
     <string name="a11y_increase_goal">Increase daily goal</string>
     <string name="a11y_decrease_value">Decrease %1$s</string>
@@ -183,8 +197,8 @@
         <item quantity="one">%1$s: %2$d of %3$d goal reached</item>
         <item quantity="other">%1$s: %2$d of %3$d goals reached</item>
     </plurals>
-    <string name="a11y_day_summary_goal_reached">%1$s, %2$d hours %3$d minutes, goal reached</string>
-    <string name="a11y_day_summary_goal_not_reached">%1$s, %2$d hours %3$d minutes, goal not reached</string>
-    <string name="a11y_total_goal_reached">Total wear time: %1$d hours %2$d minutes, goal reached</string>
-    <string name="a11y_total_goal_not_reached">Total wear time: %1$d hours %2$d minutes, goal not reached</string>
+    <string name="a11y_day_summary_goal_reached">%1$s, %2$s %3$s, goal reached</string>
+    <string name="a11y_day_summary_goal_not_reached">%1$s, %2$s %3$s, goal not reached</string>
+    <string name="a11y_total_goal_reached">Total wear time: %1$s %2$s, goal reached</string>
+    <string name="a11y_total_goal_not_reached">Total wear time: %1$s %2$s, goal not reached</string>
 </resources>

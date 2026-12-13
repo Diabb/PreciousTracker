@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -85,7 +86,8 @@ import com.diabb.precioustracker.core.designsystem.PreciousDialogConfirmButton
 import com.diabb.precioustracker.core.designsystem.PreciousDialogDismissButton
 import com.diabb.precioustracker.core.designsystem.PreciousMotion
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
-import com.diabb.precioustracker.core.designsystem.rememberPauseBreathingModifier
+import com.diabb.precioustracker.core.designsystem.pauseBreathing
+import com.diabb.precioustracker.core.designsystem.rememberPauseBreathingPhase
 import com.diabb.precioustracker.core.designsystem.rememberReducedMotion
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.DurationFormat
@@ -171,7 +173,7 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
         }
     }
 
-    val pauseBreathingModifier = rememberPauseBreathingModifier(
+    val pauseBreathingPhase = rememberPauseBreathingPhase(
         isPaused = progress.status == WearStatus.PAUSED,
         isAmbient = isAmbient,
         reducedMotion = reducedMotion,
@@ -242,9 +244,11 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
                 status = progress.status,
                 isGoalReached = progress.isGoalReached,
                 isOvertime24h = progress.isOvertime24h,
-                modifier = pauseBreathingModifier.offset {
-                    IntOffset(ambientShiftX.dp.roundToPx(), ambientShiftY.dp.roundToPx())
-                },
+                modifier = Modifier
+                    .pauseBreathing(pauseBreathingPhase)
+                    .offset {
+                        IntOffset(ambientShiftX.dp.roundToPx(), ambientShiftY.dp.roundToPx())
+                    },
             )
 
             if (!isAmbient) {
@@ -307,10 +311,12 @@ private fun TrackerCenterContent(
     val progress = uiState.progress
     val extended = LocalPreciousColors.current
     val clockText = DurationFormat.formatClock(progress.wornMillis)
+    val wornHours = DurationFormat.hoursOf(progress.wornMillis)
+    val wornMinutes = DurationFormat.minutesOf(progress.wornMillis)
     val a11yClock = stringResource(
         R.string.a11y_wear_duration,
-        DurationFormat.hoursOf(progress.wornMillis),
-        DurationFormat.minutesOf(progress.wornMillis),
+        pluralStringResource(R.plurals.a11y_duration_hours, wornHours, wornHours),
+        pluralStringResource(R.plurals.a11y_duration_minutes, wornMinutes, wornMinutes),
     )
 
     val clockColor = if (isAmbient) {
