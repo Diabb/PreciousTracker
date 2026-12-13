@@ -78,7 +78,9 @@ jobs:
 
   instrumented-tests:
     name: Instrumented Tests (Wear OS Emulator)
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -87,10 +89,20 @@ jobs:
       - name: Setup Android environment
         uses: ./.github/actions/setup-android
 
+      - name: Enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
       - name: Run instrumented tests on Wear OS emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
-          profile: wear
+          target: android-wear
           arch: x86_64
+          profile: wearos_large_round
+          disk-size: 2G
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save
           script: ./gradlew :app:connectedDebugAndroidTest -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"

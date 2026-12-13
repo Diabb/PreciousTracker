@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
@@ -212,18 +213,6 @@ internal fun TransformingLazyColumnScope.settingsDataSection(
         }
     }
 
-    item(key = "backup_encryption_warning", contentType = "caption") {
-        Text(
-            text = stringResource(R.string.settings_backup_encryption_warning),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .transformedHeight(this, transformationSpec),
-        )
-    }
-
     item(key = "backup_json", contentType = "data_action") {
         DataActionButton(
             label = stringResource(R.string.settings_backup_json),
@@ -250,6 +239,19 @@ internal fun TransformingLazyColumnScope.settingsDataSection(
                 .fillMaxWidth()
                 .transformedHeight(this, transformationSpec)
                 .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+        )
+    }
+
+    item(key = "backup_encryption_warning", contentType = "caption") {
+        Text(
+            text = stringResource(R.string.settings_backup_encryption_warning),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .transformedHeight(this, transformationSpec),
         )
     }
 

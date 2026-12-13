@@ -47,7 +47,7 @@ PreciousTracker n'est ni un tracker sportif criard ni un formulaire hospitalier.
 
 ## 2. Architecture & Standards Jetpack Compose
 
-- **SDK & Stack** : `compileSdk = 37.1`, `minSdk = 34`, `targetSdk = 35`, Wear Compose M3 / Foundation / Navigation3 / Tooling `1.7.2`, `lifecycle-runtime-compose`, `kotlinx-serialization-json`, `kotlinx-collections-immutable`.
+- **SDK & Stack** : `compileSdk = 37.1`, `minSdk = 34`, `targetSdk = 36`, Wear Compose M3 / Foundation / Navigation3 / Tooling `1.7.2`, `lifecycle-runtime-compose`, `kotlinx-serialization-json`, `kotlinx-collections-immutable`.
 - **UDF stricte `Route` / `Screen`** : `XxxRoute(viewModel)` (stateful) + `XxxScreen(uiState, onEvent)` (stateless) avec `sealed interface UiState` `@Immutable`.
 - **Collecte lifecycle-aware** : `collectAsStateWithLifecycle()` partout (zéro `collectAsState()`).
 - **Événements one-shot par `Channel`** : navigation et retours utilisateur via `Channel` + `receiveAsFlow()`.

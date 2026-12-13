@@ -63,7 +63,7 @@ La **contraception thermique par anneau** demande une rigueur quotidienne : port
 ## Statut du projet
 
 - **Dernière version :** [Télécharger l'APK signé](https://github.com/Diabb/PreciousTracker/releases/latest) ([toutes les releases](https://github.com/Diabb/PreciousTracker/releases))
-- **Cible :** Montres Wear OS 5+ (`minSdk = 34`, `targetSdk = 35`, `compileSdk = 37.1` — Samsung Galaxy Watch, Pixel Watch, OnePlus Watch, etc.)
+- **Cible :** Montres Wear OS 5+ (`minSdk = 34`, `targetSdk = 36`, `compileSdk = 37.1` — Samsung Galaxy Watch, Pixel Watch, OnePlus Watch, etc.)
 - **Stack :** Kotlin 2.4, Jetpack Wear Compose Material 3 (`1.7.2`), Navigation 3, Room (`precious_v2.db`), DataStore, Hilt, WorkManager, ProtoLayout Material 3 & Complications.
 
 > **Note de migration v0.4.x → v2.0.0 :** La v2 repose sur une nouvelle architecture et une nouvelle base de données (`precious_v2.db`). La mise à jour depuis la `v0.4.0` repart sur un historique vierge (les exports CSV v0.4 ne sont pas importables directement en v2).
