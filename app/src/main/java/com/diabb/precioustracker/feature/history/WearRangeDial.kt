@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,8 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.layer.CompositingStrategy
@@ -75,6 +72,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
 import androidx.wear.compose.material3.FilledIconButton
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
@@ -105,6 +103,8 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
+private const val LOW_RES_ROTARY_FEATURE = "android.hardware.rotaryencoder.lowres"
+private const val LOW_RES_MIN_DELTA_PX = 1f
 private const val ROTARY_STEP_PX = 36f
 private const val MAX_ROTARY_STEPS_PER_EVENT = 4
 private const val RING_DRAG_INNER_RATIO = 0.62f
@@ -257,7 +257,10 @@ fun WearRangeDial(
     var activeHandle by rememberSaveable { mutableStateOf(DialHandle.START) }
     var precision by rememberSaveable { mutableStateOf(DialStepPrecision.FIVE_MIN) }
     var rotaryAccum by remember { mutableFloatStateOf(0f) }
-    val focusRequester = remember { FocusRequester() }
+    val context = LocalContext.current
+    val isLowResRotary = remember(context) {
+        context.packageManager.hasSystemFeature(LOW_RES_ROTARY_FEATURE)
+    }
     val haptic = LocalHapticFeedback.current
 
     val maxMinuteToday = remember(state.mode, state.selectedDate, state.today, state.now, state.zoneId) {
@@ -323,10 +326,6 @@ fun WearRangeDial(
         }
     }
 
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-    }
-
     val isRemovePalette = state.mode == DialMode.REMOVE || !preview.isValid
     val ringData = DialRingRenderData(
         isRemovePalette = isRemovePalette,
@@ -355,24 +354,24 @@ fun WearRangeDial(
         timeText = {},
     ) {
         BoxWithConstraints(
+            // onRotaryScrollEvent and requestFocusOnHierarchyActive must precede focusable() so
+            // rotary events bubbling from the focused node (or any child) are intercepted here and
+            // Navigation 3 / Wear hierarchicalFocusGroup keeps rotary focus active.
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
-                .focusRequester(focusRequester)
-                .focusable()
                 .onRotaryScrollEvent { event ->
-                    val delta = event.verticalScrollPixels
-                    if (rotaryAccum != 0f && (delta > 0f) != (rotaryAccum > 0f)) {
-                        rotaryAccum = 0f
-                    }
-                    rotaryAccum += delta
-                    val rawSteps = (rotaryAccum / ROTARY_STEP_PX).toInt()
-                    if (rawSteps != 0) {
-                        rotaryAccum -= rawSteps * ROTARY_STEP_PX
-                        applyStep(rawSteps.coerceIn(-MAX_ROTARY_STEPS_PER_EVENT, MAX_ROTARY_STEPS_PER_EVENT))
-                    }
+                    val (steps, nextAccum) = consumeRotaryDelta(
+                        delta = event.verticalScrollPixels,
+                        isLowResRotary = isLowResRotary,
+                        currentAccum = rotaryAccum,
+                    )
+                    rotaryAccum = nextAccum
+                    if (steps != 0) applyStep(steps)
                     true
-                },
+                }
+                .requestFocusOnHierarchyActive()
+                .focusable(),
             contentAlignment = Alignment.Center,
         ) {
             val diameterDp = minOf(maxWidth, maxHeight).value
@@ -409,6 +408,27 @@ fun WearRangeDial(
                 modifier = Modifier.padding(horizontal = sizing.centerPadH, vertical = sizing.centerPadV),
             )
         }
+    }
+}
+
+/**
+ * Converts a rotary scroll delta into discrete dial steps and updated sub-step accumulator.
+ * Physical detented bezels ([isLowResRotary]) emit one large delta per detent and map 1 detent
+ * to 1 precision step; high-res crowns accumulate pixels against [ROTARY_STEP_PX].
+ */
+private fun consumeRotaryDelta(delta: Float, isLowResRotary: Boolean, currentAccum: Float): Pair<Int, Float> {
+    if (isLowResRotary) {
+        val step = if (abs(delta) > LOW_RES_MIN_DELTA_PX) (if (delta > 0f) 1 else -1) else 0
+        return step to 0f
+    }
+    val baseAccum = if (currentAccum != 0f && (delta > 0f) != (currentAccum > 0f)) 0f else currentAccum
+    val updatedAccum = baseAccum + delta
+    val rawSteps = (updatedAccum / ROTARY_STEP_PX).toInt()
+    return if (rawSteps != 0) {
+        val clamped = rawSteps.coerceIn(-MAX_ROTARY_STEPS_PER_EVENT, MAX_ROTARY_STEPS_PER_EVENT)
+        clamped to (updatedAccum - rawSteps * ROTARY_STEP_PX)
+    } else {
+        0 to updatedAccum
     }
 }
 

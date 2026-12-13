@@ -10,7 +10,10 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performRotaryScrollInput
+import androidx.test.core.app.ApplicationProvider
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.domain.AppSettings
 import com.diabb.precioustracker.core.domain.DayBarPoint
@@ -34,6 +37,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -336,5 +340,69 @@ class FeatureScreensTest {
 
         composeRule.onNodeWithTag(DialTestTags.CONFIRM_BUTTON).performClick()
         assertEquals(Triple(today, LocalTime.of(8, 5), LocalTime.of(23, 0)), submitted)
+    }
+
+    @Test
+    fun removeWearTimeScreen_rotaryScrollUpdatesActiveHandle() {
+        val today = LocalDate.of(2026, 11, 28)
+        val now = Instant.parse("2026-11-28T16:37:00Z")
+
+        composeRule.setContent {
+            PreciousTheme {
+                RemoveWearTimeScreen(
+                    selectedDate = today,
+                    today = today,
+                    now = now,
+                    zoneId = ZoneId.of("UTC"),
+                    existingSegments = persistentListOf(
+                        SegmentSummary(Instant.parse("2026-11-28T08:00:00Z"), now),
+                    ),
+                    errorResult = null,
+                    onDismissError = {},
+                    onSubmit = { _, _ -> },
+                )
+            }
+        }
+
+        // Initial default range is 15:35 -> 16:35 (-1h) with START active
+        composeRule.onNodeWithTag(DialTestTags.DELTA_TEXT).assertTextEquals("-1h")
+
+        // Counter-clockwise rotary scroll moves START back by 5m -> 15:30 -> 16:35 (-1h05)
+        composeRule.onRoot().performRotaryScrollInput { rotateToScrollVertically(-40f) }
+        composeRule.onNodeWithTag(DialTestTags.DELTA_TEXT).assertTextEquals("-1h05")
+
+        // Selecting END chip keeps rotary active and adjusts END back by 5m -> 15:30 -> 16:30 (-1h)
+        composeRule.onNodeWithTag(DialTestTags.END_CHIP).performClick()
+        composeRule.onRoot().performRotaryScrollInput { rotateToScrollVertically(-40f) }
+        composeRule.onNodeWithTag(DialTestTags.DELTA_TEXT).assertTextEquals("-1h")
+    }
+
+    @Test
+    fun removeWearTimeScreen_lowResBezelMovesOneStepPerDetent() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        Shadows.shadowOf(context.packageManager).setSystemFeature("android.hardware.rotaryencoder.lowres", true)
+        val today = LocalDate.of(2026, 11, 28)
+        val now = Instant.parse("2026-11-28T16:37:00Z")
+
+        composeRule.setContent {
+            PreciousTheme {
+                RemoveWearTimeScreen(
+                    selectedDate = today,
+                    today = today,
+                    now = now,
+                    zoneId = ZoneId.of("UTC"),
+                    existingSegments = persistentListOf(
+                        SegmentSummary(Instant.parse("2026-11-28T08:00:00Z"), now),
+                    ),
+                    errorResult = null,
+                    onDismissError = {},
+                    onSubmit = { _, _ -> },
+                )
+            }
+        }
+
+        // A single large detent delta (120px) on a physical bezel must advance by exactly 1 step (-5m)
+        composeRule.onRoot().performRotaryScrollInput { rotateToScrollVertically(-120f) }
+        composeRule.onNodeWithTag(DialTestTags.DELTA_TEXT).assertTextEquals("-1h05")
     }
 }
