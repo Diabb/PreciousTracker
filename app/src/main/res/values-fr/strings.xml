@@ -67,7 +67,11 @@
     <string name="dial_status_overlap">Chevauchement</string>
     <string name="dial_status_future">Dans le futur</string>
     <string name="dial_status_no_wear">Aucun port</string>
-    <string name="dial_a11y_step">Précision du pas : %1$d minutes</string>
+    <plurals name="dial_a11y_step">
+        <item quantity="one">Précision du pas : %1$d minute</item>
+        <item quantity="many">Précision du pas : %1$d minutes</item>
+        <item quantity="other">Précision du pas : %1$d minutes</item>
+    </plurals>
     <string name="dial_a11y_decrease">Reculer %1$s de %2$d min</string>
     <string name="dial_a11y_increase">Avancer %1$s de %2$d min</string>
     <string name="dial_a11y_confirm_add">Confirmer l\'ajout</string>

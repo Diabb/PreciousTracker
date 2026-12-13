@@ -30,7 +30,6 @@ object PreciousTokens {
     val CrimsonContainer = Color(0xFF3A1414)
 
     val LavaEmber = Color(0xFFFF7043)
-    val LavaContainer = Color(0xFF330D06)
     val ConflictCrimsonBorder = Color(0xFFA8201A)
     val ConflictCrimsonTint = Color(0xFF210A07)
     val LavaConfirm = Color(0xFFD84315)

@@ -66,7 +66,10 @@
     <string name="dial_status_overlap">Overlap</string>
     <string name="dial_status_future">In future</string>
     <string name="dial_status_no_wear">No wear</string>
-    <string name="dial_a11y_step">Step precision: %1$d minutes</string>
+    <plurals name="dial_a11y_step">
+        <item quantity="one">Step precision: %1$d minute</item>
+        <item quantity="other">Step precision: %1$d minutes</item>
+    </plurals>
     <string name="dial_a11y_decrease">Decrease %1$s by %2$d min</string>
     <string name="dial_a11y_increase">Increase %1$s by %2$d min</string>
     <string name="dial_a11y_confirm_add">Confirm add session</string>

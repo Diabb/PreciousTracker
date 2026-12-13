@@ -91,10 +91,10 @@ flowchart TD
 | `core/data/` | Source de vérité locale : Room (`PreciousDatabase` v2 → `precious_v2.db`, entités `WearSessionEntity`, `WearSegmentEntity`, `SpermTestEntity`, `Daos`, `Converters`) et DataStore (`PreferencesStore` → `precious_v2_prefs`). | Room, DataStore |
 | `core/domain/` | Logique métier pure et orchestration : `WearEngine` (calculs sans état Android), `TrackingController` (façade unique de lecture/écriture), `Models`, `DurationFormat`, `Clock` (`TimeSource`), interfaces `ReminderCoordinator` et `SurfaceSync`. | Kotlin stdlib, `java.time`, `core/data` |
 | `core/backup/` | Export/import JSON transactionnel (`BackupManager`) et persistance fichiers (`BackupFileStore` : `MediaStore IS_PENDING` + copie privée `exports/`, rotation 5 fichiers, lecture bornée `2 Mo`). | `kotlinx.serialization`, `core/data`, `core/domain` |
-| `core/designsystem/` | Système visuel OLED (`PreciousTheme`, `PreciousColors`, `PreciousTypography`, `PreciousMotion`, `TrackerEffects`), composants partagés (`OneRingProgressIndicator` / `OneRingRenderer`, `PreciousDialogButtons`, `PreciousPickerScaffold`). | Wear Compose M3 |
+| `core/designsystem/` | Système visuel OLED (`PreciousTheme`, `PreciousColors`, `PreciousTypography`, `PreciousMotion`, `TrackerEffects`), composants partagés (`OneRingProgressIndicator` / `OneRingRenderer`, `OneRingRangeRenderer`, `PreciousDialogButtons`, `PreciousPickerScaffold`). | Wear Compose M3 |
 | `core/di/` | Câblage Hilt (`CoreModule`) reliant base Room, `TimeSource`, `WorkReminderCoordinator` et `WearSurfaceSync`. | Hilt |
-| `navigation/` | Clés typées `@Serializable` (`NavKey`) pour Navigation 3 (`HomeRoute`, `DayDetailNavKey`, `AddSessionNavKey`, `MedicalNavKey`, `AddSpermTestNavKey`, `SettingsNavKey`). | Navigation 3 |
-| `feature/*` | Écrans découpés en `XxxRoute` (stateful Hilt + `collectAsStateWithLifecycle`) et `XxxScreen` (stateless `@Immutable` + `@WearPreviewDevices`) : `tracker`, `history`, `hub`, `medical`, `settings`. | `core/domain`, `core/designsystem`, `core/backup` |
+| `navigation/` | Clés typées `@Serializable` (`NavKey`) pour Navigation 3 (`HomeRoute`, `DayDetailNavKey`, `AddSessionNavKey`, `RemoveWearTimeNavKey`, `MedicalNavKey`, `AddSpermTestNavKey`, `SettingsNavKey`). | Navigation 3 |
+| `feature/*` | Écrans découpés en `XxxRoute` (stateful Hilt + `collectAsStateWithLifecycle`) et `XxxScreen` (stateless `@Immutable` + `@WearPreviewDevices`) : `tracker`, `history` (dont le cadran 24h `WearRangeDial` pour `AddSessionScreen` / `RemoveWearTimeScreen`), `hub`, `medical`, `settings`. | `core/domain`, `core/designsystem`, `core/backup` |
 | `surfaces/*` | Intégrations système Wear OS : Tuile (`tile/`), Complication (`complication/`), Notifications & Receivers (`notifications/`), Workers périodiques/ponctuels (`worker/`). | ProtoLayout, Wear Tiles, WatchFace Complications, WorkManager |
 
 ---
@@ -135,7 +135,7 @@ flowchart LR
 
 - Les `ViewModel` combinent les `Flow` Room/DataStore (avec requêtes fenêtrées temporellement, ex. `observeSessionsEndingAfter` ou `observeSessionsOverlapping`), appliquent les calculs purs de `WearEngine`, et exposent un `StateFlow` d'état `@Immutable`.
 - Les `XxxRoute` collectent via `collectAsStateWithLifecycle()` et délèguent le rendu pur aux `XxxScreen` stateless (prévisualisables hors Hilt).
-- Les écrans de saisie (`AddSessionScreen`, `AddSpermTestScreen`) exécutent la persistance dans `withContext(NonCancellable)` et n'émettent l'événement de fermeture (`Channel` `Saved`) qu'après écriture confirmée, afin d'éviter toute annulation par le `SwipeToDismiss` de Navigation 3.
+- Les écrans de saisie (`AddSessionScreen`, `RemoveWearTimeScreen`, `AddSpermTestScreen`) exécutent la persistance dans `withContext(NonCancellable)` et n'émettent l'événement de fermeture (`Channel` `Saved`) qu'après écriture confirmée, afin d'éviter toute annulation par le `SwipeToDismiss` de Navigation 3.
 
 ### 4.3 Flux de sauvegarde et restauration JSON
 

@@ -250,6 +250,8 @@ object WearEngine {
         return changed to remaining
     }
 
+    // Trimming an ACTIVE session up to `now` closes its open segment; keep the earlier segments and
+    // transition to PAUSED so the user can resume instead of losing the session.
     private fun buildSessionRemovalMutation(session: WearSessionEntity, remaining: List<WearSegmentEntity>): SessionRemovalMutation {
         val hasOpenSegment = remaining.any { it.endedAt == null }
         val newState = when (session.state) {

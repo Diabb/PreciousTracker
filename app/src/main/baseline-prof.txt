@@ -51,7 +51,11 @@ PLcom/diabb/precioustracker/feature/medical/MedicalScreenKt**->**(**)**
 PLcom/diabb/precioustracker/feature/settings/SettingsScreenKt**->**(**)**
 
 # Interactive dialogs, pickers & secondary flows
+PLcom/diabb/precioustracker/core/designsystem/OneRingRangeRenderer**->**(**)**
+PLcom/diabb/precioustracker/feature/history/WearRangeDialKt**->**(**)**
+PLcom/diabb/precioustracker/feature/history/WearRangeDialLogicKt**->**(**)**
 PLcom/diabb/precioustracker/feature/history/AddSessionScreenKt**->**(**)**
+PLcom/diabb/precioustracker/feature/history/RemoveWearTimeScreenKt**->**(**)**
 PLcom/diabb/precioustracker/feature/medical/AddSpermTestScreenKt**->**(**)**
 PLcom/diabb/precioustracker/feature/medical/MedicalViewModel**->**(**)**
 PLcom/diabb/precioustracker/feature/settings/SettingsViewModel**->**(**)**
