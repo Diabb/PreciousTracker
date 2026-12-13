@@ -10,6 +10,9 @@ data object HomeRoute : NavKey
 data class DayDetailNavKey(val dateIso: String) : NavKey
 
 @Serializable
+data class RemoveWearTimeNavKey(val dateIso: String) : NavKey
+
+@Serializable
 data object AddSessionNavKey : NavKey
 
 @Serializable

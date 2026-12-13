@@ -2,12 +2,21 @@ package com.diabb.precioustracker.core.domain
 
 import com.diabb.precioustracker.core.data.SessionState
 import com.diabb.precioustracker.core.data.SessionWithSegments
+import com.diabb.precioustracker.core.data.WearSegmentEntity
+import com.diabb.precioustracker.core.data.WearSessionEntity
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+
+data class SessionRemovalMutation(val updatedSession: WearSessionEntity, val replacementSegments: List<WearSegmentEntity>)
+
+data class WearTimeRemovalPlan(val sessionIdsToDelete: List<Long>, val sessionsToUpdate: List<SessionRemovalMutation>, val activeSessionDeleted: Boolean) {
+    val hasChanges: Boolean
+        get() = sessionIdsToDelete.isNotEmpty() || sessionsToUpdate.isNotEmpty()
+}
 
 object WearEngine {
     const val MILLIS_PER_HOUR = 3_600_000L
@@ -167,6 +176,97 @@ object WearEngine {
             val segEnd = (seg.endedAt ?: now).coerceAtLeast(seg.startedAt)
             start < segEnd && end > seg.startedAt
         }
+    }
+
+    fun computeOverlapMillis(segments: List<SegmentSummary>, rangeStart: Instant, rangeEnd: Instant, now: Instant): Long {
+        if (!rangeEnd.isAfter(rangeStart)) return 0L
+        return segments.sumOf { seg ->
+            val segEnd = (seg.endedAt ?: now).coerceAtLeast(seg.startedAt)
+            val overlapStart = maxOf(rangeStart, seg.startedAt)
+            val overlapEnd = minOf(rangeEnd, segEnd)
+            (overlapEnd.toEpochMilli() - overlapStart.toEpochMilli()).coerceAtLeast(0L)
+        }
+    }
+
+    fun planWearTimeRemoval(sessions: List<SessionWithSegments>, removeStart: Instant, removeEnd: Instant, now: Instant): WearTimeRemovalPlan {
+        if (!removeEnd.isAfter(removeStart)) {
+            return WearTimeRemovalPlan(emptyList(), emptyList(), activeSessionDeleted = false)
+        }
+        val toDelete = mutableListOf<Long>()
+        val toUpdate = mutableListOf<SessionRemovalMutation>()
+        var activeSessionDeleted = false
+
+        for (entry in sessions) {
+            val (changed, remaining) = subtractIntervalFromSegments(
+                sessionId = entry.session.id,
+                segments = entry.segments,
+                removeStart = removeStart,
+                removeEnd = removeEnd,
+                now = now,
+            )
+            if (!changed) continue
+
+            if (remaining.isEmpty()) {
+                toDelete.add(entry.session.id)
+                if (entry.session.state != SessionState.COMPLETED) {
+                    activeSessionDeleted = true
+                }
+            } else {
+                toUpdate.add(buildSessionRemovalMutation(entry.session, remaining))
+            }
+        }
+
+        return WearTimeRemovalPlan(
+            sessionIdsToDelete = toDelete,
+            sessionsToUpdate = toUpdate,
+            activeSessionDeleted = activeSessionDeleted,
+        )
+    }
+
+    private fun subtractIntervalFromSegments(
+        sessionId: Long,
+        segments: List<WearSegmentEntity>,
+        removeStart: Instant,
+        removeEnd: Instant,
+        now: Instant,
+    ): Pair<Boolean, List<WearSegmentEntity>> {
+        var changed = false
+        val remaining = mutableListOf<WearSegmentEntity>()
+        for (seg in segments.sortedBy { it.startedAt }) {
+            val segStart = seg.startedAt
+            val segEnd = (seg.endedAt ?: now).coerceAtLeast(segStart)
+            if (removeEnd <= segStart || removeStart >= segEnd) {
+                remaining.add(WearSegmentEntity(sessionId = sessionId, startedAt = segStart, endedAt = seg.endedAt))
+            } else {
+                changed = true
+                if (removeStart.isAfter(segStart)) {
+                    remaining.add(WearSegmentEntity(sessionId = sessionId, startedAt = segStart, endedAt = removeStart))
+                }
+                if (removeEnd.isBefore(segEnd)) {
+                    remaining.add(WearSegmentEntity(sessionId = sessionId, startedAt = removeEnd, endedAt = seg.endedAt))
+                }
+            }
+        }
+        return changed to remaining
+    }
+
+    private fun buildSessionRemovalMutation(session: WearSessionEntity, remaining: List<WearSegmentEntity>): SessionRemovalMutation {
+        val hasOpenSegment = remaining.any { it.endedAt == null }
+        val newState = when (session.state) {
+            SessionState.COMPLETED -> SessionState.COMPLETED
+            SessionState.PAUSED -> SessionState.PAUSED
+            SessionState.ACTIVE -> if (hasOpenSegment) SessionState.ACTIVE else SessionState.PAUSED
+        }
+        val newStartedAt = remaining.first().startedAt
+        val newEndedAt = if (newState == SessionState.COMPLETED) remaining.last().endedAt else null
+        return SessionRemovalMutation(
+            updatedSession = session.copy(
+                startedAt = newStartedAt,
+                endedAt = newEndedAt,
+                state = newState,
+            ),
+            replacementSegments = remaining,
+        )
     }
 
     fun computeNextTestDate(tests: List<SpermTest>, override: Instant?): Instant? {

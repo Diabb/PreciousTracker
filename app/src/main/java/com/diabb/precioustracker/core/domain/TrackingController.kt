@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -46,24 +47,24 @@ class TrackingController @Inject constructor(
 
     fun sessionsOverlappingFlow(start: Instant, end: Instant): Flow<List<SessionWithSegments>> = sessionDao.observeSessionsOverlapping(start, end)
 
-    suspend fun start() {
+    suspend fun start() = withContext(NonCancellable) {
         sessionDao.startNewSession(timeSource.now())
         syncAfterMutation()
     }
 
-    suspend fun pause() {
+    suspend fun pause() = withContext(NonCancellable) {
         if (sessionDao.pauseActiveSession(timeSource.now())) {
             syncAfterMutation()
         }
     }
 
-    suspend fun resume() {
+    suspend fun resume() = withContext(NonCancellable) {
         if (sessionDao.resumePausedSession(timeSource.now())) {
             syncAfterMutation()
         }
     }
 
-    suspend fun finish() {
+    suspend fun finish() = withContext(NonCancellable) {
         if (sessionDao.completeActiveSession(timeSource.now())) {
             reminders.dismissActiveAlerts()
             syncAfterMutation()
@@ -91,15 +92,69 @@ class TrackingController @Inject constructor(
                 now = now,
             ) -> ManualSessionResult.Overlap
             else -> {
-                sessionDao.insertCompletedSession(startedAt = start, endedAt = end, isManual = true)
-                syncAfterMutation()
+                withContext(NonCancellable) {
+                    sessionDao.insertCompletedSession(startedAt = start, endedAt = end, isManual = true)
+                    syncAfterMutation()
+                }
                 ManualSessionResult.Success
             }
         }
         return result
     }
 
-    suspend fun deleteSession(sessionId: Long) {
+    suspend fun removeWearTime(start: Instant, end: Instant, targetDate: LocalDate? = null): RemoveWearTimeResult {
+        val now = timeSource.now()
+        val result = when {
+            !end.isAfter(start) -> RemoveWearTimeResult.InvalidRange
+            end.isAfter(now) -> RemoveWearTimeResult.FutureEnd
+            else -> applyRemovalForRange(start = start, end = end, now = now, targetDate = targetDate)
+        }
+        return result
+    }
+
+    suspend fun hasOverlappingWear(start: Instant, end: Instant, targetDate: LocalDate? = null): Boolean {
+        if (!end.isAfter(start)) return false
+        val now = timeSource.now()
+        val zone = timeSource.zoneId()
+        val overlapping = sessionDao.getSessionsOverlapping(start, end)
+        val candidates = if (targetDate == null) {
+            overlapping
+        } else {
+            overlapping.filter { it.session.startedAt.atZone(zone).toLocalDate() == targetDate }
+        }
+        return WearEngine.hasOverlap(start = start, end = end, existingSessions = candidates, now = now)
+    }
+
+    private suspend fun applyRemovalForRange(start: Instant, end: Instant, now: Instant, targetDate: LocalDate?): RemoveWearTimeResult {
+        val zone = timeSource.zoneId()
+        val overlapping = sessionDao.getSessionsOverlapping(start, end)
+        val candidates = if (targetDate == null) {
+            overlapping
+        } else {
+            overlapping.filter { it.session.startedAt.atZone(zone).toLocalDate() == targetDate }
+        }
+        val plan = WearEngine.planWearTimeRemoval(
+            sessions = candidates,
+            removeStart = start,
+            removeEnd = end,
+            now = now,
+        )
+        if (!plan.hasChanges) return RemoveWearTimeResult.NoOverlap
+
+        withContext(NonCancellable) {
+            sessionDao.applyWearTimeRemoval(
+                sessionIdsToDelete = plan.sessionIdsToDelete,
+                sessionsToUpdate = plan.sessionsToUpdate.map { it.updatedSession to it.replacementSegments },
+            )
+            if (plan.activeSessionDeleted) {
+                reminders.dismissActiveAlerts()
+            }
+            syncAfterMutation()
+        }
+        return RemoveWearTimeResult.Success
+    }
+
+    suspend fun deleteSession(sessionId: Long) = withContext(NonCancellable) {
         val wasActive = sessionDao.getActiveSession()?.session?.id == sessionId
         sessionDao.deleteSession(sessionId)
         if (wasActive) {
@@ -124,37 +179,37 @@ class TrackingController @Inject constructor(
         spermTestDao.deleteById(id)
     }
 
-    suspend fun setGoalHours(hours: Int) {
+    suspend fun setGoalHours(hours: Int) = withContext(NonCancellable) {
         preferences.setGoalHours(hours)
         syncAfterMutation()
     }
 
-    suspend fun setGoalNotifEnabled(enabled: Boolean) {
+    suspend fun setGoalNotifEnabled(enabled: Boolean) = withContext(NonCancellable) {
         preferences.setGoalNotifEnabled(enabled)
         syncRemindersOnly()
     }
 
-    suspend fun setPauseNotifEnabled(enabled: Boolean) {
+    suspend fun setPauseNotifEnabled(enabled: Boolean) = withContext(NonCancellable) {
         preferences.setPauseNotifEnabled(enabled)
         syncRemindersOnly()
     }
 
-    suspend fun setMorningNotifEnabled(enabled: Boolean) {
+    suspend fun setMorningNotifEnabled(enabled: Boolean) = withContext(NonCancellable) {
         preferences.setMorningNotifEnabled(enabled)
         syncRemindersOnly()
     }
 
-    suspend fun setMorningReminderTime(hour: Int, minute: Int) {
+    suspend fun setMorningReminderTime(hour: Int, minute: Int) = withContext(NonCancellable) {
         preferences.setMorningReminderTime(hour, minute)
         syncRemindersOnly()
     }
 
-    suspend fun setEveningNotifEnabled(enabled: Boolean) {
+    suspend fun setEveningNotifEnabled(enabled: Boolean) = withContext(NonCancellable) {
         preferences.setEveningNotifEnabled(enabled)
         syncRemindersOnly()
     }
 
-    suspend fun setEveningReminderTime(hour: Int, minute: Int) {
+    suspend fun setEveningReminderTime(hour: Int, minute: Int) = withContext(NonCancellable) {
         preferences.setEveningReminderTime(hour, minute)
         syncRemindersOnly()
     }

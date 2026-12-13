@@ -1,6 +1,5 @@
 package com.diabb.precioustracker.feature.history
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -8,9 +7,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalScrollCaptureInProgress
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -18,10 +17,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AlertDialog
+import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.DatePicker
 import androidx.wear.compose.material3.FilledTonalButton
@@ -33,30 +38,32 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.ScrollIndicator
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.TimePicker
-import androidx.wear.compose.material3.TimePickerType
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import com.diabb.precioustracker.R
-import com.diabb.precioustracker.core.designsystem.PreciousDialogConfirmButton
-import com.diabb.precioustracker.core.designsystem.PreciousDialogDismissButton
 import com.diabb.precioustracker.core.designsystem.PreciousPickerScaffold
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.domain.ManualSessionResult
+import com.diabb.precioustracker.core.domain.SegmentSummary
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.delay
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
+import kotlin.time.Duration.Companion.milliseconds
 
 private enum class AddSessionStep {
     PICK_DAY,
     CUSTOM_DATE,
-    PICK_START,
-    PICK_END,
+    PICK_RANGE,
 }
 
-private const val DEFAULT_START_HOUR = 8
-private const val DEFAULT_END_HOUR = 23
 private const val DEFAULT_GOAL_HOURS = 15
+private const val MILLIS_PER_MINUTE = 60_000L
+private const val MIN_TICK_DELAY_MS = 1_000L
 
 internal fun defaultManualEndTime(selectedDate: LocalDate, today: LocalDate, startTime: LocalTime, goalHours: Int, nowTime: LocalTime): LocalTime {
     val targetDateTime = selectedDate.atTime(startTime).plusHours(goalHours.toLong())
@@ -71,11 +78,34 @@ internal fun defaultManualEndTime(selectedDate: LocalDate, today: LocalDate, sta
 
 @Composable
 fun AddSessionRoute(onFinished: () -> Unit, viewModel: HistoryViewModel = hiltViewModel()) {
-    val today = remember(viewModel) { viewModel.currentDate() }
-    val nowTime = remember(viewModel) { viewModel.currentNow().atZone(viewModel.currentZoneId()).toLocalTime() }
+    var now by remember(viewModel) { mutableStateOf(viewModel.currentNow()) }
+    var zoneId by remember(viewModel) { mutableStateOf(viewModel.currentZoneId()) }
+    val today = remember(now, zoneId) { now.atZone(zoneId).toLocalDate() }
     val goalHours by viewModel.goalHours.collectAsStateWithLifecycle()
+    var selectedDate by rememberSaveable(today, stateSaver = LocalDateSaver) { mutableStateOf(today) }
+    val existingSegments by remember(viewModel, selectedDate) {
+        viewModel.observeSegmentsAroundDate(selectedDate)
+    }.collectAsStateWithLifecycle(initialValue = persistentListOf())
     var errorResult by remember { mutableStateOf<ManualSessionResult?>(null) }
     var isSubmitting by remember { mutableStateOf(false) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        now = viewModel.currentNow()
+        zoneId = viewModel.currentZoneId()
+    }
+
+    LaunchedEffect(viewModel, selectedDate == today) {
+        if (selectedDate == today) {
+            while (true) {
+                val current = viewModel.currentNow()
+                now = current
+                val zone = viewModel.currentZoneId()
+                if (zone != zoneId) zoneId = zone
+                val millisIntoMinute = current.toEpochMilli().mod(MILLIS_PER_MINUTE)
+                delay((MILLIS_PER_MINUTE - millisIntoMinute).coerceAtLeast(MIN_TICK_DELAY_MS).milliseconds)
+            }
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -91,8 +121,12 @@ fun AddSessionRoute(onFinished: () -> Unit, viewModel: HistoryViewModel = hiltVi
 
     AddSessionScreen(
         today = today,
-        nowTime = nowTime,
+        selectedDate = selectedDate,
+        onSelectedDateChange = { selectedDate = it },
+        now = now,
+        zoneId = zoneId,
         goalHours = goalHours,
+        existingSegments = existingSegments,
         errorResult = errorResult,
         onDismissError = { errorResult = null },
         onSubmit = { date, start, end ->
@@ -111,13 +145,36 @@ fun AddSessionScreen(
     onDismissError: () -> Unit,
     onSubmit: (LocalDate, LocalTime, LocalTime) -> Unit,
     modifier: Modifier = Modifier,
-    nowTime: LocalTime = LocalTime.of(DEFAULT_END_HOUR, 0),
+    selectedDate: LocalDate = today,
+    onSelectedDateChange: (LocalDate) -> Unit = {},
+    now: Instant = today.atTime(23, 0).atZone(ZoneId.of("UTC")).toInstant(),
+    zoneId: ZoneId = ZoneId.of("UTC"),
     goalHours: Int = DEFAULT_GOAL_HOURS,
+    existingSegments: ImmutableList<SegmentSummary> = persistentListOf(),
 ) {
-    var step by remember { mutableStateOf(AddSessionStep.PICK_DAY) }
-    var selectedDate by remember { mutableStateOf(today) }
-    var selectedStart by remember { mutableStateOf(LocalTime.of(DEFAULT_START_HOUR, 0)) }
-    var selectedEnd by remember { mutableStateOf<LocalTime?>(null) }
+    var step by rememberSaveable { mutableStateOf(AddSessionStep.PICK_DAY) }
+    var currentDate by rememberSaveable(selectedDate, stateSaver = LocalDateSaver) { mutableStateOf(selectedDate) }
+    val defaultRange = remember(currentDate, today, now, zoneId, goalHours) {
+        defaultDialRange(
+            mode = DialMode.ADD,
+            selectedDate = currentDate,
+            today = today,
+            now = now,
+            zone = zoneId,
+            segments = existingSegments,
+            goalHours = goalHours,
+        )
+    }
+    var userEdited by rememberSaveable(currentDate) { mutableStateOf(false) }
+    var selectedStart by rememberSaveable(currentDate, stateSaver = LocalTimeSaver) { mutableStateOf(defaultRange.first) }
+    var selectedEnd by rememberSaveable(currentDate, stateSaver = LocalTimeSaver) { mutableStateOf(defaultRange.second) }
+
+    LaunchedEffect(defaultRange, userEdited) {
+        if (!userEdited) {
+            selectedStart = defaultRange.first
+            selectedEnd = defaultRange.second
+        }
+    }
 
     val errorMessage = when (errorResult) {
         ManualSessionResult.InvalidRange -> stringResource(R.string.manual_err_range)
@@ -144,17 +201,10 @@ fun AddSessionScreen(
                     textAlign = TextAlign.Center,
                 )
             },
-            confirmButton = {
-                PreciousDialogConfirmButton(
-                    onClick = {
-                        onDismissError()
-                        step = AddSessionStep.PICK_START
-                    },
-                    contentDescription = stringResource(R.string.action_retry),
-                )
-            },
-            dismissButton = {
-                PreciousDialogDismissButton(onClick = onDismissError)
+            edgeButton = {
+                AlertDialogDefaults.EdgeButton(onClick = onDismissError) {
+                    Text(text = stringResource(R.string.action_retry))
+                }
             },
         )
     }
@@ -163,11 +213,9 @@ fun AddSessionScreen(
         AddSessionStep.PICK_DAY -> DayChoiceStep(
             today = today,
             onPickDate = { date ->
-                if (date != selectedDate) {
-                    selectedDate = date
-                    selectedEnd = null
-                }
-                step = AddSessionStep.PICK_START
+                currentDate = date
+                onSelectedDateChange(date)
+                step = AddSessionStep.PICK_RANGE
             },
             onOpenCalendar = { step = AddSessionStep.CUSTOM_DATE },
             modifier = modifier,
@@ -178,69 +226,43 @@ fun AddSessionScreen(
             modifier = modifier,
         ) {
             DatePicker(
-                initialDate = selectedDate,
+                initialDate = currentDate,
                 maxValidDate = today,
                 onDatePicked = { date ->
-                    if (date != selectedDate) {
-                        selectedDate = date
-                        selectedEnd = null
-                    }
-                    step = AddSessionStep.PICK_START
+                    currentDate = date
+                    onSelectedDateChange(date)
+                    step = AddSessionStep.PICK_RANGE
                 },
             )
         }
-        AddSessionStep.PICK_START -> PreciousPickerScaffold(
-            label = stringResource(R.string.manual_pick_start),
-            onDismiss = { step = AddSessionStep.PICK_DAY },
-            modifier = modifier,
-        ) {
-            val timePickerType = if (DateFormat.is24HourFormat(LocalContext.current)) {
-                TimePickerType.HoursMinutes24H
-            } else {
-                TimePickerType.HoursMinutesAmPm12H
-            }
-            TimePicker(
-                initialTime = selectedStart,
-                timePickerType = timePickerType,
-                onTimePicked = { time ->
-                    if (time != selectedStart || selectedEnd == null) {
-                        selectedEnd = defaultManualEndTime(
-                            selectedDate = selectedDate,
-                            today = today,
-                            startTime = time,
-                            goalHours = goalHours,
-                            nowTime = nowTime,
-                        )
-                    }
-                    selectedStart = time
-                    step = AddSessionStep.PICK_END
-                },
+        AddSessionStep.PICK_RANGE -> {
+            val navState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+            NavigationBackHandler(
+                state = navState,
+                isBackEnabled = true,
+                onBackCompleted = { step = AddSessionStep.PICK_DAY },
             )
-        }
-        AddSessionStep.PICK_END -> PreciousPickerScaffold(
-            label = stringResource(R.string.manual_pick_end),
-            onDismiss = { step = AddSessionStep.PICK_START },
-            modifier = modifier,
-        ) {
-            val timePickerType = if (DateFormat.is24HourFormat(LocalContext.current)) {
-                TimePickerType.HoursMinutes24H
-            } else {
-                TimePickerType.HoursMinutesAmPm12H
-            }
-            val initialEnd = selectedEnd ?: defaultManualEndTime(
-                selectedDate = selectedDate,
-                today = today,
-                startTime = selectedStart,
-                goalHours = goalHours,
-                nowTime = nowTime,
-            )
-            TimePicker(
-                initialTime = initialEnd,
-                timePickerType = timePickerType,
-                onTimePicked = { endTime ->
-                    selectedEnd = endTime
-                    onSubmit(selectedDate, selectedStart, endTime)
+            WearRangeDial(
+                state = WearRangeDialState(
+                    mode = DialMode.ADD,
+                    selectedDate = currentDate,
+                    today = today,
+                    now = now,
+                    zoneId = zoneId,
+                    existingSegments = existingSegments,
+                    startTime = selectedStart,
+                    endTime = selectedEnd,
+                ),
+                onStartTimeChange = {
+                    userEdited = true
+                    selectedStart = it
                 },
+                onEndTimeChange = {
+                    userEdited = true
+                    selectedEnd = it
+                },
+                onConfirm = { onSubmit(currentDate, selectedStart, selectedEnd) },
+                modifier = modifier,
             )
         }
     }

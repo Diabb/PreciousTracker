@@ -37,6 +37,7 @@
     <string name="history_date_pattern">EEE d MMM</string>
     <string name="history_empty">No sessions logged yet.</string>
     <string name="history_add_session">Add session</string>
+    <string name="history_remove_time">Remove time</string>
     <string name="history_delete_session_title">Delete session?</string>
     <string name="history_session_manual_tag">Manual</string>
     <string name="history_segment_end_next_days">%1$s (+%2$dd)</string>
@@ -46,11 +47,30 @@
     <string name="manual_pick_day">Choose day</string>
     <string name="manual_two_days_ago">2 days ago</string>
     <string name="manual_other_day">Other date</string>
-    <string name="manual_pick_start">Start time</string>
-    <string name="manual_pick_end">End time</string>
     <string name="manual_err_range">End time must be after start time.</string>
     <string name="manual_err_future">End time cannot be in the future.</string>
     <string name="manual_err_overlap">Overlaps an existing session.</string>
+
+    <!-- Remove Wear Time -->
+    <string name="remove_time_title">Remove time</string>
+    <string name="remove_time_err_range">End time must be after start time.</string>
+    <string name="remove_time_err_future">End time cannot be in the future.</string>
+    <string name="remove_time_err_no_overlap">No wear time recorded in this range.</string>
+
+    <!-- 24h Range Dial -->
+    <string name="dial_mode_add">Add</string>
+    <string name="dial_mode_remove">Remove</string>
+    <string name="dial_start_label">Start</string>
+    <string name="dial_end_label">End</string>
+    <string name="dial_step_label">±%1$dm</string>
+    <string name="dial_status_overlap">Overlap</string>
+    <string name="dial_status_future">In future</string>
+    <string name="dial_status_no_wear">No wear</string>
+    <string name="dial_a11y_step">Step precision: %1$d minutes</string>
+    <string name="dial_a11y_decrease">Decrease %1$s by %2$d min</string>
+    <string name="dial_a11y_increase">Increase %1$s by %2$d min</string>
+    <string name="dial_a11y_confirm_add">Confirm add session</string>
+    <string name="dial_a11y_confirm_remove">Confirm remove time</string>
 
     <!-- Hub / More -->
     <string name="hub_title">More</string>

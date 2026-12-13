@@ -141,4 +141,78 @@ class TrackingControllerTest {
         assertEquals(syncBefore, harness.syncCalls)
         assertEquals(remindersBefore + 6, harness.reminderSyncCalls)
     }
+
+    @Test
+    fun `removeWearTime validates range future and no overlap`() = runTest {
+        val now = harness.timeSource.now()
+        assertEquals(
+            RemoveWearTimeResult.InvalidRange,
+            harness.controller.removeWearTime(now.minusSeconds(100), now.minusSeconds(200)),
+        )
+        assertEquals(
+            RemoveWearTimeResult.FutureEnd,
+            harness.controller.removeWearTime(now.minusSeconds(100), now.plusSeconds(100)),
+        )
+        assertEquals(
+            RemoveWearTimeResult.NoOverlap,
+            harness.controller.removeWearTime(now.minusSeconds(7200), now.minusSeconds(3600)),
+        )
+    }
+
+    @Test
+    fun `removeWearTime splits completed session persists segments and syncs surfaces`() = runTest {
+        val start = Instant.parse("2026-11-28T02:00:00Z")
+        val end = Instant.parse("2026-11-28T08:00:00Z")
+        assertEquals(ManualSessionResult.Success, harness.controller.addManualSession(start, end))
+        val syncBefore = harness.syncCalls
+
+        val result = harness.controller.removeWearTime(
+            start = Instant.parse("2026-11-28T04:00:00Z"),
+            end = Instant.parse("2026-11-28T05:30:00Z"),
+        )
+
+        assertEquals(RemoveWearTimeResult.Success, result)
+        assertEquals(syncBefore + 1, harness.syncCalls)
+        val stored = harness.db.sessionDao().getAllSessions().single()
+        assertEquals(2, stored.segments.size)
+        assertEquals(
+            (4 * 60 + 30) * 60_000L,
+            harness.controller.currentProgressSnapshot().wornMillis,
+        )
+    }
+
+    @Test
+    fun `removeWearTime splits active session then pauses and deletes with alert dismissal`() = runTest {
+        harness.controller.start() // 09:00
+        harness.timeSource.advanceHours(5) // 14:00
+        val dismissBefore = harness.dismissAlertsCalls
+
+        val split = harness.controller.removeWearTime(
+            start = Instant.parse("2026-11-28T11:00:00Z"),
+            end = Instant.parse("2026-11-28T12:00:00Z"),
+        )
+        assertEquals(RemoveWearTimeResult.Success, split)
+        val afterSplit = harness.controller.currentProgressSnapshot()
+        assertEquals(WearStatus.WEARING, afterSplit.status)
+        assertEquals(4 * WearEngine.MILLIS_PER_HOUR, afterSplit.wornMillis)
+        assertEquals(dismissBefore, harness.dismissAlertsCalls)
+
+        val cutToNow = harness.controller.removeWearTime(
+            start = Instant.parse("2026-11-28T13:00:00Z"),
+            end = Instant.parse("2026-11-28T14:00:00Z"),
+        )
+        assertEquals(RemoveWearTimeResult.Success, cutToNow)
+        val afterCut = harness.controller.currentProgressSnapshot()
+        assertEquals(WearStatus.PAUSED, afterCut.status)
+        assertEquals(3 * WearEngine.MILLIS_PER_HOUR, afterCut.wornMillis)
+
+        val removeAll = harness.controller.removeWearTime(
+            start = Instant.parse("2026-11-28T09:00:00Z"),
+            end = Instant.parse("2026-11-28T14:00:00Z"),
+        )
+        assertEquals(RemoveWearTimeResult.Success, removeAll)
+        assertEquals(WearStatus.IDLE, harness.controller.currentProgressSnapshot().status)
+        assertEquals(0L, harness.controller.currentProgressSnapshot().wornMillis)
+        assertEquals(dismissBefore + 1, harness.dismissAlertsCalls)
+    }
 }

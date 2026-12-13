@@ -28,6 +28,26 @@ object PreciousTokens {
     val SoftCrimson = Color(0xFFE06B6B)
     val OnSoftCrimson = Color(0xFF2B0808)
     val CrimsonContainer = Color(0xFF3A1414)
+
+    val LavaEmber = Color(0xFFFF7043)
+    val LavaContainer = Color(0xFF330D06)
+    val ConflictCrimsonBorder = Color(0xFFA8201A)
+    val ConflictCrimsonTint = Color(0xFF210A07)
+    val LavaConfirm = Color(0xFFD84315)
+    val OnLavaConfirm = Color(0xFFFFF5EC)
+
+    val DialSurfaceDark = Color(0xFF1A1B1D)
+    val DialOutlineSubtle = Color(0xFF42403E)
+    val DialSelectedFill = Color(0xFF2D1B0D)
+    val DialSelectedBorder = Color(0xFFF09A43)
+    val DialSelectedGlow = Color(0x66FF6D00)
+    val DialStepBorder = Color(0xFFD9944A)
+    val DialStepText = Color(0xFFE8B574)
+    val DialStepIcon = Color(0xFFE09153)
+    val DialConfirmDisabledBg = Color(0xFF532517)
+    val DialConfirmDisabledBorder = Color(0xFF8C422B)
+    val DialConfirmDisabledIcon = Color(0xFFE8936C)
+    val DialCardinalGold = Color(0xFFB69B74)
 }
 
 @Immutable

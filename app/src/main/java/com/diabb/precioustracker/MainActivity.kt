@@ -35,6 +35,7 @@ import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.feature.history.AddSessionRoute
 import com.diabb.precioustracker.feature.history.DayDetailRoute
 import com.diabb.precioustracker.feature.history.HistoryRoute
+import com.diabb.precioustracker.feature.history.RemoveWearTimeRoute
 import com.diabb.precioustracker.feature.hub.MoreRoute
 import com.diabb.precioustracker.feature.medical.AddSpermTestRoute
 import com.diabb.precioustracker.feature.medical.MedicalRoute
@@ -45,6 +46,7 @@ import com.diabb.precioustracker.navigation.AddSpermTestNavKey
 import com.diabb.precioustracker.navigation.DayDetailNavKey
 import com.diabb.precioustracker.navigation.HomeRoute
 import com.diabb.precioustracker.navigation.MedicalNavKey
+import com.diabb.precioustracker.navigation.RemoveWearTimeNavKey
 import com.diabb.precioustracker.navigation.SettingsNavKey
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -128,7 +130,18 @@ private fun PreciousAppRoot(preferencesStore: PreferencesStore) {
                         )
                     }
                     entry<DayDetailNavKey> { key ->
-                        DayDetailRoute(dateIso = key.dateIso)
+                        DayDetailRoute(
+                            dateIso = key.dateIso,
+                            onRemoveWearTime = { pushUnique(RemoveWearTimeNavKey(key.dateIso)) },
+                        )
+                    }
+                    entry<RemoveWearTimeNavKey> { key ->
+                        RemoveWearTimeRoute(
+                            dateIso = key.dateIso,
+                            onFinished = {
+                                if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+                            },
+                        )
                     }
                     entry<AddSessionNavKey> {
                         AddSessionRoute(
