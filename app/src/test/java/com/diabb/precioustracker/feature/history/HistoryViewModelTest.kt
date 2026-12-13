@@ -5,6 +5,7 @@ import com.diabb.precioustracker.MainDispatcherRule
 import com.diabb.precioustracker.PreciousTestRule
 import com.diabb.precioustracker.awaitUntil
 import com.diabb.precioustracker.core.domain.ManualSessionResult
+import com.diabb.precioustracker.core.domain.RemoveWearTimeResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -213,6 +214,123 @@ class HistoryViewModelTest {
                 goalHours = 15,
                 nowTime = LocalTime.of(14, 36),
             ),
+        )
+    }
+
+    @Test
+    fun `removeWearTime emits Saved updates day summary and surfaces validation errors`() = runTest {
+        val today = harness.timeSource.now().atZone(harness.timeSource.zoneId()).toLocalDate()
+        harness.controller.addManualSession(
+            start = today.atTime(8, 0).atZone(harness.timeSource.zoneId()).toInstant(),
+            end = today.atTime(18, 0).atZone(harness.timeSource.zoneId()).toInstant(),
+        )
+
+        viewModel.removeEvents.test {
+            // Reversed range on today -> InvalidRange
+            viewModel.onAction(
+                HistoryAction.RemoveWearTime(
+                    date = today,
+                    startTime = LocalTime.of(15, 0),
+                    endTime = LocalTime.of(14, 0),
+                ),
+            )
+            assertEquals(RemoveWearTimeEvent.Error(RemoveWearTimeResult.InvalidRange), awaitItem())
+
+            // Range outside recorded wear -> NoOverlap
+            viewModel.onAction(
+                HistoryAction.RemoveWearTime(
+                    date = today,
+                    startTime = LocalTime.of(6, 0),
+                    endTime = LocalTime.of(7, 0),
+                ),
+            )
+            assertEquals(RemoveWearTimeEvent.Error(RemoveWearTimeResult.NoOverlap), awaitItem())
+
+            // Valid removal inside 08:00-18:00 -> 1h removed
+            viewModel.onAction(
+                HistoryAction.RemoveWearTime(
+                    date = today,
+                    startTime = LocalTime.of(14, 0),
+                    endTime = LocalTime.of(15, 0),
+                ),
+            )
+            assertEquals(RemoveWearTimeEvent.Saved, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        viewModel.observeDaySummary(today).test {
+            val summary = awaitUntil { it?.totalMillis == 9 * 3_600_000L }
+            assertEquals(2, summary?.sessions?.single()?.segments?.size)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `removeWearTime handles post-midnight range on overnight session without touching next day`() = runTest {
+        val zone = harness.timeSource.zoneId()
+        val today = harness.timeSource.now().atZone(zone).toLocalDate()
+        val yesterday = today.minusDays(1)
+
+        // Overnight session starting yesterday 22:00 -> today 08:00 (10h)
+        harness.controller.addManualSession(
+            start = yesterday.atTime(22, 0).atZone(zone).toInstant(),
+            end = today.atTime(8, 0).atZone(zone).toInstant(),
+        )
+        // Separate session today 10:00 -> 14:00 (4h)
+        harness.controller.addManualSession(
+            start = today.atTime(10, 0).atZone(zone).toInstant(),
+            end = today.atTime(14, 0).atZone(zone).toInstant(),
+        )
+
+        viewModel.removeEvents.test {
+            // Remove 02:00 -> 04:00 from yesterday's overnight session
+            viewModel.onAction(
+                HistoryAction.RemoveWearTime(
+                    date = yesterday,
+                    startTime = LocalTime.of(2, 0),
+                    endTime = LocalTime.of(4, 0),
+                ),
+            )
+            assertEquals(RemoveWearTimeEvent.Saved, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        viewModel.observeDaySummary(yesterday).test {
+            val summary = awaitUntil { it?.totalMillis == 8 * 3_600_000L }
+            assertEquals(2, summary?.sessions?.single()?.segments?.size)
+            cancelAndIgnoreRemainingEvents()
+        }
+        viewModel.observeDaySummary(today).test {
+            val summary = awaitUntil { it?.totalMillis == 4 * 3_600_000L }
+            assertEquals(1, summary?.sessions?.single()?.segments?.size)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `defaultRemoveStartTime and defaultRemoveEndTime clamp cleanly on today and past days`() {
+        val today = java.time.LocalDate.of(2026, 11, 28)
+        val yesterday = today.minusDays(1)
+
+        assertEquals(
+            LocalTime.of(13, 36),
+            defaultRemoveStartTime(today, today, LocalTime.of(14, 36, 42)),
+        )
+        assertEquals(
+            LocalTime.MIDNIGHT,
+            defaultRemoveStartTime(today, today, LocalTime.of(0, 30)),
+        )
+        assertEquals(
+            LocalTime.of(12, 0),
+            defaultRemoveStartTime(yesterday, today, LocalTime.of(14, 36)),
+        )
+        assertEquals(
+            LocalTime.of(14, 36),
+            defaultRemoveEndTime(today, today, LocalTime.of(14, 10), LocalTime.of(14, 36, 42)),
+        )
+        assertEquals(
+            LocalTime.of(15, 0),
+            defaultRemoveEndTime(yesterday, today, LocalTime.of(14, 0), LocalTime.of(14, 36)),
         )
     }
 }

@@ -446,7 +446,7 @@ private fun DaySummaryRow(day: DaySummary, dateLabel: String, onClick: () -> Uni
 }
 
 @Composable
-fun DayDetailRoute(dateIso: String, viewModel: HistoryViewModel = hiltViewModel()) {
+fun DayDetailRoute(dateIso: String, onRemoveWearTime: () -> Unit, viewModel: HistoryViewModel = hiltViewModel()) {
     var today by remember { mutableStateOf(viewModel.currentDate()) }
     var zoneId by remember { mutableStateOf(viewModel.currentZoneId()) }
     val targetDate = remember(dateIso, today) { runCatching { LocalDate.parse(dateIso) }.getOrDefault(today) }
@@ -465,6 +465,7 @@ fun DayDetailRoute(dateIso: String, viewModel: HistoryViewModel = hiltViewModel(
         today = today,
         zoneId = zoneId,
         daySummary = daySummary,
+        onRemoveWearTime = onRemoveWearTime,
         onDeleteSession = { sessionId -> viewModel.onAction(HistoryAction.DeleteSession(sessionId)) },
     )
 }
@@ -475,6 +476,7 @@ fun DayDetailScreen(
     today: LocalDate,
     zoneId: ZoneId,
     daySummary: DaySummary?,
+    onRemoveWearTime: () -> Unit,
     onDeleteSession: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -487,36 +489,15 @@ fun DayDetailScreen(
     val locale = LocalConfiguration.current.locales[0]
 
     if (sessionPendingDelete != null) {
-        AlertDialog(
-            visible = true,
-            onDismissRequest = {
+        DeleteSessionConfirmDialog(
+            onConfirm = {
+                val target = sessionPendingDelete
+                sessionPendingDelete = null
+                target?.let(onDeleteSession)
+            },
+            onDismiss = {
                 sessionPendingDelete = null
                 dismissRevealCounter++
-            },
-            title = {
-                Text(
-                    text = stringResource(R.string.history_delete_session_title),
-                    textAlign = TextAlign.Center,
-                )
-            },
-            confirmButton = {
-                PreciousDialogConfirmButton(
-                    onClick = {
-                        val target = sessionPendingDelete
-                        sessionPendingDelete = null
-                        target?.let(onDeleteSession)
-                    },
-                    contentDescription = stringResource(R.string.action_delete),
-                    destructive = true,
-                )
-            },
-            dismissButton = {
-                PreciousDialogDismissButton(
-                    onClick = {
-                        sessionPendingDelete = null
-                        dismissRevealCounter++
-                    },
-                )
             },
         )
     }
@@ -583,6 +564,32 @@ fun DayDetailScreen(
                     )
                 }
 
+                item(key = "detail_remove_time", contentType = "action") {
+                    CompactButton(
+                        onClick = onRemoveWearTime,
+                        colors = ButtonDefaults.filledTonalButtonColors(),
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_remove),
+                                contentDescription = null,
+                                modifier = Modifier.size(CompactButtonDefaults.ExtraSmallIconSize),
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = stringResource(R.string.history_remove_time),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        transformation = SurfaceTransformation(transformationSpec),
+                        modifier = Modifier
+                            .testTag(HistoryTestTags.REMOVE_TIME_BUTTON)
+                            .transformedHeight(this, transformationSpec)
+                            .minimumVerticalContentPadding(CompactButtonDefaults.minimumVerticalListContentPadding),
+                    )
+                }
+
                 items(
                     items = daySummary.sessions,
                     key = { it.sessionId },
@@ -607,6 +614,30 @@ fun DayDetailScreen(
             }
         }
     }
+}
+
+@Composable
+private fun DeleteSessionConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        visible = true,
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.history_delete_session_title),
+                textAlign = TextAlign.Center,
+            )
+        },
+        confirmButton = {
+            PreciousDialogConfirmButton(
+                onClick = onConfirm,
+                contentDescription = stringResource(R.string.action_delete),
+                destructive = true,
+            )
+        },
+        dismissButton = {
+            PreciousDialogDismissButton(onClick = onDismiss)
+        },
+    )
 }
 
 @Composable
@@ -773,6 +804,36 @@ private fun HistoryScreenPreview() {
             ),
             onOpenDay = {},
             onAddSession = {},
+        )
+    }
+}
+
+@WearPreviewDevices
+@Composable
+private fun DayDetailScreenPreview() {
+    val today = LocalDate.of(2026, 11, 28)
+    PreciousTheme {
+        DayDetailScreen(
+            date = today,
+            today = today,
+            zoneId = ZoneId.of("UTC"),
+            daySummary = DaySummary(
+                date = today,
+                totalMillis = (8 * 60 + 42) * 60_000L,
+                goalReached = false,
+                sessions = persistentListOf(
+                    SessionSummary(
+                        sessionId = 1L,
+                        totalMillis = (8 * 60 + 42) * 60_000L,
+                        isManual = false,
+                        segments = persistentListOf(
+                            SegmentSummary(Instant.parse("2026-11-28T07:00:00Z"), Instant.parse("2026-11-28T15:42:00Z")),
+                        ),
+                    ),
+                ),
+            ),
+            onRemoveWearTime = {},
+            onDeleteSession = {},
         )
     }
 }

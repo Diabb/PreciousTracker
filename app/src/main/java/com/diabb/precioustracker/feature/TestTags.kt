@@ -10,6 +10,7 @@ object TrackerTestTags {
 
 object HistoryTestTags {
     const val ADD_BUTTON = "history_add_button"
+    const val REMOVE_TIME_BUTTON = "history_remove_time_button"
     const val EMPTY_TEXT = "history_empty_text"
     const val STREAK_ROW = "history_streak_row"
 }

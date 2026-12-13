@@ -37,6 +37,7 @@
     <string name="history_date_pattern">EEE d MMM</string>
     <string name="history_empty">No sessions logged yet.</string>
     <string name="history_add_session">Add session</string>
+    <string name="history_remove_time">Remove time</string>
     <string name="history_delete_session_title">Delete session?</string>
     <string name="history_session_manual_tag">Manual</string>
     <string name="history_segment_end_next_days">%1$s (+%2$dd)</string>
@@ -51,6 +52,14 @@
     <string name="manual_err_range">End time must be after start time.</string>
     <string name="manual_err_future">End time cannot be in the future.</string>
     <string name="manual_err_overlap">Overlaps an existing session.</string>
+
+    <!-- Remove Wear Time -->
+    <string name="remove_time_title">Remove time</string>
+    <string name="remove_time_pick_start">Remove from</string>
+    <string name="remove_time_pick_end">Remove until</string>
+    <string name="remove_time_err_range">End time must be after start time.</string>
+    <string name="remove_time_err_future">End time cannot be in the future.</string>
+    <string name="remove_time_err_no_overlap">No wear time recorded in this range.</string>
 
     <!-- Hub / More -->
     <string name="hub_title">More</string>

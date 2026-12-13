@@ -69,6 +69,9 @@ interface WearSessionDao {
     @Query("SELECT * FROM wear_segments WHERE sessionId = :sessionId AND endedAt IS NULL ORDER BY startedAt DESC LIMIT 1")
     suspend fun getOpenSegment(sessionId: Long): WearSegmentEntity?
 
+    @Query("DELETE FROM wear_segments WHERE sessionId = :sessionId")
+    suspend fun deleteSegmentsForSession(sessionId: Long)
+
     @Query("DELETE FROM wear_sessions WHERE id = :sessionId")
     suspend fun deleteSession(sessionId: Long)
 
@@ -174,6 +177,18 @@ interface WearSessionDao {
         }
         insertSegments(entities)
         return sessionId
+    }
+
+    @Transaction
+    suspend fun applyWearTimeRemoval(sessionIdsToDelete: List<Long>, sessionsToUpdate: List<Pair<WearSessionEntity, List<WearSegmentEntity>>>) {
+        for (sessionId in sessionIdsToDelete) {
+            deleteSession(sessionId)
+        }
+        for ((updatedSession, segments) in sessionsToUpdate) {
+            updateSession(updatedSession)
+            deleteSegmentsForSession(updatedSession.id)
+            insertSegments(segments)
+        }
     }
 }
 

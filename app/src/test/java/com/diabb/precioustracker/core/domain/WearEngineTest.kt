@@ -359,4 +359,129 @@ class WearEngineTest {
         assertEquals(2, WearEngine.computeStreak(summaries, today = LocalDate.of(2026, 11, 27)))
         assertEquals(0, WearEngine.computeStreak(summaries, today = LocalDate.of(2026, 11, 28)))
     }
+
+    @Test
+    fun `planWearTimeRemoval splits a completed segment in the middle`() {
+        val start = Instant.parse("2026-11-28T08:00:00Z")
+        val end = Instant.parse("2026-11-28T18:00:00Z")
+        val session = SessionWithSegments(
+            session = WearSessionEntity(id = 1L, state = SessionState.COMPLETED, startedAt = start, endedAt = end),
+            segments = listOf(WearSegmentEntity(id = 10L, sessionId = 1L, startedAt = start, endedAt = end)),
+        )
+
+        val plan = WearEngine.planWearTimeRemoval(
+            sessions = listOf(session),
+            removeStart = Instant.parse("2026-11-28T14:00:00Z"),
+            removeEnd = Instant.parse("2026-11-28T15:00:00Z"),
+            now = Instant.parse("2026-11-28T20:00:00Z"),
+        )
+
+        assertTrue(plan.hasChanges)
+        assertTrue(plan.sessionIdsToDelete.isEmpty())
+        assertFalse(plan.activeSessionDeleted)
+        val mutation = plan.sessionsToUpdate.single()
+        assertEquals(SessionState.COMPLETED, mutation.updatedSession.state)
+        assertEquals(start, mutation.updatedSession.startedAt)
+        assertEquals(end, mutation.updatedSession.endedAt)
+        assertEquals(2, mutation.replacementSegments.size)
+        assertEquals(start to Instant.parse("2026-11-28T14:00:00Z"), mutation.replacementSegments[0].startedAt to mutation.replacementSegments[0].endedAt)
+        assertEquals(Instant.parse("2026-11-28T15:00:00Z") to end, mutation.replacementSegments[1].startedAt to mutation.replacementSegments[1].endedAt)
+    }
+
+    @Test
+    fun `planWearTimeRemoval trims start and end and updates session bounds`() {
+        val start = Instant.parse("2026-11-28T08:00:00Z")
+        val end = Instant.parse("2026-11-28T18:00:00Z")
+        val session = SessionWithSegments(
+            session = WearSessionEntity(id = 1L, state = SessionState.COMPLETED, startedAt = start, endedAt = end),
+            segments = listOf(WearSegmentEntity(id = 10L, sessionId = 1L, startedAt = start, endedAt = end)),
+        )
+
+        val trimStart = WearEngine.planWearTimeRemoval(
+            sessions = listOf(session),
+            removeStart = Instant.parse("2026-11-28T07:00:00Z"),
+            removeEnd = Instant.parse("2026-11-28T10:00:00Z"),
+            now = Instant.parse("2026-11-28T20:00:00Z"),
+        )
+        val startMutation = trimStart.sessionsToUpdate.single()
+        assertEquals(Instant.parse("2026-11-28T10:00:00Z"), startMutation.updatedSession.startedAt)
+        assertEquals(end, startMutation.updatedSession.endedAt)
+        assertEquals(1, startMutation.replacementSegments.size)
+
+        val trimEnd = WearEngine.planWearTimeRemoval(
+            sessions = listOf(session),
+            removeStart = Instant.parse("2026-11-28T16:00:00Z"),
+            removeEnd = Instant.parse("2026-11-28T19:00:00Z"),
+            now = Instant.parse("2026-11-28T20:00:00Z"),
+        )
+        val endMutation = trimEnd.sessionsToUpdate.single()
+        assertEquals(start, endMutation.updatedSession.startedAt)
+        assertEquals(Instant.parse("2026-11-28T16:00:00Z"), endMutation.updatedSession.endedAt)
+        assertEquals(1, endMutation.replacementSegments.size)
+    }
+
+    @Test
+    fun `planWearTimeRemoval splits active open segment and transitions to PAUSED when trimmed to now`() {
+        val start = Instant.parse("2026-11-28T08:00:00Z")
+        val now = Instant.parse("2026-11-28T16:00:00Z")
+        val activeSession = SessionWithSegments(
+            session = WearSessionEntity(id = 2L, state = SessionState.ACTIVE, startedAt = start),
+            segments = listOf(WearSegmentEntity(id = 20L, sessionId = 2L, startedAt = start, endedAt = null)),
+        )
+
+        val midSplit = WearEngine.planWearTimeRemoval(
+            sessions = listOf(activeSession),
+            removeStart = Instant.parse("2026-11-28T12:00:00Z"),
+            removeEnd = Instant.parse("2026-11-28T13:00:00Z"),
+            now = now,
+        )
+        val splitMutation = midSplit.sessionsToUpdate.single()
+        assertEquals(SessionState.ACTIVE, splitMutation.updatedSession.state)
+        assertEquals(null, splitMutation.updatedSession.endedAt)
+        assertEquals(2, splitMutation.replacementSegments.size)
+        assertEquals(Instant.parse("2026-11-28T12:00:00Z"), splitMutation.replacementSegments[0].endedAt)
+        assertEquals(Instant.parse("2026-11-28T13:00:00Z"), splitMutation.replacementSegments[1].startedAt)
+        assertEquals(null, splitMutation.replacementSegments[1].endedAt)
+
+        val cutToNow = WearEngine.planWearTimeRemoval(
+            sessions = listOf(activeSession),
+            removeStart = Instant.parse("2026-11-28T14:00:00Z"),
+            removeEnd = now,
+            now = now,
+        )
+        val pausedMutation = cutToNow.sessionsToUpdate.single()
+        assertEquals(SessionState.PAUSED, pausedMutation.updatedSession.state)
+        assertEquals(null, pausedMutation.updatedSession.endedAt)
+        assertEquals(1, pausedMutation.replacementSegments.size)
+        assertEquals(Instant.parse("2026-11-28T14:00:00Z"), pausedMutation.replacementSegments.single().endedAt)
+    }
+
+    @Test
+    fun `planWearTimeRemoval deletes fully covered active session and ignores disjoint ranges`() {
+        val start = Instant.parse("2026-11-28T10:00:00Z")
+        val now = Instant.parse("2026-11-28T12:00:00Z")
+        val activeSession = SessionWithSegments(
+            session = WearSessionEntity(id = 3L, state = SessionState.ACTIVE, startedAt = start),
+            segments = listOf(WearSegmentEntity(id = 30L, sessionId = 3L, startedAt = start, endedAt = null)),
+        )
+
+        val disjoint = WearEngine.planWearTimeRemoval(
+            sessions = listOf(activeSession),
+            removeStart = Instant.parse("2026-11-28T08:00:00Z"),
+            removeEnd = Instant.parse("2026-11-28T09:00:00Z"),
+            now = now,
+        )
+        assertFalse(disjoint.hasChanges)
+
+        val fullRemoval = WearEngine.planWearTimeRemoval(
+            sessions = listOf(activeSession),
+            removeStart = Instant.parse("2026-11-28T09:00:00Z"),
+            removeEnd = now,
+            now = now,
+        )
+        assertTrue(fullRemoval.hasChanges)
+        assertEquals(listOf(3L), fullRemoval.sessionIdsToDelete)
+        assertTrue(fullRemoval.sessionsToUpdate.isEmpty())
+        assertTrue(fullRemoval.activeSessionDeleted)
+    }
 }

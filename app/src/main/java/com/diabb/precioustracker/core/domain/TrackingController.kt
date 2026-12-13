@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -97,6 +98,45 @@ class TrackingController @Inject constructor(
             }
         }
         return result
+    }
+
+    suspend fun removeWearTime(start: Instant, end: Instant, targetDate: LocalDate? = null): RemoveWearTimeResult {
+        val now = timeSource.now()
+        val result = when {
+            !end.isAfter(start) -> RemoveWearTimeResult.InvalidRange
+            end.isAfter(now) -> RemoveWearTimeResult.FutureEnd
+            else -> applyRemovalForRange(start = start, end = end, now = now, targetDate = targetDate)
+        }
+        return result
+    }
+
+    private suspend fun applyRemovalForRange(start: Instant, end: Instant, now: Instant, targetDate: LocalDate?): RemoveWearTimeResult {
+        val zone = timeSource.zoneId()
+        val overlapping = sessionDao.getSessionsOverlapping(start, end)
+        val candidates = if (targetDate == null) {
+            overlapping
+        } else {
+            overlapping.filter { it.session.startedAt.atZone(zone).toLocalDate() == targetDate }
+        }
+        val plan = WearEngine.planWearTimeRemoval(
+            sessions = candidates,
+            removeStart = start,
+            removeEnd = end,
+            now = now,
+        )
+        if (!plan.hasChanges) return RemoveWearTimeResult.NoOverlap
+
+        withContext(NonCancellable) {
+            sessionDao.applyWearTimeRemoval(
+                sessionIdsToDelete = plan.sessionIdsToDelete,
+                sessionsToUpdate = plan.sessionsToUpdate.map { it.updatedSession to it.replacementSegments },
+            )
+            if (plan.activeSessionDeleted) {
+                reminders.dismissActiveAlerts()
+            }
+            syncAfterMutation()
+        }
+        return RemoveWearTimeResult.Success
     }
 
     suspend fun deleteSession(sessionId: Long) {

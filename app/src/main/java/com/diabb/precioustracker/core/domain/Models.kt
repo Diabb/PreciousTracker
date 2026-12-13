@@ -74,3 +74,10 @@ sealed interface ManualSessionResult {
     data object FutureEnd : ManualSessionResult
     data object Overlap : ManualSessionResult
 }
+
+sealed interface RemoveWearTimeResult {
+    data object Success : RemoveWearTimeResult
+    data object InvalidRange : RemoveWearTimeResult
+    data object FutureEnd : RemoveWearTimeResult
+    data object NoOverlap : RemoveWearTimeResult
+}

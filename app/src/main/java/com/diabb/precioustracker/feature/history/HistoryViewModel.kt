@@ -8,6 +8,7 @@ import com.diabb.precioustracker.core.di.DefaultDispatcher
 import com.diabb.precioustracker.core.domain.DayBarPoint
 import com.diabb.precioustracker.core.domain.DaySummary
 import com.diabb.precioustracker.core.domain.ManualSessionResult
+import com.diabb.precioustracker.core.domain.RemoveWearTimeResult
 import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearEngine
@@ -51,12 +52,18 @@ data class HistoryUiState(
 sealed interface HistoryAction {
     data class DeleteSession(val sessionId: Long) : HistoryAction
     data class AddManualSession(val date: LocalDate, val startTime: LocalTime, val endTime: LocalTime) : HistoryAction
+    data class RemoveWearTime(val date: LocalDate, val startTime: LocalTime, val endTime: LocalTime) : HistoryAction
     data object Refresh : HistoryAction
 }
 
 sealed interface ManualSessionEvent {
     data object Saved : ManualSessionEvent
     data class Error(val result: ManualSessionResult) : ManualSessionEvent
+}
+
+sealed interface RemoveWearTimeEvent {
+    data object Saved : RemoveWearTimeEvent
+    data class Error(val result: RemoveWearTimeResult) : RemoveWearTimeEvent
 }
 
 @HiltViewModel
@@ -67,6 +74,9 @@ class HistoryViewModel @Inject constructor(
 ) : ViewModel() {
     private val _events = Channel<ManualSessionEvent>(Channel.BUFFERED)
     val events: Flow<ManualSessionEvent> = _events.receiveAsFlow()
+
+    private val _removeEvents = Channel<RemoveWearTimeEvent>(Channel.BUFFERED)
+    val removeEvents: Flow<RemoveWearTimeEvent> = _removeEvents.receiveAsFlow()
 
     private val refreshTicks = MutableSharedFlow<Unit>(
         extraBufferCapacity = 1,
@@ -196,6 +206,45 @@ class HistoryViewModel @Inject constructor(
                     _events.send(ManualSessionEvent.Error(result))
                 }
             }
+            is HistoryAction.RemoveWearTime -> viewModelScope.launch {
+                val result = performWearTimeRemoval(action)
+                if (result == RemoveWearTimeResult.Success) {
+                    _removeEvents.send(RemoveWearTimeEvent.Saved)
+                } else {
+                    _removeEvents.send(RemoveWearTimeEvent.Error(result))
+                }
+            }
+        }
+    }
+
+    private suspend fun performWearTimeRemoval(action: HistoryAction.RemoveWearTime): RemoveWearTimeResult {
+        val zone = timeSource.zoneId()
+        val now = timeSource.now()
+        val today = now.atZone(zone).toLocalDate()
+        val crossesMidnight = action.endTime.isBefore(action.startTime)
+        if (action.endTime == action.startTime || (crossesMidnight && !action.date.isBefore(today))) {
+            return RemoveWearTimeResult.InvalidRange
+        }
+        val startInstant = action.date.atTime(action.startTime).atZone(zone).toInstant()
+        val endDate = if (crossesMidnight) action.date.plusDays(1) else action.date
+        val endInstant = endDate.atTime(action.endTime).atZone(zone).toInstant()
+
+        val primary = controller.removeWearTime(
+            start = startInstant,
+            end = endInstant,
+            targetDate = action.date,
+        )
+        if (primary != RemoveWearTimeResult.NoOverlap || crossesMidnight) {
+            return primary
+        }
+        // If an overnight session starting on action.date extends past midnight, allow picking post-midnight times.
+        val nextDay = action.date.plusDays(1)
+        val nextStart = nextDay.atTime(action.startTime).atZone(zone).toInstant()
+        val nextEnd = nextDay.atTime(action.endTime).atZone(zone).toInstant()
+        return if (!nextEnd.isAfter(now)) {
+            controller.removeWearTime(start = nextStart, end = nextEnd, targetDate = action.date)
+        } else {
+            primary
         }
     }
 

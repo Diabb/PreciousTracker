@@ -38,6 +38,7 @@
     <string name="history_date_pattern">EEE d MMM</string>
     <string name="history_empty">Aucune session enregistrée.</string>
     <string name="history_add_session">Ajouter</string>
+    <string name="history_remove_time">Retirer un temps</string>
     <string name="history_delete_session_title">Supprimer la session ?</string>
     <string name="history_session_manual_tag">Manuel</string>
     <string name="history_segment_end_next_days">%1$s (+%2$dj)</string>
@@ -52,6 +53,14 @@
     <string name="manual_err_range">La fin doit être après le début.</string>
     <string name="manual_err_future">La fin ne peut pas être dans le futur.</string>
     <string name="manual_err_overlap">Chevauche une session existante.</string>
+
+    <!-- Remove Wear Time -->
+    <string name="remove_time_title">Retirer un temps</string>
+    <string name="remove_time_pick_start">Début du retrait</string>
+    <string name="remove_time_pick_end">Fin du retrait</string>
+    <string name="remove_time_err_range">La fin doit être après le début.</string>
+    <string name="remove_time_err_future">La fin ne peut pas être dans le futur.</string>
+    <string name="remove_time_err_no_overlap">Aucun temps porté sur cette plage.</string>
 
     <!-- Hub / More -->
     <string name="hub_title">Plus</string>
