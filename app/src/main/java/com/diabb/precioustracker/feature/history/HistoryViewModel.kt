@@ -9,12 +9,14 @@ import com.diabb.precioustracker.core.domain.DayBarPoint
 import com.diabb.precioustracker.core.domain.DaySummary
 import com.diabb.precioustracker.core.domain.ManualSessionResult
 import com.diabb.precioustracker.core.domain.RemoveWearTimeResult
+import com.diabb.precioustracker.core.domain.SegmentSummary
 import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
@@ -172,6 +174,24 @@ class HistoryViewModel @Inject constructor(
             }
         }.flowOn(defaultDispatcher)
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeSegmentsAroundDate(date: LocalDate): Flow<ImmutableList<SegmentSummary>> = refreshTicks
+        .onStart { emit(Unit) }
+        .map { timeSource.zoneId() }
+        .distinctUntilChanged()
+        .flatMapLatest { zone ->
+            val windowStart = date.minusDays(1).atStartOfDay(zone).toInstant()
+            val windowEnd = date.plusDays(2).atStartOfDay(zone).toInstant()
+            controller.sessionsOverlappingFlow(windowStart, windowEnd).map { sessions ->
+                sessions
+                    .flatMap { entry ->
+                        entry.segments.map { seg -> SegmentSummary(seg.startedAt, seg.endedAt) }
+                    }
+                    .sortedBy { it.startedAt }
+                    .toImmutableList()
+            }
+        }.flowOn(defaultDispatcher)
+
     fun currentNow(): Instant = timeSource.now()
 
     fun currentDate(): LocalDate = timeSource.now().atZone(timeSource.zoneId()).toLocalDate()
@@ -187,19 +207,18 @@ class HistoryViewModel @Inject constructor(
                 controller.deleteSession(action.sessionId)
             }
             is HistoryAction.AddManualSession -> viewModelScope.launch {
-                val zone = timeSource.zoneId()
-                val now = timeSource.now()
-                val crossesMidnight = action.endTime.isBefore(action.startTime)
-                var startDate = action.date
-                var endDate = if (crossesMidnight) action.date.plusDays(1) else action.date
-                var endInstant: Instant = endDate.atTime(action.endTime).atZone(zone).toInstant()
-                if (crossesMidnight && endInstant.isAfter(now)) {
-                    startDate = action.date.minusDays(1)
-                    endDate = action.date
-                    endInstant = endDate.atTime(action.endTime).atZone(zone).toInstant()
+                val resolved = resolveAddTimeRange(
+                    selectedDate = action.date,
+                    startTime = action.startTime,
+                    endTime = action.endTime,
+                    now = timeSource.now(),
+                    zone = timeSource.zoneId(),
+                )
+                val result = if (resolved == null) {
+                    ManualSessionResult.InvalidRange
+                } else {
+                    controller.addManualSession(resolved.startInstant, resolved.endInstant)
                 }
-                val startInstant: Instant = startDate.atTime(action.startTime).atZone(zone).toInstant()
-                val result = controller.addManualSession(startInstant, endInstant)
                 if (result == ManualSessionResult.Success) {
                     _events.send(ManualSessionEvent.Saved)
                 } else {
@@ -220,31 +239,31 @@ class HistoryViewModel @Inject constructor(
     private suspend fun performWearTimeRemoval(action: HistoryAction.RemoveWearTime): RemoveWearTimeResult {
         val zone = timeSource.zoneId()
         val now = timeSource.now()
-        val today = now.atZone(zone).toLocalDate()
-        val crossesMidnight = action.endTime.isBefore(action.startTime)
-        if (action.endTime == action.startTime || (crossesMidnight && !action.date.isBefore(today))) {
-            return RemoveWearTimeResult.InvalidRange
+        return when (val resolved = resolveRemoveTimeRanges(action.date, action.startTime, action.endTime, now, zone)) {
+            ResolvedRemoveRange.InvalidRange -> RemoveWearTimeResult.InvalidRange
+            ResolvedRemoveRange.FutureEnd -> RemoveWearTimeResult.FutureEnd
+            is ResolvedRemoveRange.Candidates -> applyRemovalCandidates(action.date, resolved, now)
         }
-        val startInstant = action.date.atTime(action.startTime).atZone(zone).toInstant()
-        val endDate = if (crossesMidnight) action.date.plusDays(1) else action.date
-        val endInstant = endDate.atTime(action.endTime).atZone(zone).toInstant()
+    }
 
+    private suspend fun applyRemovalCandidates(targetDate: LocalDate, resolved: ResolvedRemoveRange.Candidates, now: Instant): RemoveWearTimeResult {
         val primary = controller.removeWearTime(
-            start = startInstant,
-            end = endInstant,
-            targetDate = action.date,
+            start = resolved.primaryStart,
+            end = resolved.primaryEnd,
+            targetDate = targetDate,
         )
-        if (primary != RemoveWearTimeResult.NoOverlap || crossesMidnight) {
-            return primary
-        }
-        // If an overnight session starting on action.date extends past midnight, allow picking post-midnight times.
-        val nextDay = action.date.plusDays(1)
-        val nextStart = nextDay.atTime(action.startTime).atZone(zone).toInstant()
-        val nextEnd = nextDay.atTime(action.endTime).atZone(zone).toInstant()
-        return if (!nextEnd.isAfter(now)) {
-            controller.removeWearTime(start = nextStart, end = nextEnd, targetDate = action.date)
-        } else {
-            primary
+        val nextStart = resolved.nextDayStart
+        val nextEnd = resolved.nextDayEnd
+        return when {
+            primary != RemoveWearTimeResult.NoOverlap || nextStart == null || nextEnd == null -> primary
+            !resolved.nextDayEndInFuture -> controller.removeWearTime(
+                start = nextStart,
+                end = nextEnd,
+                targetDate = targetDate,
+            )
+            nextStart.isBefore(now) && controller.hasOverlappingWear(nextStart, now, targetDate = targetDate) ->
+                RemoveWearTimeResult.FutureEnd
+            else -> primary
         }
     }
 

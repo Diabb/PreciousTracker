@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -94,7 +95,11 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 
-private const val COMPACT_SCREEN_DP = 210
+// Official Wear OS large-screen breakpoint (225dp) and percentage-based margins for circular displays.
+private const val LARGE_DISPLAY_BREAKPOINT_DP = 225f
+private const val CENTER_TOP_PADDING_RATIO = 0.118f
+private const val CENTER_BOTTOM_PADDING_RATIO = 0.255f
+private const val CENTER_HORIZONTAL_PADDING_RATIO = 0.166f
 private const val AMBIENT_CLOCK_ALPHA = 0.72f
 private const val AMBIENT_SUBTITLE_ALPHA = 0.55f
 private const val FINISH_BG_ALPHA = 0.14f
@@ -208,18 +213,6 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
         )
     }
 
-    val isCompact = LocalConfiguration.current.screenWidthDp < COMPACT_SCREEN_DP
-    val centerTopPadding = when {
-        isAmbient -> 0.dp
-        isCompact -> 22.dp
-        else -> 28.dp
-    }
-    val centerBottomPadding = when {
-        isAmbient -> 0.dp
-        isCompact -> 50.dp
-        else -> 56.dp
-    }
-
     val (ambientShiftX, ambientShiftY) = if (isAmbient) {
         val minuteBucket = (uiState.now.epochSecond / SECONDS_PER_MINUTE).mod(AMBIENT_BURN_IN_OFFSETS_DP.size)
         AMBIENT_BURN_IN_OFFSETS_DP[minuteBucket]
@@ -231,12 +224,18 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
         modifier = modifier,
         timeText = {},
     ) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black),
             contentAlignment = Alignment.Center,
         ) {
+            val diameterDp = minOf(maxWidth, maxHeight).value
+            val isLargeDisplay = diameterDp >= LARGE_DISPLAY_BREAKPOINT_DP
+            val centerTopPadding = if (isAmbient) 0.dp else (diameterDp * CENTER_TOP_PADDING_RATIO).dp
+            val centerBottomPadding = if (isAmbient) 0.dp else (diameterDp * CENTER_BOTTOM_PADDING_RATIO).dp
+            val centerHorizontalPadding = (diameterDp * CENTER_HORIZONTAL_PADDING_RATIO).dp
+
             OneRingProgressIndicator(
                 progress = progress.progress,
                 isAmbient = isAmbient,
@@ -258,7 +257,7 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
             TrackerCenterContent(
                 uiState = uiState,
                 isAmbient = isAmbient,
-                isCompact = isCompact,
+                isLargeDisplay = isLargeDisplay,
                 onRequestFinish = {
                     haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                     showFinishDialog = true
@@ -268,6 +267,8 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
                         IntOffset(ambientShiftX.dp.roundToPx(), ambientShiftY.dp.roundToPx())
                     }
                     .padding(
+                        start = centerHorizontalPadding,
+                        end = centerHorizontalPadding,
                         top = centerTopPadding,
                         bottom = centerBottomPadding,
                     ),
@@ -296,7 +297,13 @@ fun TrackerScreen(uiState: TrackerUiState, isAmbient: Boolean, onAction: (Tracke
 }
 
 @Composable
-private fun TrackerCenterContent(uiState: TrackerUiState, isAmbient: Boolean, isCompact: Boolean, onRequestFinish: () -> Unit, modifier: Modifier = Modifier) {
+private fun TrackerCenterContent(
+    uiState: TrackerUiState,
+    isAmbient: Boolean,
+    isLargeDisplay: Boolean,
+    onRequestFinish: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val progress = uiState.progress
     val extended = LocalPreciousColors.current
     val clockText = DurationFormat.formatClock(progress.wornMillis)
@@ -328,19 +335,17 @@ private fun TrackerCenterContent(uiState: TrackerUiState, isAmbient: Boolean, is
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    val centerHorizontalPadding = if (isCompact) 32.dp else 38.dp
-
     Column(
-        modifier = modifier.padding(horizontal = centerHorizontalPadding),
+        modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
             text = clockText,
-            style = if (isCompact) {
-                MaterialTheme.typography.displayMedium
-            } else {
+            style = if (isLargeDisplay) {
                 MaterialTheme.typography.displayLarge
+            } else {
+                MaterialTheme.typography.displayMedium
             },
             color = clockColor,
             maxLines = 1,
@@ -350,7 +355,7 @@ private fun TrackerCenterContent(uiState: TrackerUiState, isAmbient: Boolean, is
                 .semantics { contentDescription = a11yClock },
         )
 
-        Spacer(modifier = Modifier.height(if (showEstimatedEndPill && !isCompact) 4.dp else 2.dp))
+        Spacer(modifier = Modifier.height(if (showEstimatedEndPill && isLargeDisplay) 4.dp else 2.dp))
 
         val reducedMotion = rememberReducedMotion()
         AnimatedContent(
@@ -407,7 +412,7 @@ private fun TrackerCenterContent(uiState: TrackerUiState, isAmbient: Boolean, is
         }
 
         if (!isAmbient && progress.status != WearStatus.IDLE) {
-            if (!isCompact) {
+            if (isLargeDisplay) {
                 Spacer(modifier = Modifier.height(2.dp))
             }
             TrackerFinishButton(

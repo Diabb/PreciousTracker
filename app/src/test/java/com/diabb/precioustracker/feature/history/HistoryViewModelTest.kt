@@ -333,4 +333,28 @@ class HistoryViewModelTest {
             defaultRemoveEndTime(yesterday, today, LocalTime.of(14, 0), LocalTime.of(14, 36)),
         )
     }
+
+    @Test
+    fun `removeWearTime returns FutureEnd for active overnight session post-midnight range exceeding now`() = runTest {
+        val zone = harness.timeSource.zoneId()
+        val today = harness.timeSource.now().atZone(zone).toLocalDate()
+        val yesterday = today.minusDays(1)
+
+        // Start active session yesterday at 22:00, then advance now to today 02:30
+        harness.timeSource.current = yesterday.atTime(22, 0).atZone(zone).toInstant()
+        harness.controller.start()
+        harness.timeSource.current = today.atTime(2, 30).atZone(zone).toInstant()
+
+        viewModel.removeEvents.test {
+            viewModel.onAction(
+                HistoryAction.RemoveWearTime(
+                    date = yesterday,
+                    startTime = LocalTime.of(1, 0),
+                    endTime = LocalTime.of(3, 0),
+                ),
+            )
+            assertEquals(RemoveWearTimeEvent.Error(RemoveWearTimeResult.FutureEnd), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }

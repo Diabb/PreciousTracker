@@ -15,6 +15,17 @@ object HistoryTestTags {
     const val STREAK_ROW = "history_streak_row"
 }
 
+object DialTestTags {
+    const val DELTA_TEXT = "dial_delta_text"
+    const val STATUS_TEXT = "dial_status_text"
+    const val PRECISION_BUTTON = "dial_precision_button"
+    const val START_CHIP = "dial_start_chip"
+    const val END_CHIP = "dial_end_chip"
+    const val DECREASE_BUTTON = "dial_decrease_button"
+    const val INCREASE_BUTTON = "dial_increase_button"
+    const val CONFIRM_BUTTON = "dial_confirm_button"
+}
+
 object MoreTestTags {
     const val MEDICAL_BUTTON = "hub_medical_button"
     const val SETTINGS_BUTTON = "hub_settings_button"

@@ -1,40 +1,43 @@
 package com.diabb.precioustracker.feature.history
 
-import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.material3.AlertDialog
+import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.TimePicker
-import androidx.wear.compose.material3.TimePickerType
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import com.diabb.precioustracker.R
-import com.diabb.precioustracker.core.designsystem.PreciousDialogConfirmButton
-import com.diabb.precioustracker.core.designsystem.PreciousDialogDismissButton
-import com.diabb.precioustracker.core.designsystem.PreciousPickerScaffold
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.domain.RemoveWearTimeResult
+import com.diabb.precioustracker.core.domain.SegmentSummary
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.delay
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
-
-private enum class RemoveWearTimeStep {
-    PICK_START,
-    PICK_END,
-}
+import java.time.ZoneId
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val DEFAULT_PAST_START_HOUR = 12
 private const val DEFAULT_REMOVE_HOURS = 1
-private const val DEFAULT_PREVIEW_NOW_HOUR = 16
+private const val DEFAULT_GOAL_HOURS = 15
+private const val MILLIS_PER_MINUTE = 60_000L
+private const val MIN_TICK_DELAY_MS = 1_000L
 
 internal fun defaultRemoveStartTime(selectedDate: LocalDate, today: LocalDate, nowTime: LocalTime): LocalTime = if (selectedDate == today) {
     if (!nowTime.isBefore(LocalTime.of(DEFAULT_REMOVE_HOURS, 0))) {
@@ -59,11 +62,41 @@ internal fun defaultRemoveEndTime(selectedDate: LocalDate, today: LocalDate, sta
 
 @Composable
 fun RemoveWearTimeRoute(dateIso: String, onFinished: () -> Unit, viewModel: HistoryViewModel = hiltViewModel()) {
-    val today = remember(viewModel) { viewModel.currentDate() }
-    val nowTime = remember(viewModel) { viewModel.currentNow().atZone(viewModel.currentZoneId()).toLocalTime() }
+    var now by remember(viewModel) { mutableStateOf(viewModel.currentNow()) }
+    var zoneId by remember(viewModel) { mutableStateOf(viewModel.currentZoneId()) }
+    val today = remember(now, zoneId) { now.atZone(zoneId).toLocalDate() }
     val targetDate = remember(dateIso, today) { runCatching { LocalDate.parse(dateIso) }.getOrDefault(today) }
+    val daySummary by remember(viewModel, targetDate) {
+        viewModel.observeDaySummary(targetDate)
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val existingSegments = remember(daySummary) {
+        daySummary?.sessions
+            ?.flatMap { it.segments }
+            ?.sortedBy { it.startedAt }
+            ?.toImmutableList()
+            ?: persistentListOf()
+    }
     var errorResult by remember { mutableStateOf<RemoveWearTimeResult?>(null) }
     var isSubmitting by remember { mutableStateOf(false) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        now = viewModel.currentNow()
+        zoneId = viewModel.currentZoneId()
+        viewModel.onAction(HistoryAction.Refresh)
+    }
+
+    LaunchedEffect(viewModel, targetDate == today) {
+        if (targetDate == today) {
+            while (true) {
+                val current = viewModel.currentNow()
+                now = current
+                val zone = viewModel.currentZoneId()
+                if (zone != zoneId) zoneId = zone
+                val millisIntoMinute = current.toEpochMilli().mod(MILLIS_PER_MINUTE)
+                delay((MILLIS_PER_MINUTE - millisIntoMinute).coerceAtLeast(MIN_TICK_DELAY_MS).milliseconds)
+            }
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.removeEvents.collect { event ->
@@ -80,10 +113,11 @@ fun RemoveWearTimeRoute(dateIso: String, onFinished: () -> Unit, viewModel: Hist
     RemoveWearTimeScreen(
         selectedDate = targetDate,
         today = today,
-        nowTime = nowTime,
+        now = now,
+        zoneId = zoneId,
+        existingSegments = existingSegments,
         errorResult = errorResult,
         onDismissError = { errorResult = null },
-        onCancel = onFinished,
         onSubmit = { start, end ->
             if (!isSubmitting) {
                 isSubmitting = true
@@ -99,17 +133,43 @@ fun RemoveWearTimeScreen(
     today: LocalDate,
     errorResult: RemoveWearTimeResult?,
     onDismissError: () -> Unit,
-    onCancel: () -> Unit,
     onSubmit: (LocalTime, LocalTime) -> Unit,
     modifier: Modifier = Modifier,
-    nowTime: LocalTime = LocalTime.of(DEFAULT_PREVIEW_NOW_HOUR, 0),
+    now: Instant = today.atTime(16, 0).atZone(ZoneId.of("UTC")).toInstant(),
+    zoneId: ZoneId = ZoneId.of("UTC"),
+    existingSegments: ImmutableList<SegmentSummary> = persistentListOf(),
 ) {
-    var step by remember { mutableStateOf(RemoveWearTimeStep.PICK_START) }
-    var selectedStart by remember(selectedDate, today, nowTime) {
-        mutableStateOf(defaultRemoveStartTime(selectedDate, today, nowTime))
+    val initialRange = remember(selectedDate) {
+        defaultDialRange(
+            mode = DialMode.REMOVE,
+            selectedDate = selectedDate,
+            today = today,
+            now = now,
+            zone = zoneId,
+            segments = existingSegments,
+            goalHours = DEFAULT_GOAL_HOURS,
+        )
     }
-    var selectedEnd by remember(selectedDate, today, nowTime) {
-        mutableStateOf<LocalTime?>(null)
+    var selectedStart by rememberSaveable(selectedDate, stateSaver = LocalTimeSaver) { mutableStateOf(initialRange.first) }
+    var selectedEnd by rememberSaveable(selectedDate, stateSaver = LocalTimeSaver) { mutableStateOf(initialRange.second) }
+    var initializedFromData by rememberSaveable(selectedDate) { mutableStateOf(existingSegments.isNotEmpty()) }
+    var userEdited by rememberSaveable(selectedDate) { mutableStateOf(false) }
+
+    LaunchedEffect(existingSegments, initializedFromData, userEdited) {
+        if (existingSegments.isNotEmpty() && !initializedFromData && !userEdited) {
+            val smart = defaultDialRange(
+                mode = DialMode.REMOVE,
+                selectedDate = selectedDate,
+                today = today,
+                now = now,
+                zone = zoneId,
+                segments = existingSegments,
+                goalHours = DEFAULT_GOAL_HOURS,
+            )
+            selectedStart = smart.first
+            selectedEnd = smart.second
+            initializedFromData = true
+        }
     }
 
     val errorMessage = when (errorResult) {
@@ -137,83 +197,53 @@ fun RemoveWearTimeScreen(
                     textAlign = TextAlign.Center,
                 )
             },
-            confirmButton = {
-                PreciousDialogConfirmButton(
-                    onClick = {
-                        onDismissError()
-                        step = RemoveWearTimeStep.PICK_START
-                    },
-                    contentDescription = stringResource(R.string.action_retry),
-                )
-            },
-            dismissButton = {
-                PreciousDialogDismissButton(onClick = onDismissError)
+            edgeButton = {
+                AlertDialogDefaults.EdgeButton(onClick = onDismissError) {
+                    Text(text = stringResource(R.string.action_retry))
+                }
             },
         )
     }
 
-    val timePickerType = if (DateFormat.is24HourFormat(LocalContext.current)) {
-        TimePickerType.HoursMinutes24H
-    } else {
-        TimePickerType.HoursMinutesAmPm12H
-    }
-
-    when (step) {
-        RemoveWearTimeStep.PICK_START -> PreciousPickerScaffold(
-            label = stringResource(R.string.remove_time_pick_start),
-            onDismiss = onCancel,
-            modifier = modifier,
-        ) {
-            TimePicker(
-                initialTime = selectedStart,
-                timePickerType = timePickerType,
-                onTimePicked = { time ->
-                    if (time != selectedStart || selectedEnd == null) {
-                        selectedEnd = defaultRemoveEndTime(
-                            selectedDate = selectedDate,
-                            today = today,
-                            startTime = time,
-                            nowTime = nowTime,
-                        )
-                    }
-                    selectedStart = time
-                    step = RemoveWearTimeStep.PICK_END
-                },
-            )
-        }
-        RemoveWearTimeStep.PICK_END -> PreciousPickerScaffold(
-            label = stringResource(R.string.remove_time_pick_end),
-            onDismiss = { step = RemoveWearTimeStep.PICK_START },
-            modifier = modifier,
-        ) {
-            val initialEnd = selectedEnd ?: defaultRemoveEndTime(
-                selectedDate = selectedDate,
-                today = today,
-                startTime = selectedStart,
-                nowTime = nowTime,
-            )
-            TimePicker(
-                initialTime = initialEnd,
-                timePickerType = timePickerType,
-                onTimePicked = { endTime ->
-                    selectedEnd = endTime
-                    onSubmit(selectedStart, endTime)
-                },
-            )
-        }
-    }
+    WearRangeDial(
+        state = WearRangeDialState(
+            mode = DialMode.REMOVE,
+            selectedDate = selectedDate,
+            today = today,
+            now = now,
+            zoneId = zoneId,
+            existingSegments = existingSegments,
+            startTime = selectedStart,
+            endTime = selectedEnd,
+        ),
+        onStartTimeChange = {
+            userEdited = true
+            selectedStart = it
+        },
+        onEndTimeChange = {
+            userEdited = true
+            selectedEnd = it
+        },
+        onConfirm = { onSubmit(selectedStart, selectedEnd) },
+        modifier = modifier,
+    )
 }
 
 @WearPreviewDevices
 @Composable
 private fun RemoveWearTimeScreenPreview() {
+    val today = LocalDate.of(2026, 11, 28)
     PreciousTheme {
         RemoveWearTimeScreen(
-            selectedDate = LocalDate.of(2026, 11, 28),
-            today = LocalDate.of(2026, 11, 28),
+            selectedDate = today,
+            today = today,
+            now = Instant.parse("2026-11-28T16:37:00Z"),
+            zoneId = ZoneId.of("UTC"),
+            existingSegments = persistentListOf(
+                SegmentSummary(Instant.parse("2026-11-28T07:00:00Z"), Instant.parse("2026-11-28T16:37:00Z")),
+            ),
             errorResult = null,
             onDismissError = {},
-            onCancel = {},
             onSubmit = { _, _ -> },
         )
     }

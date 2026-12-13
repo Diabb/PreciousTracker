@@ -178,6 +178,16 @@ object WearEngine {
         }
     }
 
+    fun computeOverlapMillis(segments: List<SegmentSummary>, rangeStart: Instant, rangeEnd: Instant, now: Instant): Long {
+        if (!rangeEnd.isAfter(rangeStart)) return 0L
+        return segments.sumOf { seg ->
+            val segEnd = (seg.endedAt ?: now).coerceAtLeast(seg.startedAt)
+            val overlapStart = maxOf(rangeStart, seg.startedAt)
+            val overlapEnd = minOf(rangeEnd, segEnd)
+            (overlapEnd.toEpochMilli() - overlapStart.toEpochMilli()).coerceAtLeast(0L)
+        }
+    }
+
     fun planWearTimeRemoval(sessions: List<SessionWithSegments>, removeStart: Instant, removeEnd: Instant, now: Instant): WearTimeRemovalPlan {
         if (!removeEnd.isAfter(removeStart)) {
             return WearTimeRemovalPlan(emptyList(), emptyList(), activeSessionDeleted = false)
