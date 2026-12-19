@@ -1,7 +1,7 @@
 # Instructions Techniques — Application Companion Android
 
 > Document de référence pour le développement de l'application companion native Android pour PreciousTracker.
-> Utilise **Wear OS Data Layer API** (officiel Google) pour la communication montre ↔ phone.
+> Utilise **Wear OS Data Layer API** (officiel Google) pour la communication montre ↔ téléphone.
 >
 > ⚠️ **PRINCIPE FONDAMENTAL** : L'application companion est **OPTIONNELLE**.
 > L'app Wear OS doit rester 100% autonome et fonctionnelle sans elle.
@@ -12,14 +12,14 @@
 
 ### Objectif
 Développer une application companion Android native **optionnelle** qui permet de :
-- Visualiser les données de suivi en rich UI (graphiques, calendriers)
+- Visualiser les données de suivi en interface riche (graphiques, calendriers)
 - Éditer les sessions passées (ajout/retrait de temps)
 - Gérer les spermogrammes
 - Exporter/importer des sauvegardes JSON
 
 ### Principe fondamental
 > **L'application Wear OS existante doit continuer à fonctionner parfaitement sans l'application companion.**
-> La companion est un bonus, pas une necessity. L'utilisateur peut choisir de ne pas l'installer.
+> La companion est un bonus, pas une nécessité. L'utilisateur peut choisir de ne pas l'installer.
 
 ### Contraintes non négociables
 | Contrainte | Description |
@@ -34,7 +34,23 @@ Développer une application companion Android native **optionnelle** qui permet 
 
 ---
 
-## 2. Architecture Cible
+## 2. Prérequis Critiques Data Layer
+
+> ⚠️ **CONTRAINTE TECHNIQUE OBLIGATOIRE** : Pour que DataLayer API fonctionne entre la montre et le téléphone, les deux APKs doivent partager :
+>
+> | Exigence | Détail |
+> |----------|--------|
+> | **Même `applicationId`** | Les deux modules Gradle doivent avoir le même `applicationId` (ex: `com.diabb.precioustracker`) |
+> | **Même clé de signature** | Les deux APKs doivent être signés avec la même keystore |
+> | **Même compte Google** | La montre et le téléphone doivent être associés au même compte Google |
+>
+> Sans ces trois conditions, DataClient et MessageClient ne communiqueront pas.
+>
+> **Conséquence architecturale** : Le package Kotlin peut différer (`com.diabb.precioustracker` vs `com.diabb.precioustracker.companion`), mais l'`applicationId` Gradle doit être **strictement identique**.
+
+---
+
+## 3. Architecture Cible
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -46,9 +62,9 @@ Développer une application companion Android native **optionnelle** qui permet 
 │  │  • TrackingController                               │   │
 │  │                                                     │   │
 │  │  ┌─────────────────────────────────────────────┐   │   │
-│  │  │  DataLayerRepository (OPTIONNEL)            │   │   │
-│  │  │  • Si companion présente → sync             │   │   │
-│  │  │  • Si companion absente → no-op silencieux  │   │   │
+│  │  │  core/datalayer/ (OPTIONNEL)                │   │   │
+│  │  │  • WearableListenerService (Manifest)       │   │   │
+│  │  │  • DataLayerRepository (no-op si absent)    │   │   │
 │  │  │  • Ne JAMAIS bloquer les opérations        │   │   │
 │  │  └─────────────────────────────────────────────┘   │   │
 │  └─────────────────────────────────────────────────────┘   │
@@ -65,13 +81,13 @@ Développer une application companion Android native **optionnelle** qui permet 
 │  ┌─────────────────────────────────────────────────────┐   │
 │  │              📱 App Companion Android               │   │
 │  │  (OPTIONNELLE — peut être absente)                  │   │
-│  │  • DataLayerRepository                              │   │
+│  │  • core/datalayer/ (même structure)                 │   │
 │  │  • Room DB (cache local)                            │   │
 │  │  • Dashboard & graphiques                           │   │
 │  │  • Historique & calendrier                          │   │
 │  │  • Édition sessions passées                         │   │
 │  │  • Gestion spermogrammes                            │   │
-│  │  • Export/Import JSON                               │   │
+│  │  • Export/Import JSON (via ChannelClient)           │   │
 │  │  • Command Queue (actions en attente)               │   │
 │  └─────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────┘
@@ -82,12 +98,13 @@ Développer une application companion Android native **optionnelle** qui permet 
 2. **Companion optionnelle** : L'app Watch fonctionne sans companion, sync est un bonus
 3. **Degradation gracieuse** : Si companion absente, Data Layer est un no-op silencieux
 4. **Sync à la demande** : Connexion uniquement quand l'utilisateur initie une sync
-5. **Command Queue** : Actions mises en file d'attente si montre indisponible (côté phone)
+5. **Command Queue** : Actions mises en file d'attente si montre indisponible (côté téléphone)
 6. **Standalone préservé** : `standalone = true` reste inchangé
+7. **Même applicationId** : Les deux APKs partagent le même applicationId Gradle et la même signature
 
 ---
 
-## 3. Wear OS Data Layer API (Optionnel)
+## 4. Wear OS Data Layer API (Optionnel)
 
 ### APIs Utilisées
 
@@ -95,27 +112,29 @@ Développer une application companion Android native **optionnelle** qui permet 
 |-----|-------|---------------|
 | **DataClient** | Sync données | ❌ Optionnel |
 | **MessageClient** | Commandes | ❌ Optionnel |
-| **ChannelClient** | Gros transferts | ❌ Optionnel |
+| **ChannelClient** | Gros transferts (exports JSON) | ❌ Optionnel |
 | **NodeClient** | Découverte | ❌ Optionnel |
 
 > **Note** : toutes ces APIs sont optionnelles. Si la companion n'est pas installée ou si Data Layer n'est pas disponible, l'app Watch continue de fonctionner normalement.
 
 ### Paths (chemins de communication)
 
+> ⚠️ **IMPORTANT** : Dans DataClient, chaque `PutDataRequest` sur le **même path** écrase la donnée précédente. Il faut utiliser des paths uniques avec identifiant.
+
 ```
-/precious/session          → Sync sessions de port
-/precious/sperm_test       → Sync spermogrammes
-/precious/settings         → Sync réglages
-/precious/command          → Commandes (add, remove, etc())
-/precious/response         → Réponses aux commandes
-/precious/backup           → Transferts exports JSON
-/precious/full_sync        → Demande sync complète
+/precious/session/{sessionId}     → Sync session individuelle (path unique par session)
+/precious/sperm_test/{testId}     → Sync spermogramme individuel
+/precious/settings                → Sync réglages (path unique, une seule instance)
+/precious/command                 → Commandes (MessageClient, pas de DataItem)
+/precious/response                → Réponses aux commandes (MessageClient)
+/precious/backup                  → Transferts exports JSON (ChannelClient)
+/precious/full_sync               → Demande sync complète (MessageClient)
 ```
 
 ### Format des Messages
 
 ```kotlin
-// Message envoyé phone → watch (command)
+// Message envoyé téléphone → montre (command)
 @Serializable
 data class WatchCommand(
     val id: String,           // UUID unique
@@ -147,7 +166,7 @@ data class SegmentPayload(
     val endedAtEpochMs: Long
 )
 
-// Réponse envoyée watch → phone
+// Réponse envoyée montre → téléphone
 @Serializable
 data class WatchResponse(
     val commandId: String,
@@ -165,10 +184,11 @@ enum class ResponseStatus {
 }
 ```
 
-### DataMap pour sync de données
+### DataMap pour sync de données (path unique requis)
 
 ```kotlin
 // Sur la montre : envoyer une session (optionnel, no-op si companion absente)
+// ⚠️ Le path doit être UNIQUE par session pour éviter l'écrasement
 val dataMap = DataMap.Builder()
     .putLong("started_at", session.startedAt.toEpochMilli())
     .putLong("ended_at", session.endedAt?.toEpochMilli() ?: 0L)
@@ -176,7 +196,9 @@ val dataMap = DataMap.Builder()
     .putString("state", session.state.name)
     .build()
 
-val request = PutDataRequest.create("/precious/session")
+// Path unique : /precious/session/{sessionId}
+val path = "/precious/session/${session.id}"
+val request = PutDataRequest.create(path)
     .setData(dataMap.toByteArray())
     .setUrgent()
 
@@ -187,7 +209,7 @@ runCatching { dataClient.putDataItem(request).await() }
 
 ---
 
-## 4. Structure du Projet Companion
+## 5. Structure du Projet Companion
 
 ```
 PreciousTracker-Companion/
@@ -204,11 +226,10 @@ PreciousTracker-Companion/
 │   │   │   │   └── SyncManager.kt         # Orchestration sync
 │   │   │   ├── datalayer/
 │   │   │   │   ├── DataLayerRepository.kt # Wrapper Data Layer API
-│   │   │   │   ├── DataSyncListener.kt    # Écoute changements
-│   │   │   │   ├── MessageListener.kt     # Écoute messages
+│   │   │   │   ├── PreciousWearableListenerService.kt  # Service Manifest
 │   │   │   │   └── models/                # Modèles Data Layer
 │   │   │   └── di/
-│   │   │       └── CompanionModule.kt     # Hilt module
+│   │   │       └── CompanionModule.kt     # Hilt module (binding no-op)
 │   │   ├── feature/
 │   │   │   ├── dashboard/
 │   │   │   ├── history/
@@ -225,7 +246,7 @@ PreciousTracker-Companion/
 
 ---
 
-## 5. Base de Données Locale (Phone)
+## 6. Base de Données Locale (Téléphone)
 
 ### Entités Room
 
@@ -265,17 +286,17 @@ data class CommandQueueEntity(
 
 ---
 
-## 6. Flux de Synchronisation
+## 7. Flux de Synchronisation
 
 ### Scénario 1 : Sync à la demande (montre disponible, companion installée)
 
 ```
 ┌─────────┐   Data Layer   ┌─────────┐   Data Layer   ┌─────────┐
-│  Phone  │───────────────▶│  Watch  │◀───────────────│  Phone  │
-│         │                │         │                │         │
-│ User    │  1. Send cmd   │ Validate│  4. Response   │ Update  │
-│ taps    │───────────────▶│  cmd    │◀───────────────│   UI    │
-│ "Sync"  │                │         │                │         │
+│ Téléphone│───────────────▶│  Montre │◀───────────────│ Téléphone│
+│          │                │         │                │          │
+│ User     │  1. Send cmd   │ Validate│  4. Response   │ Update   │
+│ taps     │───────────────▶│  cmd    │◀───────────────│   UI     │
+│ "Sync"   │                │         │                │          │
 └─────────┘                └─────────┘                └─────────┘
      │                          │                          │
      │  2. MessageClient.send() │  3. Save to DB           │  5. Done
@@ -283,27 +304,27 @@ data class CommandQueueEntity(
      │                          │                          │
 ```
 
-### Scénario 2 : Montre indisponible (queue côté phone)
+### Scénario 2 : Montre indisponible (queue côté téléphone)
 
 ```
 ┌─────────┐                    ┌─────────┐
-│  Phone  │                    │  Watch  │
-│         │                    │         │
-│ User    │  1. Add to queue   │         │
-│ taps    │───────────────────▶│  (local)│
-│ "Save"  │   (Room DB)        │         │
-│         │                    │         │
-│ Message:│                    │         │
-│ "En     │                    │         │
-│ attente"│                    │         │
-└─────────┘                    └─────────┘
+│ Téléphone│                   │  Montre │
+│          │                   │         │
+│ User     │  1. Add to queue  │         │
+│ taps     │──────────────────▶│  (local)│
+│ "Save"   │   (Room DB)       │         │
+│          │                   │         │
+│ Message: │                   │         │
+│ "En     │                   │         │
+│ attente"│                   │         │
+└─────────┘                   └─────────┘
                                      ▲
                                      │ Montre reconnectée
                                      │
 ┌─────────┐   Data Layer   ┌─────────┐  │
-│  Phone  │───────────────▶│  Watch  │──┘
-│ Process │  2. Sync queue │         │
-│ queue   │───────────────▶│         │
+│ Téléphone│───────────────▶│  Montre │──┘
+│ Process  │  2. Sync queue │         │
+│ queue    │───────────────▶│         │
 └─────────┘                └─────────┘
 ```
 
@@ -311,29 +332,28 @@ data class CommandQueueEntity(
 
 ```
 ┌─────────┐                    ┌─────────┐
-│  Phone  │                    │  Watch  │
-│         │                    │         │
-│ (pas    │                    │ User    │
-│  d'app) │                    │ utilise │
-│         │                    │ la watch│
-│         │                    │ normally│
-│         │                    │         │
-│         │                    │ ✅ Tout │
-│         │                    │ fonctionne│
-│         │                    │ sans    │
-│         │                    │ companion│
-└─────────┘                    └─────────┘
+│ Téléphone│                   │  Montre │
+│          │                   │         │
+│ (pas    │                   │ User    │
+│  d'app) │                   │ utilise │
+│         │                   │ la montre│
+│         │                   │         │
+│         │                   │ ✅ Tout  │
+│         │                   │ fonctionne│
+│         │                   │ sans     │
+│         │                   │ companion│
+└─────────┘                   └─────────┘
 ```
 
 ---
 
-## 7. Sécurité
+## 8. Sécurité
 
 ### Exigences
 | Mesure | Implémentation |
 |--------|----------------|
 | **Chiffrement** | TLS via Google Play Services Data Layer |
-| **Authentification** | Compte Google (intégré) |
+| **Authentification** | Même compte Google sur les deux appareils + même signature APK |
 | **Validation** | Stricte côté montre pour toute commande |
 | **Logs** | Aucun log des données sensibles |
 | **Stockage local** | Room DB standard |
@@ -367,7 +387,7 @@ suspend fun validateAndExecute(command: WatchCommand): WatchResponse {
 
 ---
 
-## 8. Interface Utilisateur
+## 9. Interface Utilisateur
 
 ### Écrans principaux (App Companion)
 
@@ -379,7 +399,7 @@ suspend fun validateAndExecute(command: WatchCommand): WatchResponse {
 | **Retirer Temps** | Sélection plage à retirer | Écriture (via Data Layer) |
 | **Médical** | Liste spermogrammes, courbe, échéance | Vue + ajout |
 | **Réglages** | Objectif, rappels, sync | Lecture + écriture |
-| **Data** | Export/Import JSON | Fichier local |
+| **Data** | Export/Import JSON (via ChannelClient) | Fichier local |
 | **Sync** | Statut connexion, file d'attente | Action manuelle |
 
 ### Indicateurs d'état sync
@@ -393,50 +413,18 @@ suspend fun validateAndExecute(command: WatchCommand): WatchResponse {
 
 ---
 
-## 9. Plan d'Implémentation
-
-### Phase 1 : Fondations (Semaine 1-2)
-- [ ] Créer projet Android companion
-- [ ] Setup Hilt, Room, Navigation
-- [ ] Intégrer Wear OS Data Layer SDK
-- [ ] Écran de statut connexion
-
-### Phase 2 : Communication Data Layer (Semaine 3-4)
-- [ ] Implémenter DataLayerRepository côté watch (**optionnel, no-op si absent**)
-- [ ] Implémenter DataLayerRepository côté phone
-- [ ] Définir protocol messages/commandes
-- [ ] Tests communication basique
-
-### Phase 3 : Features Lecture (Semaine 5-6)
-- [ ] Dashboard avec données cachées
-- [ ] Historique & graphiques
-- [ ] Écran médical (lecture)
-- [ ] Sync complète au démarrage
-
-### Phase 4 : Features Écriture (Semaine 7-8)
-- [ ] Ajout session passée
-- [ ] Retrait temps
-- [ ] Ajout spermogramme
-- [ ] Command Queue
-
-### Phase 5 : Finalisation (Semaine 9-10)
-- [ ] Export/Import JSON via ChannelClient
-- [ ] Réglages sync
-- [ ] Gestion erreurs & UX
-- [ ] Tests complets
-
----
-
 ## 10. Dépendances Requises
+
+> **Versions alignées avec le projet Watch actuel** (voir `gradle/libs.versions.toml`) :
 
 ### App Watch (modifications minimales)
 ```kotlin
 // build.gradle.kts (app watch)
 dependencies {
-    // Wear OS Data Layer (OPTIONNEL — peut être absent sans impacter")
-    implementation("com.google.android.gms:play-services-wearable:18.1.0")
+    // Wear OS Data Layer (OPTIONNEL)
+    implementation("com.google.android.gms:play-services-wearable:19.0.0")
 
-    // Existantes (inchangées)
+    // Existantes (inchangées — voir gradle/libs.versions.toml)
     implementation(libs.room.runtime)
     implementation(libs.hilt.android)
     // ... etc
@@ -446,11 +434,20 @@ dependencies {
 ### App Companion (nouveau projet)
 ```kotlin
 // build.gradle.kts (companion app)
+// ⚠️ applicationId DOIT être identique à l'app Watch pour Data Layer
+android {
+    defaultConfig {
+        applicationId = "com.diabb.precioustracker"  // IDENTIQUE à la watch
+        // Le namespace Kotlin peut différer :
+        namespace = "com.diabb.precioustracker.companion"
+    }
+}
+
 dependencies {
     // Wear OS Data Layer
-    implementation("com.google.android.gms:play-services-wearable:18.1.0")
+    implementation("com.google.android.gms:play-services-wearable:19.0.0")
 
-    // Room (même version que watch)
+    // Room (même version que watch — libs.versions.toml)
     implementation("androidx.room:room-runtime:2.8.5")
     ksp("androidx.room:room-compiler:2.8.5")
 
@@ -462,8 +459,9 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
 
-    // Navigation
-    implementation("androidx.navigation:navigation-compose:2.7.5")
+    // Navigation 3 (même que watch — pas navigation-compose)
+    implementation("androidx.navigation3:navigation3-runtime:1.2.2")
+    implementation("androidx.navigation3:navigation3-ui:1.2.2")
 
     // Serialization (même version que watch)
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
@@ -479,138 +477,168 @@ dependencies {
 
 Pour supporter Data Layer de manière optionnelle, l'application Wear OS existante devra être modifiée :
 
-### Nouveaux fichiers à créer
+### Nouveaux fichiers à créer (dans `core/datalayer/`)
 ```
-app/src/main/java/com/diabb/precioustracker/
-├── datalayer/
-│   ├── DataLayerRepository.kt    # Wrapper Data Layer API (OPTIONNEL)
-│   ├── DataSyncListener.kt       # Écoute changements DataClient
-│   ├── MessageListener.kt        # Écoute messages MessageClient
-│   ├── CommandHandler.kt         # Traitement commandes entrantes
-│   └── models/
-│       ├── WatchCommand.kt
-│       ├── WatchResponse.kt
-│       └── CommandType.kt
+app/src/main/java/com/diabb/precioustracker/core/datalayer/
+├── DataLayerRepository.kt              # Wrapper Data Layer API (no-op si absent)
+├── PreciousWearableListenerService.kt  # Service Manifest pour receipts fiable
+├── DataSyncListener.kt                 # Écoute changements DataClient
+├── MessageListener.kt                  # Écoute messages MessageClient
+├── CommandHandler.kt                   # Traitement commandes entrantes
+└── models/
+    ├── WatchCommand.kt
+    ├── WatchResponse.kt
+    └── CommandType.kt
 ```
 
 ### Modifications AndroidManifest
+
+> ⚠️ **CRITIQUE** : Il faut déclarer un `WearableListenerService` dans le Manifest pour recevoir les messages de manière fiable, même si le processus de l'app a été tué par le système.
+
 ```xml
-<!-- AUCUNE permission supplémentaire requise ! -->
 <!-- standalone reste true, inchangé -->
 <meta-data
     android:name="com.google.android.wearable.standalone"
     android:value="true" />
+
+<!-- Service pour réception fiable des messages Data Layer -->
+<service
+    android:name=".core.datalayer.PreciousWearableListenerService"
+    android:exported="true">
+    <intent-filter>
+        <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+        <data android:scheme="wear" android:host="*" android:pathPrefix="/precious/command" />
+    </intent-filter>
+    <intent-filter>
+        <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+        <data android:scheme="wear" android:host="*" />
+    </intent-filter>
+</service>
 ```
 
-### Modifications TrackingController
+### Modifications TrackingController + Hilt (binding no-op)
+
+> ⚠️ **CRITIQUE** : Hilt ne supporte pas de dépendance nullable dans un constructeur @Inject.
+> Il faut utiliser une interface avec binding no-op par défaut.
+
 ```kotlin
-// Ajouter support exécution commandes Data Layer (optionnel)
-suspend fun executeWatchCommand(command: WatchCommand): WatchResponse {
-    return when (command.type) {
-        CommandType.ADD_SESSION -> handleAddSession(command.payload)
-        CommandType.REMOVE_TIME -> handleRemoveTime(command.payload)
-        CommandType.ADD_SPERM_TEST -> handleAddSpermTest(command.payload)
-        CommandType.UPDATE_SETTINGS -> handleUpdateSettings(command.payload)
-        CommandType.REQUEST_FULL_SYNC -> handleFullSync()
-    }
+// 1. Interface pour la sync optionnelle
+interface CompanionSync {
+    suspend fun syncSession(session: WearSession)
+    suspend fun syncSpermTest(test: SpermTestEntity)
+    suspend fun syncSettings(settings: AppSettings)
 }
-```
 
-### Nouveau : DataLayerRepository (Watch) — OPTIONNEL
-
-> **Point critique** : Ce repository ne doit JAMAIS bloquer les opérations.
-> Si Data Layer n'est pas disponible (companion absente), il doit être un no-op silencieux.
-
-```kotlin
+// 2. Implémentation no-op par défaut (quand companion absente)
 @Singleton
-class DataLayerRepository @Inject constructor(
-    @ApplicationContext context: Context,
-    private val trackingController: TrackingController
-) {
+class NoOpCompanionSync @Inject constructor() : CompanionSync {
+    override suspend fun syncSession(session: WearSession) { /* no-op */ }
+    override suspend fun syncSpermTest(test: SpermTestEntity) { /* no-op */ }
+    override suspend fun syncSettings(settings: AppSettings) { /* no-op */ }
+}
+
+// 3. Implémentation Data Layer (quand companion présente)
+@Singleton
+class DataLayerCompanionSync @Inject constructor(
+    @ApplicationContext context: Context
+) : CompanionSync {
     private val dataClient = Wearable.getDataClient(context)
-    private val messageClient = Wearable.getMessageClient(context)
 
-    init {
-        // Écouter les messages entrants (optionnel)
-        // Ne JAMAIS crasher si Data Layer indisponible
-        runCatching {
-            messageClient.addListener { messageEvent ->
-                if (messageEvent.path == "/precious/command") {
-                    val command = parseCommand(messageEvent.data)
-                    val response = trackingController.executeWatchCommand(command)
-                    sendResponse(messageEvent.sourceNodeId, response)
-                }
-            }
-        }.onFailure {
-            // Silent fail — companion optionnelle, pas grave
-            Timber.d("Data Layer non disponible, companion optionnelle")
-        }
-    }
-
-    suspend fun syncSession(session: WearSession) {
-        // Optionnel : ne JAMAIS throw si Data Layer indisponible
+    override suspend fun syncSession(session: WearSession) {
         runCatching {
             val dataMap = DataMap.Builder()
                 .putLong("started_at", session.startedAt.toEpochMilli())
                 .putLong("ended_at", session.endedAt?.toEpochMilli() ?: 0L)
                 .putBoolean("is_manual", session.isManual)
                 .build()
-
-            val request = PutDataRequest.create("/precious/session")
+            // Path UNIQUE par session pour éviter écrasement
+            val path = "/precious/session/${session.id}"
+            val request = PutDataRequest.create(path)
                 .setData(dataMap.toByteArray())
                 .setUrgent()
-
             dataClient.putDataItem(request).await()
-        }.onFailure {
-            // Silent fail — companion optionnelle
-            Timber.d("Sync session échouée, companion optionnelle")
-        }
+        }.onFailure { Timber.d("Sync optionnelle échouée") }
     }
 
-    private suspend fun sendResponse(nodeId: String, response: WatchResponse) {
-        runCatching {
-            messageClient.sendMessage(
-                targetNodeId = nodeId,
-                path = "/precious/response",
-                data = response.toJson().toByteArray()
-            ).await()
-        }.onFailure {
-            // Silent fail
-        }
+    override suspend fun syncSpermTest(test: SpermTestEntity) { /* similaire */ }
+    override suspend fun syncSettings(settings: AppSettings) { /* similaire */ }
+}
+
+// 4. Module Hilt avec binding conditionnel
+@Module
+@InstallIn(SingletonComponent::class)
+object CompanionSyncModule {
+    @Provides
+    @Singleton
+    fun provideCompanionSync(
+        dataLayerSync: DataLayerCompanionSync,
+        noOpSync: NoOpCompanionSync
+    ): CompanionSync {
+        // Logique pour choisir l'implémentation active
+        // Par défaut : no-op (companion optionnelle)
+        return noOpSync
+        // TODO: detector la présence de companion et retourner dataLayerSync si présente
+    }
+}
+
+// 5. TrackingController utilise l'interface (JAMAIS nullable)
+class TrackingController @Inject constructor(
+    // ... dépendances existantes ...
+    private val companionSync: CompanionSync  // Jamais null, no-op par défaut
+) {
+    suspend fun startSession() {
+        val session = wearEngine.startSession()
+        db.insert(session)
+        companionSync.syncSession(session)  // no-op si companion absente
     }
 }
 ```
 
-### Intégration dans TrackingController (non-intrusive)
+### WearableListenerService (réception fiable)
 
 ```kotlin
-// Dans TrackingController, après chaque mutation :
-class TrackingController @Inject constructor(
-    // ... dépendances existantes ...
-    private val dataLayerRepo: DataLayerRepository? = null  // OPTIONNEL
-) {
-    suspend fun startSession() {
-        // Logique existante...
-        val session = wearEngine.startSession()
-        db.insert(session)
+// Service déclaré dans le Manifest pour réception fiable même si processus tué
+@AndroidEntryPoint
+class PreciousWearableListenerService : WearableListenerService() {
 
-        // Sync optionnelle — ne JAMAIS bloquer
-        dataLayerRepo?.syncSession(session)
+    @Inject lateinit var commandHandler: CommandHandler
+
+    override fun onMessageReceived(messageEvent: MessageEvent) {
+        if (messageEvent.path == "/precious/command") {
+            val command = parseCommand(messageEvent.data)
+            val response = runBlocking { commandHandler.execute(command) }
+            sendResponse(messageEvent.sourceNodeId, response)
+        }
+    }
+
+    override fun onDataChanged(dataEventBuffer: DataEventBuffer) {
+        // Gérer les changements de données si nécessaire
+    }
+
+    private fun sendResponse(nodeId: String, response: WatchResponse) {
+        runCatching {
+            Wearable.getMessageClient(this).sendMessage(
+                nodeId,
+                "/precious/response",
+                response.toJson().toByteArray()
+            )
+        }
     }
 }
 ```
 
 ---
 
-## 12. Tests Requais
+## 12. Tests Requis
 
 | Type | Couverture |
 |------|------------|
 | **Unitaires** | Logique queue, validation commandes, modèles |
 | **Intégration** | Communication Data Layer, sync complète |
 | **UI** | Écrans Compose, navigation |
-| **Security** | Validation commandes, gestion erreurs |
+| **Sécurité** | Validation commandes, gestion erreurs |
 | **Degradation** | Fonctionnement sans companion (crucial) |
+| **Signature** | Vérification même applicationId + même clé entre APKs |
 
 ---
 
@@ -618,13 +646,13 @@ class TrackingController @Inject constructor(
 
 ### Garanties
 
-| Scénario | Comportement Watch |
-|----------|-------------------|
+| Scénario | Comportement Montre |
+|----------|---------------------|
 | Companion installée + connectée | Sync fonctionne |
-| Companion installée + déconnectée | Watch fonctionne normalement |
-| Companion non installée | Watch fonctionne normalement |
-| Data Layer indisponible | Watch fonctionne normalement |
-| Erreur réseau/Data Layer | Watch fonctionne normalement |
+| Companion installée + déconnectée | Montre fonctionne normalement |
+| Companion non installée | Montre fonctionne normalement |
+| Data Layer indisponible | Montre fonctionne normalement |
+| Erreur réseau/Data Layer | Montre fonctionne normalement |
 
 ### Règles d'implémentation
 
@@ -632,15 +660,14 @@ class TrackingController @Inject constructor(
 2. **Toujours wrapper** les appels Data Layer dans `runCatching`
 3. **Log silencieux** en cas d'échec (pas d'UI error)
 4. **Ne JAMAIS bloquer** une opération utilisateur si sync échoue
-5. **DataLayerRepository est nullable** dans les dépendances
+5. **Utiliser une interface + binding no-op** plutôt qu'une dépendance nullable avec Hilt
 
 ```kotlin
-// Pattern correct
-runCatching { dataLayerRepo?.sync(data) }
-    .onFailure { Timber.d("Sync optionnelle échouée") }
+// Pattern correct (interface + no-op)
+companionSync.sync(data)  // no-op si companion absente, jamais null
 
-// Pattern INCORRECT ❌
-dataLayerRepo.sync(data)  // Peut throw et breaker l'app !
+// Pattern INCORRECT ❌ (nullable avec Hilt — ne compile pas)
+dataLayerRepo?.sync(data)  // Hilt ne supporte pas les dépendances nullables
 ```
 
 ---
@@ -655,66 +682,97 @@ dataLayerRepo.sync(data)  // Peut throw et breaker l'app !
 | **Sécurité** | 🟡 À implémenter | ✅ TLS intégré |
 | **Maintenance** | 🔴 Haute | 🟢 Support Google |
 | **Connectivité** | ❌ Bluetooth only | ✅ BT + WiFi auto |
-| **Optionnel** | ⚠️ Difficile | ✅ Natif |
+| **Contrainte signature** | ❌ Aucune | ⚠️ Même applicationId + clé requis |
 
 ---
 
 ## 15. Stratégie de Distribution Validée
 
 > **Décision** : Distribution sans Play Store ni Samsung Galaxy Store.
-> Solution retenue : **Wear Installer via ADB over WiFi**.
+> Solution retenue : **Wear Installer via ADB over WiFi pour la montre uniquement**.
 
-### Principe
+### Principe de distribution
 
-L'application companion et l'application Watch seront distribuées via des apps tierces type "Wear Installer" qui exploitent ADB over WiFi pour installer les APK directement sur la montre depuis un phone Android, sans computer ni store officiel.
+| Appareil | Méthode d'installation |
+|----------|------------------------|
+| **📱 Téléphone Android** | Installation directe de l'APK companion (téléchargement + install standard Android) |
+| **⌚ Montre Wear OS** | Via app "Wear Installer" qui pousse l'APK watch via ADB over WiFi |
+
+> ⚠️ **Clarification** : Wear Installer ne sert QU'À installer sur la montre.
+> L'APK companion s'installe directement sur le téléphone Android comme n'importe quelle app.
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│         Distribution Wear Installer                 │
+│         Distribution                                │
 ├─────────────────────────────────────────────────────┤
 │                                                     │
-│  📱 Phone Android                                   │
+│  📱 Téléphone Android                               │
+│  ├── APK Companion → installation directe           │
+│  │   (téléchargement + install Android standard)    │
+│  │                                                   │
 │  ├── App "Wear Installer" (tierce, open source)     │
-│  ├── APK PreciousTracker Companion                  │
-│  └── APK PreciousTracker Watch                      │
-│         │                                           │
-│         │ WiFi Local (ADB over WiFi)                │
-│         │ Port 5555                                 │
-│         ▼                                           │
-│  ⌚ Watch Wear OS                                    │
-│  ├── Mode développeur activé                        │
-│  ├── ADB over WiFi activé                           │
-│  └── Installation via ADB                           │
+│  │   └── Pousse APK Watch via ADB over WiFi         │
+│  │         │                                        │
+│  │         │ WiFi Local (ADB sans fil)              │
+│  │         │ Port dynamique + code d'appairage      │
+│  │         ▼                                        │
+│  └──────► ⌚ Montre Wear OS                          │
+│       ├── Mode développeur activé                   │
+│       ├── ADB sans fil activé + appairé             │
+│       └── Installation via ADB                      │
 │                                                     │
 └─────────────────────────────────────────────────────┘
 ```
 
-### Prérequis utilisateur (Watch)
+### Prérequis utilisateur (Montre Wear OS)
 
 | Étape | Action |
 |-------|--------|
 | 1 | Activer mode développeur (tap 7x "Version du build") |
 | 2 | Activer "Débogage ADB sans fil" (Wireless debugging) |
-| 3 | Noter IP:port affine (ex: 192.168.1.50:37573) |
-| 4 | Connecter watch et phone au même WiFi |
+| 3 | Noter l'adresse IP **et le port d'appairage** affichés (ex: 192.168.1.50:37573) |
+| 4 | Noter le **code d'appairage** affiché (6 chiffres) |
+| 5 | Connecter montre et téléphone au même WiFi |
 
-### Prérequis utilisateur (Phone)
+### Prérequis utilisateur (Téléphone Android)
 
 | Étape | Action |
 |-------|--------|
-| 1 | Installer une app "Wear Installer" (ex: Wear Installer open source) |
-| 2 | Télécharger les APK PreciousTracker |
-| 3 | Ouvrir Wear Installer, sélectionner watch + APK |
-| 4 | Lancer l'installation |
+| 1 | Installer l'APK companion directement (téléchargement + installation Android standard) |
+| 2 | Installer une app "Wear Installer" (open source, pour pousser l'APK watch) |
+| 3 | Dans Wear Installer : saisir l'IP + port d'appairage de la montre |
+| 4 | Saisir le code d'appairage affiché sur la montre |
+| 5 | Sélectionner l'APK watch et lancer l'installation |
+
+### Appairage ADB sans fil (Wear OS 3+ / Android 11+)
+
+> ⚠️ **IMPORTANT** : Sur les versions récentes de Wear OS, le port ADB sans fil est **dynamique** et nécessite un **code d'appairage**.
+> Le port fixe 5555 n'est plus utilisé.
+
+```
+Processus d'appairage :
+1. Sur la montre : Activer "Débogage ADB sans fil"
+   → La montre affiche : IP:PORT (ex: 192.168.1.50:37573)
+   → La montre affiche : Code d'appairage (ex: 123456)
+
+2. Sur le téléphone (via Wear Installer ou adb) :
+   → adb pair 192.168.1.50:37573
+   → Entrer le code : 123456
+   → Appairage réussi
+
+3. Connexion :
+   → adb connect 192.168.1.50:37573 (ou le port affiché)
+   → Installation de l'APK
+```
 
 ### Avantages de cette stratégie
 
 | Avantage | Description |
 |----------|-------------|
 | **Gratuit** | Aucun coût de store ou compte développeur |
-| **Pas de Google** | Indépendant Play Store et Play Services distribution |
+| **Pas de Google Play** | Indépendant de la distribution Play Store |
 | **Pas de Samsung** | Fonctionne sur toutes marques Wear OS |
-| **Pas de computer** | Tout se fait depuis le phone |
+| **Pas de computer** | Tout se fait depuis le téléphone |
 | **Contrôle total** | Vous décidez des versions et de la distribution |
 | **Confidentialité** | Aucune donnée transitant par un store tiers |
 
@@ -723,19 +781,21 @@ L'application companion et l'application Watch seront distribuées via des apps 
 | Inconvénient | Mitigation |
 |--------------|------------|
 | Mode développeur requis | Guide d'installation détaillé fourni |
-| ADB over WiFi à activer | Instructions étape par étape |
+| ADB sans fil + appairage requis | Instructions étape par étape avec codes |
 | Même réseau WiFi requis | Note dans la documentation |
 | Pas de mise à jour auto | Processus d'installation simplifié documenté |
 | Surface ADB ouverte | Désactiver ADB après installation |
+| Même signature requise | Fournir les APKs signés avec la même clé |
 
 ### Documentation utilisateur requise
 
 Un guide d'installation complet sera fourni :
 1. Activation mode développeur sur Wear OS
-2. Activation ADB over WiFi
-3. Installation de l'app Wear Installer sur phone
-4. Processus d'installation des APK
-5. Désactivation ADB après installation (sécurité)
+2. Activation ADB sans fil + notation IP, port et code d'appairage
+3. Installation directe de l'APK companion sur le téléphone
+4. Installation de Wear Installer et appairage ADB sans fil
+5. Installation de l'APK watch via Wear Installer
+6. Désactivation ADB après installation (sécurité)
 
 ---
 
@@ -744,12 +804,14 @@ Un guide d'installation complet sera fourni :
 - [Wear OS Data Layer Guide](https://developer.android.com/training/wearables/data-layer)
 - [DataClient API](https://developer.android.com/reference/com/google/android/gms/wearable/DataClient)
 - [MessageClient API](https://developer.android.com/reference/com/google/android/gms/wearable/MessageClient)
+- [WearableListenerService](https://developer.android.com/reference/com/google/android/gms/wearable/WearableListenerService)
 - [Wear OS Samples](https://github.com/android/wear-os-samples)
 - [Play Services Wearable](https://developers.google.com/android/guides/setup)
 - [Wear Installer Analysis](./WEAR_INSTALLER_ANALYSIS.md)
-- [ADB over WiFi Guide](https://developer.android.com/studio/command-line/adb#wireless)
+- [ADB sans fil (Wireless debugging)](https://developer.android.com/studio/command-line/adb#wireless)
+- [Data Layer — même signature requis](https://developer.android.com/training/wearables/data-layer#cas)
 
 ---
 
-*Document version : 4.0 (Distribution Wear Installer Validée)*
-*Dernière mise à jour : 2024*
+*Document version : 5.0 (Corrections review Gemini)*
+*Dernière mise à jour : 2026*
