@@ -1,7 +1,7 @@
 # Wear Installer — Installation APK sur Wear OS sans Computer
 
 > Analyse des applications de type "Wear Installer" pour installer des apps Wear OS depuis un téléphone Android.
-> **Correction review Gemini** : suppression du lien factice, correction du port ADB sans fil.
+> **Correction PR #48** : ports d'appairage et de connexion distincts (Android 11+), 5555 = ADB TCP réseau (non USB), formulations version-dépendantes.
 
 ---
 
@@ -42,7 +42,7 @@ Ces apps exploitent **ADB over WiFi** (adb sans fil), une fonctionnalité Wear O
 >
 > | Type | Description |
 > |------|-------------|
-> | **Wear Installer** | App android qui scanne le réseau et pousse des APK via ADB sans fil |
+> | **Wear Installer** | App android qui pousse des APK via ADB sans fil (exemple concret : « Wear Installer » de Malcolm Bryant, site freepoc.org) |
 > | **ADB Watch tools** | Outils en ligne de commande ou GUI pour ADB sans fil |
 > | **Apps similaires** | Recherchez "Wear OS installer" ou "ADB wear" sur F-Droid ou GitHub |
 >
@@ -61,7 +61,7 @@ Pour que Wear Installer fonctionne, la montre doit avoir :
 2. ADB sans fil activé (Wireless debugging)
    └── Paramètres → Système → Options pour les développeurs
    └── Activer "Débogage ADB sans fil"
-   └── Noter : IP:PORT (dynamique) + Code d'appairage
+   └── Noter : IP + port d'appairage + port de connexion (deux ports distincts sur Android 11+) + Code d'appairage
 
 3. Connexion WiFi active
    └── La montre et le téléphone doivent être sur le même réseau WiFi
@@ -84,10 +84,12 @@ Sur la montre Wear OS :
    → Activer "Débogage ADB sans fil" (Wireless debugging)
 
 3. Noter les informations affichées
-   → Adresse : IP:PORT (ex: 192.168.1.50:37573)
+   → Adresse : IP + port d'appairage (ex: 192.168.1.50:37573)
+   → Adresse : IP + port de connexion (ex: 192.168.1.50:39811) — distinct du port d'appairage sur Android 11+
    → Code d'appairage : XXXXXX (6 chiffres)
-   ⚠️ Le port est DYNAMIQUE et change à chaque activation
-   ⚠️ Le code d'appairage est OBLIGATOIRE sur Wear OS 3+ / Android 11+
+   Attention : les ports sont DYNAMIQUES et changent à chaque activation
+   Le code d'appairage et les ports dynamiques dépendent de la version de Wear OS de l'appareil
+   (modèle « wireless debugging » Android 11+ ou ancien modèle « Debug over Wi-Fi » ADB TCP, souvent port 5555)
 ```
 
 ### Étape 2 : Appairage ADB sans fil
@@ -97,14 +99,14 @@ Sur le téléphone (via Wear Installer ou adb) :
 
 Option A — Via Wear Installer (GUI) :
 1. Ouvrir Wear Installer
-2. Saisir l'adresse IP:PORT de la montre
+2. Saisir l'adresse IP + port d'appairage de la montre
 3. Saisir le code d'appairage affiché sur la montre
 4. Cliquer "Appairer"
 
-Option B — Via ligne de commande adb :
-1. adb pair IP:PORT
+Option B — Via ligne de commande adb (modèle Android 11+) :
+1. adb pair IP:PORT_APPAIRAGE   (port d'appairage affiché sur la montre)
 2. Entrer le code d'appairage quand demandé
-3. adb connect IP:PORT
+3. adb connect IP:PORT_CONNEXION  (port de connexion affiché sur la montre, distinct du port d'appairage)
 ```
 
 ### Étape 3 : Installation
@@ -164,15 +166,15 @@ Sur le téléphone :
 | Critère | Play Store | ADB Computer | **Wear Installer** |
 |---------|-----------|--------------|-------------------|
 | **Coût** | 25$ | 0$ | **0$** |
-| **Nécessite computer** | ❌ Non | ✅ Oui | ❌ Non |
-| **Facilité** | 🟢 Très facile | 🔴 Difficile | 🟡 Moyenne |
+| **Nécessite computer** | Non | Oui | Non |
+| **Facilité** | Très facile | Difficile | Moyenne |
 | **Steps user** | 1 tap | Complexe | 5-7 étapes |
-| **Mode dev requis** | ❌ Non | ✅ Oui | ✅ Oui |
-| **WiFi requis** | ❌ Non | ⚠️ Si WiFi ADB | ✅ Oui |
-| **Code appairage** | ❌ Non | ❌ Non | ✅ Oui (Wear OS 3+) |
-| **Port** | N/A | Fixe 5555 (USB) | Dynamique |
-| **Mise à jour auto** | ✅ Oui | ❌ Non | ❌ Non |
-| **Pas de Google** | ❌ Non | ✅ Oui | ✅ Oui |
+| **Mode dev requis** | Non | Oui | Oui |
+| **WiFi requis** | Non | Si WiFi ADB | Oui |
+| **Code appairage** | Non | Non (confirmation empreinte RSA USB) | Oui sur le modèle « wireless debugging » Android 11+ (version-dépendant) |
+| **Port** | N/A | Aucun (USB) ; 5555 = ADB TCP réseau (ancien modèle Wi-Fi) | Dynamique ; ports d'appairage et de connexion distincts sur Android 11+ |
+| **Mise à jour auto** | Oui | Non | Non |
+| **Pas de Google** | Non | Oui | Oui |
 
 ---
 
@@ -182,8 +184,8 @@ Sur le téléphone :
 |------------|--------|
 | **ADB sans fil nécessaire** | Doit être activé manuellement sur montre |
 | **Même réseau WiFi** | Téléphone et montre doivent être connecté au même WiFi |
-| **Port dynamique** | Change à chaque activation, doit être noted à nouveau |
-| **Code d'appairage** | Obligatoire sur Wear OS 3+ / Android 11+, Change à chaque appairage |
+| **Port dynamique** | Change à chaque activation, doit être noté à nouveau |
+| **Code d'appairage** | Obligatoire sur le modèle « wireless debugging » Android 11+ (version-dépendant), change à chaque appairage |
 | **Sécurité** | ADB activé = surface d'attaque accrue, désactiver après usage |
 | **Pas de Play Protect** | Pas de scan sécurité Google |
 | **Compatibilité** | Certaines montres peuvent avoir restrictions |
@@ -237,12 +239,15 @@ Temps ultérieur : ~5-7 minutes
 
 ## Note sur la signature des APKs
 
-> ⚠️ **CRITIQUE pour Data Layer** : Si vous utilisez Wear OS Data Layer API entre la montre et le téléphone, les deux APKs doivent :
+> **CRITIQUE pour Data Layer** : Si vous utilisez Wear OS Data Layer API entre la montre et le téléphone, les deux APKs doivent :
 >
-> 1. Avoir le **même `applicationId`** Gradle
+> 1. Avoir le **même package name** (= `applicationId` Gradle)
 > 2. Être signés avec la **même clé de signature** (keystore)
 >
 > Sans cela, DataClient et MessageClient ne communiqueront pas entre les deux appareils.
+> Voir la matrice complète des variantes (debug/debug, release/release ; staging exclu avec un companion release)
+> dans [COMPANION_APP_INSTRUCTIONS.md](./COMPANION_APP_INSTRUCTIONS.md) §2.
+> Rappel : les builds `debug` et `staging` de la montre portent le suffixe `.debug` et `staging` est signé clé debug.
 
 ---
 
@@ -259,4 +264,4 @@ Temps ultérieur : ~5-7 minutes
 
 ---
 
-*Analyse Version : 2.0 (Corrections review Gemini)*
+*Analyse Version : 3.0 (corrections PR #48 : ports ADB sans fil distincts, 5555 = TCP réseau non USB, formulations version-dépendantes)*

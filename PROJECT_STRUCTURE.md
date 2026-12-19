@@ -1,5 +1,10 @@
 # Structure du Projet PreciousTracker
 
+> Structure réelle du dépôt (fidèle au code). Documents de planification companion liés :
+> [COMPANION_APP_INSTRUCTIONS.md](./COMPANION_APP_INSTRUCTIONS.md),
+> [PLAN_IMPLEMENTATION.md](./PLAN_IMPLEMENTATION.md),
+> [WEAR_INSTALLER_ANALYSIS.md](./WEAR_INSTALLER_ANALYSIS.md).
+
 ## Vue d'ensemble
 
 ```
@@ -38,7 +43,6 @@ PreciousTracker/
 │   │   │   │   │   │   └── TrackerEffects.kt
 │   │   │   │   │   └── di/                 # Hilt modules
 │   │   │   │   │       └── CoreModule.kt
-│   │   │   │   ├──
 │   │   │   │   ├── feature/                # 🎬 Écrans UI (par feature)
 │   │   │   │   │   ├── tracker/            # Écran principal de suivi
 │   │   │   │   │   │   ├── TrackerScreen.kt
@@ -64,10 +68,8 @@ PreciousTracker/
 │   │   │   │   │   └── hub/                # Menu "Plus"
 │   │   │   │   │       └── MoreScreen.kt
 │   │   │   │   │   └── TestTags.kt
-│   │   │   │   ├──
 │   │   │   │   ├── navigation/             # 🧭 Navigation 3
 │   │   │   │   │   └── Routes.kt           # Clés typées @Serializable
-│   │   │   │   ├──
 │   │   │   │   ├── surfaces/               # 📡 Intégrations système Wear OS
 │   │   │   │   │   ├── tile/               # Tuile Wear OS
 │   │   │   │   │   │   └── PreciousTileService.kt
@@ -80,10 +82,8 @@ PreciousTracker/
 │   │   │   │   │   │   └── WorkReminderCoordinator.kt
 │   │   │   │   │   └── worker/             # WorkManager
 │   │   │   │   │       └── ReminderWorkers.kt
-│   │   │   │   ├──
 │   │   │   │   ├── MainActivity.kt         # Point d'entrée principal
 │   │   │   │   └── PreciousApp.kt          # Application Hilt
-│   │   │   │   │
 │   │   │   └── res/                        # 🎨 Ressources
 │   │   │       ├── values/                 # Strings EN
 │   │   │       │   ├── strings.xml
@@ -153,8 +153,11 @@ PreciousTracker/
 │       ├── readme.txt
 │       └── tngandoc.pdf
 │
-├── PROJECT_STRUCTURE.md                    # 📋 Ce fichier
-├── AGENTS.md                               # 📋 Consignes IA
+├── COMPANION_APP_INSTRUCTIONS.md           # Planification companion (Data Layer)
+├── PLAN_IMPLEMENTATION.md                  # Plan d'implémentation companion (7 phases)
+├── WEAR_INSTALLER_ANALYSIS.md              # Analyse distribution Wear Installer
+├── PROJECT_STRUCTURE.md                    # Ce fichier
+├── AGENTS.md                               # Consignes IA
 ├── README.md                               # 📖 Documentation principale
 ├── PRIVACY.md                              # 🔒 Politique confidentialité
 ├── SECURITY.md                             # 🔐 Sécurité
