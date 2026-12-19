@@ -195,10 +195,11 @@ android {
 | 3.3 | Découverte devices (NodeClient) | Trouver montre connectée | 1j |
 | 3.4 | Envoi commandes → montre | MessageClient sendMessage | 1.5j |
 | 3.5 | Réception réponses ← montre | Gestion responses via ListenerService | 1.5j |
-| 3.6 | Sync données → téléphone (paths uniques) | DataClient avec `/precious/session/{id}` | 1.5j |
+| 3.6 | Sync données groupées → téléphone | Snapshot DataClient par cycle de sync, paths uniques pour la réconciliation | 1.5j |
 | 3.7 | Tests communication sur vrais appareils | Watch + téléphone physiques (matrice debug/debug ou release/release) | 2j |
 | 3.8 | Tests d'intégration | Tests integration | 2j |
 | 3.9 | Stratégie suppression/réconciliation | Gestion `DataEvent.TYPE_DELETED` ou resync complète (les paths uniques ne suffisent pas) | 1.5j |
+| 3.10 | Politique d’autonomie | Événementiel/à la demande, aucun polling permanent, pas de `setUrgent()` routier, transfers groupés, backoff hors-ligne | 1j |
 
 ### Protocole de messages implémenté
 
@@ -223,6 +224,7 @@ android {
 - [ ] Envoi/réception commandes et réponses via WearableListenerService
 - [ ] Sync données basique avec paths uniques (pas d'écrasement)
 - [ ] Stratégie suppression/réconciliation opérationnelle (TYPE_DELETED ou resync complète)
+- [ ] Autonomie minimale : aucun polling permanent, pas de `setUrgent()` routier, transfers groupés
 - [ ] Tests d'intégration passent
 - [ ] Vérification que même package name + signature permet la communication
 
@@ -377,7 +379,7 @@ User action sur téléphone
 | 6.3 | Tests UI Compose | Tous les écrans | 2j |
 | 6.4 | Tests dégradation | Fonctionnement sans companion (flag désactivé) | 1j |
 | 6.5 | Tests sécurité | Validation commandes + signature | 1j |
-| 6.6 | Tests performance | Sync de grandes datasets | 1j |
+| 6.6 | Tests performance + autonomie | Sync de grandes datasets, idle sans polling, mesure battery sur appareils réels | 1.5j |
 | 6.7 | Tests sur devices réels | Montre + téléphone physiques | 2j |
 | 6.8 | Tests signature Data Layer | Matrice debug/debug et release/release (même package + même clé) | 1j |
 | 6.9 | Correction bugs | Fix issues trouvés | 2j |
@@ -392,6 +394,7 @@ User action sur téléphone
 | Dégradation | Fonctionnement sans companion (flag désactivé) |
 | Sécurité | Validation stricte commandes + signature |
 | Signature | Matrice debug/debug (package `.debug` + clé debug) et release/release (même clé release) ; staging ne communique pas avec un companion release |
+| Autonomie | Aucun polling en idle, transfers groupés, pas de `setUrgent()` routier, mesure battery sur appareils réels |
 
 ### Livrables Phase 6
 
@@ -399,7 +402,7 @@ User action sur téléphone
 - [ ] Tests sur devices réels validés
 - [ ] Tests de signature Data Layer validés (matrice documentée)
 - [ ] Bugs critiques corrigés
-- [ ] Performance validée
+- [ ] Performance et impact autonomie minimal validés
 
 ---
 
@@ -517,14 +520,15 @@ Semaine 13-14 : Phase 7 — Documentation & Distribution
 - [ ] Tous les écrans companion fonctionnels
 - [ ] Édition de données via téléphone opérationnelle (API réelle TrackingController)
 - [ ] Export/Import JSON via ChannelClient fonctionnel (format `BackupPayloadV1` + `importJsonContent()` réutilisés)
-- [ ] Command Queue gère les cas hors-ligne
+- [ ] Command Queue gère les cas hors-ligne avec backoff
+- [ ] Impact autonomie minimal validé : sync événementielle/à la demande, transfers groupés, aucun polling permanent
 - [ ] Tests > 58% couverture (aligné avec watch)
 - [ ] Distribution via Wear Installer documentée et testée
 - [ ] Guide utilisateur complet en français fourni
 
 ---
 
-*Plan version : 3.0 (corrections PR #48)*
-*Basé sur : COMPANION_APP_INSTRUCTIONS.md v6.0*
+*Plan version : 3.1 (corrections PR #48)*
+*Basé sur : COMPANION_APP_INSTRUCTIONS.md v6.1*
 *Choix de planification : Data Layer API, Companion optionnelle, Distribution Wear Installer — conditionnés à l'ADR*
-*Corrections : prérequis ADR, API TrackingController réelle, matrice applicationId/signature, réconciliation Data Layer, feature flag Hilt, BackupPayloadV1/importJsonContent réutilisés, ports ADB sans fil*
+*Corrections : prérequis ADR, API TrackingController réelle, matrice applicationId/signature, réconciliation Data Layer, feature flag Hilt, BackupPayloadV1/importJsonContent réutilisés, ports ADB sans fil, autonomie minimale*

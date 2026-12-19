@@ -46,7 +46,7 @@ Ils restent en vigueur tant que l'ADR n'est pas adoptée ; **aucune implémentat
 | Contrainte | Description |
 |------------|-------------|
 | **Données locales** | Toutes les données restent sur les appareils, pas de cloud applicatif |
-| **Autonomie** | Sync à la demande, pas de connexion permanente |
+| **Autonomie** | Sync événementielle ou à la demande, transfers groupés, aucun polling permanent, pas de `setUrgent()` hors action utilisateur explicite |
 | **Confidentialité** | Données de santé sensibles, chiffrement via Data Layer (TLS) |
 | **Optional companion** | L'app Watch fonctionne sans companion, companion est optionnelle |
 
@@ -175,6 +175,15 @@ Les tests Data Layer se conduisent en configuration `debug`/`debug` ou `release`
 > - **resynchronisation complète** (resync) qui réconcilie le cache téléphone avec la source de vérité (montre).
 > Sans cela, le téléphone affichera des sessions fantômes après suppression côté montre.
 
+### Autonomie et consommation batterie
+
+La synchronisation doit avoir un impact minimal sur l’autonomie de la montre et du téléphone :
+- aucun polling périodique en idle ; utiliser les listeners Data Layer et une sync à la demande ou à l’ouverture ;
+- grouper les mutations en un snapshot DataItem par cycle de synchronisation plutôt que multiplier les `PutDataRequest` ;
+- ne pas utiliser `setUrgent()` pour une sync routinière ; le réserver aux commandes utilisateur immédiates ;
+- mettre les actions hors-ligne en file d’attente avec backoff, sans retries permanents ;
+- valider l’impact batterie sur appareils réels avec Android Studio Profiler ou Battery Historian.
+
 ### Format des Messages
 
 ```kotlin
@@ -244,7 +253,6 @@ val dataMap = DataMap.Builder()
 val path = "/precious/session/${session.id}"
 val request = PutDataRequest.create(path)
     .setData(dataMap)
-    .setUrgent()
 
 // Ne JAMAIS throw si Data Layer indisponible
 runCatching { dataClient.putDataItem(request).await() }
@@ -614,7 +622,6 @@ class DataLayerCompanionSync @Inject constructor(
             val path = "/precious/session/${session.id}"
             val request = PutDataRequest.create(path)
                 .setData(dataMap)
-                .setUrgent()
             dataClient.putDataItem(request).await()
         }.onFailure { Timber.d("Sync optionnelle échouée") }
     }
@@ -883,5 +890,5 @@ Un guide d'installation complet sera fourni :
 
 ---
 
-*Document version : 6.0 (corrections PR #48 : prérequis ADR, API TrackingController réelle, matrice applicationId/signature, réconciliation Data Layer, feature flag Hilt, coroutines, ADB sans fil)*
+*Document version : 6.1 (corrections PR #48 : prérequis ADR, API TrackingController réelle, matrice applicationId/signature, réconciliation Data Layer, feature flag Hilt, coroutines, ADB sans fil, autonomie minimale)*
 *Dernière mise à jour : 2026*
