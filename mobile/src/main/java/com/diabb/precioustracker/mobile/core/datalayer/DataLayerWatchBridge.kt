@@ -12,7 +12,9 @@ import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -83,24 +85,28 @@ class DataLayerWatchBridge @Inject constructor(@ApplicationContext private val c
         }
 
         val channelClient = Wearable.getChannelClient(context)
-        val channel = runCatching {
-            channelClient.openChannel(nodeId, WearProtocol.PATH_BACKUP_IMPORT_CHANNEL).await()
-        }.onFailure { error ->
-            Timber.w(error, "Failed to open backup import channel")
-        }.getOrNull() ?: return@withContext false
-
         try {
-            val output = channelClient.getOutputStream(channel).await()
-            output.use { stream ->
-                stream.write(compressed)
-                stream.flush()
+            withTimeout(WearProtocol.COMMAND_TIMEOUT_MS) {
+                val channel = channelClient.openChannel(nodeId, WearProtocol.PATH_BACKUP_IMPORT_CHANNEL).await()
+                try {
+                    val output = channelClient.getOutputStream(channel).await()
+                    output.use { stream ->
+                        stream.write(compressed)
+                        stream.flush()
+                    }
+                    true
+                } finally {
+                    runCatching { channelClient.close(channel).await() }
+                }
             }
-            true
+        } catch (error: TimeoutCancellationException) {
+            Timber.w(error, "Backup import channel timed out")
+            false
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Exception) {
             Timber.w(error, "Failed to stream backup import")
             false
-        } finally {
-            runCatching { channelClient.close(channel).await() }
         }
     }
 
