@@ -18,6 +18,7 @@ import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.mobile.feature.history.DayDetailScreen
 import com.diabb.precioustracker.mobile.feature.history.HistoryScreen
 import com.diabb.precioustracker.mobile.feature.history.HistoryUiState
+import com.diabb.precioustracker.mobile.feature.history.SessionRangeEditorScreen
 import com.diabb.precioustracker.mobile.feature.medical.AddSpermTestScreen
 import com.diabb.precioustracker.mobile.feature.medical.MedicalScreen
 import com.diabb.precioustracker.mobile.feature.medical.MedicalUiState
@@ -26,6 +27,7 @@ import com.diabb.precioustracker.mobile.feature.settings.SettingsScreen
 import com.diabb.precioustracker.mobile.feature.settings.SettingsUiState
 import com.diabb.precioustracker.mobile.feature.tracker.TrackerScreen
 import com.diabb.precioustracker.mobile.feature.tracker.TrackerUiState
+import com.diabb.precioustracker.shared.domain.ContraceptionPhase
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.HistoryWindowStats
 import com.diabb.precioustracker.shared.domain.SnapshotConcentrationLevel
@@ -90,6 +92,11 @@ class MobileScreensTest {
                         wornMillis = 10L * 3_600_000L,
                         goalHours = 15,
                         progress = 0.66f,
+                        estimatedGoalEndEpochMs = Instant.now().plusSeconds(5 * 3600L).toEpochMilli(),
+                        remainingPauseMillis = 6L * 3_600_000L,
+                        catchUp48hCombinedMillis = 20L * 3_600_000L,
+                        catchUp48hTargetMillis = 30L * 3_600_000L,
+                        catchUp48hRemainingMillis = 10L * 3_600_000L,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
                     onRefresh = {},
@@ -101,7 +108,40 @@ class MobileScreensTest {
             }
         }
         composeRule.onNodeWithText("10:00").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Pause"))
         composeRule.onNodeWithText("Pause").assertIsEnabled()
+        composeRule.onNodeWithText("Finish").assertIsEnabled()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("48h catch-up"))
+        composeRule.onNodeWithText("48h catch-up").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Pause margin (24h)"))
+        composeRule.onNodeWithText("Pause margin (24h)").assertIsDisplayed()
+    }
+
+    @Test
+    fun `tracker screen shows paused controls`() {
+        composeRule.setContent {
+            PreciousMobileTheme {
+                TrackerScreen(
+                    state = TrackerUiState(
+                        connectionState = WatchConnectionState.Connected("w1", "Pixel Watch"),
+                        hasSnapshot = true,
+                        status = SnapshotWearStatus.PAUSED,
+                        wornMillis = 5L * 3_600_000L,
+                        goalHours = 15,
+                        progress = 0.33f,
+                        remainingPauseMillis = 7L * 3_600_000L,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onRefresh = {},
+                    onStart = {},
+                    onPause = {},
+                    onResume = {},
+                    onFinish = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("Paused").assertIsDisplayed()
+        composeRule.onNodeWithText("Resume").assertIsEnabled()
         composeRule.onNodeWithText("Finish").assertIsEnabled()
     }
 
@@ -135,7 +175,17 @@ class MobileScreensTest {
                         windowDays = 7,
                         bars = persistentListOf(SnapshotDayBarPoint(today, 1f, true, true)),
                         dailySummaries = persistentListOf(summary),
-                        stats = HistoryWindowStats(streakDays = 3, averageDailyMillis = 15L * 3_600_000L, goalMetDays = 1, totalDays = 7),
+                        stats = HistoryWindowStats(
+                            streakDays = 3,
+                            averageDailyMillis = 15L * 3_600_000L,
+                            goalMetDays = 1,
+                            totalDays = 7,
+                            bestStreakDays = 4,
+                            totalWornMillis = 15L * 3_600_000L,
+                            activeDays = 1,
+                            averageActiveDayMillis = 15L * 3_600_000L,
+                            successRatePercent = 100,
+                        ),
                         isConnected = true,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
@@ -158,6 +208,8 @@ class MobileScreensTest {
         }
         composeRule.onNodeWithText("7 days").assertIsDisplayed()
         composeRule.onNodeWithText("30 days").assertIsDisplayed()
+        composeRule.onNodeWithText("Success rate").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Period total").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Manual").assertIsDisplayed()
         composeRule.onNodeWithText("Delete").performClick()
         composeRule.onNodeWithText("Confirm").performClick()
@@ -177,6 +229,7 @@ class MobileScreensTest {
                             ),
                         ),
                         daysUntilNextTest = 30L,
+                        phase = ContraceptionPhase.CONFIRMED,
                         isConnected = true,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
@@ -186,8 +239,104 @@ class MobileScreensTest {
                 )
             }
         }
+        composeRule.onNodeWithText("Confirmed (2/2 <1 M/mL)").assertIsDisplayed()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Lab follow-up note"))
         composeRule.onNodeWithText("Lab follow-up note").assertIsDisplayed()
+    }
+
+    @Test
+    fun `session range editor submits valid range`() {
+        var savedStart = 0L
+        var savedEnd = 0L
+        val day = LocalDate.of(2026, 12, 20)
+        val summary = SnapshotDaySummary(
+            date = day,
+            totalMillis = 2L * 3_600_000L,
+            goalReached = false,
+            sessions = listOf(
+                SnapshotSessionSummary(
+                    sessionId = 1L,
+                    totalMillis = 2L * 3_600_000L,
+                    isManual = false,
+                    segments = listOf(
+                        SnapshotSegmentSummary(
+                            day.atTime(9, 0).atZone(java.time.ZoneId.systemDefault()).toInstant(),
+                            day.atTime(10, 0).atZone(java.time.ZoneId.systemDefault()).toInstant(),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        composeRule.setContent {
+            PreciousMobileTheme {
+                SessionRangeEditorScreen(
+                    title = "Edit wear time",
+                    initialDate = day,
+                    isEnabled = true,
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onBack = {},
+                    onSave = { startMs, endMs ->
+                        savedStart = startMs
+                        savedEnd = endMs
+                    },
+                    dailySummaries = listOf(summary),
+                )
+            }
+        }
+        composeRule.onNodeWithText("Snap to free slot").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Start").performScrollTo().performClick()
+        composeRule.onNodeWithText("Cancel").performClick()
+        composeRule.onNodeWithText("Save").performScrollTo().performClick()
+        assertTrue(savedEnd > savedStart)
+    }
+
+    @Test
+    fun `session range editor removal mode applies quick duration preset`() {
+        val day = LocalDate.of(2026, 12, 20)
+        val summary = SnapshotDaySummary(
+            date = day,
+            totalMillis = 4L * 3_600_000L,
+            goalReached = false,
+            sessions = listOf(
+                SnapshotSessionSummary(
+                    sessionId = 1L,
+                    totalMillis = 4L * 3_600_000L,
+                    isManual = false,
+                    segments = listOf(
+                        SnapshotSegmentSummary(
+                            Instant.parse("2026-12-20T08:00:00Z"),
+                            Instant.parse("2026-12-20T12:00:00Z"),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        var removedStart = 0L
+        var removedEnd = 0L
+        composeRule.setContent {
+            PreciousMobileTheme {
+                SessionRangeEditorScreen(
+                    title = "Edit wear time",
+                    initialDate = day,
+                    isEnabled = true,
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onBack = {},
+                    onSave = { _, _ -> },
+                    initialRemoval = true,
+                    dailySummaries = listOf(summary),
+                    onRemoveSave = { startMs, endMs, _ ->
+                        removedStart = startMs
+                        removedEnd = endMs
+                    },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Add").assertIsDisplayed()
+        composeRule.onNodeWithText("Remove").assertIsDisplayed()
+        composeRule.onNodeWithText("Remove time").performScrollTo()
+        composeRule.onNodeWithText("30m").performClick()
+        composeRule.onNodeWithText("Remove time").performClick()
+        assertEquals(30L * 60_000L, removedEnd - removedStart)
     }
 
     @Test

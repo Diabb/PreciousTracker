@@ -56,7 +56,17 @@ enum class SnapshotConcentrationLevel {
     NORMAL,
 }
 
-data class HistoryWindowStats(val streakDays: Int, val averageDailyMillis: Long, val goalMetDays: Int, val totalDays: Int)
+data class HistoryWindowStats(
+    val streakDays: Int,
+    val averageDailyMillis: Long,
+    val goalMetDays: Int,
+    val totalDays: Int,
+    val bestStreakDays: Int = 0,
+    val totalWornMillis: Long = 0L,
+    val activeDays: Int = 0,
+    val averageActiveDayMillis: Long = 0L,
+    val successRatePercent: Int = 0,
+)
 
 object SnapshotAnalytics {
     fun computeActiveProgress(snapshot: CompanionSnapshot, now: Instant, zone: ZoneId): SnapshotActiveProgress {
@@ -207,20 +217,53 @@ object SnapshotAnalytics {
         }
     }
 
+    fun computeBestStreak(dailySummaries: List<SnapshotDaySummary>): Int {
+        val metDates = dailySummaries.asSequence()
+            .filter { it.goalReached }
+            .map { it.date }
+            .distinct()
+            .sorted()
+            .toList()
+        var best = 0
+        var current = 0
+        var prev: LocalDate? = null
+        for (date in metDates) {
+            current = if (prev != null && date == prev.plusDays(1)) current + 1 else 1
+            if (current > best) best = current
+            prev = date
+        }
+        return best
+    }
+
     fun computeWindowStats(dailySummaries: List<SnapshotDaySummary>, today: LocalDate, days: Int): HistoryWindowStats {
         val streak = computeStreak(dailySummaries, today)
+        val bestStreak = computeBestStreak(dailySummaries)
         if (days <= 0) {
-            return HistoryWindowStats(streakDays = streak, averageDailyMillis = 0L, goalMetDays = 0, totalDays = 0)
+            return HistoryWindowStats(
+                streakDays = streak,
+                averageDailyMillis = 0L,
+                goalMetDays = 0,
+                totalDays = 0,
+                bestStreakDays = bestStreak,
+            )
         }
         val windowStart = today.minusDays((days - 1).toLong())
         val inWindow = dailySummaries.filter { !it.date.isBefore(windowStart) && !it.date.isAfter(today) }
         val totalMillis = inWindow.sumOf { it.totalMillis }
         val goalMetDays = inWindow.count { it.goalReached }
+        val activeDays = inWindow.count { it.totalMillis > 0L }
+        val averageActiveDayMillis = if (activeDays > 0) totalMillis / activeDays else 0L
+        val successRatePercent = if (activeDays > 0) ((goalMetDays * 100) / activeDays).coerceIn(0, 100) else 0
         return HistoryWindowStats(
             streakDays = streak,
             averageDailyMillis = totalMillis / days,
             goalMetDays = goalMetDays,
             totalDays = days,
+            bestStreakDays = bestStreak,
+            totalWornMillis = totalMillis,
+            activeDays = activeDays,
+            averageActiveDayMillis = averageActiveDayMillis,
+            successRatePercent = successRatePercent,
         )
     }
 

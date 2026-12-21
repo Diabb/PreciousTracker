@@ -57,6 +57,11 @@
     <string name="history_range_30d">30 jours</string>
     <string name="history_avg_label">Moyenne / j</string>
     <string name="history_goal_met_label">Objectif atteint</string>
+    <string name="history_best_streak">Record : %1$d j</string>
+    <string name="history_success_rate_label">Réussite</string>
+    <string name="history_total_label">Cumul</string>
+    <string name="history_tracked_days">%1$d j suivis</string>
+    <string name="history_avg_active_label">Moy. / j actif</string>
     <string name="history_empty">Aucun historique pour le moment</string>
     <string name="history_day_detail_title">Détail du jour</string>
     <string name="history_manual_badge">Manuelle</string>
@@ -64,8 +69,21 @@
     <string name="history_delete_session_body">Cette session sera supprimée de la montre.</string>
     <string name="history_add_session_title">Ajouter une session</string>
     <string name="history_remove_time_title">Retirer du temps de port</string>
+    <string name="history_edit_day_title">Modifier le port</string>
+    <string name="history_mode_add">Ajouter</string>
+    <string name="history_mode_remove">Retirer</string>
+    <string name="history_existing_segments">Plages existantes</string>
+    <string name="history_snap_after">Caler sur créneau libre</string>
+    <string name="history_removed_duration_label">Temps retiré : %1$s</string>
     <string name="history_start_label">Début</string>
     <string name="history_end_label">Fin</string>
+    <string name="history_today">Aujourd\'hui</string>
+    <string name="history_yesterday">Hier</string>
+    <string name="history_duration_label">Durée : %1$s</string>
+    <string name="history_next_day_tag">+1j</string>
+    <string name="history_quick_duration">Durée rapide</string>
+    <string name="history_switch_clock">Cadran</string>
+    <string name="history_switch_keyboard">Clavier</string>
     <string name="history_timeline_title">Frise 24h</string>
 
     <string name="medical_countdown_title">Cycle 90 jours</string>

@@ -93,9 +93,14 @@ class SnapshotAnalyticsTest {
 
         val stats30 = SnapshotAnalytics.computeWindowStats(summaries, today, days = 30)
         assertEquals(3, stats30.streakDays)
+        assertEquals(3, stats30.bestStreakDays)
+        assertEquals(4, stats30.activeDays)
         assertEquals(4, stats30.goalMetDays)
         assertEquals(30, stats30.totalDays)
+        assertEquals(4L * 15L * DomainConstants.MILLIS_PER_HOUR, stats30.totalWornMillis)
         assertEquals((4L * 15L * DomainConstants.MILLIS_PER_HOUR) / 30L, stats30.averageDailyMillis)
+        assertEquals(15L * DomainConstants.MILLIS_PER_HOUR, stats30.averageActiveDayMillis)
+        assertEquals(100, stats30.successRatePercent)
     }
 
     @Test

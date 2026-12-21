@@ -57,6 +57,11 @@
     <string name="history_range_30d">30 days</string>
     <string name="history_avg_label">Daily avg</string>
     <string name="history_goal_met_label">Goal met</string>
+    <string name="history_best_streak">Best: %1$d d</string>
+    <string name="history_success_rate_label">Success rate</string>
+    <string name="history_total_label">Period total</string>
+    <string name="history_tracked_days">%1$d tracked d</string>
+    <string name="history_avg_active_label">Avg / active d</string>
     <string name="history_empty">No wear history yet</string>
     <string name="history_day_detail_title">Day details</string>
     <string name="history_manual_badge">Manual</string>
@@ -64,8 +69,21 @@
     <string name="history_delete_session_body">This session will be removed from your watch.</string>
     <string name="history_add_session_title">Add manual session</string>
     <string name="history_remove_time_title">Remove wear time</string>
+    <string name="history_edit_day_title">Edit wear time</string>
+    <string name="history_mode_add">Add</string>
+    <string name="history_mode_remove">Remove</string>
+    <string name="history_existing_segments">Existing wear</string>
+    <string name="history_snap_after">Snap to free slot</string>
+    <string name="history_removed_duration_label">Will remove: %1$s</string>
     <string name="history_start_label">Start</string>
     <string name="history_end_label">End</string>
+    <string name="history_today">Today</string>
+    <string name="history_yesterday">Yesterday</string>
+    <string name="history_duration_label">Duration: %1$s</string>
+    <string name="history_next_day_tag">+1d</string>
+    <string name="history_quick_duration">Quick duration</string>
+    <string name="history_switch_clock">Clock</string>
+    <string name="history_switch_keyboard">Keyboard</string>
     <string name="history_timeline_title">24h timeline</string>
 
     <string name="medical_countdown_title">90-day cycle</string>
