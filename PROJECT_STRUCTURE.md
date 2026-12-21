@@ -65,8 +65,8 @@ PreciousTracker/
 │   │   │   │   │   │   ├── SettingsDialogs.kt
 │   │   │   │   │   │   ├── SettingsFeedback.kt
 │   │   │   │   │   │   └── SettingsSections.kt
-│   │   │   │   │   └── hub/                # Menu "Plus"
-│   │   │   │   │       └── MoreScreen.kt
+│   │   │   │   │   ├── hub/                # Menu "Plus"
+│   │   │   │   │   │   └── MoreScreen.kt
 │   │   │   │   │   └── TestTags.kt
 │   │   │   │   ├── navigation/             # 🧭 Navigation 3
 │   │   │   │   │   └── Routes.kt           # Clés typées @Serializable
@@ -91,16 +91,19 @@ PreciousTracker/
 │   │   │       │   └── styles.xml
 │   │   │       ├── values-fr/              # Strings FR
 │   │   │       │   └── strings.xml
-│   │   │       ├── drawable/               # Icônes
+│   │   │       ├── drawable/               # Icônes vectorielles
 │   │   │       │   ├── ic_*.xml
 │   │   │       │   ├── splash_icon.xml
 │   │   │       │   └── tile_preview.xml
-│   │   │       ├── font/                   # Police Tengwar
+│   │   │       ├── drawable-xxxhdpi/       # Icône adaptative foreground
+│   │   │       │   └── ic_launcher_foreground.png
+│   │   │       ├── font/                   # Police Tengwar (tngani.ttf)
 │   │   │       ├── mipmap-anydpi/          # Icônes launcher
 │   │   │       │   ├── ic_launcher.xml
 │   │   │       │   └── ic_launcher_round.xml
 │   │   │       └── xml/                    # Configuration XML
 │   │   │           └── data_extraction_rules.xml
+│   │   │   ├── baseline-prof.txt           # Baseline Profile AOT
 │   │   │   └── AndroidManifest.xml         # standalone=true, permissions
 │   │   │
 │   │   ├── test/                           # 🧪 Tests unitaires (Robolectric)
@@ -114,16 +117,24 @@ PreciousTracker/
 │   │   │   │   │   ├── medical/
 │   │   │   │   │   ├── settings/
 │   │   │   │   │   └── tracker/
-│   │   │   │   └── surfaces/
-│   │   │   │       ├── complication/
-│   │   │   │       ├── notifications/
-│   │   │   │       ├── tile/
-│   │   │   │       └── worker/
+│   │   │   │   ├── surfaces/
+│   │   │   │   │   ├── complication/
+│   │   │   │   │   ├── notifications/
+│   │   │   │   │   ├── tile/
+│   │   │   │   │   └── worker/
+│   │   │   │   ├── FakeTimeSource.kt
+│   │   │   │   ├── MainActivityLaunchConfigTest.kt
+│   │   │   │   ├── MainDispatcherRule.kt
+│   │   │   │   └── PreciousTestRule.kt
 │   │   │   └── resources/
+│   │   │       └── robolectric.properties
 │   │   │
 │   │   └── androidTest/                    # 📱 Tests instrumentés
 │   │       └── java/com/diabb/precioustracker/
+│   │           └── SmokeInstrumentedTest.kt
 │   │
+│   ├── schemas/                            # Schémas Room exportés (1.json, 2.json)
+│   ├── proguard-rules.pro                  # Règles R8 (vide, consumer rules AAR)
 │   └── build.gradle.kts                    # Config module app
 │
 ├── gradle/
@@ -139,9 +150,13 @@ PreciousTracker/
 │   └── screenshots/                        # 📸 Captures d'écran
 │
 ├── .github/
-│   └── workflows/
-│       ├── ci.yml                          # 🔄 CI (tests, lint, build)
-│       └── release.yml                     # 🚀 Release automatisée
+│   ├── actions/
+│   │   └── setup-android/
+│   │       └── action.yml                  # Action composite setup SDK/JDK
+│   ├── workflows/
+│   │   ├── ci.yml                          # 🔄 CI (tests, lint, build, émulateur)
+│   │   └── release.yml                     # 🚀 Release automatisée
+│   └── dependabot.yml                      # Mises à jour dépendances
 │
 ├── config/
 │   └── detekt/                             # 🔍 Config detekt
