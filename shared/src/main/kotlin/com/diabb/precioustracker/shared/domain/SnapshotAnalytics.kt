@@ -21,12 +21,7 @@ enum class ContraceptionPhase {
     CONFIRMED,
 }
 
-data class CatchUp48hInfo(
-    val yesterdayWornMillis: Long,
-    val combined48hMillis: Long,
-    val target48hMillis: Long,
-    val remainingTodayMillis: Long,
-)
+data class CatchUp48hInfo(val yesterdayWornMillis: Long, val combined48hMillis: Long, val target48hMillis: Long, val remainingTodayMillis: Long)
 
 data class SnapshotActiveProgress(
     val status: SnapshotWearStatus = SnapshotWearStatus.IDLE,
