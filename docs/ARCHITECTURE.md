@@ -22,10 +22,13 @@ Pour se forger une carte mentale exacte du projet en quelques minutes :
 
 ## 1. Produit, Form Factor & Contraintes Dures
 
-- **Produit :** Application **Wear OS autonome** (`com.google.android.wearable.standalone = true`) de suivi quotidien du port de l'anneau de contraception thermique et des résultats de spermogrammes.
-- **Plateforme :** Mono-module Gradle `:app`, `minSdk = 34`, `targetSdk = 36`, `compileSdk = 37.1`, Wear Compose Material 3, Hilt, Room, DataStore, WorkManager, ProtoLayout / Tiles, Watch Face Complications, Jetpack Navigation 3.
+- **Produit :** Application **Wear OS autonome** (`com.google.android.wearable.standalone = true`) de suivi quotidien du port de l'anneau de contraception thermique et des résultats de spermogrammes, avec **application compagnon Android optionnelle** (`:mobile`).
+- **Plateforme :** Mono-repo Gradle 3 modules :
+  - `:shared` — Kotlin JVM pur (contrats filaires `@Serializable`, `BackupPayloadV1`, `GzipCodec`, constantes et analytique pure `SnapshotAnalytics`).
+  - `:app` — Wear OS autonome (`minSdk = 34`, `targetSdk = 36`, `compileSdk = 37.1`, Wear Compose Material 3, Hilt, Room, DataStore, WorkManager, ProtoLayout / Tiles, Watch Face Complications, Jetpack Navigation 3).
+  - `:mobile` — Compagnon Android optionnel (`minSdk = 29`, `targetSdk = 36`, `compileSdk = 37.1`, Material 3, Hilt, Navigation 3, lecture seule hors-ligne via cache JSON atomique `filesDir/companion_state_v1.json`, sans Room).
 - **Confidentialité non négociable :**
-  - **Zéro permission `INTERNET`** et zéro dépendance réseau, analytics ou crash reporting cloud.
+  - **Zéro permission `INTERNET`** sur `:app` et `:mobile`, et zéro dépendance réseau, analytics ou crash reporting cloud (`DataClient` cloud exclu — voir **ADR-07**).
   - `android:allowBackup="false"` et règles `data_extraction_rules.xml` restrictives.
   - Notifications ponctuelles uniquement, en `VISIBILITY_PRIVATE` (pas de texte sensible sur écran verrouillé, pas de notification permanente).
 - **Internationalisation :** Anglais (`values/strings.xml`) et Français (`values-fr/strings.xml`) filtrés via `localeFilters += listOf("en", "fr")`. Parité stricte entre les deux langues et **zéro emoji** dans les chaînes UI et notifications.
@@ -168,6 +171,11 @@ Cette distinction évite de casser des contrats critiques tout en laissant toute
 - **ADR-04 — Tuile ProtoLayout `Timeline` + Complication `DynamicFloat` :** limite la consommation batterie en déléguant l'avancement temporel au système Wear OS (timeline multi-minutes + image WebP opaque pour la Tuile ; expressions dynamiques et `TimeDifferenceComplicationText` pour la Complication).
 - **ADR-05 — Variante `staging` profilable en `.debug` :** permet de valider R8 (`optimization { enable = true }`) et le Baseline Profile (`app/src/main/baseline-prof.txt` + `profileinstaller`) directement sur la montre personnelle sans toucher aux données `release`.
 - **ADR-06 — Suite Robolectric 100 % hors-ligne :** `syncRobolectricSdk` prépare localement le JAR SDK 34 (`robolectricSdk34` dans `libs.versions.toml`) et active `-Drobolectric.offline=true` afin que les tests unitaires et Compose UI soient reproductibles sans accès réseau en local comme en CI.
+- **ADR-07 — Application Compagnon Android optionnelle via Data Layer local-only :**
+  - **Topologie 3 modules :** `:shared` (Kotlin JVM pur) porte les contrats `@Serializable`, `BackupPayloadV1`, `GzipCodec` et `SnapshotAnalytics` ; `:app` (Wear OS) reste la source de vérité unique (`standalone = true`, Room + DataStore) ; `:mobile` fonctionne en lecture seule hors-ligne depuis un cache atomique (`filesDir/companion_state_v1.json`, sans base Room).
+  - **Transport local uniquement :** `CapabilityClient` (`precious_watch` / `precious_companion`), `MessageClient.sendRequest()` (`/precious/cmd/v1`, timeout `8_000 ms`, `serviceScope` non bloquant sans `runBlocking`) et `ChannelClient` (`/precious/snapshot/v1`, `/precious/backup/import/v1`, gzippé et borné à `2 Mio`, debounce montre `400 ms`), avec filtrage strict `node.isNearby == true` et contrôle préalable `GoogleApiAvailability`.
+  - **Exclusion de `DataClient` cloud :** `DataClient` est explicitement proscrit car il sauvegarde automatiquement les `DataItem` et `Asset` sur le cloud Google. `:app` et `:mobile` conservent zéro permission `INTERNET` et `android:allowBackup="false"`.
+  - **Protection R8 :** `res/raw/keep.xml` (`tools:keep="@array/android_wear_capabilities"`) dans `:app` et `:mobile` évite la suppression des capacités en `staging`/`release`.
 
 ---
 

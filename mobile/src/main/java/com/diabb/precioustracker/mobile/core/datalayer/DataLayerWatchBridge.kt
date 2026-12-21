@@ -1,0 +1,135 @@
+package com.diabb.precioustracker.mobile.core.datalayer
+
+import android.content.Context
+import com.diabb.precioustracker.mobile.core.di.IoDispatcher
+import com.diabb.precioustracker.shared.protocol.CommandStatus
+import com.diabb.precioustracker.shared.protocol.GzipCodec
+import com.diabb.precioustracker.shared.protocol.WatchCommand
+import com.diabb.precioustracker.shared.protocol.WatchResponse
+import com.diabb.precioustracker.shared.protocol.WearProtocol
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.wearable.CapabilityClient
+import com.google.android.gms.wearable.Wearable
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import timber.log.Timber
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class DataLayerWatchBridge @Inject constructor(@ApplicationContext private val context: Context, @IoDispatcher private val ioDispatcher: CoroutineDispatcher) :
+    WatchBridge {
+    override val connectionState: Flow<WatchConnectionState> = callbackFlow {
+        if (!hasPlayServices()) {
+            trySend(WatchConnectionState.PlayServicesUnavailable)
+            awaitClose {}
+            return@callbackFlow
+        }
+
+        val capabilityClient = Wearable.getCapabilityClient(context)
+        val listener = CapabilityClient.OnCapabilityChangedListener { _ ->
+            launch { trySend(resolveConnectionState()) }
+        }
+        capabilityClient.addListener(listener, WearProtocol.CAPABILITY_WATCH)
+        trySend(resolveConnectionState())
+        awaitClose { capabilityClient.removeListener(listener) }
+    }
+
+    override suspend fun refreshConnectionState(): WatchConnectionState = withContext(ioDispatcher) {
+        if (!hasPlayServices()) {
+            WatchConnectionState.PlayServicesUnavailable
+        } else {
+            resolveConnectionState()
+        }
+    }
+
+    override suspend fun sendCommand(nodeId: String, command: WatchCommand): WatchResponse = withContext(ioDispatcher) {
+        if (!hasPlayServices()) {
+            return@withContext WatchResponse(status = CommandStatus.ERROR)
+        }
+        val payload = WearProtocol.JsonFormat
+            .encodeToString(WatchCommand.serializer(), command)
+            .encodeToByteArray()
+
+        runCatching {
+            withTimeout(WearProtocol.COMMAND_TIMEOUT_MS) {
+                val rawReply = Wearable.getMessageClient(context)
+                    .sendRequest(nodeId, WearProtocol.PATH_COMMAND, payload)
+                    .await()
+                WearProtocol.JsonFormat.decodeFromString(WatchResponse.serializer(), rawReply.decodeToString())
+            }
+        }.onFailure { error ->
+            Timber.w(error, "RPC command %s failed", command::class.simpleName)
+        }.getOrElse {
+            WatchResponse(status = CommandStatus.ERROR)
+        }
+    }
+
+    override suspend fun sendBackupImport(nodeId: String, rawJsonBytes: ByteArray): Boolean = withContext(ioDispatcher) {
+        if (!hasPlayServices() || rawJsonBytes.size > WearProtocol.MAX_TRANSFER_BYTES) {
+            return@withContext false
+        }
+        val compressed = GzipCodec.compress(rawJsonBytes)
+        if (compressed.size > WearProtocol.MAX_TRANSFER_BYTES) {
+            return@withContext false
+        }
+
+        val channelClient = Wearable.getChannelClient(context)
+        val channel = runCatching {
+            channelClient.openChannel(nodeId, WearProtocol.PATH_BACKUP_IMPORT_CHANNEL).await()
+        }.onFailure { error ->
+            Timber.w(error, "Failed to open backup import channel")
+        }.getOrNull() ?: return@withContext false
+
+        try {
+            val output = channelClient.getOutputStream(channel).await()
+            output.use { stream ->
+                stream.write(compressed)
+                stream.flush()
+            }
+            true
+        } catch (error: Exception) {
+            Timber.w(error, "Failed to stream backup import")
+            false
+        } finally {
+            runCatching { channelClient.close(channel).await() }
+        }
+    }
+
+    private suspend fun resolveConnectionState(): WatchConnectionState = runCatching {
+        val capabilityClient = Wearable.getCapabilityClient(context)
+        val reachable = capabilityClient
+            .getCapability(WearProtocol.CAPABILITY_WATCH, CapabilityClient.FILTER_REACHABLE)
+            .await()
+        val nearby = reachable.nodes.firstOrNull { it.isNearby }
+        when {
+            nearby != null -> WatchConnectionState.Connected(
+                nodeId = nearby.id,
+                displayName = nearby.displayName,
+            )
+            else -> {
+                val installed = capabilityClient
+                    .getCapability(WearProtocol.CAPABILITY_WATCH, CapabilityClient.FILTER_ALL)
+                    .await()
+                if (installed.nodes.isEmpty()) {
+                    WatchConnectionState.WatchAppNotInstalled
+                } else {
+                    WatchConnectionState.Disconnected
+                }
+            }
+        }
+    }.onFailure { error ->
+        Timber.w(error, "Failed to resolve watch connection state")
+    }.getOrDefault(WatchConnectionState.Disconnected)
+
+    private fun hasPlayServices(): Boolean = GoogleApiAvailability.getInstance()
+        .isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
+}

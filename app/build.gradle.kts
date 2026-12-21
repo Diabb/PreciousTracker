@@ -37,8 +37,8 @@ android {
         applicationId = "com.diabb.precioustracker"
         minSdk = 34
         targetSdk = 36
-        versionCode = 12
-        versionName = "2.3.0"
+        versionCode = 13
+        versionName = "2.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -185,7 +185,10 @@ ktlint {
 }
 
 dependencies {
+    implementation(project(":shared"))
     implementation(platform(libs.compose.bom))
+    implementation(libs.play.services.wearable)
+    implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.activity.compose)
     implementation(libs.wear.compose.foundation)
     implementation(libs.wear.compose.material3)

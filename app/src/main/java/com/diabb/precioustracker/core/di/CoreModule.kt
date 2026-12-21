@@ -5,11 +5,13 @@ import androidx.work.WorkManager
 import com.diabb.precioustracker.core.data.PreciousDatabase
 import com.diabb.precioustracker.core.data.SpermTestDao
 import com.diabb.precioustracker.core.data.WearSessionDao
+import com.diabb.precioustracker.core.domain.CompanionSync
 import com.diabb.precioustracker.core.domain.ReminderCoordinator
 import com.diabb.precioustracker.core.domain.SurfaceSync
 import com.diabb.precioustracker.core.domain.SystemTimeSource
 import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.WearSurfaceSync
+import com.diabb.precioustracker.surfaces.companion.WearCompanionSync
 import com.diabb.precioustracker.surfaces.notifications.WorkReminderCoordinator
 import dagger.Binds
 import dagger.Module
@@ -72,4 +74,8 @@ abstract class CoreBindingsModule {
     @Binds
     @Singleton
     abstract fun bindReminderCoordinator(impl: WorkReminderCoordinator): ReminderCoordinator
+
+    @Binds
+    @Singleton
+    abstract fun bindCompanionSync(impl: WearCompanionSync): CompanionSync
 }

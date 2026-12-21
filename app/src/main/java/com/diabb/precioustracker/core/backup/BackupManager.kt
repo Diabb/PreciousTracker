@@ -19,7 +19,6 @@ import com.diabb.precioustracker.core.domain.WearEngine
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.Instant
 import java.time.format.DateTimeFormatter
@@ -27,43 +26,11 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
-@Serializable
-data class BackupPayloadV1(
-    val schemaVersion: Int = 1,
-    val exportedAtEpochMs: Long,
-    val settings: BackupSettings,
-    val sessions: List<BackupSession>,
-    val spermTests: List<BackupSpermTest>,
-)
-
-@Serializable
-data class BackupSettings(
-    val goalHours: Int,
-    val goalNotifEnabled: Boolean,
-    val pauseNotifEnabled: Boolean,
-    val morningNotifEnabled: Boolean,
-    val morningHour: Int,
-    val morningMinute: Int,
-    val eveningNotifEnabled: Boolean? = null,
-    val eveningHour: Int? = null,
-    val eveningMinute: Int? = null,
-    val nextTestOverrideEpochMs: Long? = null,
-)
-
-@Serializable
-data class BackupSession(val startedAtEpochMs: Long, val endedAtEpochMs: Long?, val isManual: Boolean, val segments: List<BackupSegment>)
-
-@Serializable
-data class BackupSegment(val startedAtEpochMs: Long, val endedAtEpochMs: Long?)
-
-@Serializable
-data class BackupSpermTest(
-    val dateEpochMs: Long,
-    val concentrationMillionPerMl: Double?,
-    val mobilityPercent: Int?,
-    val abstinenceDays: Int? = null,
-    val note: String = "",
-)
+typealias BackupPayloadV1 = com.diabb.precioustracker.shared.backup.BackupPayloadV1
+typealias BackupSettings = com.diabb.precioustracker.shared.backup.BackupSettings
+typealias BackupSession = com.diabb.precioustracker.shared.backup.BackupSession
+typealias BackupSegment = com.diabb.precioustracker.shared.backup.BackupSegment
+typealias BackupSpermTest = com.diabb.precioustracker.shared.backup.BackupSpermTest
 
 sealed interface BackupOutcome {
     data class Exported(val fileName: String) : BackupOutcome

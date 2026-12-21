@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Clean single-color silhouette with transparent inner opening for themed icons -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-18">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M25.0,48.0 A29.0,17.5 0 0,1 83.0,48.0 L83.0,60.0 A29.0,17.5 0 0,1 25.0,60.0 Z M33.29,54.0 A23.0,13.8 0 0,1 74.71,54.0 A23.0,13.8 0 0,1 33.29,54.0 Z" />
+    </group>
+</vector>

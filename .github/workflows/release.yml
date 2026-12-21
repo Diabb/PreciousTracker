@@ -43,15 +43,16 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           TAG_VERSION="${RELEASE_TAG#v}"
-          GRADLE_VERSION="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
-          if [ "$TAG_VERSION" != "$GRADLE_VERSION" ]; then
-            echo "::error::Tag ($RELEASE_TAG -> $TAG_VERSION) does not match app/build.gradle.kts versionName ($GRADLE_VERSION)."
+          WEAR_VERSION="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          MOBILE_VERSION="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' mobile/build.gradle.kts | head -n 1)"
+          if [ "$TAG_VERSION" != "$WEAR_VERSION" ] || [ "$TAG_VERSION" != "$MOBILE_VERSION" ]; then
+            echo "::error::Tag ($RELEASE_TAG -> $TAG_VERSION) does not match app ($WEAR_VERSION) and mobile ($MOBILE_VERSION) versionName."
             exit 1
           fi
-          echo "Verified tag $RELEASE_TAG matches versionName $GRADLE_VERSION"
+          echo "Verified tag $RELEASE_TAG matches wear=$WEAR_VERSION and mobile=$MOBILE_VERSION"
 
       - name: Tests unitaires
-        run: ./gradlew :app:testDebugUnitTest -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
+        run: ./gradlew :shared:test :app:testDebugUnitTest :mobile:testDebugUnitTest -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
 
       - name: Décoder le keystore de signature
         env:
@@ -64,41 +65,53 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
           echo "KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
 
-      - name: Build Release APK
+      - name: Build Release APKs
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
+        run: ./gradlew :app:assembleRelease :mobile:assembleRelease -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
 
-      - name: Archiver le mapping R8
+      - name: Archiver le mapping R8 (wear)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: r8-mapping-${{ inputs.tag || github.ref_name }}
+          name: r8-mapping-wear-${{ inputs.tag || github.ref_name }}
           path: app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: warn
           retention-days: 90
 
-      - name: Renommer l'APK et générer l'empreinte SHA-256
+      - name: Archiver le mapping R8 (mobile)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: r8-mapping-mobile-${{ inputs.tag || github.ref_name }}
+          path: mobile/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Renommer les APKs et générer les empreintes SHA-256
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           VERSION="${RELEASE_TAG#v}"
-          APK_NAME="PreciousTracker-v${VERSION}.apk"
-          mv app/build/outputs/apk/release/app-release.apk "$APK_NAME"
-          sha256sum "$APK_NAME" > "${APK_NAME}.sha256"
+          WEAR_APK="PreciousTracker-wear-v${VERSION}.apk"
+          MOBILE_APK="PreciousTracker-mobile-v${VERSION}.apk"
+          mv app/build/outputs/apk/release/app-release.apk "$WEAR_APK"
+          mv mobile/build/outputs/apk/release/mobile-release.apk "$MOBILE_APK"
+          sha256sum "$WEAR_APK" > "${WEAR_APK}.sha256"
+          sha256sum "$MOBILE_APK" > "${MOBILE_APK}.sha256"
 
-      - name: Publier la release et attacher l'APK + SHA-256
+      - name: Publier la release et attacher les APKs + SHA-256
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           VERSION="${RELEASE_TAG#v}"
-          APK_NAME="PreciousTracker-v${VERSION}.apk"
+          WEAR_APK="PreciousTracker-wear-v${VERSION}.apk"
+          MOBILE_APK="PreciousTracker-mobile-v${VERSION}.apk"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "$APK_NAME" "${APK_NAME}.sha256" --clobber
+            gh release upload "$RELEASE_TAG" "$WEAR_APK" "${WEAR_APK}.sha256" "$MOBILE_APK" "${MOBILE_APK}.sha256" --clobber
           else
-            gh release create "$RELEASE_TAG" "$APK_NAME" "${APK_NAME}.sha256" \
+            gh release create "$RELEASE_TAG" "$WEAR_APK" "${WEAR_APK}.sha256" "$MOBILE_APK" "${MOBILE_APK}.sha256" \
               --title "$RELEASE_TAG" \
               --generate-notes
           fi

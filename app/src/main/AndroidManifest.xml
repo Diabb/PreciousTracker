@@ -47,6 +47,26 @@
                 android:resource="@drawable/tile_preview" />
         </service>
 
+        <service
+            android:name=".surfaces.companion.WatchWearableListenerService"
+            android:exported="true"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:path="/precious/cmd/v1"
+                    android:scheme="wear" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />
+                <data
+                    android:host="*"
+                    android:path="/precious/backup/import/v1"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".surfaces.notifications.NotificationActionReceiver"
             android:exported="false" />

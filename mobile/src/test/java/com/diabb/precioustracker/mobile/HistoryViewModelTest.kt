@@ -1,0 +1,131 @@
+package com.diabb.precioustracker.mobile
+
+import app.cash.turbine.test
+import com.diabb.precioustracker.mobile.core.data.LocalSnapshotStore
+import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
+import com.diabb.precioustracker.mobile.core.datalayer.WatchBridge
+import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
+import com.diabb.precioustracker.mobile.feature.history.HistoryViewModel
+import com.diabb.precioustracker.shared.protocol.CommandStatus
+import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
+import com.diabb.precioustracker.shared.protocol.SnapshotSegment
+import com.diabb.precioustracker.shared.protocol.SnapshotSession
+import com.diabb.precioustracker.shared.protocol.SnapshotSessionState
+import com.diabb.precioustracker.shared.protocol.SnapshotSettings
+import com.diabb.precioustracker.shared.protocol.WatchCommand
+import com.diabb.precioustracker.shared.protocol.WatchResponse
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HistoryViewModelTest {
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+    private val fixedNow = Instant.parse("2026-12-20T18:00:00Z")
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `window toggle, overlap pre-validation, and session commands work`() = runTest {
+        val bridge = FakeBridge(WatchConnectionState.Connected("w1", "Pixel Watch"))
+        val store = LocalSnapshotStore.forTesting(
+            File(tempFolder.root, LocalSnapshotStore.SNAPSHOT_FILE_NAME),
+            testDispatcher,
+        )
+        val segStart = fixedNow.minusSeconds(6 * 3_600L).toEpochMilli()
+        val segEnd = fixedNow.minusSeconds(2 * 3_600L).toEpochMilli()
+        store.save(
+            CompanionSnapshot(
+                revisionEpochMs = fixedNow.toEpochMilli(),
+                settings = SnapshotSettings(goalHours = 15),
+                sessions = listOf(
+                    SnapshotSession(
+                        id = 10L,
+                        startedAtEpochMs = segStart,
+                        endedAtEpochMs = segEnd,
+                        state = SnapshotSessionState.COMPLETED,
+                        isManual = true,
+                        segments = listOf(SnapshotSegment(segStart, segEnd)),
+                    ),
+                ),
+                spermTests = emptyList(),
+            ),
+        )
+
+        val viewModel = HistoryViewModel(
+            CompanionRepository(bridge, store, testDispatcher),
+            Clock.fixed(fixedNow, ZoneOffset.UTC),
+        )
+
+        viewModel.uiState.test {
+            assertEquals(7, awaitItem().bars.size)
+            viewModel.setWindowDays(30)
+            assertEquals(30, awaitItem().bars.size)
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        viewModel.feedbackEvents.test {
+            viewModel.addManualSession(segStart, segEnd)
+            assertEquals(CommandStatus.OVERLAP, awaitItem())
+            assertTrue(bridge.commands.isEmpty())
+
+            viewModel.addManualSession(segStart, fixedNow.plusSeconds(60L).toEpochMilli())
+            assertEquals(CommandStatus.FUTURE_END, awaitItem())
+            assertTrue(bridge.commands.isEmpty())
+
+            val validStart = fixedNow.minusSeconds(10 * 3_600L).toEpochMilli()
+            val validEnd = fixedNow.minusSeconds(8 * 3_600L).toEpochMilli()
+            viewModel.addManualSession(validStart, validEnd)
+            assertEquals(CommandStatus.OK, awaitItem())
+            assertEquals(WatchCommand.AddManualSession(validStart, validEnd), bridge.commands.last())
+
+            viewModel.deleteSession(10L)
+            assertEquals(CommandStatus.OK, awaitItem())
+            assertEquals(WatchCommand.DeleteSession(10L), bridge.commands.last())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private class FakeBridge(state: WatchConnectionState) : WatchBridge {
+        val stateFlow = MutableStateFlow(state)
+        val commands = mutableListOf<WatchCommand>()
+
+        override val connectionState: Flow<WatchConnectionState> = stateFlow
+
+        override suspend fun refreshConnectionState(): WatchConnectionState = stateFlow.value
+
+        override suspend fun sendCommand(nodeId: String, command: WatchCommand): WatchResponse {
+            commands.add(command)
+            return WatchResponse(status = CommandStatus.OK)
+        }
+
+        override suspend fun sendBackupImport(nodeId: String, rawJsonBytes: ByteArray): Boolean = true
+    }
+}

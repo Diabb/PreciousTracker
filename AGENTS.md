@@ -3,7 +3,7 @@
 Règles concises chargées à chaque session. Pour la carte d'architecture complète (ordre de lecture, diagrammes Mermaid, points d'entrée, flux, **invariants durs vs choix évolutifs** et ADR), consulter [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## 1. Contraintes non négociables
-- **Wear OS autonome & confidentiel :** `standalone = true`, **zéro permission `INTERNET`**, zéro SDK réseau/analytics, `android:allowBackup="false"`, notifications en `VISIBILITY_PRIVATE`.
+- **Wear OS autonome & confidentiel (ADR-07) :** `standalone = true` sur `:app`, **zéro permission `INTERNET`**, zéro SDK réseau/analytics, `android:allowBackup="false"` sur `:app` et `:mobile`, notifications en `VISIBILITY_PRIVATE`. La sync compagnon optionnelle utilise exclusivement `play-services-wearable` en local (`CapabilityClient`, `MessageClient.sendRequest`, `ChannelClient`) filtré sur `node.isNearby == true` — **`DataClient` cloud interdit**.
 - **Langues :** parité stricte Anglais (`values/strings.xml`) et Français (`values-fr/strings.xml`), filtrées via `localeFilters += listOf("en", "fr")`, **zéro emoji** dans les textes UI et notifications.
 - **Cohabitation montre :** `debug` et `staging` conservent `applicationIdSuffix = ".debug"` pour cohabiter sans risque avec `release` (`com.diabb.precioustracker`). Privilégier `staging` pour mesurer les performances réelles (R8 + Baseline Profile + profilable). **Ne jamais distribuer un build `staging` publiquement** (signé clé debug — voir `CONTRIBUTING.md`).
 
@@ -15,5 +15,5 @@ Règles concises chargées à chaque session. Pour la carte d'architecture compl
 
 ## 3. Vérification obligatoire
 ```bash
-./gradlew :app:testDebugUnitTest :app:koverHtmlReportDebug :app:koverVerifyDebug :app:detekt :app:ktlintCheck :app:lintDebug :app:compileDebugAndroidTestKotlin :app:assembleDebug :app:assembleStaging
+./gradlew :shared:test :app:testDebugUnitTest :mobile:testDebugUnitTest :app:koverHtmlReportDebug :app:koverVerifyDebug :mobile:koverHtmlReportDebug :mobile:koverVerifyDebug detekt ktlintCheck :app:lintDebug :mobile:lintDebug :app:compileDebugAndroidTestKotlin :mobile:compileDebugAndroidTestKotlin :app:assembleDebug :mobile:assembleDebug :app:assembleStaging :mobile:assembleStaging
 ```

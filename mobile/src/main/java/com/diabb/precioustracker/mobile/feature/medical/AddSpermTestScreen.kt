@@ -1,0 +1,191 @@
+package com.diabb.precioustracker.mobile.feature.medical
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
+import com.diabb.precioustracker.mobile.feature.history.commandMessageRes
+import com.diabb.precioustracker.shared.domain.DomainConstants
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+@Composable
+fun AddSpermTestRoute(onBack: () -> Unit, viewModel: MedicalViewModel = hiltViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+
+    LaunchedEffect(viewModel) {
+        viewModel.feedbackEvents.collect { status ->
+            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status)))
+        }
+    }
+
+    AddSpermTestScreen(
+        isEnabled = state.isConnected && !state.isBusy,
+        snackbarHostState = snackbarHostState,
+        onBack = onBack,
+        onSave = { dateMs, conc, mob, abst, note ->
+            viewModel.addSpermTest(dateMs, conc, mob, abst, note, onSaved = onBack)
+        },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddSpermTestScreen(
+    isEnabled: Boolean,
+    snackbarHostState: SnackbarHostState,
+    onBack: () -> Unit,
+    onSave: (Long, Double?, Int?, Int?, String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    val zone = ZoneId.systemDefault()
+    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var concentration by remember { mutableStateOf("") }
+    var mobility by remember { mutableStateOf("") }
+    var abstinence by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
+                Text(
+                    text = stringResource(R.string.medical_add_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = PreciousMobileColors.OnSurface,
+                )
+            }
+
+            OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("${stringResource(R.string.medical_date_label)}: ${dateFormatter.format(selectedDate)}")
+            }
+
+            OutlinedTextField(
+                value = concentration,
+                onValueChange = { concentration = it },
+                label = { Text(stringResource(R.string.medical_concentration_label)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = mobility,
+                onValueChange = { mobility = it },
+                label = { Text(stringResource(R.string.medical_mobility_label)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = abstinence,
+                onValueChange = { abstinence = it },
+                label = { Text(stringResource(R.string.medical_abstinence_label)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it.take(DomainConstants.MAX_NOTE_LENGTH) },
+                label = { Text(stringResource(R.string.medical_note_label)) },
+                supportingText = { Text("${note.length}/${DomainConstants.MAX_NOTE_LENGTH}") },
+                minLines = 3,
+                maxLines = 8,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Button(
+                onClick = {
+                    val dateMs = selectedDate.atStartOfDay(zone).toInstant().toEpochMilli()
+                    val concVal = concentration.replace(',', '.').toDoubleOrNull()
+                    val mobVal = mobility.toIntOrNull()
+                    val abstVal = abstinence.toIntOrNull()
+                    onSave(dateMs, concVal, mobVal, abstVal, note)
+                },
+                enabled = isEnabled,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.action_save))
+            }
+        }
+        SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
+    }
+
+    if (showDatePicker) {
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = selectedDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { millis ->
+                            selectedDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                        }
+                        showDatePicker = false
+                    },
+                ) { Text(stringResource(R.string.action_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+}

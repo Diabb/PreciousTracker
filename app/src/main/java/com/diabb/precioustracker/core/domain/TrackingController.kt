@@ -6,6 +6,13 @@ import com.diabb.precioustracker.core.data.SessionWithSegments
 import com.diabb.precioustracker.core.data.SpermTestDao
 import com.diabb.precioustracker.core.data.SpermTestEntity
 import com.diabb.precioustracker.core.data.WearSessionDao
+import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
+import com.diabb.precioustracker.shared.protocol.SnapshotSegment
+import com.diabb.precioustracker.shared.protocol.SnapshotSession
+import com.diabb.precioustracker.shared.protocol.SnapshotSessionState
+import com.diabb.precioustracker.shared.protocol.SnapshotSettings
+import com.diabb.precioustracker.shared.protocol.SnapshotSpermTest
+import com.diabb.precioustracker.shared.protocol.WearProtocol
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -24,6 +31,7 @@ class TrackingController @Inject constructor(
     private val timeSource: TimeSource,
     private val reminders: ReminderCoordinator,
     private val surfaceSync: SurfaceSync,
+    private val companionSync: CompanionSync,
 ) {
     val activeSessionFlow = sessionDao.observeActiveSession()
     val allSessionsFlow = sessionDao.observeAllSessions()
@@ -173,10 +181,12 @@ class TrackingController @Inject constructor(
                 note = note,
             ),
         )
+        companionSync.notifyStateChanged()
     }
 
     suspend fun deleteSpermTest(id: Long) {
         spermTestDao.deleteById(id)
+        companionSync.notifyStateChanged()
     }
 
     suspend fun setGoalHours(hours: Int) = withContext(NonCancellable) {
@@ -187,35 +197,47 @@ class TrackingController @Inject constructor(
     suspend fun setGoalNotifEnabled(enabled: Boolean) = withContext(NonCancellable) {
         preferences.setGoalNotifEnabled(enabled)
         syncRemindersOnly()
+        companionSync.notifyStateChanged()
     }
 
     suspend fun setPauseNotifEnabled(enabled: Boolean) = withContext(NonCancellable) {
         preferences.setPauseNotifEnabled(enabled)
         syncRemindersOnly()
+        companionSync.notifyStateChanged()
     }
 
     suspend fun setMorningNotifEnabled(enabled: Boolean) = withContext(NonCancellable) {
         preferences.setMorningNotifEnabled(enabled)
         syncRemindersOnly()
+        companionSync.notifyStateChanged()
     }
 
     suspend fun setMorningReminderTime(hour: Int, minute: Int) = withContext(NonCancellable) {
         preferences.setMorningReminderTime(hour, minute)
         syncRemindersOnly()
+        companionSync.notifyStateChanged()
     }
 
     suspend fun setEveningNotifEnabled(enabled: Boolean) = withContext(NonCancellable) {
         preferences.setEveningNotifEnabled(enabled)
         syncRemindersOnly()
+        companionSync.notifyStateChanged()
     }
 
     suspend fun setEveningReminderTime(hour: Int, minute: Int) = withContext(NonCancellable) {
         preferences.setEveningReminderTime(hour, minute)
         syncRemindersOnly()
+        companionSync.notifyStateChanged()
     }
 
     suspend fun setNextTestOverride(date: Instant?) {
         preferences.setNextTestOverride(date)
+        companionSync.notifyStateChanged()
+    }
+
+    suspend fun applySettings(settings: AppSettings) = withContext(NonCancellable) {
+        preferences.applySettings(settings)
+        syncAfterMutation()
     }
 
     suspend fun clearAll() = withContext(NonCancellable) {
@@ -227,6 +249,7 @@ class TrackingController @Inject constructor(
         // Re-schedule recurring morning/evening reminders if still enabled in preferences.
         syncRemindersOnly()
         surfaceSync.requestRefresh()
+        companionSync.notifyStateChanged()
     }
 
     suspend fun resyncAfterSystemChange() {
@@ -242,6 +265,58 @@ class TrackingController @Inject constructor(
     suspend fun syncAfterMutation() {
         syncRemindersOnly()
         surfaceSync.requestRefresh()
+        companionSync.notifyStateChanged()
+    }
+
+    suspend fun buildCompanionSnapshot(): CompanionSnapshot {
+        val settings = preferences.getSettings()
+        val sessions = sessionDao.getAllSessions()
+        val tests = spermTestDao.getAll()
+        return CompanionSnapshot(
+            protocolVersion = WearProtocol.PROTOCOL_VERSION,
+            revisionEpochMs = timeSource.now().toEpochMilli(),
+            settings = SnapshotSettings(
+                goalHours = settings.goalHours,
+                goalNotifEnabled = settings.goalNotifEnabled,
+                pauseNotifEnabled = settings.pauseNotifEnabled,
+                morningNotifEnabled = settings.morningNotifEnabled,
+                morningHour = settings.morningHour,
+                morningMinute = settings.morningMinute,
+                eveningNotifEnabled = settings.eveningNotifEnabled,
+                eveningHour = settings.eveningHour,
+                eveningMinute = settings.eveningMinute,
+                nextTestOverrideEpochMs = settings.nextTestOverride?.toEpochMilli(),
+            ),
+            sessions = sessions.map { entry ->
+                SnapshotSession(
+                    id = entry.session.id,
+                    startedAtEpochMs = entry.session.startedAt.toEpochMilli(),
+                    endedAtEpochMs = entry.session.endedAt?.toEpochMilli(),
+                    state = when (entry.session.state) {
+                        SessionState.ACTIVE -> SnapshotSessionState.ACTIVE
+                        SessionState.PAUSED -> SnapshotSessionState.PAUSED
+                        SessionState.COMPLETED -> SnapshotSessionState.COMPLETED
+                    },
+                    isManual = entry.session.isManual,
+                    segments = entry.segments.map { seg ->
+                        SnapshotSegment(
+                            startedAtEpochMs = seg.startedAt.toEpochMilli(),
+                            endedAtEpochMs = seg.endedAt?.toEpochMilli(),
+                        )
+                    },
+                )
+            },
+            spermTests = tests.map { test ->
+                SnapshotSpermTest(
+                    id = test.id,
+                    dateEpochMs = test.date.toEpochMilli(),
+                    concentrationMillionPerMl = test.concentrationMillionPerMl,
+                    mobilityPercent = test.mobilityPercent,
+                    abstinenceDays = test.abstinenceDays,
+                    note = test.note,
+                )
+            },
+        )
     }
 
     suspend fun syncRemindersOnly(minDailyLeadSeconds: Long = 0L) {

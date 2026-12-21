@@ -1,0 +1,132 @@
+package com.diabb.precioustracker.mobile
+
+import android.content.ContentResolver
+import android.net.Uri
+import app.cash.turbine.test
+import com.diabb.precioustracker.mobile.core.data.LocalSnapshotStore
+import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
+import com.diabb.precioustracker.mobile.core.datalayer.WatchBridge
+import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
+import com.diabb.precioustracker.mobile.feature.settings.SettingsFeedback
+import com.diabb.precioustracker.mobile.feature.settings.SettingsViewModel
+import com.diabb.precioustracker.shared.backup.toBackupPayload
+import com.diabb.precioustracker.shared.protocol.CommandStatus
+import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
+import com.diabb.precioustracker.shared.protocol.SnapshotSettings
+import com.diabb.precioustracker.shared.protocol.WatchCommand
+import com.diabb.precioustracker.shared.protocol.WatchResponse
+import com.diabb.precioustracker.shared.protocol.WearProtocol
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SettingsViewModelTest {
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+    private val fixedNow = Instant.parse("2026-12-20T12:00:00Z")
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `settings validation, offline saf export, import rejection, and clear all work`() = runTest {
+        val bridge = FakeBridge(WatchConnectionState.Connected("w1", "Pixel Watch"))
+        val store = LocalSnapshotStore.forTesting(
+            File(tempFolder.root, LocalSnapshotStore.SNAPSHOT_FILE_NAME),
+            testDispatcher,
+        )
+        val snapshot = CompanionSnapshot(
+            revisionEpochMs = fixedNow.toEpochMilli(),
+            settings = SnapshotSettings(goalHours = 15),
+            sessions = emptyList(),
+            spermTests = emptyList(),
+        )
+        store.save(snapshot)
+
+        val repo = CompanionRepository(bridge, store, testDispatcher)
+        val viewModel = SettingsViewModel(repo, Clock.fixed(fixedNow, ZoneOffset.UTC))
+
+        val outStream = ByteArrayOutputStream()
+        val uri = mockk<Uri>()
+        val resolver = mockk<ContentResolver>()
+        every { resolver.openOutputStream(uri) } returns outStream
+        val validBackup = WearProtocol.JsonFormat
+            .encodeToString(com.diabb.precioustracker.shared.backup.BackupPayloadV1.serializer(), snapshot.toBackupPayload(fixedNow.toEpochMilli()))
+            .encodeToByteArray()
+
+        viewModel.feedbackEvents.test {
+            viewModel.updateSettings(SnapshotSettings(goalHours = 30))
+            assertEquals(SettingsFeedback.COMMAND_INVALID, awaitItem())
+
+            viewModel.updateSettings(SnapshotSettings(goalHours = 16))
+            assertEquals(SettingsFeedback.COMMAND_OK, awaitItem())
+
+            bridge.stateFlow.value = WatchConnectionState.Disconnected
+            viewModel.exportBackup(resolver, uri)
+            assertEquals(SettingsFeedback.EXPORT_SUCCESS, awaitItem())
+            assertTrue(outStream.toByteArray().isNotEmpty())
+
+            bridge.stateFlow.value = WatchConnectionState.Connected("w1", "Pixel Watch")
+            every { resolver.openInputStream(uri) } returns ByteArrayInputStream("{bad".encodeToByteArray())
+            viewModel.importBackup(resolver, uri)
+            assertEquals(SettingsFeedback.IMPORT_INVALID, awaitItem())
+
+            val oversized = ByteArray(WearProtocol.MAX_TRANSFER_BYTES + 10) { 'a'.code.toByte() }
+            every { resolver.openInputStream(uri) } returns ByteArrayInputStream(oversized)
+            viewModel.importBackup(resolver, uri)
+            assertEquals(SettingsFeedback.IMPORT_INVALID, awaitItem())
+
+            every { resolver.openInputStream(uri) } returns ByteArrayInputStream(validBackup)
+            viewModel.importBackup(resolver, uri)
+            assertEquals(SettingsFeedback.IMPORT_SENT, awaitItem())
+
+            viewModel.clearAll()
+            assertEquals(SettingsFeedback.CLEARED, awaitItem())
+            assertNull(repo.snapshotFlow.value)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private class FakeBridge(state: WatchConnectionState) : WatchBridge {
+        val stateFlow = MutableStateFlow(state)
+
+        override val connectionState: Flow<WatchConnectionState> = stateFlow
+
+        override suspend fun refreshConnectionState(): WatchConnectionState = stateFlow.value
+
+        override suspend fun sendCommand(nodeId: String, command: WatchCommand): WatchResponse = WatchResponse(status = CommandStatus.OK)
+
+        override suspend fun sendBackupImport(nodeId: String, rawJsonBytes: ByteArray): Boolean = true
+    }
+}
