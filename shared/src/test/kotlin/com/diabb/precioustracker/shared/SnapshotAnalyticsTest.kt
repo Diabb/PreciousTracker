@@ -1,10 +1,12 @@
 package com.diabb.precioustracker.shared
 
 import com.diabb.precioustracker.shared.backup.toBackupPayload
+import com.diabb.precioustracker.shared.domain.ContraceptionPhase
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
 import com.diabb.precioustracker.shared.domain.SnapshotConcentrationLevel
+import com.diabb.precioustracker.shared.domain.SnapshotDaySummary
 import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
 import com.diabb.precioustracker.shared.protocol.SnapshotSegment
@@ -141,5 +143,114 @@ class SnapshotAnalyticsTest {
         assertEquals(1, backup.spermTests.size)
         assertEquals("OK", backup.spermTests.single().note)
         assertEquals("01:30", DurationFormat.formatClock(90L * 60_000L))
+    }
+
+    @Test
+    fun `contraception phase requires two consecutive contraceptive spermograms`() {
+        val d1 = Instant.parse("2026-08-01T10:00:00Z").toEpochMilli()
+        val d2 = Instant.parse("2026-10-01T10:00:00Z").toEpochMilli()
+        val d3 = Instant.parse("2026-12-01T10:00:00Z").toEpochMilli()
+
+        assertEquals(ContraceptionPhase.INITIATION, SnapshotAnalytics.computeContraceptionPhase(emptyList()))
+        assertEquals(
+            ContraceptionPhase.PENDING_CONFIRMATION,
+            SnapshotAnalytics.computeContraceptionPhase(listOf(SnapshotSpermTest(1L, d1, 0.5, null, null, ""))),
+        )
+        assertEquals(
+            ContraceptionPhase.CONFIRMED,
+            SnapshotAnalytics.computeContraceptionPhase(
+                listOf(
+                    SnapshotSpermTest(1L, d1, 0.5, null, null, ""),
+                    SnapshotSpermTest(2L, d2, 0.2, null, null, ""),
+                ),
+            ),
+        )
+        assertEquals(
+            ContraceptionPhase.INITIATION,
+            SnapshotAnalytics.computeContraceptionPhase(
+                listOf(
+                    SnapshotSpermTest(1L, d1, 0.5, null, null, ""),
+                    SnapshotSpermTest(2L, d2, 0.2, null, null, ""),
+                    SnapshotSpermTest(3L, d3, 2.0, null, null, ""),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `remaining pause margin decreases with segment gaps and live pause then clamps to zero`() {
+        val h = DomainConstants.MILLIS_PER_HOUR
+        val start = LocalDate.of(2026, 12, 20).atTime(8, 0).atZone(zone).toInstant()
+        val idleSnapshot = CompanionSnapshot(
+            revisionEpochMs = start.toEpochMilli(),
+            settings = SnapshotSettings(goalHours = 15),
+            sessions = emptyList(),
+            spermTests = emptyList(),
+        )
+        assertEquals(9L * h, SnapshotAnalytics.computeActiveProgress(idleSnapshot, start, zone).remainingPauseMillis)
+
+        val seg1End = start.plusSeconds(2 * 3600L)
+        val seg2Start = start.plusSeconds(4 * 3600L)
+        val seg2End = start.plusSeconds(6 * 3600L)
+        val pausedNow = start.plusSeconds(9 * 3600L)
+        val pausedSnapshot = idleSnapshot.copy(
+            sessions = listOf(
+                SnapshotSession(
+                    id = 1L,
+                    startedAtEpochMs = start.toEpochMilli(),
+                    endedAtEpochMs = null,
+                    state = SnapshotSessionState.PAUSED,
+                    isManual = false,
+                    segments = listOf(
+                        SnapshotSegment(start.toEpochMilli(), seg1End.toEpochMilli()),
+                        SnapshotSegment(seg2Start.toEpochMilli(), seg2End.toEpochMilli()),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(4L * h, SnapshotAnalytics.computeActiveProgress(pausedSnapshot, pausedNow, zone).remainingPauseMillis)
+
+        val clampedNow = start.plusSeconds(20 * 3600L)
+        assertEquals(0L, SnapshotAnalytics.computeActiveProgress(pausedSnapshot, clampedNow, zone).remainingPauseMillis)
+    }
+
+    @Test
+    fun `catch up 48h activates only when prior history misses yesterday goal and clears once caught up`() {
+        val h = DomainConstants.MILLIS_PER_HOUR
+        val today = LocalDate.of(2026, 12, 20)
+        val yesterday = today.minusDays(1)
+
+        assertNull(SnapshotAnalytics.computeCatchUp48h(emptyList(), goalHours = 15, today = today))
+        assertNull(
+            SnapshotAnalytics.computeCatchUp48h(
+                listOf(SnapshotDaySummary(yesterday, 15L * h, goalReached = true)),
+                goalHours = 15,
+                today = today,
+            ),
+        )
+
+        val info = SnapshotAnalytics.computeCatchUp48h(
+            listOf(
+                SnapshotDaySummary(yesterday, 10L * h, goalReached = false),
+                SnapshotDaySummary(today, 12L * h, goalReached = false),
+            ),
+            goalHours = 15,
+            today = today,
+        )
+        assertEquals(10L * h, info?.yesterdayWornMillis)
+        assertEquals(22L * h, info?.combined48hMillis)
+        assertEquals(30L * h, info?.target48hMillis)
+        assertEquals(8L * h, info?.remainingTodayMillis)
+
+        assertNull(
+            SnapshotAnalytics.computeCatchUp48h(
+                listOf(
+                    SnapshotDaySummary(yesterday, 10L * h, goalReached = false),
+                    SnapshotDaySummary(today, 20L * h, goalReached = true),
+                ),
+                goalHours = 15,
+                today = today,
+            ),
+        )
     }
 }

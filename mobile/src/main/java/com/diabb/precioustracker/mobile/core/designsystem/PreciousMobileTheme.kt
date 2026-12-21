@@ -2,11 +2,13 @@
 
 package com.diabb.precioustracker.mobile.core.designsystem
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,28 +38,59 @@ object PreciousMobileColors {
     val Background = Color(0xFF000000)
     val Surface = Color(0xFF161412)
     val SurfaceElevated = Color(0xFF24201B)
+    val HairlineBronze = Color(0xFF3E352B)
     val Primary = Color(0xFFE6A14A)
+    val OnPrimary = Color(0xFF1A1004)
+    val AmberContainer = Color(0xFF332310)
     val Success = Color(0xFF72C894)
+    val OnSuccess = Color(0xFF072112)
+    val SageContainer = Color(0xFF12291C)
     val Error = Color(0xFFE06B6B)
+    val OnError = Color(0xFF2B0808)
+    val CrimsonContainer = Color(0xFF3A1414)
     val OnSurface = Color(0xFFF5EFE6)
-    val OnSurfaceMuted = Color(0xFFB5A999)
+    val OnSurfaceMuted = Color(0xFFB8AEA1)
     val Track = Color(0xFF2E2924)
 }
 
 private val PreciousDarkColorScheme = darkColorScheme(
     primary = PreciousMobileColors.Primary,
-    onPrimary = PreciousMobileColors.Background,
+    onPrimary = PreciousMobileColors.OnPrimary,
+    primaryContainer = PreciousMobileColors.AmberContainer,
+    onPrimaryContainer = PreciousMobileColors.OnSurface,
     secondary = PreciousMobileColors.Success,
-    onSecondary = PreciousMobileColors.Background,
+    onSecondary = PreciousMobileColors.OnSuccess,
+    secondaryContainer = PreciousMobileColors.SageContainer,
+    onSecondaryContainer = PreciousMobileColors.OnSurface,
     background = PreciousMobileColors.Background,
     onBackground = PreciousMobileColors.OnSurface,
     surface = PreciousMobileColors.Surface,
     onSurface = PreciousMobileColors.OnSurface,
     surfaceVariant = PreciousMobileColors.SurfaceElevated,
     onSurfaceVariant = PreciousMobileColors.OnSurfaceMuted,
+    outline = PreciousMobileColors.HairlineBronze,
+    outlineVariant = PreciousMobileColors.SurfaceElevated,
     error = PreciousMobileColors.Error,
-    onError = PreciousMobileColors.Background,
+    onError = PreciousMobileColors.OnError,
+    errorContainer = PreciousMobileColors.CrimsonContainer,
+    onErrorContainer = PreciousMobileColors.OnSurface,
 )
+
+@Composable
+fun PreciousCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = PreciousMobileColors.Surface,
+        border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = content,
+        )
+    }
+}
 
 @Composable
 fun PreciousMobileTheme(content: @Composable () -> Unit) {
@@ -103,6 +136,7 @@ fun ConnectionBanner(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = PreciousMobileColors.Surface,
+        border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),

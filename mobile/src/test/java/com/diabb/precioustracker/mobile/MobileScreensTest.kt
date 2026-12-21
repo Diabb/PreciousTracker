@@ -74,6 +74,7 @@ class MobileScreensTest {
             }
         }
         composeRule.onNodeWithText("Offline (read-only)").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Start"))
         composeRule.onNodeWithText("Start").assertIsNotEnabled()
     }
 

@@ -44,6 +44,10 @@ data class TrackerUiState(
     val estimatedGoalEndEpochMs: Long? = null,
     val streakDays: Int = 0,
     val daysUntilNextTest: Long? = null,
+    val remainingPauseMillis: Long = 0L,
+    val catchUp48hCombinedMillis: Long? = null,
+    val catchUp48hTargetMillis: Long? = null,
+    val catchUp48hRemainingMillis: Long? = null,
     val isCommandInFlight: Boolean = false,
 ) {
     val isConnected: Boolean
@@ -128,7 +132,9 @@ class TrackerViewModel @Inject constructor(private val repository: CompanionRepo
         val zone = clock.zone
         val active = SnapshotAnalytics.computeActiveProgress(snapshot, now, zone)
         val summaries = SnapshotAnalytics.computeDailySummaries(snapshot, now, zone)
-        val streak = SnapshotAnalytics.computeStreak(summaries, now.atZone(zone).toLocalDate())
+        val today = now.atZone(zone).toLocalDate()
+        val streak = SnapshotAnalytics.computeStreak(summaries, today)
+        val catchUp = SnapshotAnalytics.computeCatchUp48h(summaries, active.goalHours, today)
         val nextTest = SnapshotAnalytics.computeNextTestDate(snapshot.spermTests, snapshot.settings.nextTestOverrideEpochMs)
         val daysUntil = SnapshotAnalytics.daysUntil(nextTest, now, zone)
         return TrackerUiState(
@@ -145,6 +151,10 @@ class TrackerViewModel @Inject constructor(private val repository: CompanionRepo
             estimatedGoalEndEpochMs = active.estimatedGoalEnd?.toEpochMilli(),
             streakDays = streak,
             daysUntilNextTest = daysUntil,
+            remainingPauseMillis = active.remainingPauseMillis,
+            catchUp48hCombinedMillis = catchUp?.combined48hMillis,
+            catchUp48hTargetMillis = catchUp?.target48hMillis,
+            catchUp48hRemainingMillis = catchUp?.remainingTodayMillis,
             isCommandInFlight = inFlight,
         )
     }

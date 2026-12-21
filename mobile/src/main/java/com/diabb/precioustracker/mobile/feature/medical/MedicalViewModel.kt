@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
+import com.diabb.precioustracker.shared.domain.ContraceptionPhase
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
 import com.diabb.precioustracker.shared.domain.SnapshotConcentrationLevel
@@ -38,6 +39,7 @@ data class MedicalUiState(
     val daysUntilNextTest: Long? = null,
     val nextTestDateEpochMs: Long? = null,
     val hasOverride: Boolean = false,
+    val phase: ContraceptionPhase = ContraceptionPhase.INITIATION,
     val isConnected: Boolean = false,
     val isBusy: Boolean = false,
 )
@@ -126,6 +128,7 @@ class MedicalViewModel @Inject constructor(private val repository: CompanionRepo
             daysUntilNextTest = daysUntil,
             nextTestDateEpochMs = nextTest?.toEpochMilli(),
             hasOverride = snapshot.settings.nextTestOverrideEpochMs != null,
+            phase = SnapshotAnalytics.computeContraceptionPhase(snapshot.spermTests),
             isConnected = isConnected,
             isBusy = busy,
         )

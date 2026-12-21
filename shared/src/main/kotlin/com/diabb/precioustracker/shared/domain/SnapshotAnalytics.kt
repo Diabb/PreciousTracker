@@ -15,6 +15,19 @@ enum class SnapshotWearStatus {
     PAUSED,
 }
 
+enum class ContraceptionPhase {
+    INITIATION,
+    PENDING_CONFIRMATION,
+    CONFIRMED,
+}
+
+data class CatchUp48hInfo(
+    val yesterdayWornMillis: Long,
+    val combined48hMillis: Long,
+    val target48hMillis: Long,
+    val remainingTodayMillis: Long,
+)
+
 data class SnapshotActiveProgress(
     val status: SnapshotWearStatus = SnapshotWearStatus.IDLE,
     val wornMillis: Long = 0L,
@@ -26,6 +39,7 @@ data class SnapshotActiveProgress(
     val pausedSince: Instant? = null,
     val activeSessionId: Long? = null,
     val continuousSince: Instant? = null,
+    val remainingPauseMillis: Long = 0L,
 )
 
 data class SnapshotSegmentSummary(val startedAt: Instant, val endedAt: Instant?)
@@ -54,14 +68,18 @@ object SnapshotAnalytics {
         val wornMillis = sumMillisForStartDate(snapshot.sessions, referenceDate, now.toEpochMilli(), zone)
         val progress = (wornMillis.toFloat() / goalMillis).coerceIn(0f, 1f)
         val isGoalReached = wornMillis >= goalMillis
+        val nowMs = now.toEpochMilli()
+        val maxPauseMillis = (24 - goalHours).coerceAtLeast(0) * DomainConstants.MILLIS_PER_HOUR
 
         if (activeSession == null) {
+            val usedPauseMillis = sumPauseMillisForStartDate(snapshot.sessions, referenceDate, nowMs, zone, null)
             return SnapshotActiveProgress(
                 status = SnapshotWearStatus.IDLE,
                 wornMillis = wornMillis,
                 goalHours = goalHours,
                 progress = progress,
                 isGoalReached = isGoalReached,
+                remainingPauseMillis = (maxPauseMillis - usedPauseMillis).coerceAtLeast(0L),
             )
         }
 
@@ -91,6 +109,9 @@ object SnapshotAnalytics {
             null
         }
 
+        val pausedActiveSession = if (status == SnapshotWearStatus.PAUSED) activeSession else null
+        val usedPauseMillis = sumPauseMillisForStartDate(snapshot.sessions, referenceDate, nowMs, zone, pausedActiveSession)
+
         return SnapshotActiveProgress(
             status = status,
             wornMillis = wornMillis,
@@ -102,6 +123,7 @@ object SnapshotAnalytics {
             pausedSince = pausedSince,
             activeSessionId = activeSession.id,
             continuousSince = if (status == SnapshotWearStatus.WEARING) Instant.ofEpochMilli(continuousSinceMs) else null,
+            remainingPauseMillis = (maxPauseMillis - usedPauseMillis).coerceAtLeast(0L),
         )
     }
 
@@ -222,6 +244,36 @@ object SnapshotAnalytics {
         else -> SnapshotConcentrationLevel.NORMAL
     }
 
+    fun computeContraceptionPhase(tests: List<SnapshotSpermTest>): ContraceptionPhase {
+        val ordered = tests
+            .filter { it.concentrationMillionPerMl != null }
+            .sortedWith(compareByDescending<SnapshotSpermTest> { it.dateEpochMs }.thenByDescending { it.id })
+        val consecutiveUnderThreshold = ordered.takeWhile {
+            classifyConcentration(it.concentrationMillionPerMl) == SnapshotConcentrationLevel.CONTRACEPTIVE
+        }.count()
+        return when {
+            consecutiveUnderThreshold >= 2 -> ContraceptionPhase.CONFIRMED
+            consecutiveUnderThreshold == 1 -> ContraceptionPhase.PENDING_CONFIRMATION
+            else -> ContraceptionPhase.INITIATION
+        }
+    }
+
+    fun computeCatchUp48h(dailySummaries: List<SnapshotDaySummary>, goalHours: Int, today: LocalDate): CatchUp48hInfo? {
+        val goalMillis = goalHours.coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
+        val byDate = dailySummaries.associateBy { it.date }
+        val yesterdayMillis = byDate[today.minusDays(1)]?.totalMillis ?: 0L
+        val todayMillis = byDate[today]?.totalMillis ?: 0L
+        val target48hMillis = goalMillis * 2L
+        val combined48hMillis = yesterdayMillis + todayMillis
+        val remainingTodayMillis = (target48hMillis - combined48hMillis).coerceAtLeast(0L)
+        val hasPriorHistory = dailySummaries.any { it.date.isBefore(today) }
+        return if (hasPriorHistory && yesterdayMillis < goalMillis && remainingTodayMillis > 0L) {
+            CatchUp48hInfo(yesterdayMillis, combined48hMillis, target48hMillis, remainingTodayMillis)
+        } else {
+            null
+        }
+    }
+
     fun daysUntil(target: Instant?, now: Instant, zone: ZoneId): Long? {
         if (target == null) return null
         val today = now.atZone(zone).toLocalDate()
@@ -238,5 +290,31 @@ object SnapshotAnalytics {
                 (segEndMs - seg.startedAtEpochMs).coerceAtLeast(0L)
             }
         }
+    }
+
+    private fun sumPauseMillisForStartDate(
+        sessions: List<SnapshotSession>,
+        startDate: LocalDate,
+        nowMs: Long,
+        zone: ZoneId,
+        pausedActiveSession: SnapshotSession?,
+    ): Long {
+        val segments = sessions
+            .filter { Instant.ofEpochMilli(it.startedAtEpochMs).atZone(zone).toLocalDate() == startDate }
+            .flatMap { it.segments }
+            .sortedBy { it.startedAtEpochMs }
+        var totalPause = 0L
+        for (index in 0 until segments.lastIndex) {
+            val prev = segments[index]
+            val next = segments[index + 1]
+            val prevEnd = (prev.endedAtEpochMs ?: nowMs).coerceAtLeast(prev.startedAtEpochMs)
+            totalPause += (next.startedAtEpochMs - prevEnd).coerceAtLeast(0L)
+        }
+        if (pausedActiveSession != null) {
+            val lastEndedMs = pausedActiveSession.segments.mapNotNull { it.endedAtEpochMs }.maxOrNull()
+                ?: pausedActiveSession.startedAtEpochMs
+            totalPause += (nowMs - lastEndedMs).coerceAtLeast(0L)
+        }
+        return totalPause
     }
 }

@@ -3,16 +3,20 @@
 package com.diabb.precioustracker.mobile.feature.history
 
 import android.text.format.DateFormat
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -29,6 +33,7 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import java.time.Instant
@@ -111,9 +117,13 @@ private fun SessionRangeEditorScreen(
     val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
 
     var selectedDate by remember { mutableStateOf(initialDate) }
+    var startHour by remember { mutableIntStateOf(8) }
+    var startMinute by remember { mutableIntStateOf(0) }
+    var endHour by remember { mutableIntStateOf(12) }
+    var endMinute by remember { mutableIntStateOf(0) }
     var showDatePicker by remember { mutableStateOf(false) }
-    val startTimeState = rememberTimePickerState(initialHour = 8, initialMinute = 0, is24Hour = is24Hour)
-    val endTimeState = rememberTimePickerState(initialHour = 12, initialMinute = 0, is24Hour = is24Hour)
+    var editingStart by remember { mutableStateOf(false) }
+    var editingEnd by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -122,48 +132,42 @@ private fun SessionRangeEditorScreen(
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
                 Text(text = title, style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
             }
 
-            OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { showDatePicker = true }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(50.dp)) {
                 Text(text = dateFormatter.format(selectedDate))
             }
 
-            val startText = DurationFormat.formatLocalTime(startTimeState.hour, startTimeState.minute, is24Hour)
-            Text(
-                text = "${stringResource(R.string.history_start_label)}: $startText",
-                style = MaterialTheme.typography.labelLarge,
-                color = PreciousMobileColors.OnSurface,
+            TimeSelectorCard(
+                label = stringResource(R.string.history_start_label),
+                timeText = DurationFormat.formatLocalTime(startHour, startMinute, is24Hour),
+                onClick = { editingStart = true },
             )
-            TimePicker(state = startTimeState)
-
-            val endText = DurationFormat.formatLocalTime(endTimeState.hour, endTimeState.minute, is24Hour)
-            Text(
-                text = "${stringResource(R.string.history_end_label)}: $endText",
-                style = MaterialTheme.typography.labelLarge,
-                color = PreciousMobileColors.OnSurface,
+            TimeSelectorCard(
+                label = stringResource(R.string.history_end_label),
+                timeText = DurationFormat.formatLocalTime(endHour, endMinute, is24Hour),
+                onClick = { editingEnd = true },
             )
-            TimePicker(state = endTimeState)
 
             Button(
                 onClick = {
-                    val startMs = selectedDate.atTime(LocalTime.of(startTimeState.hour, startTimeState.minute))
-                        .atZone(zone).toInstant().toEpochMilli()
-                    val endDate = if (endTimeState.hour < startTimeState.hour) selectedDate.plusDays(1) else selectedDate
-                    val endMs = endDate.atTime(LocalTime.of(endTimeState.hour, endTimeState.minute))
-                        .atZone(zone).toInstant().toEpochMilli()
+                    val startMs = selectedDate.atTime(LocalTime.of(startHour, startMinute)).atZone(zone).toInstant().toEpochMilli()
+                    val endDate = if (endHour < startHour || (endHour == startHour && endMinute < startMinute)) {
+                        selectedDate.plusDays(1)
+                    } else {
+                        selectedDate
+                    }
+                    val endMs = endDate.atTime(LocalTime.of(endHour, endMinute)).atZone(zone).toInstant().toEpochMilli()
                     onSave(startMs, endMs)
                 },
                 enabled = isEnabled,
-                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
             ) {
                 Text(stringResource(R.string.action_save))
             }
@@ -192,6 +196,55 @@ private fun SessionRangeEditorScreen(
             },
         ) {
             DatePicker(state = pickerState)
+        }
+    }
+
+    if (editingStart || editingEnd) {
+        val isStart = editingStart
+        val pickerState = rememberTimePickerState(
+            initialHour = if (isStart) startHour else endHour,
+            initialMinute = if (isStart) startMinute else endMinute,
+            is24Hour = is24Hour,
+        )
+        AlertDialog(
+            onDismissRequest = {
+                editingStart = false
+                editingEnd = false
+            },
+            text = { TimePicker(state = pickerState) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (isStart) {
+                            startHour = pickerState.hour
+                            startMinute = pickerState.minute
+                        } else {
+                            endHour = pickerState.hour
+                            endMinute = pickerState.minute
+                        }
+                        editingStart = false
+                        editingEnd = false
+                    },
+                ) { Text(stringResource(R.string.action_confirm)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        editingStart = false
+                        editingEnd = false
+                    },
+                ) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun TimeSelectorCard(label: String, timeText: String, onClick: () -> Unit) {
+    PreciousCard(modifier = Modifier.clickable(onClick = onClick)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(text = label, style = MaterialTheme.typography.bodyLarge, color = PreciousMobileColors.OnSurfaceMuted)
+            Text(text = timeText, style = MaterialTheme.typography.headlineSmall, color = PreciousMobileColors.Primary)
         }
     }
 }
