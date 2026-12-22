@@ -267,7 +267,9 @@ private fun GoalSectionCard(settings: SnapshotSettings, enabled: Boolean, onUpda
             state = sliderState,
             onValueChange = { value ->
                 sliderState.value = value
-                val hours = value.roundToInt().coerceIn(DomainConstants.MIN_GOAL_HOURS, DomainConstants.MAX_GOAL_HOURS)
+            },
+            onValueChangeFinished = {
+                val hours = sliderState.value.roundToInt().coerceIn(DomainConstants.MIN_GOAL_HOURS, DomainConstants.MAX_GOAL_HOURS)
                 if (hours != settings.goalHours) {
                     onUpdateSettings(settings.copy(goalHours = hours))
                 }
