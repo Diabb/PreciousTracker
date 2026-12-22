@@ -36,14 +36,23 @@ jobs:
         uses: ./.github/actions/setup-android
 
       - name: Run Ktlint, Detekt, Unit Tests & Coverage
-        run: ./gradlew ktlintCheck detekt :app:koverHtmlReportDebug :app:koverVerifyDebug -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
+        run: ./gradlew ktlintCheck detekt :shared:test :app:koverHtmlReportDebug :app:koverVerifyDebug :mobile:koverHtmlReportDebug :mobile:koverVerifyDebug -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
 
-      - name: Upload coverage report
+      - name: Upload coverage report (wear)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: kover-coverage-report
+          name: kover-coverage-report-wear
           path: app/build/reports/kover/htmlDebug/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload coverage report (mobile)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kover-coverage-report-mobile
+          path: mobile/build/reports/kover/htmlDebug/
           if-no-files-found: warn
           retention-days: 30
 
@@ -58,8 +67,8 @@ jobs:
       - name: Setup Android environment
         uses: ./.github/actions/setup-android
 
-      - name: Run Lint, AndroidTest Compilation & Assemble Debug APK
-        run: ./gradlew :app:lintDebug :app:compileDebugAndroidTestKotlin :app:assembleDebug -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
+      - name: Run Lint, AndroidTest Compilation & Assemble Debug APKs
+        run: ./gradlew :app:lintDebug :mobile:lintDebug :app:compileDebugAndroidTestKotlin :mobile:compileDebugAndroidTestKotlin :app:assembleDebug :mobile:assembleDebug -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
 
   build-r8:
     name: Staging R8 Check
@@ -73,8 +82,8 @@ jobs:
       - name: Setup Android environment
         uses: ./.github/actions/setup-android
 
-      - name: Assemble Staging APK (R8 check)
-        run: ./gradlew :app:assembleStaging -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
+      - name: Assemble Staging APKs (R8 check)
+        run: ./gradlew :app:assembleStaging :mobile:assembleStaging -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
 
   instrumented-tests:
     name: Instrumented Tests (Wear OS Emulator)

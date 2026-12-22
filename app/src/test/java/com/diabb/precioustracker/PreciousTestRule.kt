@@ -10,6 +10,7 @@ import com.diabb.precioustracker.core.data.PreciousDatabase
 import com.diabb.precioustracker.core.data.PreferencesStore
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.AppSettings
+import com.diabb.precioustracker.core.domain.CompanionSync
 import com.diabb.precioustracker.core.domain.ReminderCoordinator
 import com.diabb.precioustracker.core.domain.SurfaceSync
 import com.diabb.precioustracker.core.domain.TrackingController
@@ -55,6 +56,11 @@ class PreciousTestRule(
         private set
     var dismissAlertsCalls: Int = 0
         private set
+    var companionSyncCalls: Int = 0
+        private set
+    val pushedSnapshotNodeIds: MutableList<String> = mutableListOf()
+    lateinit var companionSync: CompanionSync
+        private set
 
     private var tempDir: File? = null
     private var dataStoreScope: TestScope? = null
@@ -70,6 +76,8 @@ class PreciousTestRule(
         cancelAllCalls = 0
         lastMinDailyLeadSeconds = 0L
         dismissAlertsCalls = 0
+        companionSyncCalls = 0
+        pushedSnapshotNodeIds.clear()
 
         val dir = Files.createTempDirectory("precious_test_").toFile()
         tempDir = dir
@@ -80,6 +88,15 @@ class PreciousTestRule(
             produceFile = { File(dir, prefsFileName) },
         )
         prefs = PreferencesStore.forTesting(dataStore)
+        companionSync = object : CompanionSync {
+            override fun notifyStateChanged() {
+                companionSyncCalls++
+            }
+
+            override suspend fun pushSnapshotToNode(nodeId: String) {
+                pushedSnapshotNodeIds.add(nodeId)
+            }
+        }
         controller = TrackingController(
             sessionDao = db.sessionDao(),
             spermTestDao = db.spermTestDao(),
@@ -106,6 +123,7 @@ class PreciousTestRule(
                     syncSignals.trySend(Unit)
                 }
             },
+            companionSync = companionSync,
         )
     }
 
