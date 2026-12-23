@@ -51,26 +51,19 @@ internal fun computeOverlapMillis(startMs: Long, endMs: Long, segments: List<Sna
 
 internal fun computeProjectedDayTotalMillis(
     currentDayTotalMillis: Long,
-    selectedDate: LocalDate,
     startMs: Long,
     endMs: Long,
     isRemoval: Boolean,
-    segments: List<SnapshotSegmentSummary>,
+    selectedDaySegments: List<SnapshotSegmentSummary>,
     nowMs: Long,
-    zone: ZoneId,
 ): Long {
     if (endMs <= startMs) return currentDayTotalMillis
-    val dayStartMs = selectedDate.atStartOfDay(zone).toInstant().toEpochMilli()
-    val dayEndMs = selectedDate.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-    val clampedStart = maxOf(startMs, dayStartMs)
-    val clampedEnd = minOf(endMs, dayEndMs)
-    if (clampedEnd <= clampedStart) return currentDayTotalMillis
-
+    // SnapshotAnalytics assigns a session's entire duration to its start date, even across midnight.
     return if (isRemoval) {
-        val removedOnDay = computeOverlapMillis(clampedStart, clampedEnd, segments, nowMs)
-        (currentDayTotalMillis - removedOnDay).coerceAtLeast(0L)
+        val removedMillis = computeOverlapMillis(startMs, endMs, selectedDaySegments, nowMs)
+        (currentDayTotalMillis - removedMillis).coerceAtLeast(0L)
     } else {
-        currentDayTotalMillis + (clampedEnd - clampedStart)
+        currentDayTotalMillis + (endMs - startMs)
     }
 }
 
@@ -137,8 +130,8 @@ internal fun computeInitialRange(
     else -> LocalTime.of(DEFAULT_START_HOUR, 0) to LocalTime.of(DEFAULT_END_HOUR, 0)
 }
 
-internal fun computeSegmentClickRange(seg: SnapshotSegmentSummary, isRemoval: Boolean, zone: ZoneId): Pair<LocalTime, LocalTime> {
-    val segEnd = (seg.endedAt ?: Instant.now()).atZone(zone).toLocalTime()
+internal fun computeSegmentClickRange(seg: SnapshotSegmentSummary, isRemoval: Boolean, zone: ZoneId, now: Instant): Pair<LocalTime, LocalTime> {
+    val segEnd = (seg.endedAt ?: now).atZone(zone).toLocalTime()
     return if (isRemoval) {
         seg.startedAt.atZone(zone).toLocalTime() to segEnd
     } else {

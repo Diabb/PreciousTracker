@@ -336,7 +336,8 @@ class MobileScreensTest {
         composeRule.onNodeWithText("Remove").assertIsDisplayed()
         composeRule.onNodeWithText("Remove time").performScrollTo()
         composeRule.onNodeWithText("30m").performClick()
-        composeRule.onNodeWithText("Remove time").performClick()
+        composeRule.onNodeWithText("Day total: 4h to 3h30 / 15h").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Remove time").performScrollTo().performClick()
         assertEquals(30L * 60_000L, removedEnd - removedStart)
     }
 

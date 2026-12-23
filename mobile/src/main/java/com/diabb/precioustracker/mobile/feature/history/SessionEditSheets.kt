@@ -163,22 +163,25 @@ internal fun SessionRangeEditorScreen(
     val endDate = if (crossesMidnight) selectedDate.plusDays(1) else selectedDate
     val endMs = endDate.atTime(LocalTime.of(endHour, endMinute)).atZone(zone).toInstant().toEpochMilli()
     val nowMs = Instant.now().toEpochMilli()
+    val nowAtComposition = Instant.ofEpochMilli(nowMs)
     val segments = remember(dailySummaries, selectedDate, zone, nowMs) {
-        segmentsOverlappingDay(dailySummaries, selectedDate, zone, Instant.ofEpochMilli(nowMs))
+        segmentsOverlappingDay(dailySummaries, selectedDate, zone, nowAtComposition)
     }
-    val currentDayTotalMillis = remember(dailySummaries, selectedDate) {
-        dailySummaries.firstOrNull { it.date == selectedDate }?.totalMillis ?: 0L
+    val selectedDaySummary = remember(dailySummaries, selectedDate) {
+        dailySummaries.firstOrNull { it.date == selectedDate }
+    }
+    val currentDayTotalMillis = selectedDaySummary?.totalMillis ?: 0L
+    val selectedDaySegments = remember(selectedDaySummary) {
+        selectedDaySummary?.sessions?.flatMap { it.segments }.orEmpty()
     }
     val overlapMillis = computeOverlapMillis(startMs, endMs, segments, nowMs)
     val projectedDayTotalMillis = computeProjectedDayTotalMillis(
         currentDayTotalMillis,
-        selectedDate,
         startMs,
         endMs,
         isRemoval,
-        segments,
+        selectedDaySegments,
         nowMs,
-        zone,
     )
     val hasConflict = !isRemoval && (hasOverlap(startMs, endMs) || overlapMillis > 0L)
     val errorRes = resolveEditorError(endMs <= startMs, endMs > nowMs, isRemoval, hasConflict, overlapMillis)
@@ -186,7 +189,7 @@ internal fun SessionRangeEditorScreen(
     val snapTarget = if (hasConflict) computeSnapAfterRange(startMs, endMs, segments, nowMs, zone) else null
     val preview = RangePreviewState(
         selectedDate, startMs, endMs, crossesMidnight, isRemoval, segments,
-        overlapMillis, currentDayTotalMillis, projectedDayTotalMillis, goalHours, errorText,
+        overlapMillis, currentDayTotalMillis, projectedDayTotalMillis, goalHours, nowMs, errorText,
     )
     val accent = if (isRemoval) PreciousMobileColors.Error else PreciousMobileColors.Primary
     val durationPresets = remember(isRemoval, goalHours) { computeDurationPresets(isRemoval, goalHours) }
@@ -199,12 +202,12 @@ internal fun SessionRangeEditorScreen(
     val onSelectMode: (Boolean) -> Unit = { targetRemoval ->
         isRemoval = targetRemoval
         if (targetRemoval && segments.isNotEmpty() && overlapMillis == 0L) {
-            val snapped = computeInitialRange(selectedDate, true, dailySummaries, today, Instant.now(), zone)
+            val snapped = computeInitialRange(selectedDate, true, dailySummaries, today, nowAtComposition, zone)
             applyRange(snapped.first, snapped.second)
         }
     }
     val onSegmentClick: (SnapshotSegmentSummary) -> Unit = { seg ->
-        val range = computeSegmentClickRange(seg, isRemoval, zone)
+        val range = computeSegmentClickRange(seg, isRemoval, zone, nowAtComposition)
         applyRange(range.first, range.second)
     }
 
@@ -229,7 +232,7 @@ internal fun SessionRangeEditorScreen(
                 onSnapClick = snapTarget?.let { target -> { applyRange(target.first, target.second) } },
             )
             if (segments.isNotEmpty()) {
-                ExistingSegmentsRow(selectedDate, segments, isRemoval, is24Hour, zone, now, onSegmentClick)
+                ExistingSegmentsRow(selectedDate, segments, isRemoval, is24Hour, zone, nowAtComposition, onSegmentClick)
             }
             TimeSelectorPairRow(
                 startText = DurationFormat.formatLocalTime(startHour, startMinute, is24Hour),

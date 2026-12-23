@@ -87,6 +87,7 @@ internal data class RangePreviewState(
     val currentDayTotalMillis: Long,
     val projectedDayTotalMillis: Long,
     val goalHours: Int,
+    val nowMs: Long,
     val errorText: String?,
 )
 
@@ -130,12 +131,8 @@ internal fun RangePreviewCard(preview: RangePreviewState, onSliderRangeChange: (
             )
         }
         RangeTimelineCanvas(
+            preview = preview,
             dayStart = dayStart,
-            startMs = preview.startMs,
-            endMs = preview.endMs,
-            isRemoval = preview.isRemoval,
-            segments = preview.segments,
-            overlapMillis = preview.overlapMillis,
             existingColor = existingColor,
             selectionColor = selectionColor,
         )
@@ -173,20 +170,12 @@ private fun ProjectedDayTotalText(currentMillis: Long, projectedMillis: Long, go
 }
 
 @Composable
-private fun RangeTimelineCanvas(
-    dayStart: Instant,
-    startMs: Long,
-    endMs: Long,
-    isRemoval: Boolean,
-    segments: List<SnapshotSegmentSummary>,
-    overlapMillis: Long,
-    existingColor: Color,
-    selectionColor: Color,
-) {
+private fun RangeTimelineCanvas(preview: RangePreviewState, dayStart: Instant, existingColor: Color, selectionColor: Color) {
+    val now = Instant.ofEpochMilli(preview.nowMs)
     Canvas(modifier = Modifier.fillMaxWidth().height(22.dp)) {
         drawRoundRect(color = PreciousMobileColors.Track, size = size, cornerRadius = CornerRadius(11f, 11f))
-        segments.forEach { seg ->
-            val segEnd = seg.endedAt ?: Instant.now()
+        preview.segments.forEach { seg ->
+            val segEnd = seg.endedAt ?: now
             val startFrac = (Duration.between(dayStart, seg.startedAt).seconds / SECONDS_PER_DAY).coerceIn(0f, 1f)
             val endFrac = (Duration.between(dayStart, segEnd).seconds / SECONDS_PER_DAY).coerceIn(0f, 1f)
             if (endFrac > startFrac) {
@@ -198,8 +187,8 @@ private fun RangeTimelineCanvas(
                 )
             }
         }
-        val selStartFrac = (Duration.between(dayStart, Instant.ofEpochMilli(startMs)).seconds / SECONDS_PER_DAY).coerceIn(0f, 1f)
-        val selEndFrac = (Duration.between(dayStart, Instant.ofEpochMilli(endMs)).seconds / SECONDS_PER_DAY).coerceIn(0f, 1f)
+        val selStartFrac = (Duration.between(dayStart, Instant.ofEpochMilli(preview.startMs)).seconds / SECONDS_PER_DAY).coerceIn(0f, 1f)
+        val selEndFrac = (Duration.between(dayStart, Instant.ofEpochMilli(preview.endMs)).seconds / SECONDS_PER_DAY).coerceIn(0f, 1f)
         if (selEndFrac > selStartFrac) {
             drawRoundRect(
                 color = selectionColor.copy(alpha = 0.85f),
@@ -208,12 +197,13 @@ private fun RangeTimelineCanvas(
                 cornerRadius = CornerRadius(8f, 8f),
             )
         }
-        if (!isRemoval && overlapMillis > 0L) {
+        if (!preview.isRemoval && preview.overlapMillis > 0L) {
             drawOverlapHighlights(
-                segments = segments,
+                segments = preview.segments,
                 dayStart = dayStart,
-                selStartInst = Instant.ofEpochMilli(startMs),
-                selEndInst = Instant.ofEpochMilli(endMs),
+                selStartInst = Instant.ofEpochMilli(preview.startMs),
+                selEndInst = Instant.ofEpochMilli(preview.endMs),
+                now = now,
             )
         }
     }
@@ -268,9 +258,15 @@ private fun QuarterHourRangeSlider(startSlot: Int, endSlot: Int, accent: Color, 
     )
 }
 
-private fun DrawScope.drawOverlapHighlights(segments: List<SnapshotSegmentSummary>, dayStart: Instant, selStartInst: Instant, selEndInst: Instant) {
+private fun DrawScope.drawOverlapHighlights(
+    segments: List<SnapshotSegmentSummary>,
+    dayStart: Instant,
+    selStartInst: Instant,
+    selEndInst: Instant,
+    now: Instant,
+) {
     segments.forEach { seg ->
-        val segEnd = seg.endedAt ?: Instant.now()
+        val segEnd = seg.endedAt ?: now
         val ovStart = maxOf(seg.startedAt, selStartInst)
         val ovEnd = minOf(segEnd, selEndInst)
         if (ovEnd.isAfter(ovStart)) {
