@@ -3,6 +3,7 @@ package com.diabb.precioustracker.mobile.feature.tracker
 import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,18 +20,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -51,14 +56,19 @@ import com.diabb.precioustracker.mobile.core.designsystem.MobileOneRingIndicator
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
+import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.math.roundToInt
+
+private const val FULL_DAY_HOURS = 24
+private const val LOW_PAUSE_THRESHOLD = 0.25f
 
 @Composable
-fun TrackerRoute(viewModel: TrackerViewModel = hiltViewModel()) {
+fun TrackerRoute(onOpenMedical: () -> Unit = {}, viewModel: TrackerViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -85,6 +95,7 @@ fun TrackerRoute(viewModel: TrackerViewModel = hiltViewModel()) {
         onPause = viewModel::onPause,
         onResume = viewModel::onResume,
         onFinish = viewModel::onFinish,
+        onOpenMedical = onOpenMedical,
     )
 }
 
@@ -98,6 +109,7 @@ fun TrackerScreen(
     onResume: () -> Unit,
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenMedical: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val is24Hour = DateFormat.is24HourFormat(context)
@@ -105,6 +117,7 @@ fun TrackerScreen(
     val lastSyncLabel = state.lastSyncEpochMs?.let {
         DurationFormat.formatTimeOfDay(Instant.ofEpochMilli(it), zone, is24Hour)
     }
+    var showFinishConfirm by remember { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -145,7 +158,7 @@ fun TrackerScreen(
                 TrackerHeroSection(state = state, is24Hour = is24Hour, zone = zone)
             }
             item {
-                TrackerControlsRow(state, onStart, onPause, onResume, onFinish)
+                TrackerControlsRow(state, onStart, onPause, onResume) { showFinishConfirm = true }
             }
             if (state.hasSnapshot) {
                 val catchUpRemaining = state.catchUp48hRemainingMillis
@@ -162,11 +175,15 @@ fun TrackerScreen(
                 }
             }
             item {
-                TrackerSummaryCards(state = state)
+                TrackerSummaryCards(state = state, onOpenMedical = onOpenMedical)
             }
             if (state.hasSnapshot) {
                 item {
-                    TrackerPauseMarginCard(status = state.status, remainingPauseMillis = state.remainingPauseMillis)
+                    TrackerPauseMarginCard(
+                        status = state.status,
+                        remainingPauseMillis = state.remainingPauseMillis,
+                        goalHours = state.goalHours,
+                    )
                 }
             }
             if (!state.hasSnapshot) {
@@ -182,6 +199,25 @@ fun TrackerScreen(
             }
         }
         SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
+    }
+
+    if (showFinishConfirm) {
+        AlertDialog(
+            onDismissRequest = { showFinishConfirm = false },
+            title = { Text(stringResource(R.string.tracker_finish_confirm_title)) },
+            text = { Text(stringResource(R.string.tracker_finish_confirm_desc)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showFinishConfirm = false
+                        onFinish()
+                    },
+                ) { Text(stringResource(R.string.action_confirm), color = PreciousMobileColors.Error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFinishConfirm = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
     }
 }
 
@@ -199,10 +235,13 @@ private fun TrackerHeroSection(state: TrackerUiState, is24Hour: Boolean, zone: Z
         SnapshotWearStatus.PAUSED -> stringResource(R.string.tracker_status_paused)
     }
 
+    val goalMillis = state.goalHours.coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
+    val percent = ((state.wornMillis.toFloat() / goalMillis) * 100f).roundToInt()
+    val remainingMillis = (goalMillis - state.wornMillis).coerceAtLeast(0L)
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         MobileOneRingIndicator(
             progress = state.progress,
@@ -211,7 +250,7 @@ private fun TrackerHeroSection(state: TrackerUiState, is24Hour: Boolean, zone: Z
             isOvertime24h = state.isOvertime24h,
             modifier = Modifier.size(268.dp),
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = statusText,
                     style = MaterialTheme.typography.labelMedium,
@@ -230,6 +269,16 @@ private fun TrackerHeroSection(state: TrackerUiState, is24Hour: Boolean, zone: Z
                     text = stringResource(R.string.tracker_goal_label, state.goalHours),
                     style = MaterialTheme.typography.bodySmall,
                     color = PreciousMobileColors.OnSurfaceMuted,
+                )
+                val progressLine = if (state.isGoalReached) {
+                    stringResource(R.string.tracker_progress_done, percent)
+                } else {
+                    stringResource(R.string.tracker_progress_remaining, percent, DurationFormat.formatCompact(remainingMillis))
+                }
+                Text(
+                    text = progressLine,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = if (state.isGoalReached) PreciousMobileColors.Success else PreciousMobileColors.Primary,
                 )
             }
         }
@@ -262,7 +311,18 @@ private fun TrackerStatusFootnote(state: TrackerUiState, is24Hour: Boolean, zone
             } else {
                 stringResource(R.string.tracker_estimated_end, estimate.formattedTime)
             }
-            Text(text = label, style = MaterialTheme.typography.bodyMedium, color = PreciousMobileColors.OnSurfaceMuted)
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = PreciousMobileColors.SurfaceElevated,
+                border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = PreciousMobileColors.OnSurface,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                )
+            }
         }
     }
 }
@@ -302,18 +362,16 @@ private fun TrackerControlsRow(state: TrackerUiState, onStart: () -> Unit, onPau
 
 @Composable
 private fun FinishButton(enabled: Boolean, shape: RoundedCornerShape, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val error = PreciousMobileColors.Error
-    OutlinedButton(
+    Button(
         onClick = onClick,
         enabled = enabled,
         shape = shape,
         modifier = modifier,
-        border = BorderStroke(1.dp, error.copy(alpha = if (enabled) 0.7f else 0.25f)),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = PreciousMobileColors.CrimsonContainer.copy(alpha = 0.45f),
-            contentColor = error,
-            disabledContainerColor = PreciousMobileColors.CrimsonContainer.copy(alpha = 0.15f),
-            disabledContentColor = error.copy(alpha = 0.38f),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = PreciousMobileColors.DestructiveContainer,
+            contentColor = PreciousMobileColors.OnDestructive,
+            disabledContainerColor = PreciousMobileColors.CrimsonContainer.copy(alpha = 0.35f),
+            disabledContentColor = PreciousMobileColors.OnDestructive.copy(alpha = 0.38f),
         ),
     ) {
         Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(18.dp))
@@ -323,7 +381,7 @@ private fun FinishButton(enabled: Boolean, shape: RoundedCornerShape, onClick: (
 }
 
 @Composable
-private fun TrackerSummaryCards(state: TrackerUiState) {
+private fun TrackerSummaryCards(state: TrackerUiState, onOpenMedical: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -336,20 +394,27 @@ private fun TrackerSummaryCards(state: TrackerUiState) {
             Text(
                 text = pluralStringResource(R.plurals.days_count, state.streakDays, state.streakDays),
                 style = MaterialTheme.typography.titleLarge,
-                color = PreciousMobileColors.Primary,
+                color = PreciousMobileColors.OnSurface,
             )
         }
-        PreciousCard(modifier = Modifier.weight(1f).fillMaxHeight()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        PreciousCard(modifier = Modifier.weight(1f).fillMaxHeight().clickable(onClick = onOpenMedical)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(painterResource(R.drawable.ic_science), contentDescription = null, tint = PreciousMobileColors.Success, modifier = Modifier.size(16.dp))
                 Text(
                     text = stringResource(R.string.tracker_next_test_label),
                     style = MaterialTheme.typography.labelMedium,
                     color = PreciousMobileColors.OnSurfaceMuted,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    painter = painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    tint = PreciousMobileColors.OnSurfaceMuted,
+                    modifier = Modifier.size(16.dp),
                 )
             }
             val nextLabel = when (val days = state.daysUntilNextTest) {
-                null -> "-"
+                null -> stringResource(R.string.tracker_next_test_none)
                 0L -> stringResource(R.string.medical_countdown_due)
                 else -> if (days < 0L) {
                     stringResource(R.string.medical_countdown_overdue, -days)
@@ -357,7 +422,11 @@ private fun TrackerSummaryCards(state: TrackerUiState) {
                     stringResource(R.string.medical_countdown_remaining, days)
                 }
             }
-            Text(text = nextLabel, style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
+            Text(
+                text = nextLabel,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (state.daysUntilNextTest == null) PreciousMobileColors.OnSurfaceMuted else PreciousMobileColors.OnSurface,
+            )
         }
     }
 }
@@ -383,11 +452,18 @@ private fun TrackerCatchUpCard(combinedMillis: Long, targetMillis: Long, remaini
 }
 
 @Composable
-private fun TrackerPauseMarginCard(status: SnapshotWearStatus, remainingPauseMillis: Long) {
+private fun TrackerPauseMarginCard(status: SnapshotWearStatus, remainingPauseMillis: Long, goalHours: Int) {
+    val maxPauseMillis = (FULL_DAY_HOURS - goalHours).coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
+    val ratio = (remainingPauseMillis.toFloat() / maxPauseMillis).coerceIn(0f, 1f)
     val valueColor = when {
         remainingPauseMillis == 0L -> PreciousMobileColors.Error
         status == SnapshotWearStatus.PAUSED -> PreciousMobileColors.Primary
         else -> PreciousMobileColors.OnSurface
+    }
+    val barColor = when {
+        remainingPauseMillis == 0L || ratio < LOW_PAUSE_THRESHOLD -> PreciousMobileColors.Error
+        status == SnapshotWearStatus.PAUSED -> PreciousMobileColors.Primary
+        else -> PreciousMobileColors.Success
     }
     PreciousCard {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -410,6 +486,16 @@ private fun TrackerPauseMarginCard(status: SnapshotWearStatus, remainingPauseMil
                 color = valueColor,
             )
         }
+        Box(modifier = Modifier.fillMaxWidth().height(5.dp).background(PreciousMobileColors.Track, RoundedCornerShape(3.dp))) {
+            if (ratio > 0f) {
+                Box(modifier = Modifier.fillMaxWidth(ratio).height(5.dp).background(barColor, RoundedCornerShape(3.dp)))
+            }
+        }
+        Text(
+            text = stringResource(R.string.tracker_pause_budget_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = PreciousMobileColors.OnSurfaceMuted,
+        )
     }
 }
 

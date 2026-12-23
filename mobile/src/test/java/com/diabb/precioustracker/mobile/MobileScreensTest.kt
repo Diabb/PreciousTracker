@@ -83,6 +83,7 @@ class MobileScreensTest {
 
     @Test
     fun `tracker screen enables controls when connected and wearing`() {
+        var medicalOpened = false
         composeRule.setContent {
             PreciousMobileTheme {
                 TrackerScreen(
@@ -105,21 +106,27 @@ class MobileScreensTest {
                     onPause = {},
                     onResume = {},
                     onFinish = {},
+                    onOpenMedical = { medicalOpened = true },
                 )
             }
         }
         composeRule.onNodeWithText("10:00").assertIsDisplayed()
+        composeRule.onNodeWithText("67% · 5h left").assertIsDisplayed()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Pause"))
         composeRule.onNodeWithText("Pause").assertIsEnabled()
         composeRule.onNodeWithText("Finish").assertIsEnabled()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("48h catch-up"))
         composeRule.onNodeWithText("48h catch-up").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("No results"))
+        composeRule.onNodeWithText("No results").performClick()
+        assertTrue(medicalOpened)
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Pause margin (24h)"))
         composeRule.onNodeWithText("Pause margin (24h)").assertIsDisplayed()
     }
 
     @Test
-    fun `tracker screen shows paused controls`() {
+    fun `tracker screen shows paused controls and confirms finish`() {
+        var finished = false
         composeRule.setContent {
             PreciousMobileTheme {
                 TrackerScreen(
@@ -137,13 +144,17 @@ class MobileScreensTest {
                     onStart = {},
                     onPause = {},
                     onResume = {},
-                    onFinish = {},
+                    onFinish = { finished = true },
                 )
             }
         }
         composeRule.onNodeWithText("Paused").assertIsDisplayed()
         composeRule.onNodeWithText("Resume").assertIsEnabled()
-        composeRule.onNodeWithText("Finish").assertIsEnabled()
+        composeRule.onNodeWithText("Finish").assertIsEnabled().performClick()
+        assertEquals(false, finished)
+        composeRule.onNodeWithText("Finish day?").assertIsDisplayed()
+        composeRule.onNodeWithText("Confirm").performClick()
+        assertTrue(finished)
     }
 
     @Test
@@ -378,6 +389,8 @@ class MobileScreensTest {
                 )
             }
         }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Reminders"))
+        composeRule.onNodeWithText("Reminders").assertIsDisplayed()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Import JSON"))
         composeRule.onNodeWithText("Import JSON").assertIsNotEnabled()
         composeRule.onNodeWithText("Export JSON").assertIsEnabled().performClick()
@@ -387,6 +400,35 @@ class MobileScreensTest {
 
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Clear all data"))
         composeRule.onNodeWithText("Clear all data").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `settings import asks confirmation before launching picker`() {
+        var importLaunched = false
+        composeRule.setContent {
+            PreciousMobileTheme {
+                SettingsScreen(
+                    state = SettingsUiState(
+                        settings = SnapshotSettings(goalHours = 15),
+                        hasSnapshot = true,
+                        connectionState = WatchConnectionState.Connected("w1", "Pixel Watch"),
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onUpdateSettings = {},
+                    onExportConfirmed = {},
+                    onImportClick = { importLaunched = true },
+                    onClearConfirmed = {},
+                )
+            }
+        }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Reminders"))
+        composeRule.onNodeWithText("Reminders").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Import JSON"))
+        composeRule.onNodeWithText("Import JSON").assertIsEnabled().performClick()
+        assertEquals(false, importLaunched)
+        composeRule.onNodeWithText("Import JSON backup").assertIsDisplayed()
+        composeRule.onNodeWithText("Confirm").performClick()
+        assertTrue(importLaunched)
     }
 
     @Test

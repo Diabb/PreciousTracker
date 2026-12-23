@@ -10,6 +10,7 @@
     <string name="connection_offline_title">Offline (read-only)</string>
     <string name="connection_offline_hint">Bring your watch nearby to make changes</string>
     <string name="connection_last_sync">Last sync: %1$s</string>
+    <string name="connection_sync_short">sync %1$s</string>
     <string name="connection_watch_missing_title">Watch app not found</string>
     <string name="connection_watch_missing_hint">Install PreciousTracker on your paired Wear OS watch</string>
     <string name="connection_gms_missing_title">Play Services unavailable</string>
@@ -39,13 +40,19 @@
     <string name="tracker_status_wearing">Wearing</string>
     <string name="tracker_status_paused">Paused</string>
     <string name="tracker_goal_label">Goal: %1$dh</string>
+    <string name="tracker_progress_remaining">%1$d%% · %2$s left</string>
+    <string name="tracker_progress_done">%1$d%% · goal met</string>
     <string name="tracker_goal_reached">Daily goal reached</string>
     <string name="tracker_estimated_end">Estimated end: %1$s</string>
     <string name="tracker_estimated_end_tomorrow">Estimated end: %1$s (+1d)</string>
     <string name="tracker_overtime_warning">Continuous wear exceeds 24 hours</string>
+    <string name="tracker_finish_confirm_title">Finish day?</string>
+    <string name="tracker_finish_confirm_desc">Logs today\'s wear duration and rests the Ring.</string>
     <string name="tracker_streak_label">Current streak</string>
     <string name="tracker_next_test_label">Next spermogram</string>
+    <string name="tracker_next_test_none">No results</string>
     <string name="tracker_pause_budget_label">Pause margin (24h)</string>
+    <string name="tracker_pause_budget_hint">Remaining pause time before breaking target</string>
     <string name="tracker_catchup_title">48h catch-up</string>
     <string name="tracker_catchup_body">%1$s / %2$s over 48h (%3$s left)</string>
     <string name="tracker_no_data">Open the app while your watch is nearby to sync data</string>
@@ -124,6 +131,7 @@
     <string name="settings_goal_decrease_cd">Decrease daily goal by 1 hour</string>
     <string name="settings_goal_increase_cd">Increase daily goal by 1 hour</string>
     <string name="settings_reminders_section">Watch reminders</string>
+    <string name="settings_reminders_section_local">Reminders</string>
     <string name="settings_goal_notif">Goal reached alert</string>
     <string name="settings_pause_notif">Prolonged pause alert</string>
     <string name="settings_morning_notif">Morning reminder</string>
@@ -131,6 +139,8 @@
     <string name="settings_backup_section">Backup</string>
     <string name="settings_export_warning_title">Unencrypted export</string>
     <string name="settings_export_warning_body">The exported JSON file is stored in plain text. Choose a safe location.</string>
+    <string name="settings_import_confirm_title">Import JSON backup</string>
+    <string name="settings_import_confirm_body">Importing a backup may overwrite existing sessions, spermograms, and settings.</string>
     <string name="settings_danger_section">Danger zone</string>
     <string name="settings_clear_confirm_title">Clear all data</string>
     <string name="settings_clear_confirm_body">All sessions and spermograms will be erased from your watch and this phone.</string>
@@ -140,6 +150,7 @@
     <string name="settings_migrate_confirm_title">Transfer data to watch</string>
     <string name="settings_migrate_confirm_body">Your local sessions and spermograms will be sent to your watch, which becomes the main device.</string>
     <string name="settings_switch_to_local">Switch to phone-only mode</string>
+    <string name="settings_switch_local_hint">Keep data locally on this phone and stop syncing with your watch.</string>
     <string name="settings_switch_local_title">Switch to phone-only mode</string>
     <string name="settings_switch_local_body">The last synced data stays on this phone. Changes will no longer sync with your watch.</string>
 

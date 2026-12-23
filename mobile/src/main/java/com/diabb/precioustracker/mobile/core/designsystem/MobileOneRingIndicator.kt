@@ -46,6 +46,7 @@ private const val CORE_FEATHER_DEG = 21f
 private const val GLOW_FEATHER_DEG = 26f
 private const val EMBER_FEATHER_DEG = 32f
 private const val SOFT_FEATHER_DEG = 18f
+private const val ENTRY_FEATHER_DEG = 12f
 private const val PROGRESS_EPSILON = 0.001f
 private const val PROGRESS_FULL = 0.999f
 private const val MIN_ACTIVE_IGNITION = 0.015f
@@ -228,10 +229,15 @@ private class MobileOneRingRenderer {
 
     private fun thermalCoreFeather(progress: Float): FeatherSpec {
         val active = ((ARC_SWEEP_ANGLE * progress) / FULL_CIRCLE_DEG_F).coerceIn(0.01f, 0.992f)
+        val entryEnd = minOf(ENTRY_FEATHER_DEG / FULL_CIRCLE_DEG_F, active * 0.45f)
+        val midPos = entryEnd + (active - entryEnd) * MID_FRAC_RATIO
         val fadeEnd = (active + CORE_FEATHER_DEG / FULL_CIRCLE_DEG_F).coerceIn(active + 0.006f, 0.998f)
         val span = fadeEnd - active
+        // Feather both ends of the incomplete arc so the bottom junction fades smoothly.
         return FeatherSpec(
             colors = intArrayOf(
+                CORE_FEATHER_TRANSPARENT,
+                CORE_FEATHER_ORANGE,
                 CORE_MOLTEN_AMBER,
                 CORE_INCANDESCENT_GOLD,
                 CORE_WHITE_HOT_GOLD,
@@ -240,17 +246,37 @@ private class MobileOneRingRenderer {
                 CORE_FEATHER_TRANSPARENT,
                 CORE_FEATHER_TRANSPARENT,
             ),
-            positions = floatArrayOf(0f, active * MID_FRAC_RATIO, active, active + span * 0.30f, active + span * 0.65f, fadeEnd, 1f),
+            positions = floatArrayOf(
+                0f,
+                entryEnd * 0.45f,
+                entryEnd,
+                midPos,
+                active,
+                active + span * 0.30f,
+                active + span * 0.65f,
+                fadeEnd,
+                1f,
+            ),
         )
     }
 
     private fun singleFeather(base: Int, progress: Float, deg: Float): FeatherSpec {
         val active = ((ARC_SWEEP_ANGLE * progress) / FULL_CIRCLE_DEG_F).coerceIn(0.01f, 0.992f)
+        val entryEnd = minOf(ENTRY_FEATHER_DEG / FULL_CIRCLE_DEG_F, active * 0.45f)
         val fadeEnd = (active + deg / FULL_CIRCLE_DEG_F).coerceIn(active + 0.006f, 0.998f)
         val span = fadeEnd - active
         return FeatherSpec(
-            colors = intArrayOf(base, base, alpha(base, 0.48f), alpha(base, 0.16f), alpha(base, 0f), alpha(base, 0f)),
-            positions = floatArrayOf(0f, active, active + span * 0.40f, active + span * 0.72f, fadeEnd, 1f),
+            colors = intArrayOf(
+                alpha(base, 0f),
+                alpha(base, 0.40f),
+                base,
+                base,
+                alpha(base, 0.48f),
+                alpha(base, 0.16f),
+                alpha(base, 0f),
+                alpha(base, 0f),
+            ),
+            positions = floatArrayOf(0f, entryEnd * 0.45f, entryEnd, active, active + span * 0.40f, active + span * 0.72f, fadeEnd, 1f),
         )
     }
 
