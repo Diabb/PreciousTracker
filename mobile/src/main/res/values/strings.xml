@@ -120,6 +120,8 @@
     <string name="medical_who_legend">WHO: 1 M/mL (contraceptive) | 15 M/mL (normal)</string>
 
     <string name="settings_goal_section">Daily wear goal</string>
+    <string name="settings_goal_decrease_cd">Decrease daily goal by 1 hour</string>
+    <string name="settings_goal_increase_cd">Increase daily goal by 1 hour</string>
     <string name="settings_reminders_section">Watch reminders</string>
     <string name="settings_goal_notif">Goal reached alert</string>
     <string name="settings_pause_notif">Prolonged pause alert</string>

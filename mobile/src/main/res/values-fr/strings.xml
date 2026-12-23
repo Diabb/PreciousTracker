@@ -120,6 +120,8 @@
     <string name="medical_who_legend">OMS : 1 M/mL (contraceptif) | 15 M/mL (normal)</string>
 
     <string name="settings_goal_section">Objectif quotidien</string>
+    <string name="settings_goal_decrease_cd">Diminuer l\'objectif quotidien d\'1 heure</string>
+    <string name="settings_goal_increase_cd">Augmenter l\'objectif quotidien d\'1 heure</string>
     <string name="settings_reminders_section">Rappels montre</string>
     <string name="settings_goal_notif">Alerte objectif atteint</string>
     <string name="settings_pause_notif">Alerte pause prolongée</string>
