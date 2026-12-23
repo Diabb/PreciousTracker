@@ -54,6 +54,14 @@
         <item quantity="one">%d jour</item>
         <item quantity="other">%d jours</item>
     </plurals>
+    <plurals name="sessions_count">
+        <item quantity="one">%d session</item>
+        <item quantity="other">%d sessions</item>
+    </plurals>
+    <string name="history_section_days">Journal quotidien</string>
+    <string name="history_chart_a11y">Graphique de port : %1$d jours sur %2$d validés, total %3$s</string>
+    <string name="history_carryover_note">Report de la veille</string>
+    <string name="history_overlap_detail">Chevauche %1$s</string>
 
     <string name="history_range_7d">7 jours</string>
     <string name="history_range_30d">30 jours</string>

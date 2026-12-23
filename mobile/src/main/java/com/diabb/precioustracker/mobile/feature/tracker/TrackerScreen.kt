@@ -1,6 +1,7 @@
 package com.diabb.precioustracker.mobile.feature.tracker
 
 import android.text.format.DateFormat
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -285,17 +286,7 @@ private fun TrackerControlsRow(state: TrackerUiState, onStart: () -> Unit, onPau
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.action_pause), style = MaterialTheme.typography.titleSmall)
                 }
-                OutlinedButton(
-                    onClick = onFinish,
-                    enabled = enabled,
-                    shape = shape,
-                    modifier = Modifier.weight(1f).height(52.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PreciousMobileColors.OnSurface),
-                ) {
-                    Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.action_finish), style = MaterialTheme.typography.titleSmall)
-                }
+                FinishButton(enabled = enabled, shape = shape, onClick = onFinish, modifier = Modifier.weight(1f).height(52.dp))
             }
             SnapshotWearStatus.PAUSED -> {
                 Button(onClick = onResume, enabled = enabled, shape = shape, modifier = Modifier.weight(1f).height(52.dp)) {
@@ -303,19 +294,31 @@ private fun TrackerControlsRow(state: TrackerUiState, onStart: () -> Unit, onPau
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.action_resume), style = MaterialTheme.typography.titleSmall)
                 }
-                OutlinedButton(
-                    onClick = onFinish,
-                    enabled = enabled,
-                    shape = shape,
-                    modifier = Modifier.weight(1f).height(52.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PreciousMobileColors.OnSurface),
-                ) {
-                    Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.action_finish), style = MaterialTheme.typography.titleSmall)
-                }
+                FinishButton(enabled = enabled, shape = shape, onClick = onFinish, modifier = Modifier.weight(1f).height(52.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun FinishButton(enabled: Boolean, shape: RoundedCornerShape, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val error = PreciousMobileColors.Error
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = shape,
+        modifier = modifier,
+        border = BorderStroke(1.dp, error.copy(alpha = if (enabled) 0.7f else 0.25f)),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = PreciousMobileColors.CrimsonContainer.copy(alpha = 0.45f),
+            contentColor = error,
+            disabledContainerColor = PreciousMobileColors.CrimsonContainer.copy(alpha = 0.15f),
+            disabledContentColor = error.copy(alpha = 0.38f),
+        ),
+    ) {
+        Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.action_finish), style = MaterialTheme.typography.titleSmall)
     }
 }
 

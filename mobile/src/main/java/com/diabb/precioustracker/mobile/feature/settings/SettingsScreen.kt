@@ -6,14 +6,17 @@ import android.os.Build
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,7 +25,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -290,32 +295,88 @@ private fun GoalSectionCard(settings: SnapshotSettings, enabled: Boolean, onUpda
             sliderState.value = settings.goalHours.toFloat()
         }
     }
-    PreciousCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(painterResource(R.drawable.ic_clock), contentDescription = null, tint = PreciousMobileColors.Primary, modifier = Modifier.size(18.dp))
-            Text(stringResource(R.string.settings_goal_section), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
+    val displayedHours = sliderState.value.roundToInt().coerceIn(DomainConstants.MIN_GOAL_HOURS, DomainConstants.MAX_GOAL_HOURS)
+    val updateHours: (Int) -> Unit = { target ->
+        val clamped = target.coerceIn(DomainConstants.MIN_GOAL_HOURS, DomainConstants.MAX_GOAL_HOURS)
+        sliderState.value = clamped.toFloat()
+        if (clamped != settings.goalHours) {
+            onUpdateSettings(settings.copy(goalHours = clamped))
         }
-        Text(stringResource(R.string.tracker_goal_label, settings.goalHours), color = PreciousMobileColors.Primary)
-        Slider(
-            state = sliderState,
-            onValueChange = { value ->
-                sliderState.value = value
-            },
-            onValueChangeFinished = {
-                val hours = sliderState.value.roundToInt().coerceIn(DomainConstants.MIN_GOAL_HOURS, DomainConstants.MAX_GOAL_HOURS)
-                if (hours != settings.goalHours) {
-                    onUpdateSettings(settings.copy(goalHours = hours))
+    }
+    PreciousCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(painterResource(R.drawable.ic_clock), contentDescription = null, tint = PreciousMobileColors.Primary, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.settings_goal_section), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
+            }
+            Text(
+                text = "${displayedHours}h",
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.SemiBold,
+                color = PreciousMobileColors.Primary,
+                modifier = Modifier
+                    .background(PreciousMobileColors.AmberContainer, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilledTonalIconButton(
+                onClick = { updateHours(displayedHours - 1) },
+                enabled = enabled && displayedHours > DomainConstants.MIN_GOAL_HOURS,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = PreciousMobileColors.SurfaceElevated,
+                    contentColor = PreciousMobileColors.Primary,
+                ),
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_remove), contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Slider(
+                    state = sliderState,
+                    onValueChange = { value ->
+                        sliderState.value = value
+                    },
+                    onValueChangeFinished = {
+                        val hours = sliderState.value.roundToInt().coerceIn(DomainConstants.MIN_GOAL_HOURS, DomainConstants.MAX_GOAL_HOURS)
+                        if (hours != settings.goalHours) {
+                            onUpdateSettings(settings.copy(goalHours = hours))
+                        }
+                    },
+                    enabled = enabled,
+                    colors = SliderDefaults.colors(
+                        thumbColor = PreciousMobileColors.Primary,
+                        activeTrackColor = PreciousMobileColors.Primary,
+                        inactiveTrackColor = PreciousMobileColors.Track,
+                        activeTickColor = PreciousMobileColors.OnPrimary,
+                        inactiveTickColor = PreciousMobileColors.OnSurfaceMuted,
+                    ),
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("${DomainConstants.MIN_GOAL_HOURS}h", style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
+                    Text("${DomainConstants.MAX_GOAL_HOURS}h", style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
                 }
-            },
-            enabled = enabled,
-            colors = SliderDefaults.colors(
-                thumbColor = PreciousMobileColors.Primary,
-                activeTrackColor = PreciousMobileColors.Primary,
-                inactiveTrackColor = PreciousMobileColors.Track,
-                activeTickColor = PreciousMobileColors.OnPrimary,
-                inactiveTickColor = PreciousMobileColors.OnSurfaceMuted,
-            ),
-        )
+            }
+            FilledTonalIconButton(
+                onClick = { updateHours(displayedHours + 1) },
+                enabled = enabled && displayedHours < DomainConstants.MAX_GOAL_HOURS,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = PreciousMobileColors.SurfaceElevated,
+                    contentColor = PreciousMobileColors.Primary,
+                ),
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+        }
     }
 }
 

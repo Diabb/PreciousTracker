@@ -1,8 +1,10 @@
 package com.diabb.precioustracker.mobile.feature.history
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,11 +42,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -65,6 +73,19 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 private const val SUCCESS_HIGHLIGHT_PERCENT = 80
+private const val GOAL_HEADROOM_FACTOR = 1.25f
+private const val CHART_DOT_BOTTOM_MARGIN_PX = 14f
+private const val CHART_TODAY_DOT_RADIUS_PX = 4.5f
+private const val CHART_BAR_CORNER_RADIUS_PX = 6f
+private const val CHART_MIN_BAR_SIZE_PX = 3f
+private const val CHART_BAR_WIDTH_RATIO = 0.62f
+private const val CHART_DASH_ON_PX = 10f
+private const val CHART_DASH_OFF_PX = 8f
+private const val CHART_GOAL_STROKE_PX = 2f
+private const val CHART_TRACK_ALPHA = 0.45f
+private const val CHART_TODAY_TRACK_ALPHA = 0.85f
+private const val CHART_GOAL_LINE_ALPHA = 0.75f
+private const val CHART_MAX_TAPPABLE_BARS = 7
 
 @Composable
 fun HistoryRoute(onOpenDay: (Long) -> Unit, onAddSession: () -> Unit, viewModel: HistoryViewModel = hiltViewModel()) {
@@ -97,13 +118,15 @@ fun HistoryScreen(
     modifier: Modifier = Modifier,
 ) {
     val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    val today = remember { LocalDate.now() }
+    val yesterday = remember(today) { today.minusDays(1) }
     val goalMillis = state.goalHours.coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
                 HistoryHeaderRow(
@@ -111,18 +134,28 @@ fun HistoryScreen(
                     onSelectWindow = onSelectWindow,
                 )
             }
-            item { HistoryBarChartCard(bars = state.bars, goalHours = state.goalHours, totalWornMillis = state.stats.totalWornMillis) }
+            item {
+                HistoryBarChartCard(
+                    bars = state.bars,
+                    dailySummaries = state.dailySummaries,
+                    goalHours = state.goalHours,
+                    goalMetDays = state.stats.goalMetDays,
+                    totalWornMillis = state.stats.totalWornMillis,
+                    onBarClick = { epochDay -> onOpenDay(epochDay) },
+                )
+            }
             item { HistoryStatsGrid(stats = state.stats) }
             item {
                 Button(
                     onClick = onAddSession,
                     enabled = state.isConnected && !state.isBusy,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
                 ) {
-                    Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.action_add_session))
+                    Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.action_add_session), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (state.dailySummaries.isEmpty()) {
@@ -131,14 +164,29 @@ fun HistoryScreen(
                         text = stringResource(R.string.history_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = PreciousMobileColors.OnSurfaceMuted,
-                        modifier = Modifier.padding(vertical = 24.dp),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
                     )
                 }
             } else {
+                item {
+                    Text(
+                        text = stringResource(R.string.history_section_days),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = PreciousMobileColors.OnSurfaceMuted,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
                 items(state.dailySummaries, key = { it.date.toEpochDay() }) { summary ->
+                    val relativeTag = when (summary.date) {
+                        today -> stringResource(R.string.history_today)
+                        yesterday -> stringResource(R.string.history_yesterday)
+                        else -> null
+                    }
                     DaySummaryRow(
                         summary = summary,
                         dateLabel = dateFormatter.format(summary.date),
+                        relativeTag = relativeTag,
                         progress = (summary.totalMillis.toFloat() / goalMillis).coerceIn(0f, 1f),
                         onClick = { onOpenDay(summary.date.toEpochDay()) },
                     )
@@ -151,22 +199,32 @@ fun HistoryScreen(
 
 @Composable
 private fun HistoryHeaderRow(windowDays: Int, onSelectWindow: (Int) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Icon(
                 painter = painterResource(R.drawable.ic_history),
                 contentDescription = null,
                 tint = PreciousMobileColors.Primary,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(22.dp),
             )
             Text(
                 text = stringResource(R.string.nav_history),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = PreciousMobileColors.OnSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             RangeChip(
                 label = stringResource(R.string.history_range_7d),
                 selected = windowDays == HistoryViewModel.WINDOW_7_DAYS,
@@ -186,7 +244,7 @@ private fun RangeChip(label: String, selected: Boolean, onClick: () -> Unit) {
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(label) },
+        label = { Text(label, maxLines = 1, softWrap = false) },
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = PreciousMobileColors.AmberContainer,
             selectedLabelColor = PreciousMobileColors.Primary,
@@ -203,8 +261,28 @@ private fun RangeChip(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun HistoryBarChartCard(bars: ImmutableList<SnapshotDayBarPoint>, goalHours: Int, totalWornMillis: Long) {
+private fun HistoryBarChartCard(
+    bars: ImmutableList<SnapshotDayBarPoint>,
+    dailySummaries: ImmutableList<SnapshotDaySummary>,
+    goalHours: Int,
+    goalMetDays: Int,
+    totalWornMillis: Long,
+    onBarClick: (Long) -> Unit,
+) {
     val shortDate = remember { DateTimeFormatter.ofPattern("d/MM") }
+    val millisByDate = remember(dailySummaries) { dailySummaries.associate { it.date to it.totalMillis } }
+    val safeGoalHours = goalHours.coerceAtLeast(1).toFloat()
+    val maxBarHours = remember(bars, millisByDate) {
+        bars.maxOfOrNull { (millisByDate[it.date] ?: 0L).toFloat() / DomainConstants.MILLIS_PER_HOUR } ?: 0f
+    }
+    val scaleHours = maxOf(safeGoalHours * GOAL_HEADROOM_FACTOR, maxBarHours, 1f)
+    val chartDescription = stringResource(
+        R.string.history_chart_a11y,
+        goalMetDays,
+        bars.size,
+        DurationFormat.formatCompact(totalWornMillis),
+    )
+    val isTappable = bars.size <= CHART_MAX_TAPPABLE_BARS
     PreciousCard {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -218,37 +296,63 @@ private fun HistoryBarChartCard(bars: ImmutableList<SnapshotDayBarPoint>, goalHo
                 color = PreciousMobileColors.Primary,
             )
         }
-        Canvas(modifier = Modifier.fillMaxWidth().height(156.dp)) {
+        val tapModifier = if (isTappable) {
+            Modifier.pointerInput(bars) {
+                detectTapGestures { offset ->
+                    if (bars.isEmpty() || size.width <= 0) return@detectTapGestures
+                    val index = ((offset.x / size.width) * bars.size).toInt().coerceIn(0, bars.lastIndex)
+                    onBarClick(bars[index].date.toEpochDay())
+                }
+            }
+        } else {
+            Modifier
+        }
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(132.dp)
+                .semantics { contentDescription = chartDescription }
+                .then(tapModifier),
+        ) {
             if (bars.isEmpty()) return@Canvas
             val slotWidth = size.width / bars.size
-            val barWidth = (slotWidth * 0.62f).coerceAtLeast(3f)
-            val goalY = size.height * 0.08f
-            val maxBarHeight = size.height - goalY
-            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
+            val barWidth = (slotWidth * CHART_BAR_WIDTH_RATIO).coerceAtLeast(CHART_MIN_BAR_SIZE_PX)
+            val plotBottom = size.height - CHART_DOT_BOTTOM_MARGIN_PX
+            val goalY = plotBottom * (1f - safeGoalHours / scaleHours)
+            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(CHART_DASH_ON_PX, CHART_DASH_OFF_PX))
             bars.forEachIndexed { index, point ->
                 val x = index * slotWidth + (slotWidth - barWidth) / 2f
+                val trackAlpha = if (point.isToday) CHART_TODAY_TRACK_ALPHA else CHART_TRACK_ALPHA
                 drawRoundRect(
-                    color = PreciousMobileColors.Track.copy(alpha = 0.45f),
-                    topLeft = Offset(x, goalY),
-                    size = Size(barWidth, maxBarHeight),
-                    cornerRadius = CornerRadius(6f, 6f),
+                    color = PreciousMobileColors.Track.copy(alpha = trackAlpha),
+                    topLeft = Offset(x, 0f),
+                    size = Size(barWidth, plotBottom),
+                    cornerRadius = CornerRadius(CHART_BAR_CORNER_RADIUS_PX, CHART_BAR_CORNER_RADIUS_PX),
                 )
-                if (point.progress > 0f) {
-                    val barHeight = (maxBarHeight * point.progress.coerceIn(0f, 1f)).coerceAtLeast(3f)
+                val hours = (millisByDate[point.date] ?: 0L).toFloat() / DomainConstants.MILLIS_PER_HOUR
+                if (hours > 0f) {
+                    val barHeight = (plotBottom * (hours / scaleHours)).coerceIn(CHART_MIN_BAR_SIZE_PX, plotBottom)
                     val color = if (point.goalReached) PreciousMobileColors.Success else PreciousMobileColors.Primary
                     drawRoundRect(
                         color = color,
-                        topLeft = Offset(x, size.height - barHeight),
+                        topLeft = Offset(x, plotBottom - barHeight),
                         size = Size(barWidth, barHeight),
-                        cornerRadius = CornerRadius(6f, 6f),
+                        cornerRadius = CornerRadius(CHART_BAR_CORNER_RADIUS_PX, CHART_BAR_CORNER_RADIUS_PX),
+                    )
+                }
+                if (point.isToday) {
+                    drawCircle(
+                        color = PreciousMobileColors.Primary,
+                        radius = CHART_TODAY_DOT_RADIUS_PX,
+                        center = Offset(x + barWidth / 2f, size.height - CHART_TODAY_DOT_RADIUS_PX),
                     )
                 }
             }
             drawLine(
-                color = PreciousMobileColors.Success.copy(alpha = 0.65f),
+                color = PreciousMobileColors.Success.copy(alpha = CHART_GOAL_LINE_ALPHA),
                 start = Offset(0f, goalY),
                 end = Offset(size.width, goalY),
-                strokeWidth = 2f,
+                strokeWidth = CHART_GOAL_STROKE_PX,
                 pathEffect = dashEffect,
             )
         }
@@ -269,11 +373,9 @@ private fun HistoryStatsGrid(stats: HistoryWindowStats) {
     } else {
         PreciousMobileColors.Primary
     }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatCard(
-                iconRes = R.drawable.ic_flame,
-                iconTint = PreciousMobileColors.Primary,
                 label = stringResource(R.string.tracker_streak_label),
                 value = pluralStringResource(R.plurals.days_count, stats.streakDays, stats.streakDays),
                 valueColor = PreciousMobileColors.Primary,
@@ -281,8 +383,6 @@ private fun HistoryStatsGrid(stats: HistoryWindowStats) {
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             StatCard(
-                iconRes = R.drawable.ic_precious,
-                iconTint = rateColor,
                 label = stringResource(R.string.history_success_rate_label),
                 value = "${stats.successRatePercent}%",
                 valueColor = rateColor,
@@ -290,10 +390,8 @@ private fun HistoryStatsGrid(stats: HistoryWindowStats) {
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
-        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatCard(
-                iconRes = R.drawable.ic_clock,
-                iconTint = PreciousMobileColors.OnSurfaceMuted,
                 label = stringResource(R.string.history_avg_active_label),
                 value = DurationFormat.formatCompact(stats.averageActiveDayMillis),
                 valueColor = PreciousMobileColors.OnSurface,
@@ -301,8 +399,6 @@ private fun HistoryStatsGrid(stats: HistoryWindowStats) {
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             StatCard(
-                iconRes = R.drawable.ic_history,
-                iconTint = PreciousMobileColors.Primary,
                 label = stringResource(R.string.history_total_label),
                 value = DurationFormat.formatCompact(stats.totalWornMillis),
                 valueColor = PreciousMobileColors.OnSurface,
@@ -314,46 +410,125 @@ private fun HistoryStatsGrid(stats: HistoryWindowStats) {
 }
 
 @Composable
-private fun StatCard(iconRes: Int, iconTint: Color, label: String, value: String, valueColor: Color, subtitle: String, modifier: Modifier = Modifier) {
-    PreciousCard(modifier = modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(painterResource(iconRes), contentDescription = null, tint = iconTint, modifier = Modifier.size(16.dp))
-            Text(text = label, style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
+private fun StatCard(label: String, value: String, valueColor: Color, subtitle: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = PreciousMobileColors.Surface,
+        border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = PreciousMobileColors.OnSurfaceMuted,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.SemiBold,
+                color = valueColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = PreciousMobileColors.OnSurfaceMuted,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-            color = valueColor,
-        )
-        Text(text = subtitle, style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
     }
 }
 
 @Composable
-private fun DaySummaryRow(summary: SnapshotDaySummary, dateLabel: String, progress: Float, onClick: () -> Unit) {
+private fun DaySummaryRow(summary: SnapshotDaySummary, dateLabel: String, relativeTag: String?, progress: Float, onClick: () -> Unit) {
     val accent = if (summary.goalReached) PreciousMobileColors.Success else PreciousMobileColors.Primary
     val percent = (progress * 100).toInt()
-    PreciousCard(modifier = Modifier.clickable(onClick = onClick)) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(text = dateLabel, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = PreciousMobileColors.OnSurface)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "$percent%",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = PreciousMobileColors.OnSurfaceMuted,
-                    modifier = Modifier
-                        .background(PreciousMobileColors.SurfaceElevated, RoundedCornerShape(999.dp))
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                )
-                Text(
-                    text = DurationFormat.formatCompact(summary.totalMillis),
-                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                    color = accent,
-                )
+    val sessionCount = summary.sessions.size
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = PreciousMobileColors.Surface,
+        border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = dateLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = PreciousMobileColors.OnSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (relativeTag != null) {
+                            Text(
+                                text = relativeTag,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = PreciousMobileColors.Primary,
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .background(PreciousMobileColors.AmberContainer, RoundedCornerShape(999.dp))
+                                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text = pluralStringResource(R.plurals.sessions_count, sessionCount, sessionCount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = PreciousMobileColors.OnSurfaceMuted,
+                        maxLines = 1,
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (summary.goalReached) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_check),
+                            contentDescription = null,
+                            tint = PreciousMobileColors.Success,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                    Text(
+                        text = "$percent%",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = PreciousMobileColors.OnSurfaceMuted,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .background(PreciousMobileColors.SurfaceElevated, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    )
+                    Text(
+                        text = DurationFormat.formatCompact(summary.totalMillis),
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.SemiBold,
+                        color = accent,
+                        maxLines = 1,
+                    )
+                }
             }
-        }
-        Box(modifier = Modifier.fillMaxWidth().height(6.dp).background(PreciousMobileColors.Track, RoundedCornerShape(3.dp))) {
-            Box(modifier = Modifier.fillMaxWidth(progress.coerceAtLeast(0.02f)).height(6.dp).background(accent, RoundedCornerShape(3.dp)))
+            Box(modifier = Modifier.fillMaxWidth().height(5.dp).background(PreciousMobileColors.Track, RoundedCornerShape(3.dp))) {
+                Box(modifier = Modifier.fillMaxWidth(progress.coerceAtLeast(0.02f)).height(5.dp).background(accent, RoundedCornerShape(3.dp)))
+            }
         }
     }
 }
