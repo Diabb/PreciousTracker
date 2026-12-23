@@ -2,6 +2,7 @@ package com.diabb.precioustracker.mobile.core.datalayer
 
 import com.diabb.precioustracker.mobile.core.data.LocalSnapshotStore
 import com.diabb.precioustracker.mobile.core.di.IoDispatcher
+import com.diabb.precioustracker.mobile.core.reminders.MobileReminderScheduler
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
 import com.diabb.precioustracker.shared.protocol.GzipCodec
 import com.diabb.precioustracker.shared.protocol.WearProtocol
@@ -23,6 +24,9 @@ import javax.inject.Inject
 class MobileWearableListenerService : WearableListenerService() {
     @Inject
     lateinit var snapshotStore: LocalSnapshotStore
+
+    @Inject
+    lateinit var reminderScheduler: MobileReminderScheduler
 
     @Inject
     @IoDispatcher
@@ -52,6 +56,7 @@ class MobileWearableListenerService : WearableListenerService() {
                     return@launch
                 }
                 snapshotStore.save(snapshot)
+                reminderScheduler.sync(snapshot)
             } catch (error: Exception) {
                 Timber.w(error, "Failed to receive watch snapshot")
             } finally {

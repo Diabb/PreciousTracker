@@ -7,12 +7,14 @@ import com.diabb.precioustracker.mobile.core.datalayer.MigrationResult
 import com.diabb.precioustracker.mobile.core.datalayer.WatchBridge
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.domain.LocalTrackingController
+import com.diabb.precioustracker.mobile.core.reminders.MobileReminderScheduler
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
 import com.diabb.precioustracker.shared.protocol.WatchCommand
 import com.diabb.precioustracker.shared.protocol.WatchResponse
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,7 +80,8 @@ class CompanionRepositoryTest {
 
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val controller = LocalTrackingController(store, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC))
-        val repository = CompanionRepository(bridge, store, controller, MobileModeStore.forTesting(true), mockk(relaxed = true), dispatcher)
+        val scheduler = mockk<MobileReminderScheduler>(relaxed = true)
+        val repository = CompanionRepository(bridge, store, controller, MobileModeStore.forTesting(true), scheduler, dispatcher)
         assertTrue(repository.requestSync())
         assertEquals(WatchCommand.RequestSnapshot, bridge.sentCommands.last())
 
@@ -90,6 +93,7 @@ class CompanionRepositoryTest {
 
         assertEquals(CommandStatus.OK, repository.sendCommand(WatchCommand.ClearAll).status)
         assertNull(repository.snapshotFlow.value)
+        verify { scheduler.cancelAll() }
     }
 
     @Test
@@ -119,7 +123,8 @@ class CompanionRepositoryTest {
             override fun instant(): Instant = now
         }
         val controller = LocalTrackingController(store, clock)
-        val repository = CompanionRepository(bridge, store, controller, MobileModeStore.forTesting(false), mockk(relaxed = true), dispatcher)
+        val scheduler = mockk<MobileReminderScheduler>(relaxed = true)
+        val repository = CompanionRepository(bridge, store, controller, MobileModeStore.forTesting(false), scheduler, dispatcher)
 
         repository.sendCommand(WatchCommand.Start)
         assertEquals(MigrationResult.ACTIVE_SESSION_RUNNING, repository.migrateToWatch(now.toEpochMilli()))
@@ -131,6 +136,7 @@ class CompanionRepositoryTest {
         assertTrue(repository.isCompanionModeFlow.value)
         assertEquals(1, bridge.importCalls)
         assertEquals(WatchCommand.RequestSnapshot, bridge.sentCommands.last())
+        verify(exactly = 0) { scheduler.cancelAll() }
 
         repository.switchToAutonomousLocal()
         assertFalse(repository.isCompanionModeFlow.value)

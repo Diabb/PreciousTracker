@@ -41,8 +41,8 @@ open class MobileReminderScheduler @Inject constructor(@ApplicationContext priva
     private val notificationManager: NotificationManager?
         get() = context.getSystemService(NotificationManager::class.java)
 
-    open fun sync(snapshot: CompanionSnapshot?, isCompanionMode: Boolean) {
-        if (isCompanionMode || snapshot == null) {
+    open fun sync(snapshot: CompanionSnapshot?) {
+        if (snapshot == null) {
             cancelAll()
             return
         }

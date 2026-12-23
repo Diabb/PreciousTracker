@@ -106,7 +106,7 @@ class CompanionRepository @Inject constructor(
     suspend fun sendCommand(command: WatchCommand): WatchResponse {
         if (!modeStore.isCompanionMode.value) {
             val response = localController.execute(command)
-            reminderScheduler.sync(snapshotFlow.value, isCompanionMode = false)
+            reminderScheduler.sync(snapshotFlow.value)
             return response
         }
         val connected = connectionStateFlow.value as? WatchConnectionState.Connected
@@ -116,6 +116,7 @@ class CompanionRepository @Inject constructor(
             val response = watchBridge.sendCommand(connected.nodeId, command)
             if (command is WatchCommand.ClearAll && response.status == CommandStatus.OK) {
                 snapshotStore.clear()
+                reminderScheduler.cancelAll()
             }
             response
         } finally {
@@ -125,12 +126,12 @@ class CompanionRepository @Inject constructor(
 
     fun switchToAutonomousLocal() {
         modeStore.setCompanionMode(false)
-        reminderScheduler.sync(snapshotFlow.value, isCompanionMode = false)
+        reminderScheduler.sync(snapshotFlow.value)
     }
 
     fun markCompanionMode() {
         modeStore.setCompanionMode(true)
-        reminderScheduler.cancelAll()
+        reminderScheduler.sync(snapshotFlow.value)
     }
 
     suspend fun sendBackupImport(rawJsonBytes: ByteArray): Boolean {
@@ -179,7 +180,7 @@ class CompanionRepository @Inject constructor(
                 MigrationResult.FAILED
             } else {
                 modeStore.setCompanionMode(true)
-                reminderScheduler.cancelAll()
+                reminderScheduler.sync(snapshotFlow.value)
                 watchBridge.sendCommand(node.nodeId, WatchCommand.RequestSnapshot)
                 MigrationResult.SUCCESS
             }
@@ -204,7 +205,7 @@ class CompanionRepository @Inject constructor(
         if (!isCompanion) {
             val snapshot = payload.toSnapshot()
             val ok = snapshotStore.save(snapshot)
-            if (ok) reminderScheduler.sync(snapshot, isCompanionMode = false)
+            if (ok) reminderScheduler.sync(snapshot)
             return@withContext if (ok) ImportBackupResult.SENT else ImportBackupResult.FAILED
         }
         if (sendBackupImport(rawBytes)) ImportBackupResult.SENT else ImportBackupResult.FAILED
