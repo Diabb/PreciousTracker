@@ -90,6 +90,7 @@
     <string name="history_today">Aujourd\'hui</string>
     <string name="history_yesterday">Hier</string>
     <string name="history_duration_label">Durée : %1$s</string>
+    <string name="history_day_total_impact">Total du jour : %1$s vers %2$s / %3$dh</string>
     <string name="history_next_day_tag">+1j</string>
     <string name="history_quick_duration">Durée rapide</string>
     <string name="history_switch_clock">Cadran</string>
