@@ -90,6 +90,7 @@
     <string name="history_today">Today</string>
     <string name="history_yesterday">Yesterday</string>
     <string name="history_duration_label">Duration: %1$s</string>
+    <string name="history_day_total_impact">Day total: %1$s to %2$s / %3$dh</string>
     <string name="history_next_day_tag">+1d</string>
     <string name="history_quick_duration">Quick duration</string>
     <string name="history_switch_clock">Clock</string>

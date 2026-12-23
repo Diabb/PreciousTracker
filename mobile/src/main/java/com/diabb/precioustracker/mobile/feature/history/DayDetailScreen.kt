@@ -62,8 +62,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-private const val SECONDS_PER_DAY = 86_400f
-
 @Composable
 fun DayDetailRoute(
     epochDay: Long,

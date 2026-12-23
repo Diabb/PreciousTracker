@@ -8,6 +8,8 @@ import com.diabb.precioustracker.mobile.core.datalayer.WatchBridge
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.domain.LocalTrackingController
 import com.diabb.precioustracker.mobile.feature.history.HistoryViewModel
+import com.diabb.precioustracker.mobile.feature.history.computeProjectedDayTotalMillis
+import com.diabb.precioustracker.shared.domain.SnapshotSegmentSummary
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
 import com.diabb.precioustracker.shared.protocol.SnapshotSegment
@@ -120,6 +122,39 @@ class HistoryViewModelTest {
             assertEquals(WatchCommand.DeleteSession(10L), bridge.commands.last())
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `computeProjectedDayTotalMillis counts full cross-midnight add and only selected-day removal`() {
+        val currentTotalMs = 4L * 3_600_000L
+        val addStartMs = Instant.parse("2026-12-20T22:00:00Z").toEpochMilli()
+        val addEndMs = Instant.parse("2026-12-21T02:00:00Z").toEpochMilli()
+        val ownDaySegments = listOf(
+            SnapshotSegmentSummary(
+                Instant.parse("2026-12-20T08:00:00Z"),
+                Instant.parse("2026-12-20T12:00:00Z"),
+            ),
+        )
+        assertEquals(
+            8L * 3_600_000L,
+            computeProjectedDayTotalMillis(currentTotalMs, addStartMs, addEndMs, isRemoval = false, ownDaySegments, addEndMs),
+        )
+
+        // Removing a segment that started on the previous day must not reduce today's session-bucketed total.
+        val removeStartMs = Instant.parse("2026-12-20T00:00:00Z").toEpochMilli()
+        val removeEndMs = Instant.parse("2026-12-20T02:00:00Z").toEpochMilli()
+        assertEquals(
+            currentTotalMs,
+            computeProjectedDayTotalMillis(currentTotalMs, removeStartMs, removeEndMs, isRemoval = true, ownDaySegments, addEndMs),
+        )
+
+        // Removing inside today's segments subtracts the overlapping duration.
+        val ownRemoveStartMs = Instant.parse("2026-12-20T09:00:00Z").toEpochMilli()
+        val ownRemoveEndMs = Instant.parse("2026-12-20T10:30:00Z").toEpochMilli()
+        assertEquals(
+            2_500L * 3_600L,
+            computeProjectedDayTotalMillis(currentTotalMs, ownRemoveStartMs, ownRemoveEndMs, isRemoval = true, ownDaySegments, addEndMs),
+        )
     }
 
     private class FakeBridge(state: WatchConnectionState) : WatchBridge {
