@@ -120,7 +120,7 @@ class HistoryViewModel @Inject constructor(private val repository: CompanionRepo
     }
 
     private fun buildState(snapshot: CompanionSnapshot?, connection: WatchConnectionState, windowDays: Int, busy: Boolean): HistoryUiState {
-        val isConnected = connection is WatchConnectionState.Connected
+        val isConnected = connection.isWritable
         if (snapshot == null) {
             return HistoryUiState(
                 windowDays = windowDays,

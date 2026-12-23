@@ -16,7 +16,7 @@ Toutes les données saisies (horaires et durées de port, objectifs, préférenc
 - **Strictement optionnelle :** L'application téléphone (`:mobile`) n'est pas requise ; la montre reste 100 % autonome sans elle.
 - **Synchronisation locale uniquement :** Les échanges entre la montre et le téléphone appairé reposent sur **Wear OS Data Layer** (`com.google.android.gms:play-services-wearable`) en liaison directe de proximité (`node.isNearby == true`, Bluetooth / Wi-Fi local entre appareils appairés via le compte Google).
 - **Zéro cloud applicatif / zéro `DataClient` :** L'API `DataClient` (qui sauvegarde automatiquement les données dans le cloud Google) est explicitement exclue, et les deux applications n'ont aucune permission `INTERNET`.
-- **Cache local protégé :** Le téléphone conserve uniquement une copie locale en lecture seule (`companion_state_v1.json`) dans son stockage interne protégé, avec sauvegarde cloud OS désactivée (`android:allowBackup="false"`).
+- **Mode téléphone seul optionnel & cache local protégé :** Que l'application téléphone soit utilisée seule (sans montre) ou en compagnon, les données (`companion_state_v1.json`) et préférences de mode restent exclusivement dans son stockage interne protégé, avec sauvegarde cloud OS désactivée (`android:allowBackup="false"`). En mode autonome, des rappels locaux ponctuels (`AlarmManager`, `VISIBILITY_PRIVATE`) peuvent être activés avec la permission `POST_NOTIFICATIONS`.
 - **Exports volontaires sur téléphone :** Lorsque vous exportez un fichier JSON via le sélecteur de fichiers système Android (SAF), le fichier non chiffré est enregistré uniquement à l'emplacement que vous choisissez.
 
 ## 4. Exportation et suppression de vos données

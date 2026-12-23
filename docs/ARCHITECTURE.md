@@ -26,7 +26,7 @@ Pour se forger une carte mentale exacte du projet en quelques minutes :
 - **Plateforme :** Mono-repo Gradle 3 modules :
   - `:shared` — Kotlin JVM pur (contrats filaires `@Serializable`, `BackupPayloadV1`, `GzipCodec`, constantes et analytique pure `SnapshotAnalytics`).
   - `:app` — Wear OS autonome (`minSdk = 34`, `targetSdk = 36`, `compileSdk = 37.1`, Wear Compose Material 3, Hilt, Room, DataStore, WorkManager, ProtoLayout / Tiles, Watch Face Complications, Jetpack Navigation 3).
-  - `:mobile` — Compagnon Android optionnel (`minSdk = 29`, `targetSdk = 36`, `compileSdk = 37.1`, Material 3, Hilt, Navigation 3, lecture seule hors-ligne via cache JSON atomique `filesDir/companion_state_v1.json`, sans Room).
+  - `:mobile` — Compagnon Android optionnel (`minSdk = 29`, `targetSdk = 36`, `compileSdk = 37.1`, Material 3, Hilt, Navigation 3, stockage JSON atomique `filesDir/companion_state_v1.json`, sans Room ; mode autonome téléphone seul ou cache companion synchronisé — voir **ADR-08**).
 - **Confidentialité non négociable :**
   - **Zéro permission `INTERNET`** sur `:app` et `:mobile`, et zéro dépendance réseau, analytics ou crash reporting cloud (`DataClient` cloud exclu — voir **ADR-07**).
   - `android:allowBackup="false"` et règles `data_extraction_rules.xml` restrictives.
@@ -176,6 +176,10 @@ Cette distinction évite de casser des contrats critiques tout en laissant toute
   - **Transport local uniquement :** `CapabilityClient` (`precious_watch` / `precious_companion`), `MessageClient.sendRequest()` (`/precious/cmd/v1`, timeout `8_000 ms`, `serviceScope` non bloquant sans `runBlocking`) et `ChannelClient` (`/precious/snapshot/v1`, `/precious/backup/import/v1`, gzippé et borné à `2 Mio`, debounce montre `400 ms`), avec filtrage strict `node.isNearby == true` et contrôle préalable `GoogleApiAvailability`.
   - **Exclusion de `DataClient` cloud :** `DataClient` est explicitement proscrit car il sauvegarde automatiquement les `DataItem` et `Asset` sur le cloud Google. `:app` et `:mobile` conservent zéro permission `INTERNET` et `android:allowBackup="false"`.
   - **Protection R8 :** `res/raw/keep.xml` (`tools:keep="@array/android_wear_capabilities"`) dans `:app` et `:mobile` évite la suppression des capacités en `staging`/`release`.
+- **ADR-08 — Mode autonome téléphone (maître conditionnel sticky, sans Room) :**
+  - **Réutilisation sans nouvelle dépendance :** `:mobile` réutilise `LocalSnapshotStore` (`companion_state_v1.json`, écriture atomique `.tmp` + `fd.sync()` + `renameTo` sous `Mutex`) et un flag sticky (`MobileModeStore` via `SharedPreferences`) au lieu d'ajouter Room/DataStore.
+  - **Un seul maître à tout instant :** tant que `isCompanionMode == false`, `CompanionRepository` route les commandes vers `LocalTrackingController` (moteur local utilisant `SnapshotAnalytics` et `WearTimeRemoval` de `:shared`, avec `withContext(NonCancellable)`) et planifie les rappels locaux via `MobileReminderScheduler` (`AlarmManager.setAndAllowWhileIdle`, `VISIBILITY_PRIVATE`, annulés dès passage en mode companion).
+  - **Cycle de vie complet sans conflit continu :** migration unique téléphone → montre via `/precious/backup/import/v1` (refusée si session en cours), changement de montre via export/import JSON, et action explicite *« Passer en mode téléphone seul »* (zone danger) conservant le dernier snapshot local.
 
 ---
 

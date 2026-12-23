@@ -2,9 +2,11 @@ package com.diabb.precioustracker.mobile
 
 import app.cash.turbine.test
 import com.diabb.precioustracker.mobile.core.data.LocalSnapshotStore
+import com.diabb.precioustracker.mobile.core.data.MobileModeStore
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.datalayer.WatchBridge
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
+import com.diabb.precioustracker.mobile.core.domain.LocalTrackingController
 import com.diabb.precioustracker.mobile.feature.medical.MedicalViewModel
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.SnapshotConcentrationLevel
@@ -14,6 +16,7 @@ import com.diabb.precioustracker.shared.protocol.SnapshotSettings
 import com.diabb.precioustracker.shared.protocol.SnapshotSpermTest
 import com.diabb.precioustracker.shared.protocol.WatchCommand
 import com.diabb.precioustracker.shared.protocol.WatchResponse
+import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -69,10 +72,16 @@ class MedicalViewModelTest {
             ),
         )
 
-        val viewModel = MedicalViewModel(
-            CompanionRepository(bridge, store, testDispatcher),
-            Clock.fixed(fixedNow, ZoneOffset.UTC),
+        val fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC)
+        val repo = CompanionRepository(
+            bridge,
+            store,
+            LocalTrackingController(store, fixedClock),
+            MobileModeStore.forTesting(true),
+            mockk(relaxed = true),
+            testDispatcher,
         )
+        val viewModel = MedicalViewModel(repo, fixedClock)
 
         viewModel.uiState.test {
             val state = awaitItem()

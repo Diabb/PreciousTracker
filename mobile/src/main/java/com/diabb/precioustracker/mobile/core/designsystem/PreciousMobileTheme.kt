@@ -119,6 +119,11 @@ fun ConnectionBanner(
             stringResource(R.string.connection_watch_missing_title),
             stringResource(R.string.connection_watch_missing_hint),
         )
+        WatchConnectionState.AutonomousLocal -> Triple(
+            PreciousMobileColors.Primary,
+            stringResource(R.string.connection_autonomous_title),
+            stringResource(R.string.connection_autonomous_hint),
+        )
         WatchConnectionState.PlayServicesUnavailable -> Triple(
             PreciousMobileColors.Error,
             stringResource(R.string.connection_gms_missing_title),

@@ -14,6 +14,8 @@
     <string name="connection_watch_missing_hint">Install PreciousTracker on your paired Wear OS watch</string>
     <string name="connection_gms_missing_title">Play Services unavailable</string>
     <string name="connection_gms_missing_hint">Local watch sync requires Google Play Services</string>
+    <string name="connection_autonomous_title">Phone-only mode</string>
+    <string name="connection_autonomous_hint">All data is stored locally on this phone</string>
 
     <string name="action_refresh">Refresh</string>
     <string name="action_start">Start</string>
@@ -123,6 +125,12 @@
     <string name="settings_clear_confirm_body">All sessions and spermograms will be erased from your watch and this phone.</string>
     <string name="settings_about_section">About and connection</string>
     <string name="settings_standalone_note" formatted="false">Your Wear OS watch remains 100% standalone. Zero internet permission is used.</string>
+    <string name="settings_migrate_to_watch">Transfer to watch</string>
+    <string name="settings_migrate_confirm_title">Transfer data to watch</string>
+    <string name="settings_migrate_confirm_body">Your local sessions and spermograms will be sent to your watch, which becomes the main device.</string>
+    <string name="settings_switch_to_local">Switch to phone-only mode</string>
+    <string name="settings_switch_local_title">Switch to phone-only mode</string>
+    <string name="settings_switch_local_body">The last synced data stays on this phone. Changes will no longer sync with your watch.</string>
 
     <string name="msg_command_ok">Updated on watch</string>
     <string name="msg_command_overlap">This range overlaps an existing session</string>
@@ -136,4 +144,18 @@
     <string name="msg_import_invalid">Invalid or oversized file (max 2 MiB)</string>
     <string name="msg_import_failed">Backup import failed</string>
     <string name="msg_cleared">All data cleared</string>
+    <string name="msg_migration_ok">Data transferred to watch</string>
+    <string name="msg_migration_active_session">Finish the active session before transferring</string>
+    <string name="msg_migration_failed">Transfer to watch failed</string>
+    <string name="msg_switched_to_local">Switched to phone-only mode</string>
+
+    <string name="reminder_channel_name">Tracking reminders</string>
+    <string name="reminder_goal_title">Daily goal reached</string>
+    <string name="reminder_goal_body">You reached your daily wear goal.</string>
+    <string name="reminder_pause_title">Prolonged pause</string>
+    <string name="reminder_pause_body">Your session has been paused for 2 hours.</string>
+    <string name="reminder_morning_title">Morning reminder</string>
+    <string name="reminder_morning_body">Time to start your wear session.</string>
+    <string name="reminder_evening_title">Evening reminder</string>
+    <string name="reminder_evening_body">No wear session recorded yet today.</string>
 </resources>

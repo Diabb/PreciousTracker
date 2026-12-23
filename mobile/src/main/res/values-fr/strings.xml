@@ -14,6 +14,8 @@
     <string name="connection_watch_missing_hint">Installez PreciousTracker sur votre montre Wear OS appairée</string>
     <string name="connection_gms_missing_title">Play Services indisponible</string>
     <string name="connection_gms_missing_hint">La synchro locale nécessite Google Play Services</string>
+    <string name="connection_autonomous_title">Mode téléphone seul</string>
+    <string name="connection_autonomous_hint">Toutes les données restent sur ce téléphone</string>
 
     <string name="action_refresh">Rafraîchir</string>
     <string name="action_start">Porter</string>
@@ -123,6 +125,12 @@
     <string name="settings_clear_confirm_body">Toutes les sessions et spermogrammes seront effacés de la montre et du téléphone.</string>
     <string name="settings_about_section">À propos et connexion</string>
     <string name="settings_standalone_note" formatted="false">La montre Wear OS reste 100 % autonome. Aucune permission Internet n\'est utilisée.</string>
+    <string name="settings_migrate_to_watch">Transférer vers la montre</string>
+    <string name="settings_migrate_confirm_title">Transférer vers la montre</string>
+    <string name="settings_migrate_confirm_body">Vos sessions et spermogrammes locaux seront envoyés à la montre, qui deviendra l\'appareil principal.</string>
+    <string name="settings_switch_to_local">Passer en mode téléphone seul</string>
+    <string name="settings_switch_local_title">Passer en mode téléphone seul</string>
+    <string name="settings_switch_local_body">Les dernières données synchronisées restent sur ce téléphone. Les modifications ne seront plus synchronisées avec la montre.</string>
 
     <string name="msg_command_ok">Mis à jour sur la montre</string>
     <string name="msg_command_overlap">Cette plage chevauche une session existante</string>
@@ -136,4 +144,18 @@
     <string name="msg_import_invalid">Fichier invalide ou trop volumineux (max 2 Mio)</string>
     <string name="msg_import_failed">Échec de l\'import</string>
     <string name="msg_cleared">Toutes les données ont été effacées</string>
+    <string name="msg_migration_ok">Données transférées vers la montre</string>
+    <string name="msg_migration_active_session">Terminez la session en cours avant de transférer</string>
+    <string name="msg_migration_failed">Échec du transfert vers la montre</string>
+    <string name="msg_switched_to_local">Mode téléphone seul activé</string>
+
+    <string name="reminder_channel_name">Rappels de suivi</string>
+    <string name="reminder_goal_title">Objectif quotidien atteint</string>
+    <string name="reminder_goal_body">Vous avez atteint votre objectif de port du jour.</string>
+    <string name="reminder_pause_title">Pause prolongée</string>
+    <string name="reminder_pause_body">Votre session est en pause depuis 2 heures.</string>
+    <string name="reminder_morning_title">Rappel du matin</string>
+    <string name="reminder_morning_body">Pensez à démarrer votre session de port.</string>
+    <string name="reminder_evening_title">Rappel du soir</string>
+    <string name="reminder_evening_body">Aucune session de port enregistrée aujourd\'hui.</string>
 </resources>

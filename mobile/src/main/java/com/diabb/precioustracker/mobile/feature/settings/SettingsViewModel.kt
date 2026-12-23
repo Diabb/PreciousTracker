@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.datalayer.ImportBackupResult
+import com.diabb.precioustracker.mobile.core.datalayer.MigrationResult
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.protocol.CommandStatus
@@ -35,6 +36,10 @@ enum class SettingsFeedback {
     IMPORT_INVALID,
     IMPORT_FAILED,
     CLEARED,
+    MIGRATION_OK,
+    MIGRATION_ACTIVE_SESSION,
+    MIGRATION_FAILED,
+    SWITCHED_TO_LOCAL,
 }
 
 @Immutable
@@ -42,10 +47,12 @@ data class SettingsUiState(
     val settings: SnapshotSettings = SnapshotSettings(),
     val hasSnapshot: Boolean = false,
     val connectionState: WatchConnectionState = WatchConnectionState.Disconnected,
+    val isCompanionMode: Boolean = false,
+    val nearbyWatchConnected: Boolean = false,
     val isBusy: Boolean = false,
 ) {
     val isConnected: Boolean
-        get() = connectionState is WatchConnectionState.Connected
+        get() = connectionState.isWritable
 }
 
 @HiltViewModel
@@ -57,12 +64,16 @@ class SettingsViewModel @Inject constructor(private val repository: CompanionRep
     val uiState: StateFlow<SettingsUiState> = combine(
         repository.snapshotFlow,
         repository.connectionStateFlow,
+        repository.isCompanionModeFlow,
+        repository.nearbyWatchFlow,
         busyFlow,
-    ) { snapshot, connection, busy ->
+    ) { snapshot, connection, isCompanion, nearbyWatch, busy ->
         SettingsUiState(
             settings = snapshot?.settings ?: SnapshotSettings(),
             hasSnapshot = snapshot != null,
             connectionState = connection,
+            isCompanionMode = isCompanion,
+            nearbyWatchConnected = nearbyWatch is WatchConnectionState.Connected,
             isBusy = busy,
         )
     }.stateIn(
@@ -121,6 +132,25 @@ class SettingsViewModel @Inject constructor(private val repository: CompanionRep
             }
             feedbackChannel.send(feedback)
         }
+    }
+
+    fun migrateToWatch() {
+        runBusy {
+            val result = repository.migrateToWatch(clock.millis())
+            val feedback = when (result) {
+                MigrationResult.SUCCESS -> SettingsFeedback.MIGRATION_OK
+                MigrationResult.ACTIVE_SESSION_RUNNING -> SettingsFeedback.MIGRATION_ACTIVE_SESSION
+                MigrationResult.DISCONNECTED,
+                MigrationResult.FAILED,
+                -> SettingsFeedback.MIGRATION_FAILED
+            }
+            feedbackChannel.send(feedback)
+        }
+    }
+
+    fun switchToAutonomousLocal() {
+        repository.switchToAutonomousLocal()
+        viewModelScope.launch { feedbackChannel.send(SettingsFeedback.SWITCHED_TO_LOCAL) }
     }
 
     private fun runBusy(block: suspend () -> Unit) {

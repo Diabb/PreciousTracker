@@ -53,28 +53,44 @@ class LocalSnapshotStore private constructor(private val file: File, private val
 
     suspend fun save(snapshot: CompanionSnapshot): Boolean = withContext(ioDispatcher) {
         mutex.withLock {
-            val encoded = WearProtocol.JsonFormat.encodeToString(CompanionSnapshot.serializer(), snapshot)
-            val tmpFile = File(file.parentFile, "${file.name}.tmp")
-            val ok = runCatching {
-                file.parentFile?.mkdirs()
-                FileOutputStream(tmpFile).use { output ->
-                    output.write(encoded.encodeToByteArray())
-                    output.flush()
-                    output.fd.sync()
-                }
-                if (file.exists() && !file.delete()) {
-                    return@runCatching false
-                }
-                tmpFile.renameTo(file)
-            }.onFailure { error ->
-                Timber.w(error, "Failed to write cached companion snapshot")
-                tmpFile.delete()
-            }.getOrDefault(false)
-            if (ok) {
-                _snapshotFlow.value = snapshot
-            }
-            ok
+            writeAtomic(snapshot)
         }
+    }
+
+    suspend fun <R> mutate(defaultSnapshot: () -> CompanionSnapshot, transform: (CompanionSnapshot) -> Pair<CompanionSnapshot?, R>): R =
+        withContext(ioDispatcher) {
+            mutex.withLock {
+                val current = _snapshotFlow.value ?: defaultSnapshot()
+                val (updated, result) = transform(current)
+                if (updated != null) {
+                    writeAtomic(updated)
+                }
+                result
+            }
+        }
+
+    private fun writeAtomic(snapshot: CompanionSnapshot): Boolean {
+        val encoded = WearProtocol.JsonFormat.encodeToString(CompanionSnapshot.serializer(), snapshot)
+        val tmpFile = File(file.parentFile, "${file.name}.tmp")
+        val ok = runCatching {
+            file.parentFile?.mkdirs()
+            FileOutputStream(tmpFile).use { output ->
+                output.write(encoded.encodeToByteArray())
+                output.flush()
+                output.fd.sync()
+            }
+            if (file.exists() && !file.delete()) {
+                return@runCatching false
+            }
+            tmpFile.renameTo(file)
+        }.onFailure { error ->
+            Timber.w(error, "Failed to write cached companion snapshot")
+            tmpFile.delete()
+        }.getOrDefault(false)
+        if (ok) {
+            _snapshotFlow.value = snapshot
+        }
+        return ok
     }
 
     suspend fun clear() = withContext(ioDispatcher) {
