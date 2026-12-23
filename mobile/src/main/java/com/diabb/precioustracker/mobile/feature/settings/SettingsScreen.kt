@@ -71,6 +71,7 @@ import kotlin.math.roundToInt
 
 private const val DEFAULT_EXPORT_NAME = "precious_backup.json"
 private const val MIME_JSON = "application/json"
+private val IMPORT_MIME_TYPES = arrayOf(MIME_JSON, "text/plain", "application/octet-stream")
 
 @Composable
 fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
@@ -122,7 +123,7 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
             viewModel.updateSettings(updated)
         },
         onExportConfirmed = { exportLauncher.launch(DEFAULT_EXPORT_NAME) },
-        onImportClick = { importLauncher.launch(arrayOf(MIME_JSON)) },
+        onImportClick = { importLauncher.launch(IMPORT_MIME_TYPES) },
         onClearConfirmed = viewModel::clearAll,
         onMigrateConfirmed = viewModel::migrateToWatch,
         onSwitchLocalConfirmed = viewModel::switchToAutonomousLocal,
@@ -335,9 +336,13 @@ private fun GoalSectionCard(settings: SnapshotSettings, enabled: Boolean, onUpda
                     containerColor = PreciousMobileColors.SurfaceElevated,
                     contentColor = PreciousMobileColors.Primary,
                 ),
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(48.dp),
             ) {
-                Icon(painterResource(R.drawable.ic_remove), contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(
+                    painterResource(R.drawable.ic_remove),
+                    contentDescription = stringResource(R.string.settings_goal_decrease_cd),
+                    modifier = Modifier.size(18.dp),
+                )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Slider(
@@ -372,9 +377,13 @@ private fun GoalSectionCard(settings: SnapshotSettings, enabled: Boolean, onUpda
                     containerColor = PreciousMobileColors.SurfaceElevated,
                     contentColor = PreciousMobileColors.Primary,
                 ),
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(48.dp),
             ) {
-                Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(
+                    painterResource(R.drawable.ic_add),
+                    contentDescription = stringResource(R.string.settings_goal_increase_cd),
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }

@@ -151,7 +151,7 @@ fun HistoryScreen(
                     enabled = state.isConnected && !state.isBusy,
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
                     Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
@@ -187,7 +187,7 @@ fun HistoryScreen(
                         summary = summary,
                         dateLabel = dateFormatter.format(summary.date),
                         relativeTag = relativeTag,
-                        progress = (summary.totalMillis.toFloat() / goalMillis).coerceIn(0f, 1f),
+                        rawProgress = summary.totalMillis.toFloat() / goalMillis,
                         onClick = { onOpenDay(summary.date.toEpochDay()) },
                     )
                 }
@@ -451,9 +451,10 @@ private fun StatCard(label: String, value: String, valueColor: Color, subtitle: 
 }
 
 @Composable
-private fun DaySummaryRow(summary: SnapshotDaySummary, dateLabel: String, relativeTag: String?, progress: Float, onClick: () -> Unit) {
+private fun DaySummaryRow(summary: SnapshotDaySummary, dateLabel: String, relativeTag: String?, rawProgress: Float, onClick: () -> Unit) {
     val accent = if (summary.goalReached) PreciousMobileColors.Success else PreciousMobileColors.Primary
-    val percent = (progress * 100).toInt()
+    val progress = rawProgress.coerceIn(0f, 1f)
+    val percent = (rawProgress * 100).toInt().coerceAtLeast(0)
     val sessionCount = summary.sessions.size
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
@@ -527,7 +528,9 @@ private fun DaySummaryRow(summary: SnapshotDaySummary, dateLabel: String, relati
                 }
             }
             Box(modifier = Modifier.fillMaxWidth().height(5.dp).background(PreciousMobileColors.Track, RoundedCornerShape(3.dp))) {
-                Box(modifier = Modifier.fillMaxWidth(progress.coerceAtLeast(0.02f)).height(5.dp).background(accent, RoundedCornerShape(3.dp)))
+                if (progress > 0f) {
+                    Box(modifier = Modifier.fillMaxWidth(progress).height(5.dp).background(accent, RoundedCornerShape(3.dp)))
+                }
             }
         }
     }
