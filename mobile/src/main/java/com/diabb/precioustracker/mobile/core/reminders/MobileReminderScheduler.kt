@@ -1,0 +1,175 @@
+package com.diabb.precioustracker.mobile.core.reminders
+
+import android.Manifest
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.diabb.precioustracker.mobile.MainActivity
+import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.shared.domain.SnapshotActiveProgress
+import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
+import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
+import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
+import com.diabb.precioustracker.shared.protocol.SnapshotSettings
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
+import javax.inject.Inject
+import javax.inject.Singleton
+
+enum class ReminderType(val requestCode: Int, val titleRes: Int, val bodyRes: Int) {
+    GOAL_REACHED(1001, R.string.reminder_goal_title, R.string.reminder_goal_body),
+    PROLONGED_PAUSE(1002, R.string.reminder_pause_title, R.string.reminder_pause_body),
+    MORNING(1003, R.string.reminder_morning_title, R.string.reminder_morning_body),
+    EVENING(1004, R.string.reminder_evening_title, R.string.reminder_evening_body),
+}
+
+@Singleton
+open class MobileReminderScheduler @Inject constructor(@ApplicationContext private val context: Context, private val clock: Clock) {
+    private val alarmManager: AlarmManager?
+        get() = context.getSystemService(AlarmManager::class.java)
+
+    private val notificationManager: NotificationManager?
+        get() = context.getSystemService(NotificationManager::class.java)
+
+    open fun sync(snapshot: CompanionSnapshot?, isCompanionMode: Boolean) {
+        if (isCompanionMode || snapshot == null) {
+            cancelAll()
+            return
+        }
+        val now = Instant.now(clock)
+        val zone = clock.zone
+        val progress = SnapshotAnalytics.computeActiveProgress(snapshot, now, zone)
+        val schedules = computeReminderSchedules(progress, snapshot.settings, now, zone)
+        ReminderType.entries.forEach { type ->
+            val triggerAtMs = schedules[type]
+            if (triggerAtMs != null) {
+                schedule(type, triggerAtMs)
+            } else {
+                cancel(type)
+            }
+        }
+    }
+
+    open fun cancelAll() {
+        ReminderType.entries.forEach(::cancel)
+    }
+
+    fun showNotification(type: ReminderType) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
+        ensureChannel()
+        val launchIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentIntent = PendingIntent.getActivity(
+            context,
+            type.requestCode,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_precious)
+            .setContentTitle(context.getString(type.titleRes))
+            .setContentText(context.getString(type.bodyRes))
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setContentIntent(contentIntent)
+            .build()
+        notificationManager?.notify(type.requestCode, notification)
+    }
+
+    private fun schedule(type: ReminderType, triggerAtMs: Long) {
+        alarmManager?.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, alarmPendingIntent(type))
+    }
+
+    private fun cancel(type: ReminderType) {
+        val pending = alarmPendingIntent(type)
+        alarmManager?.cancel(pending)
+        pending.cancel()
+    }
+
+    private fun alarmPendingIntent(type: ReminderType): PendingIntent {
+        val intent = Intent(context, MobileReminderReceiver::class.java).apply {
+            action = ACTION_TRIGGER_REMINDER
+            putExtra(EXTRA_REMINDER_TYPE, type.name)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            type.requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun ensureChannel() {
+        val manager = notificationManager ?: return
+        val existing = manager.getNotificationChannel(CHANNEL_ID)
+        if (existing != null) return
+        val channel = NotificationChannel(CHANNEL_ID, context.getString(R.string.reminder_channel_name), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
+        }
+        manager.createNotificationChannel(channel)
+    }
+
+    companion object {
+        const val CHANNEL_ID = "precious_mobile_reminders"
+        const val ACTION_TRIGGER_REMINDER = "com.diabb.precioustracker.mobile.ACTION_TRIGGER_REMINDER"
+        const val EXTRA_REMINDER_TYPE = "reminder_type"
+        private const val PAUSE_REMINDER_DELAY_MS = 2L * 3_600_000L
+        private const val MAX_HOUR = 23
+        private const val MAX_MINUTE = 59
+
+        fun computeReminderSchedules(progress: SnapshotActiveProgress, settings: SnapshotSettings, now: Instant, zone: ZoneId): Map<ReminderType, Long> {
+            val result = mutableMapOf<ReminderType, Long>()
+            val nowMs = now.toEpochMilli()
+
+            val goalEndMs = progress.estimatedGoalEnd?.toEpochMilli()
+            val shouldScheduleGoal = settings.goalNotifEnabled && progress.status == SnapshotWearStatus.WEARING
+            if (shouldScheduleGoal && goalEndMs != null && goalEndMs > nowMs) {
+                result[ReminderType.GOAL_REACHED] = goalEndMs
+            }
+
+            val pausedSince = progress.pausedSince
+            if (settings.pauseNotifEnabled && progress.status == SnapshotWearStatus.PAUSED && pausedSince != null) {
+                val triggerMs = pausedSince.toEpochMilli() + PAUSE_REMINDER_DELAY_MS
+                if (triggerMs > nowMs) {
+                    result[ReminderType.PROLONGED_PAUSE] = triggerMs
+                }
+            }
+
+            if (settings.morningNotifEnabled) {
+                val skipToday = progress.status == SnapshotWearStatus.WEARING
+                result[ReminderType.MORNING] = nextDailyTriggerMs(now, zone, settings.morningHour, settings.morningMinute, skipToday)
+            }
+
+            if (settings.eveningNotifEnabled && progress.status == SnapshotWearStatus.IDLE) {
+                result[ReminderType.EVENING] = nextDailyTriggerMs(now, zone, settings.eveningHour, settings.eveningMinute, false)
+            }
+
+            return result
+        }
+
+        private fun nextDailyTriggerMs(now: Instant, zone: ZoneId, hour: Int, minute: Int, skipToday: Boolean): Long {
+            val localNow = now.atZone(zone)
+            val todayTarget = localNow.toLocalDate().atTime(LocalTime.of(hour.coerceIn(0, MAX_HOUR), minute.coerceIn(0, MAX_MINUTE))).atZone(zone)
+            val target = if (skipToday || !todayTarget.toInstant().isAfter(now)) {
+                todayTarget.plusDays(1)
+            } else {
+                todayTarget
+            }
+            return target.toInstant().toEpochMilli()
+        }
+    }
+}

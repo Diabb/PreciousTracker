@@ -1,16 +1,22 @@
 package com.diabb.precioustracker.mobile.feature.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,7 +25,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -48,6 +56,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
@@ -76,6 +85,9 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri -> if (uri != null) viewModel.importBackup(context.contentResolver, uri) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {}
 
     LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { feedback ->
@@ -89,6 +101,10 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
                 SettingsFeedback.IMPORT_INVALID -> R.string.msg_import_invalid
                 SettingsFeedback.IMPORT_FAILED -> R.string.msg_import_failed
                 SettingsFeedback.CLEARED -> R.string.msg_cleared
+                SettingsFeedback.MIGRATION_OK -> R.string.msg_migration_ok
+                SettingsFeedback.MIGRATION_ACTIVE_SESSION -> R.string.msg_migration_active_session
+                SettingsFeedback.MIGRATION_FAILED -> R.string.msg_migration_failed
+                SettingsFeedback.SWITCHED_TO_LOCAL -> R.string.msg_switched_to_local
             }
             snackbarHostState.showSnackbar(resources.getString(msgRes))
         }
@@ -97,10 +113,19 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
     SettingsScreen(
         state = state,
         snackbarHostState = snackbarHostState,
-        onUpdateSettings = viewModel::updateSettings,
+        onUpdateSettings = { updated ->
+            val enablingNotif = updated.goalNotifEnabled || updated.pauseNotifEnabled || updated.morningNotifEnabled || updated.eveningNotifEnabled
+            if (!state.isCompanionMode && enablingNotif && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                if (!granted) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            viewModel.updateSettings(updated)
+        },
         onExportConfirmed = { exportLauncher.launch(DEFAULT_EXPORT_NAME) },
         onImportClick = { importLauncher.launch(arrayOf(MIME_JSON)) },
         onClearConfirmed = viewModel::clearAll,
+        onMigrateConfirmed = viewModel::migrateToWatch,
+        onSwitchLocalConfirmed = viewModel::switchToAutonomousLocal,
     )
 }
 
@@ -114,12 +139,16 @@ fun SettingsScreen(
     onImportClick: () -> Unit,
     onClearConfirmed: () -> Unit,
     modifier: Modifier = Modifier,
+    onMigrateConfirmed: () -> Unit = {},
+    onSwitchLocalConfirmed: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val is24Hour = DateFormat.is24HourFormat(context)
     val enabled = state.isConnected && !state.isBusy
     var showExportWarning by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
+    var showMigrateConfirm by remember { mutableStateOf(false) }
+    var showSwitchLocalConfirm by remember { mutableStateOf(false) }
     var editingMorningTime by remember { mutableStateOf(false) }
     var editingEveningTime by remember { mutableStateOf(false) }
 
@@ -159,84 +188,93 @@ fun SettingsScreen(
             item {
                 BackupSectionCard(state.hasSnapshot && !state.isBusy, enabled, { showExportWarning = true }, onImportClick)
             }
-            item { DangerSectionCard(enabled) { showClearConfirm = true } }
-            item { AboutSectionCard(state.connectionState) }
+            item {
+                DangerSectionCard(
+                    enabled = enabled,
+                    canSwitchToLocal = state.isCompanionMode && !state.isBusy,
+                    onClearClick = { showClearConfirm = true },
+                    onSwitchLocalClick = { showSwitchLocalConfirm = true },
+                )
+            }
+            item {
+                AboutSectionCard(
+                    connectionState = state.connectionState,
+                    canMigrate = !state.isCompanionMode && state.nearbyWatchConnected && !state.isBusy,
+                    onMigrateClick = { showMigrateConfirm = true },
+                )
+            }
         }
         SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }
 
     if (showExportWarning) {
-        AlertDialog(
-            onDismissRequest = { showExportWarning = false },
-            title = { Text(stringResource(R.string.settings_export_warning_title)) },
-            text = { Text(stringResource(R.string.settings_export_warning_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showExportWarning = false
-                        onExportConfirmed()
-                    },
-                ) { Text(stringResource(R.string.action_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExportWarning = false }) { Text(stringResource(R.string.action_cancel)) }
+        SettingsConfirmDialog(
+            titleRes = R.string.settings_export_warning_title,
+            bodyRes = R.string.settings_export_warning_body,
+            onDismiss = { showExportWarning = false },
+            onConfirm = {
+                showExportWarning = false
+                onExportConfirmed()
             },
         )
     }
 
     if (showClearConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearConfirm = false },
-            title = { Text(stringResource(R.string.settings_clear_confirm_title)) },
-            text = { Text(stringResource(R.string.settings_clear_confirm_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showClearConfirm = false
-                        onClearConfirmed()
-                    },
-                ) { Text(stringResource(R.string.action_confirm), color = PreciousMobileColors.Error) }
+        SettingsConfirmDialog(
+            titleRes = R.string.settings_clear_confirm_title,
+            bodyRes = R.string.settings_clear_confirm_body,
+            isDestructive = true,
+            onDismiss = { showClearConfirm = false },
+            onConfirm = {
+                showClearConfirm = false
+                onClearConfirmed()
             },
-            dismissButton = {
-                TextButton(onClick = { showClearConfirm = false }) { Text(stringResource(R.string.action_cancel)) }
+        )
+    }
+
+    if (showMigrateConfirm) {
+        SettingsConfirmDialog(
+            titleRes = R.string.settings_migrate_confirm_title,
+            bodyRes = R.string.settings_migrate_confirm_body,
+            onDismiss = { showMigrateConfirm = false },
+            onConfirm = {
+                showMigrateConfirm = false
+                onMigrateConfirmed()
+            },
+        )
+    }
+
+    if (showSwitchLocalConfirm) {
+        SettingsConfirmDialog(
+            titleRes = R.string.settings_switch_local_title,
+            bodyRes = R.string.settings_switch_local_body,
+            onDismiss = { showSwitchLocalConfirm = false },
+            onConfirm = {
+                showSwitchLocalConfirm = false
+                onSwitchLocalConfirmed()
             },
         )
     }
 
     if (editingMorningTime || editingEveningTime) {
         val isMorning = editingMorningTime
-        val pickerState = rememberTimePickerState(
+        SettingsTimePickerDialog(
             initialHour = if (isMorning) state.settings.morningHour else state.settings.eveningHour,
             initialMinute = if (isMorning) state.settings.morningMinute else state.settings.eveningMinute,
             is24Hour = is24Hour,
-        )
-        AlertDialog(
-            onDismissRequest = {
+            onDismiss = {
                 editingMorningTime = false
                 editingEveningTime = false
             },
-            text = { TimePicker(state = pickerState) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val updated = if (isMorning) {
-                            state.settings.copy(morningHour = pickerState.hour, morningMinute = pickerState.minute)
-                        } else {
-                            state.settings.copy(eveningHour = pickerState.hour, eveningMinute = pickerState.minute)
-                        }
-                        onUpdateSettings(updated)
-                        editingMorningTime = false
-                        editingEveningTime = false
-                    },
-                ) { Text(stringResource(R.string.action_confirm)) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        editingMorningTime = false
-                        editingEveningTime = false
-                    },
-                ) { Text(stringResource(R.string.action_cancel)) }
+            onConfirm = { hour, minute ->
+                val updated = if (isMorning) {
+                    state.settings.copy(morningHour = hour, morningMinute = minute)
+                } else {
+                    state.settings.copy(eveningHour = hour, eveningMinute = minute)
+                }
+                onUpdateSettings(updated)
+                editingMorningTime = false
+                editingEveningTime = false
             },
         )
     }
@@ -257,32 +295,88 @@ private fun GoalSectionCard(settings: SnapshotSettings, enabled: Boolean, onUpda
             sliderState.value = settings.goalHours.toFloat()
         }
     }
-    PreciousCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(painterResource(R.drawable.ic_clock), contentDescription = null, tint = PreciousMobileColors.Primary, modifier = Modifier.size(18.dp))
-            Text(stringResource(R.string.settings_goal_section), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
+    val displayedHours = sliderState.value.roundToInt().coerceIn(DomainConstants.MIN_GOAL_HOURS, DomainConstants.MAX_GOAL_HOURS)
+    val updateHours: (Int) -> Unit = { target ->
+        val clamped = target.coerceIn(DomainConstants.MIN_GOAL_HOURS, DomainConstants.MAX_GOAL_HOURS)
+        sliderState.value = clamped.toFloat()
+        if (clamped != settings.goalHours) {
+            onUpdateSettings(settings.copy(goalHours = clamped))
         }
-        Text(stringResource(R.string.tracker_goal_label, settings.goalHours), color = PreciousMobileColors.Primary)
-        Slider(
-            state = sliderState,
-            onValueChange = { value ->
-                sliderState.value = value
-            },
-            onValueChangeFinished = {
-                val hours = sliderState.value.roundToInt().coerceIn(DomainConstants.MIN_GOAL_HOURS, DomainConstants.MAX_GOAL_HOURS)
-                if (hours != settings.goalHours) {
-                    onUpdateSettings(settings.copy(goalHours = hours))
+    }
+    PreciousCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(painterResource(R.drawable.ic_clock), contentDescription = null, tint = PreciousMobileColors.Primary, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.settings_goal_section), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
+            }
+            Text(
+                text = "${displayedHours}h",
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.SemiBold,
+                color = PreciousMobileColors.Primary,
+                modifier = Modifier
+                    .background(PreciousMobileColors.AmberContainer, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilledTonalIconButton(
+                onClick = { updateHours(displayedHours - 1) },
+                enabled = enabled && displayedHours > DomainConstants.MIN_GOAL_HOURS,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = PreciousMobileColors.SurfaceElevated,
+                    contentColor = PreciousMobileColors.Primary,
+                ),
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_remove), contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Slider(
+                    state = sliderState,
+                    onValueChange = { value ->
+                        sliderState.value = value
+                    },
+                    onValueChangeFinished = {
+                        val hours = sliderState.value.roundToInt().coerceIn(DomainConstants.MIN_GOAL_HOURS, DomainConstants.MAX_GOAL_HOURS)
+                        if (hours != settings.goalHours) {
+                            onUpdateSettings(settings.copy(goalHours = hours))
+                        }
+                    },
+                    enabled = enabled,
+                    colors = SliderDefaults.colors(
+                        thumbColor = PreciousMobileColors.Primary,
+                        activeTrackColor = PreciousMobileColors.Primary,
+                        inactiveTrackColor = PreciousMobileColors.Track,
+                        activeTickColor = PreciousMobileColors.OnPrimary,
+                        inactiveTickColor = PreciousMobileColors.OnSurfaceMuted,
+                    ),
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("${DomainConstants.MIN_GOAL_HOURS}h", style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
+                    Text("${DomainConstants.MAX_GOAL_HOURS}h", style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
                 }
-            },
-            enabled = enabled,
-            colors = SliderDefaults.colors(
-                thumbColor = PreciousMobileColors.Primary,
-                activeTrackColor = PreciousMobileColors.Primary,
-                inactiveTrackColor = PreciousMobileColors.Track,
-                activeTickColor = PreciousMobileColors.OnPrimary,
-                inactiveTickColor = PreciousMobileColors.OnSurfaceMuted,
-            ),
-        )
+            }
+            FilledTonalIconButton(
+                onClick = { updateHours(displayedHours + 1) },
+                enabled = enabled && displayedHours < DomainConstants.MAX_GOAL_HOURS,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = PreciousMobileColors.SurfaceElevated,
+                    contentColor = PreciousMobileColors.Primary,
+                ),
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+        }
     }
 }
 
@@ -365,9 +459,14 @@ private fun BackupSectionCard(canExport: Boolean, canImport: Boolean, onExportCl
 }
 
 @Composable
-private fun DangerSectionCard(enabled: Boolean, onClearClick: () -> Unit) {
+private fun DangerSectionCard(enabled: Boolean, canSwitchToLocal: Boolean, onClearClick: () -> Unit, onSwitchLocalClick: () -> Unit) {
     PreciousCard {
         Text(stringResource(R.string.settings_danger_section), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.Error)
+        if (canSwitchToLocal) {
+            OutlinedButton(onClick = onSwitchLocalClick, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                Text(stringResource(R.string.settings_switch_to_local))
+            }
+        }
         Button(
             onClick = onClearClick,
             enabled = enabled,
@@ -383,18 +482,57 @@ private fun DangerSectionCard(enabled: Boolean, onClearClick: () -> Unit) {
 }
 
 @Composable
-private fun AboutSectionCard(connectionState: WatchConnectionState) {
+private fun AboutSectionCard(connectionState: WatchConnectionState, canMigrate: Boolean, onMigrateClick: () -> Unit) {
     PreciousCard {
         Text(stringResource(R.string.settings_about_section), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
         val status = when (connectionState) {
             is WatchConnectionState.Connected -> stringResource(R.string.connection_connected, connectionState.displayName)
             WatchConnectionState.Disconnected -> stringResource(R.string.connection_offline_title)
             WatchConnectionState.WatchAppNotInstalled -> stringResource(R.string.connection_watch_missing_title)
+            WatchConnectionState.AutonomousLocal -> stringResource(R.string.connection_autonomous_title)
             WatchConnectionState.PlayServicesUnavailable -> stringResource(R.string.connection_gms_missing_title)
         }
         Text(status, style = MaterialTheme.typography.bodyMedium, color = PreciousMobileColors.Primary)
+        if (canMigrate) {
+            Button(onClick = onMigrateClick, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                Text(stringResource(R.string.settings_migrate_to_watch))
+            }
+        }
         Text(stringResource(R.string.settings_standalone_note), style = MaterialTheme.typography.bodySmall, color = PreciousMobileColors.OnSurfaceMuted)
     }
+}
+
+@Composable
+private fun SettingsConfirmDialog(titleRes: Int, bodyRes: Int, onDismiss: () -> Unit, onConfirm: () -> Unit, isDestructive: Boolean = false) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(titleRes)) },
+        text = { Text(stringResource(bodyRes)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                if (isDestructive) {
+                    Text(stringResource(R.string.action_confirm), color = PreciousMobileColors.Error)
+                } else {
+                    Text(stringResource(R.string.action_confirm))
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsTimePickerDialog(initialHour: Int, initialMinute: Int, is24Hour: Boolean, onDismiss: () -> Unit, onConfirm: (Int, Int) -> Unit) {
+    val pickerState = rememberTimePickerState(initialHour = initialHour, initialMinute = initialMinute, is24Hour = is24Hour)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { TimePicker(state = pickerState) },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(pickerState.hour, pickerState.minute) }) { Text(stringResource(R.string.action_confirm)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 @Preview

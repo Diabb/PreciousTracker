@@ -1,0 +1,197 @@
+package com.diabb.precioustracker.mobile.core.domain
+
+import com.diabb.precioustracker.mobile.core.data.LocalSnapshotStore
+import com.diabb.precioustracker.shared.domain.DomainConstants
+import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
+import com.diabb.precioustracker.shared.domain.WearTimeRemoval
+import com.diabb.precioustracker.shared.protocol.CommandStatus
+import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
+import com.diabb.precioustracker.shared.protocol.SnapshotSegment
+import com.diabb.precioustracker.shared.protocol.SnapshotSession
+import com.diabb.precioustracker.shared.protocol.SnapshotSessionState
+import com.diabb.precioustracker.shared.protocol.SnapshotSettings
+import com.diabb.precioustracker.shared.protocol.SnapshotSpermTest
+import com.diabb.precioustracker.shared.protocol.WatchCommand
+import com.diabb.precioustracker.shared.protocol.WatchResponse
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import java.time.Clock
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class LocalTrackingController @Inject constructor(private val snapshotStore: LocalSnapshotStore, private val clock: Clock) {
+    suspend fun execute(command: WatchCommand): WatchResponse = withContext(NonCancellable) {
+        val nowMs = clock.millis()
+        val default = { emptySnapshot(nowMs) }
+        val status = snapshotStore.mutate(default) { current ->
+            applyCommand(current, command, nowMs)
+        }
+        WatchResponse(status = status, revisionEpochMs = nowMs)
+    }
+
+    private fun applyCommand(current: CompanionSnapshot, command: WatchCommand, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> = when (command) {
+        WatchCommand.RequestSnapshot -> null to CommandStatus.OK
+        WatchCommand.Start -> startSession(current, nowMs)
+        WatchCommand.Pause -> pauseSession(current, nowMs)
+        WatchCommand.Resume -> resumeSession(current, nowMs)
+        WatchCommand.Finish -> finishSession(current, nowMs)
+        WatchCommand.ClearAll -> emptySnapshot(nowMs) to CommandStatus.OK
+        is WatchCommand.AddManualSession -> addManualSession(current, command.startEpochMs, command.endEpochMs, nowMs)
+        is WatchCommand.RemoveWearTime -> removeWearTime(current, command.startEpochMs, command.endEpochMs, nowMs)
+        is WatchCommand.DeleteSession -> deleteSession(current, command.sessionId, nowMs)
+        is WatchCommand.AddSpermTest -> addSpermTest(current, command, nowMs)
+        is WatchCommand.DeleteSpermTest -> deleteSpermTest(current, command.id, nowMs)
+        is WatchCommand.UpdateSettings -> updateSettings(current, command.settings, nowMs)
+        is WatchCommand.SetNextTestOverride -> current.copy(
+            revisionEpochMs = nowMs,
+            settings = current.settings.copy(nextTestOverrideEpochMs = command.epochMs),
+        ) to CommandStatus.OK
+    }
+
+    private fun startSession(current: CompanionSnapshot, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> {
+        val hasOpen = current.sessions.any { it.state != SnapshotSessionState.COMPLETED }
+        if (hasOpen) return null to CommandStatus.OK
+        val nextId = (current.sessions.maxOfOrNull { it.id } ?: 0L) + 1L
+        val session = SnapshotSession(
+            id = nextId,
+            startedAtEpochMs = nowMs,
+            endedAtEpochMs = null,
+            state = SnapshotSessionState.ACTIVE,
+            isManual = false,
+            segments = listOf(SnapshotSegment(startedAtEpochMs = nowMs, endedAtEpochMs = null)),
+        )
+        return current.copy(revisionEpochMs = nowMs, sessions = current.sessions + session) to CommandStatus.OK
+    }
+
+    private fun pauseSession(current: CompanionSnapshot, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> {
+        val updated = current.sessions.map { session ->
+            if (session.state != SnapshotSessionState.ACTIVE) {
+                session
+            } else {
+                val closedSegments = session.segments.map { seg ->
+                    if (seg.endedAtEpochMs == null) seg.copy(endedAtEpochMs = nowMs.coerceAtLeast(seg.startedAtEpochMs)) else seg
+                }
+                session.copy(state = SnapshotSessionState.PAUSED, segments = closedSegments)
+            }
+        }
+        return current.copy(revisionEpochMs = nowMs, sessions = updated) to CommandStatus.OK
+    }
+
+    private fun resumeSession(current: CompanionSnapshot, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> {
+        val updated = current.sessions.map { session ->
+            if (session.state != SnapshotSessionState.PAUSED) {
+                session
+            } else {
+                val newSeg = SnapshotSegment(startedAtEpochMs = nowMs, endedAtEpochMs = null)
+                session.copy(state = SnapshotSessionState.ACTIVE, segments = session.segments + newSeg)
+            }
+        }
+        return current.copy(revisionEpochMs = nowMs, sessions = updated) to CommandStatus.OK
+    }
+
+    private fun finishSession(current: CompanionSnapshot, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> {
+        val updated = current.sessions.map { session ->
+            if (session.state == SnapshotSessionState.COMPLETED) {
+                session
+            } else {
+                val closedSegments = session.segments.map { seg ->
+                    if (seg.endedAtEpochMs == null) seg.copy(endedAtEpochMs = nowMs.coerceAtLeast(seg.startedAtEpochMs)) else seg
+                }
+                session.copy(
+                    state = SnapshotSessionState.COMPLETED,
+                    endedAtEpochMs = nowMs.coerceAtLeast(session.startedAtEpochMs),
+                    segments = closedSegments,
+                )
+            }
+        }
+        return current.copy(revisionEpochMs = nowMs, sessions = updated) to CommandStatus.OK
+    }
+
+    private fun addManualSession(current: CompanionSnapshot, startMs: Long, endMs: Long, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> {
+        val error = when {
+            endMs <= startMs -> CommandStatus.INVALID_RANGE
+            endMs > nowMs -> CommandStatus.FUTURE_END
+            SnapshotAnalytics.hasOverlap(startMs, endMs, current.sessions, nowMs) -> CommandStatus.OVERLAP
+            else -> null
+        }
+        if (error != null) return null to error
+        val nextId = (current.sessions.maxOfOrNull { it.id } ?: 0L) + 1L
+        val session = SnapshotSession(
+            id = nextId,
+            startedAtEpochMs = startMs,
+            endedAtEpochMs = endMs,
+            state = SnapshotSessionState.COMPLETED,
+            isManual = true,
+            segments = listOf(SnapshotSegment(startedAtEpochMs = startMs, endedAtEpochMs = endMs)),
+        )
+        return current.copy(revisionEpochMs = nowMs, sessions = current.sessions + session) to CommandStatus.OK
+    }
+
+    private fun removeWearTime(current: CompanionSnapshot, startMs: Long, endMs: Long, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> {
+        val error = when {
+            endMs <= startMs -> CommandStatus.INVALID_RANGE
+            endMs > nowMs -> CommandStatus.FUTURE_END
+            else -> null
+        }
+        if (error != null) return null to error
+        val plan = WearTimeRemoval.planWearTimeRemoval(current.sessions, startMs, endMs, nowMs)
+        if (!plan.hasChanges) return null to CommandStatus.NO_OVERLAP
+        val deleteIds = plan.sessionIdsToDelete.toHashSet()
+        val replacements = plan.sessionsToUpdate.associate { it.updatedSession.id to it.updatedSession }
+        val updated = current.sessions
+            .filterNot { it.id in deleteIds }
+            .map { replacements[it.id] ?: it }
+        return current.copy(revisionEpochMs = nowMs, sessions = updated) to CommandStatus.OK
+    }
+
+    private fun deleteSession(current: CompanionSnapshot, sessionId: Long, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> = current.copy(
+        revisionEpochMs = nowMs,
+        sessions = current.sessions.filterNot { it.id == sessionId },
+    ) to CommandStatus.OK
+
+    private fun addSpermTest(current: CompanionSnapshot, command: WatchCommand.AddSpermTest, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> {
+        val conc = command.concentrationMillionPerMl
+        val mob = command.mobilityPercent
+        val abst = command.abstinenceDays
+        val concOk = conc == null || (conc.isFinite() && conc in 0.0..DomainConstants.MAX_CONCENTRATION_MILLION_PER_ML)
+        val mobOk = mob == null || mob in 0..DomainConstants.MAX_MOBILITY_PERCENT
+        val abstOk = abst == null || abst in DomainConstants.MIN_ABSTINENCE_DAYS..DomainConstants.MAX_ABSTINENCE_DAYS
+        val hasMetric = conc != null || mob != null
+        val rangesOk = concOk && mobOk && abstOk
+        if (command.dateEpochMs <= 0L || !rangesOk || !hasMetric) {
+            return null to CommandStatus.INVALID_RANGE
+        }
+        val nextId = (current.spermTests.maxOfOrNull { it.id } ?: 0L) + 1L
+        val test = SnapshotSpermTest(
+            id = nextId,
+            dateEpochMs = command.dateEpochMs,
+            concentrationMillionPerMl = conc,
+            mobilityPercent = mob,
+            abstinenceDays = abst,
+            note = command.note.trim().take(DomainConstants.MAX_NOTE_LENGTH),
+        )
+        return current.copy(revisionEpochMs = nowMs, spermTests = current.spermTests + test) to CommandStatus.OK
+    }
+
+    private fun deleteSpermTest(current: CompanionSnapshot, id: Long, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> = current.copy(
+        revisionEpochMs = nowMs,
+        spermTests = current.spermTests.filterNot { it.id == id },
+    ) to CommandStatus.OK
+
+    private fun updateSettings(current: CompanionSnapshot, settings: SnapshotSettings, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> {
+        if (settings.goalHours !in DomainConstants.MIN_GOAL_HOURS..DomainConstants.MAX_GOAL_HOURS) {
+            return null to CommandStatus.INVALID_RANGE
+        }
+        return current.copy(revisionEpochMs = nowMs, settings = settings) to CommandStatus.OK
+    }
+
+    companion object {
+        fun emptySnapshot(nowMs: Long): CompanionSnapshot = CompanionSnapshot(
+            revisionEpochMs = nowMs,
+            settings = SnapshotSettings(),
+            sessions = emptyList(),
+            spermTests = emptyList(),
+        )
+    }
+}

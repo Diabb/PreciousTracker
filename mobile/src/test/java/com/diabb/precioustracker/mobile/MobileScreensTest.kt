@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -211,7 +212,7 @@ class MobileScreensTest {
         composeRule.onNodeWithText("Success rate").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Period total").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Manual").assertIsDisplayed()
-        composeRule.onNodeWithText("Delete").performClick()
+        composeRule.onNodeWithContentDescription("Delete").performClick()
         composeRule.onNodeWithText("Confirm").performClick()
         assertEquals(7L, deletedId)
     }

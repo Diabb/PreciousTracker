@@ -111,7 +111,7 @@ class MedicalViewModel @Inject constructor(private val repository: CompanionRepo
     }
 
     private fun buildState(snapshot: CompanionSnapshot?, connection: WatchConnectionState, busy: Boolean): MedicalUiState {
-        val isConnected = connection is WatchConnectionState.Connected
+        val isConnected = connection.isWritable
         if (snapshot == null) {
             return MedicalUiState(isConnected = isConnected, isBusy = busy)
         }

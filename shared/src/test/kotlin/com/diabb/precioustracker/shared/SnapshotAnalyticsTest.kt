@@ -8,6 +8,7 @@ import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
 import com.diabb.precioustracker.shared.domain.SnapshotConcentrationLevel
 import com.diabb.precioustracker.shared.domain.SnapshotDaySummary
 import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
+import com.diabb.precioustracker.shared.domain.WearTimeRemoval
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
 import com.diabb.precioustracker.shared.protocol.SnapshotSegment
 import com.diabb.precioustracker.shared.protocol.SnapshotSession
@@ -257,5 +258,35 @@ class SnapshotAnalyticsTest {
                 today = today,
             ),
         )
+    }
+
+    @Test
+    fun `wear time removal splits, deletes active session, and pauses trimmed open session`() {
+        val h = DomainConstants.MILLIS_PER_HOUR
+        val t0 = Instant.parse("2026-12-20T08:00:00Z").toEpochMilli()
+        val sessions = listOf(
+            SnapshotSession(1L, t0, t0 + 4 * h, SnapshotSessionState.COMPLETED, false, listOf(SnapshotSegment(t0, t0 + 4 * h))),
+            SnapshotSession(2L, t0 + 5 * h, null, SnapshotSessionState.ACTIVE, false, listOf(SnapshotSegment(t0 + 5 * h, null))),
+        )
+        val nowMs = t0 + 8 * h
+
+        val invalid = WearTimeRemoval.planWearTimeRemoval(sessions, t0 + 2 * h, t0 + h, nowMs)
+        assertFalse(invalid.hasChanges)
+
+        val split = WearTimeRemoval.planWearTimeRemoval(sessions, t0 + h, t0 + 2 * h, nowMs)
+        assertTrue(split.sessionIdsToDelete.isEmpty())
+        assertEquals(1, split.sessionsToUpdate.size)
+        assertEquals(2, split.sessionsToUpdate.single().replacementSegments.size)
+        assertFalse(split.activeSessionDeleted)
+
+        val trimOpen = WearTimeRemoval.planWearTimeRemoval(sessions, t0 + 7 * h, nowMs, nowMs)
+        assertEquals(SnapshotSessionState.PAUSED, trimOpen.sessionsToUpdate.single().updatedSession.state)
+        assertNull(trimOpen.sessionsToUpdate.single().updatedSession.endedAtEpochMs)
+
+        val deleteActive = WearTimeRemoval.planWearTimeRemoval(sessions, t0 + 5 * h, nowMs, nowMs)
+        assertEquals(listOf(2L), deleteActive.sessionIdsToDelete)
+        assertTrue(deleteActive.activeSessionDeleted)
+
+        assertEquals(h, WearTimeRemoval.computeOverlapMillis(sessions.first().segments, t0 + h, t0 + 2 * h, nowMs))
     }
 }

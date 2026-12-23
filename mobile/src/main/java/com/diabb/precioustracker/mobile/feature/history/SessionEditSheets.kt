@@ -3,6 +3,7 @@
 package com.diabb.precioustracker.mobile.feature.history
 
 import android.text.format.DateFormat
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,6 +11,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,12 +33,15 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.RangeSliderState
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
@@ -60,6 +65,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,6 +97,8 @@ private const val DEFAULT_END_HOUR = 12
 private const val DEFAULT_REMOVE_END_HOUR = 9
 private const val DEFAULT_REMOVE_LOOKBACK_SECONDS = 3_600L
 private const val MILLIS_PER_MINUTE = 60_000L
+private const val OVERLAP_MIN_WIDTH_PX = 4f
+private const val SEGMENT_CORNER_RADIUS_PX = 8f
 private const val PRESET_15M = 15
 private const val PRESET_30M = 30
 private const val PRESET_1H = 60
@@ -190,13 +199,13 @@ internal fun SessionRangeEditorScreen(
     val endDate = if (crossesMidnight) selectedDate.plusDays(1) else selectedDate
     val endMs = endDate.atTime(LocalTime.of(endHour, endMinute)).atZone(zone).toInstant().toEpochMilli()
     val nowMs = Instant.now().toEpochMilli()
-    val daySummary = dailySummaries.firstOrNull { it.date == selectedDate }
-    val segments = remember(daySummary) {
-        daySummary?.sessions?.flatMap { it.segments }?.sortedBy { it.startedAt }.orEmpty()
+    val segments = remember(dailySummaries, selectedDate, zone, nowMs) {
+        segmentsOverlappingDay(dailySummaries, selectedDate, zone, Instant.ofEpochMilli(nowMs))
     }
     val overlapMillis = computeOverlapMillis(startMs, endMs, segments, nowMs)
     val hasConflict = !isRemoval && (hasOverlap(startMs, endMs) || overlapMillis > 0L)
     val errorRes = resolveEditorError(endMs <= startMs, endMs > nowMs, isRemoval, hasConflict, overlapMillis)
+    val errorText = resolveErrorText(errorRes, hasConflict, startMs, endMs, segments, selectedDate, is24Hour, zone, nowMs)
     val snapTarget = if (hasConflict) computeSnapAfterRange(startMs, endMs, segments, nowMs, zone) else null
     val accent = if (isRemoval) PreciousMobileColors.Error else PreciousMobileColors.Primary
     val durationPresets = remember(isRemoval, goalHours) { computeDurationPresets(isRemoval, goalHours) }
@@ -220,8 +229,8 @@ internal fun SessionRangeEditorScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             EditorHeaderRow(title = title, isRemoval = isRemoval, onBack = onBack)
             ModeSegmentedRow(isRemoval = isRemoval, onSelectMode = onSelectMode)
@@ -234,7 +243,7 @@ internal fun SessionRangeEditorScreen(
                 isRemoval = isRemoval,
                 segments = segments,
                 overlapMillis = overlapMillis,
-                errorRes = errorRes,
+                errorText = errorText,
                 onSliderRangeChange = { startSlot, endSlot ->
                     val sMin = startSlot * QUARTER_HOUR_MINUTES
                     val eMin = endSlot * QUARTER_HOUR_MINUTES
@@ -246,7 +255,7 @@ internal fun SessionRangeEditorScreen(
                 onSnapClick = snapTarget?.let { target -> { applyRange(target.first, target.second) } },
             )
             if (segments.isNotEmpty()) {
-                ExistingSegmentsRow(segments, isRemoval, is24Hour, zone, now, onSegmentClick)
+                ExistingSegmentsRow(selectedDate, segments, isRemoval, is24Hour, zone, now, onSegmentClick)
             }
             TimeSelectorPairRow(
                 startText = DurationFormat.formatLocalTime(startHour, startMinute, is24Hour),
@@ -310,28 +319,49 @@ internal fun SessionRangeEditorScreen(
 private fun EditorHeaderRow(title: String, isRemoval: Boolean, onBack: () -> Unit) {
     val iconRes = if (isRemoval) R.drawable.ic_delete else R.drawable.ic_add
     val tint = if (isRemoval) PreciousMobileColors.Error else PreciousMobileColors.Primary
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(painterResource(iconRes), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-            Text(text = title, style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
+    Box(modifier = Modifier.fillMaxWidth()) {
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier.size(48.dp).align(Alignment.CenterStart),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_arrow_back),
+                contentDescription = stringResource(R.string.action_back),
+                tint = PreciousMobileColors.OnSurface,
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.align(Alignment.Center),
+        ) {
+            Icon(painterResource(iconRes), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+            Text(text = title, style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface, maxLines = 1)
         }
     }
 }
 
 @Composable
 private fun ModeSegmentedRow(isRemoval: Boolean, onSelectMode: (Boolean) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(
             selected = !isRemoval,
             onClick = { onSelectMode(false) },
-            label = { Text(stringResource(R.string.history_mode_add)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(16.dp)) },
-            modifier = Modifier.weight(1f),
+            label = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(text = stringResource(R.string.history_mode_add), maxLines = 1)
+                }
+            },
+            modifier = Modifier.weight(1f).height(48.dp),
             colors = FilterChipDefaults.filterChipColors(
                 selectedContainerColor = PreciousMobileColors.AmberContainer,
                 selectedLabelColor = PreciousMobileColors.Primary,
-                selectedLeadingIconColor = PreciousMobileColors.Primary,
                 containerColor = PreciousMobileColors.Surface,
                 labelColor = PreciousMobileColors.OnSurfaceMuted,
             ),
@@ -345,13 +375,21 @@ private fun ModeSegmentedRow(isRemoval: Boolean, onSelectMode: (Boolean) -> Unit
         FilterChip(
             selected = isRemoval,
             onClick = { onSelectMode(true) },
-            label = { Text(stringResource(R.string.history_mode_remove)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null, modifier = Modifier.size(16.dp)) },
-            modifier = Modifier.weight(1f),
+            label = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(painterResource(R.drawable.ic_delete), contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(text = stringResource(R.string.history_mode_remove), maxLines = 1)
+                }
+            },
+            modifier = Modifier.weight(1f).height(48.dp),
             colors = FilterChipDefaults.filterChipColors(
                 selectedContainerColor = PreciousMobileColors.CrimsonContainer,
                 selectedLabelColor = PreciousMobileColors.Error,
-                selectedLeadingIconColor = PreciousMobileColors.Error,
                 containerColor = PreciousMobileColors.Surface,
                 labelColor = PreciousMobileColors.OnSurfaceMuted,
             ),
@@ -367,13 +405,24 @@ private fun ModeSegmentedRow(isRemoval: Boolean, onSelectMode: (Boolean) -> Unit
 
 @Composable
 private fun DateQuickRow(selectedDate: LocalDate, today: LocalDate, onSelectDate: (LocalDate) -> Unit, onOpenPicker: () -> Unit) {
-    val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT) }
     val yesterday = today.minusDays(1)
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         AmberChip(label = stringResource(R.string.history_yesterday), selected = selectedDate == yesterday) { onSelectDate(yesterday) }
         AmberChip(label = stringResource(R.string.history_today), selected = selectedDate == today) { onSelectDate(today) }
-        OutlinedButton(onClick = onOpenPicker, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(40.dp)) {
-            Text(text = dateFormatter.format(selectedDate), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        OutlinedButton(
+            onClick = onOpenPicker,
+            shape = RoundedCornerShape(10.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+            modifier = Modifier.weight(1f).height(48.dp),
+        ) {
+            Text(
+                text = dateFormatter.format(selectedDate),
+                style = MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -408,15 +457,15 @@ private fun RangePreviewCard(
     isRemoval: Boolean,
     segments: List<SnapshotSegmentSummary>,
     overlapMillis: Long,
-    errorRes: Int?,
+    errorText: String?,
     onSliderRangeChange: (Int, Int) -> Unit,
     onSnapClick: (() -> Unit)? = null,
 ) {
     val zone = ZoneId.systemDefault()
     val dayStart = selectedDate.atStartOfDay(zone).toInstant()
     val existingColor = PreciousMobileColors.Primary.copy(alpha = if (isRemoval) 0.9f else 0.35f)
-    val selectionColor = if (isRemoval) PreciousMobileColors.Error else PreciousMobileColors.Success
-    val accent = if (isRemoval) PreciousMobileColors.Error else PreciousMobileColors.Primary
+    val selectionColor = if (isRemoval || errorText != null) PreciousMobileColors.Error else PreciousMobileColors.Success
+    val accent = if (isRemoval || errorText != null) PreciousMobileColors.Error else PreciousMobileColors.Primary
     val labelText = if (isRemoval) {
         stringResource(R.string.history_removed_duration_label, DurationFormat.formatCompact(overlapMillis))
     } else {
@@ -458,10 +507,18 @@ private fun RangePreviewCard(
             val selEndFrac = (Duration.between(dayStart, Instant.ofEpochMilli(endMs)).seconds / SECONDS_PER_DAY).coerceIn(0f, 1f)
             if (selEndFrac > selStartFrac) {
                 drawRoundRect(
-                    color = selectionColor,
+                    color = selectionColor.copy(alpha = 0.85f),
                     topLeft = Offset(selStartFrac * size.width, 0f),
                     size = Size((selEndFrac - selStartFrac) * size.width, size.height),
                     cornerRadius = CornerRadius(8f, 8f),
+                )
+            }
+            if (!isRemoval && overlapMillis > 0L) {
+                drawOverlapHighlights(
+                    segments = segments,
+                    dayStart = dayStart,
+                    selStartInst = Instant.ofEpochMilli(startMs),
+                    selEndInst = Instant.ofEpochMilli(endMs),
                 )
             }
         }
@@ -471,19 +528,12 @@ private fun RangePreviewCard(
             }
         }
         if (!crossesMidnight) {
-            RangeSlider(
-                value = startSlot.toFloat()..endSlot.toFloat(),
-                onValueChange = { range ->
-                    onSliderRangeChange(range.start.roundToInt().coerceIn(0, MAX_QUARTER_SLOT), range.endInclusive.roundToInt().coerceIn(0, MAX_QUARTER_SLOT))
-                },
-                valueRange = 0f..MAX_QUARTER_SLOT.toFloat(),
-                colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = PreciousMobileColors.Track),
-            )
+            QuarterHourRangeSlider(startSlot = startSlot, endSlot = endSlot, accent = accent, onSliderRangeChange = onSliderRangeChange)
         }
-        if (errorRes != null) {
+        if (errorText != null) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = stringResource(errorRes),
+                    text = errorText,
                     style = MaterialTheme.typography.bodySmall,
                     color = PreciousMobileColors.Error,
                     modifier = Modifier.weight(1f),
@@ -498,8 +548,64 @@ private fun RangePreviewCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QuarterHourRangeSlider(startSlot: Int, endSlot: Int, accent: Color, onSliderRangeChange: (Int, Int) -> Unit) {
+    val rangeSliderState = remember {
+        RangeSliderState(
+            startValue = startSlot.toFloat(),
+            endValue = endSlot.toFloat(),
+            trackRange = 0f..MAX_QUARTER_SLOT.toFloat(),
+        )
+    }
+    LaunchedEffect(startSlot, endSlot) {
+        if (rangeSliderState.startValue.roundToInt() != startSlot) {
+            rangeSliderState.startValue = startSlot.toFloat()
+        }
+        if (rangeSliderState.endValue.roundToInt() != endSlot) {
+            rangeSliderState.endValue = endSlot.toFloat()
+        }
+    }
+    RangeSlider(
+        state = rangeSliderState,
+        onValueChange = { range ->
+            rangeSliderState.startValue = range.start
+            rangeSliderState.endValue = range.endInclusive
+            onSliderRangeChange(
+                range.start.roundToInt().coerceIn(0, MAX_QUARTER_SLOT),
+                range.endInclusive.roundToInt().coerceIn(0, MAX_QUARTER_SLOT),
+            )
+        },
+        colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = PreciousMobileColors.Track),
+    )
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawOverlapHighlights(
+    segments: List<SnapshotSegmentSummary>,
+    dayStart: Instant,
+    selStartInst: Instant,
+    selEndInst: Instant,
+) {
+    segments.forEach { seg ->
+        val segEnd = seg.endedAt ?: Instant.now()
+        val ovStart = maxOf(seg.startedAt, selStartInst)
+        val ovEnd = minOf(segEnd, selEndInst)
+        if (ovEnd.isAfter(ovStart)) {
+            val ovStartFrac = (Duration.between(dayStart, ovStart).seconds / SECONDS_PER_DAY).coerceIn(0f, 1f)
+            val ovEndFrac = (Duration.between(dayStart, ovEnd).seconds / SECONDS_PER_DAY).coerceIn(ovStartFrac, 1f)
+            drawRoundRect(
+                color = PreciousMobileColors.Error,
+                topLeft = Offset(ovStartFrac * size.width, 0f),
+                size = Size(((ovEndFrac - ovStartFrac) * size.width).coerceAtLeast(OVERLAP_MIN_WIDTH_PX), size.height),
+                cornerRadius = CornerRadius(SEGMENT_CORNER_RADIUS_PX, SEGMENT_CORNER_RADIUS_PX),
+            )
+        }
+    }
+}
+
 @Composable
 private fun ExistingSegmentsRow(
+    selectedDate: LocalDate,
     segments: List<SnapshotSegmentSummary>,
     isRemoval: Boolean,
     is24Hour: Boolean,
@@ -507,13 +613,19 @@ private fun ExistingSegmentsRow(
     now: Instant,
     onSegmentClick: (SnapshotSegmentSummary) -> Unit,
 ) {
+    val shortDate = remember { DateTimeFormatter.ofPattern("d/MM") }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.history_existing_segments), style = MaterialTheme.typography.labelMedium, color = PreciousMobileColors.OnSurfaceMuted)
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             segments.forEach { seg ->
-                val startText = DurationFormat.formatTimeOfDay(seg.startedAt, zone, is24Hour)
-                val endText = DurationFormat.formatTimeOfDay(seg.endedAt ?: now, zone, is24Hour)
-                AmberChip(label = "$startText-$endText", selected = isRemoval, onClick = { onSegmentClick(seg) })
+                val segStartDate = seg.startedAt.atZone(zone).toLocalDate()
+                val segEndInst = seg.endedAt ?: now
+                val segEndDate = segEndInst.atZone(zone).toLocalDate()
+                val startTime = DurationFormat.formatTimeOfDay(seg.startedAt, zone, is24Hour)
+                val endTime = DurationFormat.formatTimeOfDay(segEndInst, zone, is24Hour)
+                val startText = if (segStartDate != selectedDate) "${shortDate.format(segStartDate)} $startTime" else startTime
+                val endText = if (segEndDate != selectedDate) "${shortDate.format(segEndDate)} $endTime" else endTime
+                AmberChip(label = "$startText - $endText", selected = isRemoval, onClick = { onSegmentClick(seg) })
             }
         }
     }
@@ -521,9 +633,25 @@ private fun ExistingSegmentsRow(
 
 @Composable
 private fun TimeSelectorCard(label: String, timeText: String, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    PreciousCard(modifier = modifier.clickable(onClick = onClick)) {
-        Text(text = label, style = MaterialTheme.typography.labelMedium, color = PreciousMobileColors.OnSurfaceMuted)
-        Text(text = timeText, style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"), color = accent)
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = PreciousMobileColors.Surface,
+        border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(text = label, style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted, textAlign = TextAlign.Center)
+            Text(
+                text = timeText,
+                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                color = accent,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -548,7 +676,13 @@ private fun EditorSubmitButton(isRemoval: Boolean, enabled: Boolean, onClick: ()
     } else {
         ButtonDefaults.buttonColors()
     }
-    Button(onClick = onClick, enabled = enabled, colors = colors, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().height(52.dp)) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        colors = colors,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth().height(46.dp),
+    ) {
         Icon(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(stringResource(labelRes))
@@ -710,6 +844,62 @@ private fun computeDurationPresets(isRemoval: Boolean, goalHours: Int): List<Int
     listOf(PRESET_15M, PRESET_30M, PRESET_1H, PRESET_2H)
 } else {
     (listOf(PRESET_1H, PRESET_2H, PRESET_4H, PRESET_8H) + (goalHours * MINUTES_PER_HOUR)).distinct().sorted()
+}
+
+internal fun segmentsOverlappingDay(dailySummaries: List<SnapshotDaySummary>, date: LocalDate, zone: ZoneId, now: Instant): List<SnapshotSegmentSummary> {
+    val dayStartInst = date.atStartOfDay(zone).toInstant()
+    val dayEndInst = date.plusDays(1).atStartOfDay(zone).toInstant()
+    return dailySummaries.asSequence()
+        .flatMap { it.sessions.asSequence() }
+        .flatMap { it.segments.asSequence() }
+        .filter { seg ->
+            val segEnd = seg.endedAt ?: now
+            seg.startedAt.isBefore(dayEndInst) && segEnd.isAfter(dayStartInst)
+        }
+        .sortedBy { it.startedAt }
+        .toList()
+}
+
+@Composable
+private fun resolveErrorText(
+    errorRes: Int?,
+    hasConflict: Boolean,
+    startMs: Long,
+    endMs: Long,
+    segments: List<SnapshotSegmentSummary>,
+    selectedDate: LocalDate,
+    is24Hour: Boolean,
+    zone: ZoneId,
+    nowMs: Long,
+): String? {
+    if (errorRes == null) return null
+    val detail = if (hasConflict) formatConflictingSegment(startMs, endMs, segments, selectedDate, is24Hour, zone, nowMs) else null
+    return if (detail != null) stringResource(R.string.history_overlap_detail, detail) else stringResource(errorRes)
+}
+
+private fun formatConflictingSegment(
+    startMs: Long,
+    endMs: Long,
+    segments: List<SnapshotSegmentSummary>,
+    selectedDate: LocalDate,
+    is24Hour: Boolean,
+    zone: ZoneId,
+    nowMs: Long,
+): String? {
+    val conflict = segments.firstOrNull { seg ->
+        val segStart = seg.startedAt.toEpochMilli()
+        val segEnd = (seg.endedAt?.toEpochMilli() ?: nowMs).coerceAtLeast(segStart)
+        startMs < segEnd && endMs > segStart
+    } ?: return null
+    val shortDate = DateTimeFormatter.ofPattern("d/MM")
+    val segStartDate = conflict.startedAt.atZone(zone).toLocalDate()
+    val segEndInst = conflict.endedAt ?: Instant.ofEpochMilli(nowMs)
+    val segEndDate = segEndInst.atZone(zone).toLocalDate()
+    val startTime = DurationFormat.formatTimeOfDay(conflict.startedAt, zone, is24Hour)
+    val endTime = DurationFormat.formatTimeOfDay(segEndInst, zone, is24Hour)
+    val startLabel = if (segStartDate != selectedDate) "${shortDate.format(segStartDate)} $startTime" else startTime
+    val endLabel = if (segEndDate != selectedDate) "${shortDate.format(segEndDate)} $endTime" else endTime
+    return "$startLabel - $endLabel"
 }
 
 private fun formatPresetLabel(minutes: Int): String = if (minutes < MINUTES_PER_HOUR) "${minutes}m" else "${minutes / MINUTES_PER_HOUR}h"

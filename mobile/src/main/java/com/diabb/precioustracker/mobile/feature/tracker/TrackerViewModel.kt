@@ -51,7 +51,7 @@ data class TrackerUiState(
     val isCommandInFlight: Boolean = false,
 ) {
     val isConnected: Boolean
-        get() = connectionState is WatchConnectionState.Connected
+        get() = connectionState.isWritable
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

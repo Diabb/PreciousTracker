@@ -1,6 +1,7 @@
 package com.diabb.precioustracker.mobile.feature.history
 
 import android.text.format.DateFormat
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,10 +20,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,12 +43,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
+import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.SnapshotDaySummary
 import com.diabb.precioustracker.shared.domain.SnapshotSessionSummary
@@ -76,9 +83,16 @@ fun DayDetailRoute(
         }
     }
 
+    val date = LocalDate.ofEpochDay(epochDay)
+    val zone = ZoneId.systemDefault()
+    val overlappingSegments = remember(state.dailySummaries, epochDay) {
+        segmentsOverlappingDay(state.dailySummaries, date, zone, Instant.now())
+    }
+
     DayDetailScreen(
-        date = LocalDate.ofEpochDay(epochDay),
+        date = date,
         summary = summary,
+        goalHours = state.goalHours,
         isConnected = state.isConnected,
         isBusy = state.isBusy,
         snackbarHostState = snackbarHostState,
@@ -86,6 +100,7 @@ fun DayDetailRoute(
         onAddSession = { onAddSession(epochDay) },
         onRemoveWearTime = { onRemoveWearTime(epochDay) },
         onDeleteSession = viewModel::deleteSession,
+        timelineSegments = overlappingSegments,
     )
 }
 
@@ -101,6 +116,8 @@ fun DayDetailScreen(
     onRemoveWearTime: () -> Unit,
     onDeleteSession: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    goalHours: Int = 15,
+    timelineSegments: List<com.diabb.precioustracker.shared.domain.SnapshotSegmentSummary> = summary?.sessions?.flatMap { it.segments }.orEmpty(),
 ) {
     val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     val context = LocalContext.current
@@ -112,30 +129,71 @@ fun DayDetailScreen(
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
-                    Text(text = dateFormatter.format(date), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.size(48.dp).align(Alignment.CenterStart),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_arrow_back),
+                            contentDescription = stringResource(R.string.action_back),
+                            tint = PreciousMobileColors.OnSurface,
+                        )
+                    }
+                    Text(
+                        text = dateFormatter.format(date),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = PreciousMobileColors.OnSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
                 }
             }
             item {
-                DayTimelineCard(date = date, sessions = sessions, zone = zone)
+                DayTimelineCard(
+                    date = date,
+                    totalMillis = summary?.totalMillis ?: 0L,
+                    goalHours = goalHours,
+                    goalReached = summary?.goalReached ?: false,
+                    segments = timelineSegments,
+                    zone = zone,
+                )
             }
             item {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onAddSession, enabled = isConnected && !isBusy, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.action_add_session))
+                    Button(
+                        onClick = onAddSession,
+                        enabled = isConnected && !isBusy,
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        modifier = Modifier.weight(1f).height(44.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.history_mode_add),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     OutlinedButton(
                         onClick = onRemoveWearTime,
                         enabled = isConnected && !isBusy,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        modifier = Modifier.weight(1f).height(44.dp),
                     ) {
-                        Text(stringResource(R.string.action_remove_time))
+                        Text(
+                            text = stringResource(R.string.action_remove_time),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -145,6 +203,8 @@ fun DayDetailScreen(
                         text = stringResource(R.string.history_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = PreciousMobileColors.OnSurfaceMuted,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
                     )
                 }
             } else {
@@ -168,7 +228,7 @@ fun DayDetailScreen(
                         pendingDeleteId = null
                         onDeleteSession(deleteId)
                     },
-                ) { Text(stringResource(R.string.action_confirm)) }
+                ) { Text(stringResource(R.string.action_confirm), color = PreciousMobileColors.Error) }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteId = null }) { Text(stringResource(R.string.action_cancel)) }
@@ -178,11 +238,38 @@ fun DayDetailScreen(
 }
 
 @Composable
-private fun DayTimelineCard(date: LocalDate, sessions: List<SnapshotSessionSummary>, zone: ZoneId) {
+private fun DayTimelineCard(
+    date: LocalDate,
+    totalMillis: Long,
+    goalHours: Int,
+    goalReached: Boolean,
+    segments: List<com.diabb.precioustracker.shared.domain.SnapshotSegmentSummary>,
+    zone: ZoneId,
+) {
     val dayStartSec = date.atStartOfDay(zone).toEpochSecond()
     val nowSec = Instant.now().epochSecond
+    val goalMillis = goalHours.coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
+    val percent = ((totalMillis.toFloat() / goalMillis).coerceIn(0f, 1f) * 100).toInt()
+    val accent = if (goalReached) PreciousMobileColors.Success else PreciousMobileColors.Primary
     PreciousCard {
-        Text(stringResource(R.string.history_timeline_title), style = MaterialTheme.typography.labelMedium, color = PreciousMobileColors.OnSurfaceMuted)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.history_timeline_title), style = MaterialTheme.typography.labelMedium, color = PreciousMobileColors.OnSurfaceMuted)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "$percent%",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = PreciousMobileColors.OnSurfaceMuted,
+                    modifier = Modifier
+                        .background(PreciousMobileColors.SurfaceElevated, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+                Text(
+                    text = DurationFormat.formatCompact(totalMillis),
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    color = accent,
+                )
+            }
+        }
         Canvas(modifier = Modifier.fillMaxWidth().height(18.dp)) {
             drawRoundRect(
                 color = PreciousMobileColors.Track,
@@ -190,14 +277,15 @@ private fun DayTimelineCard(date: LocalDate, sessions: List<SnapshotSessionSumma
                 size = Size(size.width, size.height),
                 cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
             )
-            sessions.forEach { session ->
-                session.segments.forEach { seg ->
-                    val startFrac = ((seg.startedAt.epochSecond - dayStartSec) / SECONDS_PER_DAY).coerceIn(0f, 1f)
-                    val endSec = seg.endedAt?.epochSecond ?: nowSec
-                    val endFrac = ((endSec - dayStartSec) / SECONDS_PER_DAY).coerceIn(startFrac, 1f)
+            segments.forEach { seg ->
+                val segEndSec = seg.endedAt?.epochSecond ?: nowSec
+                val startFrac = ((seg.startedAt.epochSecond - dayStartSec) / SECONDS_PER_DAY).coerceIn(0f, 1f)
+                val endFrac = ((segEndSec - dayStartSec) / SECONDS_PER_DAY).coerceIn(startFrac, 1f)
+                if (endFrac > startFrac) {
+                    val isCarryOver = seg.startedAt.atZone(zone).toLocalDate() != date
                     val barW = ((endFrac - startFrac) * size.width).coerceAtLeast(4f)
                     drawRoundRect(
-                        color = PreciousMobileColors.Primary,
+                        color = if (isCarryOver) PreciousMobileColors.Primary.copy(alpha = 0.45f) else PreciousMobileColors.Primary,
                         topLeft = Offset(startFrac * size.width, 0f),
                         size = Size(barW, size.height),
                         cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
@@ -210,43 +298,76 @@ private fun DayTimelineCard(date: LocalDate, sessions: List<SnapshotSessionSumma
                 Text(text = tick, style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
             }
         }
+        val hasCarryOver = segments.any { it.startedAt.atZone(zone).toLocalDate() != date }
+        if (hasCarryOver) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 12.dp, height = 6.dp)
+                        .background(PreciousMobileColors.Primary.copy(alpha = 0.45f), RoundedCornerShape(3.dp)),
+                )
+                Text(
+                    text = stringResource(R.string.history_carryover_note),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = PreciousMobileColors.OnSurfaceMuted,
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun SessionDetailCard(session: SnapshotSessionSummary, is24Hour: Boolean, zone: ZoneId, canDelete: Boolean, onDeleteClick: () -> Unit) {
-    PreciousCard {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(painterResource(R.drawable.ic_clock), contentDescription = null, tint = PreciousMobileColors.Primary, modifier = Modifier.size(16.dp))
-                Text(
-                    text = DurationFormat.formatCompact(session.totalMillis),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = PreciousMobileColors.OnSurface,
-                )
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = PreciousMobileColors.Surface,
+        border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = if (canDelete) 4.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(painterResource(R.drawable.ic_clock), contentDescription = null, tint = PreciousMobileColors.Primary, modifier = Modifier.size(16.dp))
+                    Text(
+                        text = DurationFormat.formatCompact(session.totalMillis),
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.SemiBold,
+                        color = PreciousMobileColors.OnSurface,
+                    )
+                    if (session.isManual) {
+                        Text(
+                            text = stringResource(R.string.history_manual_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = PreciousMobileColors.Primary,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .background(PreciousMobileColors.AmberContainer, RoundedCornerShape(999.dp))
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+                session.segments.forEach { seg ->
+                    val startText = DurationFormat.formatTimeOfDay(seg.startedAt, zone, is24Hour)
+                    val endText = seg.endedAt?.let { DurationFormat.formatTimeOfDay(it, zone, is24Hour) } ?: "..."
+                    Text(
+                        text = "$startText - $endText",
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color = PreciousMobileColors.OnSurfaceMuted,
+                    )
+                }
             }
-            if (session.isManual) {
-                Text(
-                    text = stringResource(R.string.history_manual_badge),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = PreciousMobileColors.Primary,
-                    modifier = Modifier
-                        .background(PreciousMobileColors.AmberContainer, RoundedCornerShape(999.dp))
-                        .padding(horizontal = 10.dp, vertical = 3.dp),
-                )
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            session.segments.forEach { seg ->
-                val startText = DurationFormat.formatTimeOfDay(seg.startedAt, zone, is24Hour)
-                val endText = seg.endedAt?.let { DurationFormat.formatTimeOfDay(it, zone, is24Hour) } ?: "..."
-                Text(text = "$startText - $endText", style = MaterialTheme.typography.bodySmall, color = PreciousMobileColors.OnSurfaceMuted)
-            }
-        }
-        if (canDelete) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDeleteClick) {
-                    Text(text = stringResource(R.string.action_delete), color = PreciousMobileColors.Error)
+            if (canDelete) {
+                IconButton(onClick = onDeleteClick, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_delete),
+                        contentDescription = stringResource(R.string.action_delete),
+                        tint = PreciousMobileColors.Error,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         }

@@ -1,0 +1,84 @@
+package com.diabb.precioustracker.mobile
+
+import com.diabb.precioustracker.mobile.core.data.LocalSnapshotStore
+import com.diabb.precioustracker.mobile.core.domain.LocalTrackingController
+import com.diabb.precioustracker.shared.domain.DomainConstants
+import com.diabb.precioustracker.shared.protocol.CommandStatus
+import com.diabb.precioustracker.shared.protocol.SnapshotSessionState
+import com.diabb.precioustracker.shared.protocol.SnapshotSettings
+import com.diabb.precioustracker.shared.protocol.WatchCommand
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+
+class LocalTrackingControllerTest {
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    @Test
+    fun `lifecycle enforces single active session and persists pause resume finish`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val file = tempFolder.newFile("state.json")
+        val store = LocalSnapshotStore.forTesting(file, dispatcher)
+        var now = Instant.parse("2026-12-20T08:00:00Z")
+        val clock = object : Clock() {
+            override fun getZone() = ZoneOffset.UTC
+            override fun withZone(zone: java.time.ZoneId?) = this
+            override fun instant(): Instant = now
+        }
+        val controller = LocalTrackingController(store, clock)
+
+        assertEquals(CommandStatus.OK, controller.execute(WatchCommand.Start).status)
+        assertEquals(CommandStatus.OK, controller.execute(WatchCommand.Start).status)
+        assertEquals(1, store.snapshotFlow.value?.sessions?.size)
+
+        now = now.plusSeconds(3_600L)
+        assertEquals(CommandStatus.OK, controller.execute(WatchCommand.Pause).status)
+        assertEquals(SnapshotSessionState.PAUSED, store.snapshotFlow.value?.sessions?.single()?.state)
+
+        now = now.plusSeconds(1_800L)
+        assertEquals(CommandStatus.OK, controller.execute(WatchCommand.Resume).status)
+        assertEquals(SnapshotSessionState.ACTIVE, store.snapshotFlow.value?.sessions?.single()?.state)
+        assertEquals(2, store.snapshotFlow.value?.sessions?.single()?.segments?.size)
+
+        now = now.plusSeconds(3_600L)
+        assertEquals(CommandStatus.OK, controller.execute(WatchCommand.Finish).status)
+        assertEquals(SnapshotSessionState.COMPLETED, store.snapshotFlow.value?.sessions?.single()?.state)
+    }
+
+    @Test
+    fun `manual session, removal, sperm test, settings and clear all work locally`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val file = tempFolder.newFile("state2.json")
+        val store = LocalSnapshotStore.forTesting(file, dispatcher)
+        val base = Instant.parse("2026-12-20T18:00:00Z")
+        val clock = Clock.fixed(base, ZoneOffset.UTC)
+        val controller = LocalTrackingController(store, clock)
+        val h = DomainConstants.MILLIS_PER_HOUR
+        val start = Instant.parse("2026-12-20T08:00:00Z").toEpochMilli()
+
+        assertEquals(CommandStatus.FUTURE_END, controller.execute(WatchCommand.AddManualSession(start, base.toEpochMilli() + h)).status)
+        assertEquals(CommandStatus.OK, controller.execute(WatchCommand.AddManualSession(start, start + 4 * h)).status)
+        assertEquals(CommandStatus.OVERLAP, controller.execute(WatchCommand.AddManualSession(start + h, start + 2 * h)).status)
+
+        assertEquals(CommandStatus.NO_OVERLAP, controller.execute(WatchCommand.RemoveWearTime(start + 5 * h, start + 6 * h)).status)
+        assertEquals(CommandStatus.OK, controller.execute(WatchCommand.RemoveWearTime(start + h, start + 2 * h)).status)
+        assertEquals(2, store.snapshotFlow.value?.sessions?.single()?.segments?.size)
+
+        assertEquals(CommandStatus.OK, controller.execute(WatchCommand.AddSpermTest(start, 0.4, 20, 3, "Note")).status)
+        assertEquals(1, store.snapshotFlow.value?.spermTests?.size)
+        assertEquals(CommandStatus.OK, controller.execute(WatchCommand.UpdateSettings(SnapshotSettings(goalHours = 16))).status)
+        assertEquals(16, store.snapshotFlow.value?.settings?.goalHours)
+
+        assertEquals(CommandStatus.OK, controller.execute(WatchCommand.ClearAll).status)
+        assertTrue(store.snapshotFlow.value?.sessions.orEmpty().isEmpty())
+        assertTrue(store.snapshotFlow.value?.spermTests.orEmpty().isEmpty())
+    }
+}

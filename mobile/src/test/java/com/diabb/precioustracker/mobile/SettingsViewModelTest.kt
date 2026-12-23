@@ -4,9 +4,11 @@ import android.content.ContentResolver
 import android.net.Uri
 import app.cash.turbine.test
 import com.diabb.precioustracker.mobile.core.data.LocalSnapshotStore
+import com.diabb.precioustracker.mobile.core.data.MobileModeStore
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.datalayer.WatchBridge
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
+import com.diabb.precioustracker.mobile.core.domain.LocalTrackingController
 import com.diabb.precioustracker.mobile.feature.settings.SettingsFeedback
 import com.diabb.precioustracker.mobile.feature.settings.SettingsViewModel
 import com.diabb.precioustracker.shared.backup.toBackupPayload
@@ -74,8 +76,16 @@ class SettingsViewModelTest {
         )
         store.save(snapshot)
 
-        val repo = CompanionRepository(bridge, store, testDispatcher)
-        val viewModel = SettingsViewModel(repo, Clock.fixed(fixedNow, ZoneOffset.UTC))
+        val fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC)
+        val repo = CompanionRepository(
+            bridge,
+            store,
+            LocalTrackingController(store, fixedClock),
+            MobileModeStore.forTesting(true),
+            mockk(relaxed = true),
+            testDispatcher,
+        )
+        val viewModel = SettingsViewModel(repo, fixedClock)
 
         val outStream = ByteArrayOutputStream()
         val uri = mockk<Uri>()
