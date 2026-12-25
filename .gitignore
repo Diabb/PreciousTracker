@@ -15,3 +15,5 @@ TICKET-GEMINI-*.md
 *.jks
 *.apk
 *.aab
+.specify/
+.agents/

@@ -3,7 +3,6 @@
 Document d'architecture **pérenne** destiné à toute personne (développeur humain ou assistant IA) souhaitant comprendre rapidement le fonctionnement, les flux et les garde-fous de **PreciousTracker** sans brider son évolution future.
 
 > Pour les consignes opérationnelles synthétiques chargées en priorité par les assistants IA, voir [AGENTS.md](../AGENTS.md).
-> Pour l'historique conceptuel initial de la refonte v2.0 (archivé), voir [V2_BLUEPRINT.md](V2_BLUEPRINT.md).
 
 ---
 
