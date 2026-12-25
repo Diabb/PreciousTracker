@@ -7,12 +7,13 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
-## [Non publié]
+## [2.5.0] - 2026-12-25
 
 ### Nouveautés & Design
-- **Historique téléphone enrichi** : grille de 6 cartes statistiques, calendrier mensuel interactif et sélection visuelle renforcée des barres du graphique (#59, #65, #66).
-- **Parité montre / téléphone (onglets & graphique 7j)** : espacement vertical (`12.dp`) et hauteur d'en-tête (`48.dp`, icône `24.dp`, écart `10.dp`) uniformisés sur les 4 onglets `:mobile`, et axe X du graphique 7 jours harmonisé avec la montre (initiale du jour + numéro du jour).
-- **Suivi médical, suivi quotidien & éditeurs** : édition des spermogrammes, palier de mobilité `1 %`, carte de pause contextuelle, pagination/dates d'historique uniformisées, aperçu d'impact sur le total journalier dans l'éditeur de plages et rappels locaux actifs aussi en mode compagnon (#55–#64).
+- **Historique téléphone enrichi** : grille de 6 cartes statistiques, calendrier mensuel interactif avec pied de carte sélectionné (2e tap ou tap sur le pied pour ouvrir le détail), sélection des barres par estompage et label d'objectif isolé en marge droite (#59, #65, #66).
+- **Parité montre / téléphone** : espacement vertical (`12.dp`) et hauteur d'en-tête (`48.dp`) uniformisés sur les 4 onglets `:mobile`, axe X du graphique 7 jours harmonisé avec la montre (initiale + numéro du jour), et **marge au-dessus de la ligne d'objectif sur la montre** (`rawRatio` non borné à `1.0`) pour visualiser les dépassements.
+- **Suivi médical (montre & téléphone)** : édition des spermogrammes (avec préservation des notes sur la montre), phase OMS (`Initiation` / `1/2 < 1 M/mL` / `Confirmé`), badges courts (`< 1`, `1–15`, `> 15`), couleur rouge sur `> 15`, carte téléphone compacte en 3 colonnes, graphique de concentration étiqueté (`1`/`15`, dates, dernière valeur) et en-tête `Résultats` + carte `NextTestCard` centrée sur la montre (#55–#64).
+- **Suivi quotidien & réglages téléphone** : statut de montre connectée compact dans le header (masqué en mode téléphone seul), cartes de rappels avec séparateurs fins et pilules horaires aérées (`48.dp` tactiles), palier de mobilité `1 %`, carte de pause contextuelle, pagination/dates d'historique uniformisées, aperçu d'impact dans l'éditeur de plages et rappels locaux actifs aussi en mode compagnon (#55–#64).
 - **Architecture & qualité** : `SplashScreen` mobile, Navigation 3 multi-backstack, `SnackbarHost` centralisé, typographie `tnum` uniforme, nettoyage des specs/docs obsolètes et suppression de `DataClient` cloud confirmée (#66).
 
 ### Build & Dépendances

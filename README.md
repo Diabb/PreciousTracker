@@ -62,7 +62,7 @@ La **contraception thermique par anneau** demande une rigueur quotidienne : port
 
 ## Statut du projet
 
-- **Dernière version :** [Télécharger l'APK signé](https://github.com/Diabb/PreciousTracker/releases/latest) ([toutes les releases](https://github.com/Diabb/PreciousTracker/releases)) — `2.4.0`
+- **Dernière version :** [Télécharger l'APK signé](https://github.com/Diabb/PreciousTracker/releases/latest) ([toutes les releases](https://github.com/Diabb/PreciousTracker/releases)) — `2.5.0`
 - **Cibles :** mono-repo Gradle 3 modules — `:shared` (Kotlin JVM pur), `:app` Wear OS 5+ (`minSdk = 34`, `targetSdk = 36`, `compileSdk = 37.1`) et `:mobile` Android (`minSdk = 29`, `targetSdk = 36`, `compileSdk = 37.1`)
 - **Stack :** Kotlin 2.4, Jetpack Wear Compose Material 3 (`1.7.2`), Material 3, Navigation 3, Room (`precious_v2.db` sur montre), stockage JSON atomique (sur téléphone), DataStore, Hilt, WorkManager, ProtoLayout Material 3 & Complications.
 
@@ -165,7 +165,7 @@ Les APKs signés sont générés dans `app/build/outputs/apk/release/app-release
 - `KEY_ALIAS`
 - `KEY_PASSWORD`
 
-Le tag de version doit correspondre exactement à `versionName` dans `app/build.gradle.kts` et `mobile/build.gradle.kts` (ex. `2.4.0` → tag `v2.4.0`) ; le workflow refuse toute publication dont les valeurs diffèrent.
+Le tag de version doit correspondre exactement à `versionName` dans `app/build.gradle.kts` et `mobile/build.gradle.kts` (ex. `2.5.0` → tag `v2.5.0`) ; le workflow refuse toute publication dont les valeurs diffèrent.
 
 ---
 
