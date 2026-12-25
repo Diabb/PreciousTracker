@@ -246,6 +246,7 @@ internal fun SessionRangeEditorScreen(
                     },
                 )
             }
+            SnackbarHost(hostState = snackbarHostState, modifier = Modifier.fillMaxWidth())
             EditorFooterBar(
                 errorText = errorText,
                 onSnapClick = snapTarget?.let { target -> { applyRange(target.first, target.second) } },
@@ -254,7 +255,6 @@ internal fun SessionRangeEditorScreen(
                 onSubmit = { if (isRemoval) onRemoveSave(startMs, endMs, selectedDate.toEpochDay()) else onSave(startMs, endMs) },
             )
         }
-        SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }
 
     if (showDatePicker) {

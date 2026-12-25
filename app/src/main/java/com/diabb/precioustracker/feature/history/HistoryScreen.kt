@@ -84,6 +84,7 @@ import com.diabb.precioustracker.core.domain.DaySummary
 import com.diabb.precioustracker.core.domain.DurationFormat
 import com.diabb.precioustracker.core.domain.SegmentSummary
 import com.diabb.precioustracker.core.domain.SessionSummary
+import com.diabb.precioustracker.core.domain.WearEngine
 import com.diabb.precioustracker.feature.HistoryTestTags
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -102,7 +103,6 @@ private const val BAR_SLOT_RATIO = 0.54f
 private const val DASH_INTERVAL = 6f
 private const val EMPTY_BAR_ALPHA = 0.35f
 private const val RECENT_DAY_LIMIT = 30
-private const val MILLIS_PER_HOUR = 3_600_000f
 private const val FULL_CIRCLE_DEGREES = 360f
 private const val PROGRESS_RING_START_ANGLE = -90f
 private const val PROGRESS_RING_TRACK_ALPHA = 0.28f
@@ -250,7 +250,7 @@ fun HistoryScreen(uiState: HistoryUiState, onOpenDay: (LocalDate) -> Unit, onAdd
                         uiState.today.minusDays(1) -> yesterdayLabel
                         else -> day.date.format(dateFormatter)
                     }
-                    val goalMillis = uiState.goalHours.coerceAtLeast(1) * MILLIS_PER_HOUR
+                    val goalMillis = uiState.goalHours.coerceAtLeast(1) * WearEngine.MILLIS_PER_HOUR.toFloat()
                     DaySummaryRow(
                         day = day,
                         progress = (day.totalMillis / goalMillis).coerceIn(0f, 1f),
@@ -408,7 +408,7 @@ fun WeeklyBarsChart(points: ImmutableList<DayBarPoint>, modifier: Modifier = Mod
                     )
                     Text(
                         text = point.date.dayOfMonth.toString(),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 10.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 11.sp),
                         color = textColor.copy(alpha = if (point.isToday) 1f else 0.72f),
                         textAlign = TextAlign.Center,
                     )

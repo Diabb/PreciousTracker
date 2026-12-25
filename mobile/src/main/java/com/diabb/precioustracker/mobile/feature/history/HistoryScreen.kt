@@ -78,8 +78,10 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private const val SUCCESS_HIGHLIGHT_PERCENT = 80
+private const val MAX_INCOMPLETE_PERCENT = 99
 private const val GOAL_HEADROOM_FACTOR = 1.25f
 private const val CHART_DOT_BOTTOM_MARGIN_PX = 14f
 private const val CHART_TODAY_DOT_RADIUS_PX = 4.5f
@@ -518,7 +520,7 @@ private fun SelectedBarBanner(date: LocalDate, wornMillis: Long, shortDate: Date
         border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -608,7 +610,12 @@ private fun DaySummaryRow(summary: SnapshotDaySummary, dateLabel: String, relati
     val accent = if (summary.goalReached) PreciousMobileColors.Success else PreciousMobileColors.Primary
     val rawProgress = summary.totalMillis.toFloat() / goalMillis.coerceAtLeast(1L)
     val progress = rawProgress.coerceIn(0f, 1f)
-    val percent = (rawProgress * 100).toInt().coerceAtLeast(0)
+    val roundedPercent = (rawProgress * 100f).roundToInt()
+    val percent = if (!summary.goalReached) {
+        roundedPercent.coerceIn(0, MAX_INCOMPLETE_PERCENT)
+    } else {
+        roundedPercent.coerceAtLeast(0)
+    }
     val deltaMillis = summary.totalMillis - goalMillis
     val sessionCount = summary.sessions.size
     Surface(
