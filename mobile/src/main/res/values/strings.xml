@@ -84,6 +84,14 @@
     <string name="history_total_label">Period total</string>
     <string name="history_tracked_days">%1$d tracked d</string>
     <string name="history_avg_active_label">Avg / active d</string>
+    <string name="history_avg_active_sub">%1$d/%2$d active d</string>
+    <string name="history_avg_delta_label">Avg vs goal</string>
+    <string name="history_avg_delta_sub">%1$dh daily target</string>
+    <string name="history_best_day_label">Best day</string>
+    <string name="history_all_time_label">All-time total</string>
+    <string name="history_calendar_prev">Previous month</string>
+    <string name="history_calendar_next">Next month</string>
+    <string name="history_calendar_empty_day">No wear logged on %1$s</string>
     <string name="history_empty">No wear history yet</string>
     <string name="history_day_detail_title">Day details</string>
     <string name="history_manual_badge">Manual</string>

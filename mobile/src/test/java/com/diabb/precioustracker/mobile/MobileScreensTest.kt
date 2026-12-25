@@ -213,6 +213,8 @@ class MobileScreensTest {
         composeRule.onNodeWithText("30 days").assertIsDisplayed()
         composeRule.onNodeWithText("15h · 15h/d avg").assertIsDisplayed()
         composeRule.onNodeWithText("Success rate").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Best day").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("All-time total").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Add session").assertIsDisplayed().performClick()
         assertTrue(added)
     }

@@ -136,6 +136,10 @@ class SnapshotAnalyticsTest {
         assertEquals(6, statsRounded.goalMetDays)
         assertEquals(7, statsRounded.evaluatedDays)
         assertEquals(86, statsRounded.successRatePercent)
+        assertEquals(15L * h, statsRounded.bestDayMillis)
+        assertEquals(100L * h, statsRounded.allTimeTotalMillis)
+        assertEquals(7, statsRounded.allTimeDaysCount)
+        assertTrue(statsRounded.averageDeltaMillis < 0L)
     }
 
     @Test

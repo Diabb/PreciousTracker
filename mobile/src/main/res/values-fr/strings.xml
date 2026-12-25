@@ -84,6 +84,14 @@
     <string name="history_total_label">Cumul</string>
     <string name="history_tracked_days">%1$d j suivis</string>
     <string name="history_avg_active_label">Moy. / j actif</string>
+    <string name="history_avg_active_sub">%1$d/%2$d j actifs</string>
+    <string name="history_avg_delta_label">Écart moy. objectif</string>
+    <string name="history_avg_delta_sub">Objectif %1$dh/j</string>
+    <string name="history_best_day_label">Meilleur jour</string>
+    <string name="history_all_time_label">Cumul global</string>
+    <string name="history_calendar_prev">Mois précédent</string>
+    <string name="history_calendar_next">Mois suivant</string>
+    <string name="history_calendar_empty_day">Aucun port le %1$s</string>
     <string name="history_empty">Aucun historique pour le moment</string>
     <string name="history_day_detail_title">Détail du jour</string>
     <string name="history_manual_badge">Manuelle</string>

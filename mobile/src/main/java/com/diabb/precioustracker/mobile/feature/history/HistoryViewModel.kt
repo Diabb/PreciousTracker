@@ -134,7 +134,7 @@ class HistoryViewModel @Inject constructor(private val repository: CompanionRepo
         val today = now.atZone(zone).toLocalDate()
         val summaries = SnapshotAnalytics.computeDailySummaries(snapshot, now, zone)
         val bars = SnapshotAnalytics.computeDayBars(summaries, snapshot.settings.goalHours, today, windowDays)
-        val stats = SnapshotAnalytics.computeWindowStats(summaries, today, windowDays)
+        val stats = SnapshotAnalytics.computeWindowStats(summaries, today, windowDays, snapshot.settings.goalHours)
         return HistoryUiState(
             windowDays = windowDays,
             bars = bars.toImmutableList(),

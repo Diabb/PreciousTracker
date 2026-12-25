@@ -63,6 +63,11 @@ data class HistoryWindowStats(
     val averageActiveDayMillis: Long = 0L,
     val successRatePercent: Int = 0,
     val evaluatedDays: Int = activeDays,
+    val bestDayMillis: Long = 0L,
+    val bestDayEpochDay: Long? = null,
+    val allTimeTotalMillis: Long = 0L,
+    val allTimeDaysCount: Int = 0,
+    val averageDeltaMillis: Long = 0L,
 )
 
 object SnapshotAnalytics {
@@ -232,9 +237,11 @@ object SnapshotAnalytics {
         return best
     }
 
-    fun computeWindowStats(dailySummaries: List<SnapshotDaySummary>, today: LocalDate, days: Int): HistoryWindowStats {
+    fun computeWindowStats(dailySummaries: List<SnapshotDaySummary>, today: LocalDate, days: Int, goalHours: Int = 15): HistoryWindowStats {
         val streak = computeStreak(dailySummaries, today)
         val bestStreak = computeBestStreak(dailySummaries)
+        val allTimeTotalMillis = dailySummaries.sumOf { it.totalMillis }
+        val allTimeDaysCount = dailySummaries.count { it.totalMillis > 0L }
         if (days <= 0) {
             return HistoryWindowStats(
                 streakDays = streak,
@@ -242,6 +249,8 @@ object SnapshotAnalytics {
                 goalMetDays = 0,
                 totalDays = 0,
                 bestStreakDays = bestStreak,
+                allTimeTotalMillis = allTimeTotalMillis,
+                allTimeDaysCount = allTimeDaysCount,
             )
         }
         val windowStart = today.minusDays((days - 1).toLong())
@@ -250,12 +259,20 @@ object SnapshotAnalytics {
         val goalMetDays = inWindow.count { it.goalReached }
         val activeDays = inWindow.count { it.totalMillis > 0L }
         val averageActiveDayMillis = if (activeDays > 0) totalMillis / activeDays else 0L
-        val evaluatedDays = inWindow.count { it.totalMillis > 0L && (!it.date.isEqual(today) || it.goalReached) }
+        val evaluated = inWindow.filter { it.totalMillis > 0L && (!it.date.isEqual(today) || it.goalReached) }
+        val evaluatedDays = evaluated.size
         val successRatePercent = if (evaluatedDays > 0) {
             ((goalMetDays * 100f) / evaluatedDays).roundToInt().coerceIn(0, 100)
         } else {
             0
         }
+        val goalMillis = goalHours.coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
+        val averageDeltaMillis = if (evaluatedDays > 0) {
+            evaluated.sumOf { it.totalMillis - goalMillis } / evaluatedDays
+        } else {
+            0L
+        }
+        val bestDay = inWindow.filter { it.totalMillis > 0L }.maxByOrNull { it.totalMillis }
         return HistoryWindowStats(
             streakDays = streak,
             averageDailyMillis = totalMillis / days,
@@ -267,6 +284,11 @@ object SnapshotAnalytics {
             averageActiveDayMillis = averageActiveDayMillis,
             successRatePercent = successRatePercent,
             evaluatedDays = evaluatedDays,
+            bestDayMillis = bestDay?.totalMillis ?: 0L,
+            bestDayEpochDay = bestDay?.date?.toEpochDay(),
+            allTimeTotalMillis = allTimeTotalMillis,
+            allTimeDaysCount = allTimeDaysCount,
+            averageDeltaMillis = averageDeltaMillis,
         )
     }
 
