@@ -60,7 +60,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 @Composable
 fun DayDetailRoute(
@@ -117,7 +116,8 @@ fun DayDetailScreen(
     goalHours: Int = 15,
     timelineSegments: List<com.diabb.precioustracker.shared.domain.SnapshotSegmentSummary> = summary?.sessions?.flatMap { it.segments }.orEmpty(),
 ) {
-    val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    val datePattern = stringResource(R.string.history_date_pattern)
+    val dateFormatter = remember(datePattern) { DateTimeFormatter.ofPattern(datePattern, java.util.Locale.getDefault()) }
     val context = LocalContext.current
     val is24Hour = DateFormat.is24HourFormat(context)
     val zone = ZoneId.systemDefault()

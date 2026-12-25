@@ -47,6 +47,7 @@ data class HistoryUiState(
     val last7Days: ImmutableList<DayBarPoint> = persistentListOf(),
     val streak: Int = 0,
     val goalHours: Int = 15,
+    val hasMoreDays: Boolean = false,
     val today: LocalDate = LocalDate.now(),
     val zoneId: ZoneId = ZoneId.systemDefault(),
 )
@@ -55,6 +56,7 @@ sealed interface HistoryAction {
     data class DeleteSession(val sessionId: Long) : HistoryAction
     data class AddManualSession(val date: LocalDate, val startTime: LocalTime, val endTime: LocalTime) : HistoryAction
     data class RemoveWearTime(val date: LocalDate, val startTime: LocalTime, val endTime: LocalTime) : HistoryAction
+    data object LoadMore : HistoryAction
     data object Refresh : HistoryAction
 }
 
@@ -86,6 +88,7 @@ class HistoryViewModel @Inject constructor(
     )
 
     private val windowDays = MutableStateFlow<Int?>(INITIAL_HISTORY_WINDOW_DAYS)
+    private val visibleDaysLimit = MutableStateFlow(PAGE_SIZE_DAYS)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val windowedSessions: Flow<List<SessionWithSegments>> = combine(
@@ -108,8 +111,9 @@ class HistoryViewModel @Inject constructor(
     val uiState: StateFlow<HistoryUiState> = combine(
         windowedSessions,
         controller.settingsFlow,
+        visibleDaysLimit,
         refreshTicks.onStart { emit(Unit) },
-    ) { sessions, settings, _ ->
+    ) { sessions, settings, limit, _ ->
         val now = timeSource.now()
         val zone = timeSource.zoneId()
         val today = now.atZone(zone).toLocalDate()
@@ -124,11 +128,14 @@ class HistoryViewModel @Inject constructor(
         if (currentWindow != null && streak >= currentWindow - WINDOW_SAFETY_MARGIN_DAYS) {
             windowDays.value = nextWindowDays(currentWindow)
         }
+        val visibleDays = summaries.take(limit).toImmutableList()
+        val hasMoreDays = summaries.size > limit || currentWindow != null
         HistoryUiState(
-            days = summaries,
+            days = visibleDays,
             last7Days = WearEngine.computeLast7Days(summaries, settings.goalHours, today),
             streak = streak,
             goalHours = settings.goalHours,
+            hasMoreDays = hasMoreDays,
             today = today,
             zoneId = zone,
         )
@@ -203,6 +210,14 @@ class HistoryViewModel @Inject constructor(
             HistoryAction.Refresh -> {
                 refreshTicks.tryEmit(Unit)
             }
+            HistoryAction.LoadMore -> {
+                val nextLimit = visibleDaysLimit.value + PAGE_SIZE_DAYS
+                visibleDaysLimit.value = nextLimit
+                val currentWindow = windowDays.value
+                if (currentWindow != null && nextLimit >= currentWindow - WINDOW_SAFETY_MARGIN_DAYS) {
+                    windowDays.value = nextWindowDays(currentWindow)
+                }
+            }
             is HistoryAction.DeleteSession -> viewModelScope.launch {
                 controller.deleteSession(action.sessionId)
             }
@@ -270,6 +285,7 @@ class HistoryViewModel @Inject constructor(
     companion object {
         private const val STOP_TIMEOUT_MS = 5_000L
         private const val DEFAULT_GOAL_HOURS = 15
+        private const val PAGE_SIZE_DAYS = 30
         internal const val INITIAL_HISTORY_WINDOW_DAYS = 60
         private const val MEDIUM_HISTORY_WINDOW_DAYS = 180
         private const val LONG_HISTORY_WINDOW_DAYS = 365

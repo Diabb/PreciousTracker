@@ -66,6 +66,8 @@
         <item quantity="other">%d sessions</item>
     </plurals>
     <string name="history_section_days">Journal quotidien</string>
+    <string name="history_date_pattern">EEE d MMM</string>
+    <string name="history_show_more">Voir plus</string>
     <string name="history_chart_avg_suffix">moy. %1$s/j</string>
     <string name="history_chart_a11y">Graphique de port : %1$d jours sur %2$d validés, total %3$s</string>
     <string name="history_carryover_note">Report de la veille</string>

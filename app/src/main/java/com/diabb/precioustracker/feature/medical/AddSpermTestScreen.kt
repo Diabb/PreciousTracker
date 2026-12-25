@@ -67,7 +67,9 @@ private const val CONCENTRATION_MEDIUM_STEP = 0.5
 private const val CONCENTRATION_COARSE_STEP = 1.0
 private const val CONCENTRATION_MAX = 150.0
 private const val CONCENTRATION_ROUND_FACTOR = 10.0
-private const val MOBILITY_STEP = 5
+private const val MOBILITY_FINE_LIMIT = 10
+private const val MOBILITY_FINE_STEP = 1
+private const val MOBILITY_COARSE_STEP = 5
 private const val MOBILITY_MAX = 100
 private const val ABSTINENCE_MAX = 30
 
@@ -91,14 +93,16 @@ internal fun stepConcentration(current: Double, increment: Boolean): Double {
 }
 
 internal fun stepMobility(current: Int?, increment: Boolean): Int? = if (increment) {
-    when (current) {
-        null -> 0
-        else -> (current + MOBILITY_STEP).coerceAtMost(MOBILITY_MAX)
+    when {
+        current == null -> 0
+        current < MOBILITY_FINE_LIMIT -> (current + MOBILITY_FINE_STEP).coerceAtMost(MOBILITY_MAX)
+        else -> (current + MOBILITY_COARSE_STEP).coerceAtMost(MOBILITY_MAX)
     }
 } else {
     when {
         current == null || current <= 0 -> null
-        else -> (current - MOBILITY_STEP).coerceAtLeast(0)
+        current <= MOBILITY_FINE_LIMIT -> (current - MOBILITY_FINE_STEP).coerceAtLeast(0)
+        else -> (current - MOBILITY_COARSE_STEP).coerceAtLeast(0)
     }
 }
 
