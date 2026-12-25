@@ -196,6 +196,7 @@ fun HistoryScreen(
                         summary = summary,
                         dateLabel = dateFormatter.format(summary.date),
                         relativeTag = relativeTag,
+                        isToday = summary.date == today,
                         goalMillis = goalMillis,
                         onClick = { onOpenDay(summary.date.toEpochDay()) },
                     )
@@ -455,7 +456,7 @@ private fun DrawScope.drawBarSlot(
                 style = Stroke(width = CHART_TODAY_BORDER_DP.dp.toPx()),
             )
         } else {
-            val color = if (point.goalReached) PreciousMobileColors.Success else PreciousMobileColors.Primary
+            val color = if (point.goalReached) PreciousMobileColors.Success else PreciousMobileColors.Error
             drawRoundRect(color = color, topLeft = topLeft, size = barSize, cornerRadius = radius)
         }
     }
@@ -629,8 +630,12 @@ private fun StatCard(label: String, value: String, valueColor: Color, subtitle: 
 }
 
 @Composable
-private fun DaySummaryRow(summary: SnapshotDaySummary, dateLabel: String, relativeTag: String?, goalMillis: Long, onClick: () -> Unit) {
-    val accent = if (summary.goalReached) PreciousMobileColors.Success else PreciousMobileColors.Primary
+private fun DaySummaryRow(summary: SnapshotDaySummary, dateLabel: String, relativeTag: String?, isToday: Boolean, goalMillis: Long, onClick: () -> Unit) {
+    val accent = when {
+        summary.goalReached -> PreciousMobileColors.Success
+        isToday -> PreciousMobileColors.Primary
+        else -> PreciousMobileColors.Error
+    }
     val rawProgress = summary.totalMillis.toFloat() / goalMillis.coerceAtLeast(1L)
     val progress = rawProgress.coerceIn(0f, 1f)
     val roundedPercent = (rawProgress * 100f).roundToInt()

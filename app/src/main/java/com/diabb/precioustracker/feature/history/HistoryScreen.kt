@@ -325,6 +325,7 @@ private fun StreakBadge(streak: Int, modifier: Modifier = Modifier) {
 fun WeeklyBarsChart(points: ImmutableList<DayBarPoint>, modifier: Modifier = Modifier) {
     val extended = LocalPreciousColors.current
     val primaryColor = MaterialTheme.colorScheme.primary
+    val errorColor = MaterialTheme.colorScheme.error
     val trackColor = extended.dialTrack
     val sageColor = extended.sage
     val outlineColor = MaterialTheme.colorScheme.outline
@@ -391,7 +392,8 @@ fun WeeklyBarsChart(points: ImmutableList<DayBarPoint>, modifier: Modifier = Mod
                             val top = size.height - barHeight
                             val barColor = when {
                                 point.goalReached -> sageColor
-                                point.progress > 0f -> primaryColor
+                                point.progress > 0f && point.isToday -> primaryColor
+                                point.progress > 0f -> errorColor
                                 else -> trackColor.copy(alpha = EMPTY_BAR_ALPHA)
                             }
                             drawRoundRect(
