@@ -7,6 +7,30 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [Non publié]
+
+### Nouveautés & Design
+- **Historique téléphone enrichi** : grille de 6 cartes statistiques, calendrier mensuel interactif et sélection visuelle renforcée des barres du graphique (#59, #65, #66).
+- **Parité montre / téléphone (onglets & graphique 7j)** : espacement vertical (`12.dp`) et hauteur d'en-tête (`48.dp`, icône `24.dp`, écart `10.dp`) uniformisés sur les 4 onglets `:mobile`, et axe X du graphique 7 jours harmonisé avec la montre (initiale du jour + numéro du jour).
+- **Suivi médical, suivi quotidien & éditeurs** : édition des spermogrammes, palier de mobilité `1 %`, carte de pause contextuelle, pagination/dates d'historique uniformisées, aperçu d'impact sur le total journalier dans l'éditeur de plages et rappels locaux actifs aussi en mode compagnon (#55–#64).
+- **Architecture & qualité** : `SplashScreen` mobile, Navigation 3 multi-backstack, `SnackbarHost` centralisé, typographie `tnum` uniforme, nettoyage des specs/docs obsolètes et suppression de `DataClient` cloud confirmée (#66).
+
+### Build & Dépendances
+- Mises à jour `activity-compose 1.13.1`, `ksp 2.3.16` et activation de `org.gradle.tooling.parallel=true`.
+
+---
+
+## [2.4.0] - 2026-12-23
+
+### Nouveautés
+- **Application compagnon Android optionnelle (`:mobile`)** : mono-repo 3 modules (`:shared`, `:app`, `:mobile`) avec sync locale Wear OS Data Layer (`CapabilityClient`, `MessageClient`, `ChannelClient`) filtrée sur `node.isNearby == true`, sans `DataClient` cloud ni permission `INTERNET` (#52).
+- **Mode téléphone seul autonome** : stockage JSON atomique local (`LocalSnapshotStore` + `LocalTrackingController`, sans Room), rappels locaux `AlarmManager` (`VISIBILITY_PRIVATE`), migration unique téléphone → montre et retour explicite au mode local (#53).
+
+### Build
+- Mise à jour `gradle-wrapper` de `9.9.3` à `9.9.4` (#47).
+
+---
+
 ## [2.3.0] - 2026-12-13
 
 ### ✨ Nouveautés & Design
