@@ -8,12 +8,15 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.mobile.feature.history.DayDetailScreen
@@ -282,8 +285,34 @@ class MobileScreensTest {
             }
         }
         composeRule.onNodeWithText("Confirmed (2/2 <1 M/mL)").assertIsDisplayed()
+        composeRule.onNodeWithText("New test").assertIsDisplayed()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Lab follow-up note"))
         composeRule.onNodeWithText("Lab follow-up note").assertIsDisplayed()
+    }
+
+    @Test
+    fun `medical screen empty state shows cta without fab`() {
+        var added = false
+        composeRule.setContent {
+            PreciousMobileTheme {
+                MedicalScreen(
+                    state = MedicalUiState(
+                        tests = persistentListOf(),
+                        daysUntilNextTest = null,
+                        phase = ContraceptionPhase.INITIATION,
+                        isConnected = true,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onAddSpermTest = { added = true },
+                    onDeleteTest = {},
+                    onSetOverride = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("Set checkup date").assertIsDisplayed()
+        composeRule.onNodeWithText("New test").assertDoesNotExist()
+        composeRule.onNodeWithText("Add result").performScrollTo().performClick()
+        assertTrue(added)
     }
 
     @Test
@@ -328,7 +357,7 @@ class MobileScreensTest {
         composeRule.onNodeWithText("Snap to free slot").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("Start").performScrollTo().performClick()
         composeRule.onNodeWithText("Cancel").performClick()
-        composeRule.onNodeWithText("Save").performScrollTo().performClick()
+        composeRule.onNodeWithText("Save").assertIsDisplayed().performClick()
         assertTrue(savedEnd > savedStart)
     }
 
@@ -375,10 +404,10 @@ class MobileScreensTest {
         }
         composeRule.onNodeWithText("Add").assertIsDisplayed()
         composeRule.onNodeWithText("Remove").assertIsDisplayed()
-        composeRule.onNodeWithText("Remove time").performScrollTo()
+        composeRule.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp() }
         composeRule.onNodeWithText("30m").performClick()
         composeRule.onNodeWithText("Day total: 4h to 3h30 / 15h").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Remove time").performScrollTo().performClick()
+        composeRule.onNodeWithText("Remove time").assertIsDisplayed().performClick()
         assertEquals(30L * 60_000L, removedEnd - removedStart)
     }
 

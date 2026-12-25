@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.RangeSliderState
@@ -36,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -92,7 +95,7 @@ internal data class RangePreviewState(
 )
 
 @Composable
-internal fun RangePreviewCard(preview: RangePreviewState, onSliderRangeChange: (Int, Int) -> Unit, onSnapClick: (() -> Unit)? = null) {
+internal fun RangePreviewCard(preview: RangePreviewState, onSliderRangeChange: (Int, Int) -> Unit) {
     val zone = ZoneId.systemDefault()
     val dayStart = preview.selectedDate.atStartOfDay(zone).toInstant()
     val existingColor = PreciousMobileColors.Primary.copy(alpha = if (preview.isRemoval) 0.9f else 0.35f)
@@ -136,16 +139,16 @@ internal fun RangePreviewCard(preview: RangePreviewState, onSliderRangeChange: (
             existingColor = existingColor,
             selectionColor = selectionColor,
         )
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = if (preview.crossesMidnight) 0.dp else 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
             listOf("00h", "06h", "12h", "18h", "24h").forEach { label ->
                 Text(label, style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
             }
         }
         if (!preview.crossesMidnight) {
             QuarterHourRangeSlider(startSlot = startSlot, endSlot = endSlot, accent = accent, onSliderRangeChange = onSliderRangeChange)
-        }
-        if (preview.errorText != null) {
-            RangeErrorRow(errorText = preview.errorText, onSnapClick = onSnapClick)
         }
     }
 }
@@ -210,8 +213,18 @@ private fun RangeTimelineCanvas(preview: RangePreviewState, dayStart: Instant, e
 }
 
 @Composable
-private fun RangeErrorRow(errorText: String, onSnapClick: (() -> Unit)?) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+internal fun RangeErrorRow(errorText: String, onSnapClick: (() -> Unit)?) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_error),
+            contentDescription = null,
+            tint = PreciousMobileColors.Error,
+            modifier = Modifier.size(16.dp),
+        )
         Text(
             text = errorText,
             style = MaterialTheme.typography.bodySmall,
@@ -289,21 +302,22 @@ internal fun ExistingSegmentsRow(
     isRemoval: Boolean,
     is24Hour: Boolean,
     zone: ZoneId,
-    now: Instant,
     onSegmentClick: (SnapshotSegmentSummary) -> Unit,
 ) {
     val shortDate = remember { DateTimeFormatter.ofPattern("d/MM") }
+    val ongoingLabel = stringResource(R.string.history_segment_ongoing)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.history_existing_segments), style = MaterialTheme.typography.labelMedium, color = PreciousMobileColors.OnSurfaceMuted)
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             segments.forEach { seg ->
                 val segStartDate = seg.startedAt.atZone(zone).toLocalDate()
-                val segEndInst = seg.endedAt ?: now
-                val segEndDate = segEndInst.atZone(zone).toLocalDate()
                 val startTime = DurationFormat.formatTimeOfDay(seg.startedAt, zone, is24Hour)
-                val endTime = DurationFormat.formatTimeOfDay(segEndInst, zone, is24Hour)
                 val startText = if (segStartDate != selectedDate) "${shortDate.format(segStartDate)} $startTime" else startTime
-                val endText = if (segEndDate != selectedDate) "${shortDate.format(segEndDate)} $endTime" else endTime
+                val endText = seg.endedAt?.let { endInst ->
+                    val segEndDate = endInst.atZone(zone).toLocalDate()
+                    val endTime = DurationFormat.formatTimeOfDay(endInst, zone, is24Hour)
+                    if (segEndDate != selectedDate) "${shortDate.format(segEndDate)} $endTime" else endTime
+                } ?: ongoingLabel
                 AmberChip(label = "$startText - $endText", selected = isRemoval, onClick = { onSegmentClick(seg) })
             }
         }

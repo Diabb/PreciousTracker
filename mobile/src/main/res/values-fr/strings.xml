@@ -90,7 +90,8 @@
     <string name="history_edit_day_title">Modifier le port</string>
     <string name="history_mode_add">Ajouter</string>
     <string name="history_mode_remove">Retirer</string>
-    <string name="history_existing_segments">Plages existantes</string>
+    <string name="history_existing_segments">Plages existantes (toucher pour choisir)</string>
+    <string name="history_segment_ongoing">en cours</string>
     <string name="history_snap_after">Caler sur créneau libre</string>
     <string name="history_removed_duration_label">Temps retiré : %1$s</string>
     <string name="history_start_label">Début</string>
@@ -110,7 +111,7 @@
     <string name="medical_countdown_due">À faire aujourd\'hui</string>
     <string name="medical_countdown_overdue">En retard de %1$d j</string>
     <string name="medical_countdown_remaining">%1$d j restants</string>
-    <string name="medical_override_date">Choisir date</string>
+    <string name="medical_override_date">Fixer date du contrôle</string>
     <string name="medical_level_contraceptive">Contraceptif (&lt;1)</string>
     <string name="medical_level_intermediate">Intermédiaire (1-15)</string>
     <string name="medical_level_normal">Normal (&gt;15)</string>
@@ -119,6 +120,8 @@
     <string name="medical_abstinence_label">Abstinence (jours, 1-30)</string>
     <string name="medical_note_label">Notes (optionnel, max 1000)</string>
     <string name="medical_empty">Aucun spermogramme enregistré</string>
+    <string name="medical_empty_hint">Le suivi sur 90 jours évalue l\'évolution entre deux examens.</string>
+    <string name="medical_new_test_fab">Nouveau test</string>
     <string name="medical_delete_title">Supprimer le résultat</string>
     <string name="medical_delete_body">Ce résultat sera supprimé de la montre.</string>
     <string name="medical_add_title">Nouveau spermogramme</string>
