@@ -56,6 +56,7 @@ class MobileReminderScheduler @Inject constructor(@ApplicationContext private va
             cancelAll()
             return
         }
+        // Keep phone reminders active in companion mode too so alerts still fire when the watch is off-wrist or muted.
         val now = Instant.now(clock)
         val zone = clock.zone
         val progress = SnapshotAnalytics.computeActiveProgress(snapshot, now, zone)
@@ -197,6 +198,7 @@ class MobileReminderScheduler @Inject constructor(@ApplicationContext private va
 
         private fun nextDailyTriggerMs(now: Instant, zone: ZoneId, hour: Int, minute: Int, skipToday: Boolean, minDailyLeadSeconds: Long): Long {
             val localNow = now.atZone(zone)
+            // Advance past the lead window after firing so Doze jitter never double-triggers the same day.
             val threshold = now.plusSeconds(minDailyLeadSeconds.coerceAtLeast(0L))
             val todayTarget = localNow.toLocalDate().atTime(LocalTime.of(hour.coerceIn(0, MAX_HOUR), minute.coerceIn(0, MAX_MINUTE))).atZone(zone)
             val target = if (skipToday || !todayTarget.toInstant().isAfter(threshold)) {

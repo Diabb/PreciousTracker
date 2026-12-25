@@ -138,6 +138,7 @@ dependencies {
     implementation(libs.navigation3.ui)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.navigation3)
+    implementation(libs.core.splashscreen)
     implementation(libs.profileinstaller)
     implementation(libs.ui.tooling.preview)
     implementation(libs.kotlinx.serialization.json)

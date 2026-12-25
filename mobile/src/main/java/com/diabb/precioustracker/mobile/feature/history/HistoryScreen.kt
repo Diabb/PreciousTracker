@@ -26,7 +26,6 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -115,20 +114,23 @@ private const val GOAL_LABEL_VERTICAL_PADDING_PX = 2f
 private const val GOAL_LABEL_BACKDROP_ALPHA = 0.88f
 
 @Composable
-fun HistoryRoute(onOpenDay: (Long) -> Unit, onAddSession: () -> Unit, viewModel: HistoryViewModel = hiltViewModel()) {
+fun HistoryRoute(
+    onOpenDay: (Long) -> Unit,
+    onAddSession: () -> Unit,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    viewModel: HistoryViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
 
-    LaunchedEffect(viewModel) {
+    LaunchedEffect(viewModel, state.isCompanionMode) {
         viewModel.feedbackEvents.collect { status ->
-            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status)))
+            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status, state.isCompanionMode)))
         }
     }
 
     HistoryScreen(
         state = state,
-        snackbarHostState = snackbarHostState,
         onSelectWindow = viewModel::setWindowDays,
         onOpenDay = onOpenDay,
         onAddSession = onAddSession,
@@ -136,14 +138,7 @@ fun HistoryRoute(onOpenDay: (Long) -> Unit, onAddSession: () -> Unit, viewModel:
 }
 
 @Composable
-fun HistoryScreen(
-    state: HistoryUiState,
-    snackbarHostState: SnackbarHostState,
-    onSelectWindow: (Int) -> Unit,
-    onOpenDay: (Long) -> Unit,
-    onAddSession: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun HistoryScreen(state: HistoryUiState, onSelectWindow: (Int) -> Unit, onOpenDay: (Long) -> Unit, onAddSession: () -> Unit, modifier: Modifier = Modifier) {
     val datePattern = stringResource(R.string.history_date_pattern)
     val dateFormatter = remember(datePattern) { DateTimeFormatter.ofPattern(datePattern, Locale.getDefault()) }
     val today = remember { LocalDate.now() }
@@ -158,8 +153,8 @@ fun HistoryScreen(
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 88.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "history_header", contentType = "header") {
                 HistoryHeaderRow(
@@ -240,7 +235,6 @@ fun HistoryScreen(
                 Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.action_add_session))
             }
         }
-        SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -315,7 +309,8 @@ private fun HistoryBarChartCard(
     stats: HistoryWindowStats,
     onBarClick: (Long) -> Unit,
 ) {
-    val shortDate = remember { DateTimeFormatter.ofPattern("d/MM") }
+    val shortDatePattern = stringResource(R.string.history_short_date_pattern)
+    val shortDate = remember(shortDatePattern) { DateTimeFormatter.ofPattern(shortDatePattern, Locale.getDefault()) }
     val locale = remember { Locale.getDefault() }
     val millisByDate = remember(dailySummaries) { dailySummaries.associate { it.date to it.totalMillis } }
     val safeGoalHours = goalHours.coerceAtLeast(1).toFloat()
@@ -656,7 +651,7 @@ private fun HistoryStatsGrid(stats: HistoryWindowStats, goalHours: Int, dateForm
                 label = stringResource(R.string.history_all_time_label),
                 value = DurationFormat.formatCompact(stats.allTimeTotalMillis),
                 valueColor = PreciousMobileColors.OnSurface,
-                subtitle = stringResource(R.string.history_tracked_days, stats.allTimeDaysCount),
+                subtitle = pluralStringResource(R.plurals.history_tracked_days, stats.allTimeDaysCount, stats.allTimeDaysCount),
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
@@ -770,7 +765,7 @@ private fun CalendarDayCell(
         shape = RoundedCornerShape(10.dp),
         color = bgColor,
         border = borderStroke,
-        modifier = modifier.height(44.dp),
+        modifier = modifier.height(48.dp),
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(vertical = 3.dp),
@@ -786,9 +781,11 @@ private fun CalendarDayCell(
             if (hasWear) {
                 Text(
                     text = DurationFormat.formatCompact(summary.totalMillis),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 10.sp, fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp, fontFeatureSettings = "tnum"),
                     color = textColor,
                     maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
                 )
             }
         }
@@ -982,8 +979,8 @@ private fun DaySummaryRow(summary: SnapshotDaySummary, dateLabel: String, relati
     }
 }
 
-internal fun commandMessageRes(status: CommandStatus): Int = when (status) {
-    CommandStatus.OK -> R.string.msg_command_ok
+internal fun commandMessageRes(status: CommandStatus, isCompanionMode: Boolean = true): Int = when (status) {
+    CommandStatus.OK -> if (isCompanionMode) R.string.msg_command_ok else R.string.msg_command_ok_local
     CommandStatus.OVERLAP -> R.string.msg_command_overlap
     CommandStatus.NO_OVERLAP -> R.string.msg_command_no_overlap
     CommandStatus.INVALID_RANGE -> R.string.msg_command_invalid_range
@@ -1017,7 +1014,6 @@ private fun HistoryScreenPreview() {
                 ),
                 isConnected = true,
             ),
-            snackbarHostState = remember { SnackbarHostState() },
             onSelectWindow = {},
             onOpenDay = {},
             onAddSession = {},

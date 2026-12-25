@@ -1,6 +1,7 @@
 package com.diabb.precioustracker.surfaces.tile
 
 import android.text.format.DateFormat
+import androidx.compose.ui.graphics.toArgb
 import androidx.concurrent.futures.CallbackToFutureAdapter
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ColorBuilders
@@ -27,6 +28,7 @@ import androidx.wear.tiles.TileService
 import com.diabb.precioustracker.MainActivity
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.designsystem.OneRingRenderer
+import com.diabb.precioustracker.core.designsystem.PreciousTokens
 import com.diabb.precioustracker.core.di.IoDispatcher
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.TimeSource
@@ -263,17 +265,17 @@ class PreciousTileService : TileService() {
             progress.estimatedGoalEnd != null
 
         val subtitleColorHex = when {
-            progress.isOvertime24h -> COLOR_SOFT_CRIMSON
+            progress.isOvertime24h -> PreciousTokens.SoftCrimson.toArgb()
             progress.isGoalReached -> COLOR_INCANDESCENT_GOLD
-            progress.status == WearStatus.PAUSED -> COLOR_MUTED_OCHRE
-            showEstimatedEndPill -> COLOR_ALABASTER
-            else -> COLOR_WARM_STONE
+            progress.status == WearStatus.PAUSED -> PreciousTokens.MutedOchre.toArgb()
+            showEstimatedEndPill -> PreciousTokens.Alabaster.toArgb()
+            else -> PreciousTokens.WarmStone.toArgb()
         }
         val (buttonContainerHex, buttonContentHex) = when {
-            progress.isOvertime24h -> COLOR_SOFT_CRIMSON to COLOR_ON_SOFT_CRIMSON
-            progress.status == WearStatus.WEARING -> COLOR_SURFACE_HIGH to COLOR_ALABASTER
-            progress.status == WearStatus.PAUSED -> COLOR_MUTED_OCHRE to COLOR_ON_ACCENT
-            else -> COLOR_PRECIOUS_AMBER to COLOR_ON_ACCENT
+            progress.isOvertime24h -> PreciousTokens.SoftCrimson.toArgb() to PreciousTokens.OnSoftCrimson.toArgb()
+            progress.status == WearStatus.WEARING -> COLOR_SURFACE_HIGH to PreciousTokens.Alabaster.toArgb()
+            progress.status == WearStatus.PAUSED -> PreciousTokens.MutedOchre.toArgb() to PreciousTokens.OnPreciousAmber.toArgb()
+            else -> PreciousTokens.PreciousAmber.toArgb() to PreciousTokens.OnPreciousAmber.toArgb()
         }
         val actionIconId = if (progress.status == WearStatus.WEARING) RES_PAUSE else RES_PLAY
         val actionLabel = when (progress.status) {
@@ -328,7 +330,7 @@ class PreciousTileService : TileService() {
                     ModifiersBuilders.Modifiers.Builder()
                         .setBackground(
                             ModifiersBuilders.Background.Builder()
-                                .setColor(ColorBuilders.argb(COLOR_OBSIDIAN))
+                                .setColor(ColorBuilders.argb(PreciousTokens.Obsidian.toArgb()))
                                 .build(),
                         )
                         .setClickable(openAppClickable)
@@ -367,7 +369,7 @@ class PreciousTileService : TileService() {
                             text(
                                 text = DurationFormat.formatClock(progress.wornMillis).layoutString,
                                 typography = Typography.DISPLAY_MEDIUM,
-                                color = COLOR_ALABASTER.argb,
+                                color = PreciousTokens.Alabaster.toArgb().argb,
                                 maxLines = 1,
                             ),
                         )
@@ -510,6 +512,7 @@ class PreciousTileService : TileService() {
                 }
                 val goalFlipped = !progress.isGoalReached && sliceWornMillis >= goalMillis
                 val overtimeFlipped = !progress.isOvertime24h && continuousMillis >= overtimeMillis
+                // Ring colors are baked into the WebP resource key, so stop early to force onTileResourcesRequest.
                 if (index > 0 && (goalFlipped || overtimeFlipped)) break
 
                 val stepMs = if (index == 0) firstStepMs else MILLIS_PER_MINUTE
@@ -547,16 +550,8 @@ class PreciousTileService : TileService() {
         private const val PILL_HORIZONTAL_PADDING_DP = 10f
         private const val PILL_VERTICAL_PADDING_DP = 3f
 
-        private const val COLOR_OBSIDIAN = 0xFF000000.toInt()
         private const val COLOR_PILL_SURFACE = 0xFF1E1A16.toInt()
         private const val COLOR_SURFACE_HIGH = 0xFF26211B.toInt()
-        private const val COLOR_ALABASTER = 0xFFF5EFE6.toInt()
-        private const val COLOR_WARM_STONE = 0xFFB8AEA1.toInt()
-        private const val COLOR_PRECIOUS_AMBER = 0xFFE6A14A.toInt()
         private const val COLOR_INCANDESCENT_GOLD = 0xFFFFD54F.toInt()
-        private const val COLOR_MUTED_OCHRE = 0xFFD49A5E.toInt()
-        private const val COLOR_SOFT_CRIMSON = 0xFFE06B6B.toInt()
-        private const val COLOR_ON_ACCENT = 0xFF1A1004.toInt()
-        private const val COLOR_ON_SOFT_CRIMSON = 0xFF2B0808.toInt()
     }
 }

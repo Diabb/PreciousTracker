@@ -147,6 +147,7 @@ object SnapshotAnalytics {
 
         for (session in snapshot.sessions) {
             manualFlags[session.id] = session.isManual
+            // Thermal contraception tracks one daily wear cycle, so overnight sessions belong to their start date.
             val date = Instant.ofEpochMilli(session.startedAtEpochMs).atZone(zone).toLocalDate()
             for (seg in session.segments) {
                 val segEndMs = (seg.endedAtEpochMs ?: nowMs).coerceAtLeast(seg.startedAtEpochMs)
@@ -259,6 +260,7 @@ object SnapshotAnalytics {
         val goalMetDays = inWindow.count { it.goalReached }
         val activeDays = inWindow.count { it.totalMillis > 0L }
         val averageActiveDayMillis = if (activeDays > 0) totalMillis / activeDays else 0L
+        // Exclude today while still incomplete so an in-progress day does not skew success rate or delta.
         val evaluated = inWindow.filter { it.totalMillis > 0L && (!it.date.isEqual(today) || it.goalReached) }
         val evaluatedDays = evaluated.size
         val successRatePercent = if (evaluatedDays > 0) {
@@ -319,6 +321,7 @@ object SnapshotAnalytics {
         val consecutiveUnderThreshold = ordered.takeWhile {
             classifyConcentration(it.concentrationMillionPerMl) == SnapshotConcentrationLevel.CONTRACEPTIVE
         }.count()
+        // WHO / thermal contraception protocol requires two consecutive results below 1 M/mL to confirm.
         return when {
             consecutiveUnderThreshold >= 2 -> ContraceptionPhase.CONFIRMED
             consecutiveUnderThreshold == 1 -> ContraceptionPhase.PENDING_CONFIRMATION
@@ -334,6 +337,7 @@ object SnapshotAnalytics {
         val target48hMillis = goalMillis * 2L
         val combined48hMillis = yesterdayMillis + todayMillis
         val remainingTodayMillis = (target48hMillis - combined48hMillis).coerceAtLeast(0L)
+        // Require prior history so first-day users do not see a synthetic 48h deficit.
         val hasPriorHistory = dailySummaries.any { it.date.isBefore(today) }
         return if (hasPriorHistory && yesterdayMillis < goalMillis && remainingTodayMillis > 0L) {
             CatchUp48hInfo(yesterdayMillis, combined48hMillis, target48hMillis, remainingTodayMillis)

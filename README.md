@@ -15,7 +15,7 @@ La **contraception thermique par anneau** demande une rigueur quotidienne : port
 
 **PreciousTracker** répond à ce besoin avec trois principes directeurs :
 
-1. **Autonomie au poignet** : tout se pilote directement depuis la montre (démarrage, pause, saisie nocturne, Tuile Wear OS, Complication de cadran), sans application compagnon sur téléphone.
+1. **Autonomie au poignet** : tout se pilote directement depuis la montre (démarrage, pause, saisie nocturne, Tuile Wear OS, Complication de cadran), avec une application compagnon Android optionnelle (`:mobile`) utilisable en compagnon local ou en mode téléphone seul.
 2. **Discrétion & Lisibilité horlogère** : cadran OLED noir absolu (`#000000`) serti d'une inscription calligraphique Tengwar originale à progression thermique (cuivre gravé → braises et or incandescent chauffé à blanc), avec notifications privées sur écran verrouillé (`VISIBILITY_PRIVATE`).
 3. **Confidentialité absolue** : les données de santé intime n'ont rien à faire sur un serveur tiers. L'application ne demande **aucune permission `INTERNET`**, ne contient aucun traceur et stocke tout localement avec export/import **JSON**.
 
@@ -62,9 +62,9 @@ La **contraception thermique par anneau** demande une rigueur quotidienne : port
 
 ## Statut du projet
 
-- **Dernière version :** [Télécharger l'APK signé](https://github.com/Diabb/PreciousTracker/releases/latest) ([toutes les releases](https://github.com/Diabb/PreciousTracker/releases))
-- **Cible :** Montres Wear OS 5+ (`minSdk = 34`, `targetSdk = 36`, `compileSdk = 37.1` — Samsung Galaxy Watch, Pixel Watch, OnePlus Watch, etc.)
-- **Stack :** Kotlin 2.4, Jetpack Wear Compose Material 3 (`1.7.2`), Navigation 3, Room (`precious_v2.db`), DataStore, Hilt, WorkManager, ProtoLayout Material 3 & Complications.
+- **Dernière version :** [Télécharger l'APK signé](https://github.com/Diabb/PreciousTracker/releases/latest) ([toutes les releases](https://github.com/Diabb/PreciousTracker/releases)) — `2.4.0`
+- **Cibles :** mono-repo Gradle 3 modules — `:shared` (Kotlin JVM pur), `:app` Wear OS 5+ (`minSdk = 34`, `targetSdk = 36`, `compileSdk = 37.1`) et `:mobile` Android (`minSdk = 29`, `targetSdk = 36`, `compileSdk = 37.1`)
+- **Stack :** Kotlin 2.4, Jetpack Wear Compose Material 3 (`1.7.2`), Material 3, Navigation 3, Room (`precious_v2.db` sur montre), stockage JSON atomique (sur téléphone), DataStore, Hilt, WorkManager, ProtoLayout Material 3 & Complications.
 
 > **Note de migration v0.4.x → v2.0.0 :** La v2 repose sur une nouvelle architecture et une nouvelle base de données (`precious_v2.db`). La mise à jour depuis la `v0.4.0` repart sur un historique vierge (les exports CSV v0.4 ne sont pas importables directement en v2).
 
@@ -96,21 +96,21 @@ La **contraception thermique par anneau** demande une rigueur quotidienne : port
 ```bash
 git clone https://github.com/Diabb/PreciousTracker.git
 cd PreciousTracker
-./gradlew :app:assembleDebug
+./gradlew :app:assembleDebug :mobile:assembleDebug
 ```
 
-Les variantes disponibles :
+Les variantes disponibles (`:app` et `:mobile`) :
 - **`debug`** (`com.diabb.precioustracker.debug`) : installable côte à côte avec la version Release sans écraser vos données réelles.
-- **`staging`** (`com.diabb.precioustracker.debug`) : build optimisée/obfusquée **R8** signée avec la clé debug et profilable (`./gradlew :app:assembleStaging`), idéale pour mesurer les performances réelles sur montre.
+- **`staging`** (`com.diabb.precioustracker.debug`) : build optimisée/obfusquée **R8** signée avec la clé debug et profilable (`./gradlew :app:assembleStaging :mobile:assembleStaging`), idéale pour mesurer les performances réelles.
 - **`release`** (`com.diabb.precioustracker`) : build de production R8 signée avec votre keystore privé.
 
 ### Qualité du code & Tests
 
 ```bash
-./gradlew :app:testDebugUnitTest :app:koverHtmlReportDebug :app:koverVerifyDebug :app:detekt :app:ktlintCheck :app:lintDebug :app:compileDebugAndroidTestKotlin
+./gradlew :shared:test :app:testDebugUnitTest :mobile:testDebugUnitTest :app:koverHtmlReportDebug :app:koverVerifyDebug :mobile:koverHtmlReportDebug :mobile:koverVerifyDebug detekt ktlintCheck :app:lintDebug :mobile:lintDebug :app:compileDebugAndroidTestKotlin :mobile:compileDebugAndroidTestKotlin
 ```
 
-Le seuil minimal de couverture est fixé à **58 %** dans `app/build.gradle.kts`; le rapport HTML est généré dans `app/build/reports/kover/htmlDebug/`.
+Le seuil minimal de couverture est fixé à **58 %** sur `:app` et `:mobile` (`app/build.gradle.kts`, `mobile/build.gradle.kts`); les rapports HTML sont générés dans `app/build/reports/kover/htmlDebug/` et `mobile/build/reports/kover/htmlDebug/`.
 
 Pour inclure les builds de vérification avant une PR, utilisez la [commande complète du guide de contribution](CONTRIBUTING.md#-validation-avant-pull-request).
 
@@ -153,10 +153,10 @@ export KEYSTORE_PASSWORD=<votre_mot_de_passe>
 export KEY_ALIAS=precious-tracker
 export KEY_PASSWORD=<votre_mot_de_passe>
 
-./gradlew :app:assembleRelease
+./gradlew :app:assembleRelease :mobile:assembleRelease
 ```
 
-L'APK signé est généré dans `app/build/outputs/apk/release/app-release.apk`.
+Les APKs signés sont générés dans `app/build/outputs/apk/release/app-release.apk` et `mobile/build/outputs/apk/release/mobile-release.apk`.
 
 ### Secrets GitHub Actions requis pour les Releases
 
@@ -165,7 +165,7 @@ L'APK signé est généré dans `app/build/outputs/apk/release/app-release.apk`.
 - `KEY_ALIAS`
 - `KEY_PASSWORD`
 
-Le tag de version doit correspondre exactement à `versionName` dans `app/build.gradle.kts`. Par exemple, la version `2.2.1` utilise le tag `v2.2.1`; le workflow refuse toute publication dont les valeurs diffèrent.
+Le tag de version doit correspondre exactement à `versionName` dans `app/build.gradle.kts` et `mobile/build.gradle.kts` (ex. `2.4.0` → tag `v2.4.0`) ; le workflow refuse toute publication dont les valeurs diffèrent.
 
 ---
 

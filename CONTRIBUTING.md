@@ -6,10 +6,10 @@ Merci de votre intérêt pour **PreciousTracker** ! Voici les consignes techniqu
 
 ## 🛠️ Stack & Style de Code
 
-- **Cible :** Wear OS (`minSdk = 34`, `targetSdk = 36`, `compileSdk = 37.1`), JDK 21 pour les tests unitaires.
+- **Cible :** mono-repo Gradle 3 modules (`:shared` Kotlin JVM pur, `:app` Wear OS `minSdk = 34`, `:mobile` Android `minSdk = 29`, `targetSdk = 36`, `compileSdk = 37.1`), conventions partagées dans `buildSrc/`, JDK 21 pour les tests unitaires.
 - **Normes Kotlin :** Respect des conventions Kotlin officielles, UDF stricte (`Route` stateful + `Screen` stateless `@Immutable` avec `collectAsStateWithLifecycle()`).
 - **Formatage automatique :** Exécutez `./gradlew ktlintFormat` avant de commiter.
-- **Analyse statique :** `./gradlew detekt` (`maxIssues: 0`) et `./gradlew :app:lintDebug` doivent passer sans erreur.
+- **Analyse statique :** `./gradlew detekt` (`maxIssues: 0`) et `./gradlew :app:lintDebug :mobile:lintDebug` doivent passer sans erreur.
 - **Architecture & flux :** Consultez [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (carte complète, invariants et ADR) et [AGENTS.md](AGENTS.md) (synthèse technique).
 - **Diagnostics mémoire opt-in :** pour activer LeakCanary sur un build debug, utilisez `./gradlew :app:assembleDebug -PenableLeakCanary=true`. Désactivé par défaut pour préserver l'autonomie et la latence GC sur montre.
 
@@ -40,15 +40,15 @@ git config user.email "<id>+<login>@users.noreply.github.com"
 Assurez-vous que l'ensemble des vérifications suivantes passe localement :
 
 ```bash
-./gradlew :app:testDebugUnitTest :app:koverHtmlReportDebug :app:koverVerifyDebug :app:detekt :app:ktlintCheck :app:lintDebug :app:compileDebugAndroidTestKotlin :app:assembleDebug :app:assembleStaging
+./gradlew :shared:test :app:testDebugUnitTest :mobile:testDebugUnitTest :app:koverHtmlReportDebug :app:koverVerifyDebug :mobile:koverHtmlReportDebug :mobile:koverVerifyDebug detekt ktlintCheck :app:lintDebug :mobile:lintDebug :app:compileDebugAndroidTestKotlin :mobile:compileDebugAndroidTestKotlin :app:assembleDebug :mobile:assembleDebug :app:assembleStaging :mobile:assembleStaging
 ```
 
-La couverture minimale est fixée à **58 %** dans `app/build.gradle.kts`. Le rapport HTML se trouve dans `app/build/reports/kover/htmlDebug/`.
+La couverture minimale est fixée à **58 %** sur `:app` et `:mobile` (`app/build.gradle.kts` et `mobile/build.gradle.kts`). Les rapports HTML se trouvent dans `app/build/reports/kover/htmlDebug/` et `mobile/build/reports/kover/htmlDebug/`.
 
 ---
 
 ## ⚠️ Build Staging — Ne jamais distribuer publiquement
 
-Le build type `staging` est signé avec la **clé de debug** (`signingConfig = debug`) et porte le suffixe `.debug` dans son `applicationId`. Il est destiné exclusivement aux tests de performance (R8, Baseline Profile, profilable) en local ou en CI.
+Le build type `staging` (`:app` et `:mobile`) est signé avec la **clé de debug** (`signingConfig = debug`) et porte le suffixe `.debug` dans son `applicationId`. Il est destiné exclusivement aux tests de performance (R8, Baseline Profile, profilable) en local ou en CI.
 
 **Ne publiez jamais un APK/AAB `staging` sur le Play Store, GitHub Releases, ou tout canal public.** Seuls les builds `release` (signés via `KEYSTORE_PATH` + secrets CI) sont destinés à la distribution.

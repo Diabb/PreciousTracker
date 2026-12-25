@@ -32,7 +32,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -73,14 +72,18 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-fun AddSessionRoute(initialEpochDay: Long?, onBack: () -> Unit, viewModel: HistoryViewModel = hiltViewModel()) {
+fun AddSessionRoute(
+    initialEpochDay: Long?,
+    onBack: () -> Unit,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    viewModel: HistoryViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
 
-    LaunchedEffect(viewModel) {
+    LaunchedEffect(viewModel, state.isCompanionMode) {
         viewModel.feedbackEvents.collect { status ->
-            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status)))
+            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status, state.isCompanionMode)))
         }
     }
 
@@ -88,7 +91,6 @@ fun AddSessionRoute(initialEpochDay: Long?, onBack: () -> Unit, viewModel: Histo
         title = stringResource(R.string.history_edit_day_title),
         initialDate = initialEpochDay?.let(LocalDate::ofEpochDay) ?: LocalDate.now(),
         isEnabled = state.isConnected && !state.isBusy,
-        snackbarHostState = snackbarHostState,
         onBack = onBack,
         onSave = { startMs, endMs -> viewModel.addManualSession(startMs, endMs, onSaved = onBack) },
         initialRemoval = false,
@@ -100,14 +102,18 @@ fun AddSessionRoute(initialEpochDay: Long?, onBack: () -> Unit, viewModel: Histo
 }
 
 @Composable
-fun RemoveWearTimeRoute(epochDay: Long, onBack: () -> Unit, viewModel: HistoryViewModel = hiltViewModel()) {
+fun RemoveWearTimeRoute(
+    epochDay: Long,
+    onBack: () -> Unit,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    viewModel: HistoryViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
 
-    LaunchedEffect(viewModel) {
+    LaunchedEffect(viewModel, state.isCompanionMode) {
         viewModel.feedbackEvents.collect { status ->
-            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status)))
+            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status, state.isCompanionMode)))
         }
     }
 
@@ -115,7 +121,6 @@ fun RemoveWearTimeRoute(epochDay: Long, onBack: () -> Unit, viewModel: HistoryVi
         title = stringResource(R.string.history_edit_day_title),
         initialDate = LocalDate.ofEpochDay(epochDay),
         isEnabled = state.isConnected && !state.isBusy,
-        snackbarHostState = snackbarHostState,
         onBack = onBack,
         onSave = { startMs, endMs -> viewModel.addManualSession(startMs, endMs, onSaved = onBack) },
         initialRemoval = true,
@@ -132,7 +137,6 @@ internal fun SessionRangeEditorScreen(
     title: String,
     initialDate: LocalDate,
     isEnabled: Boolean,
-    snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
     onSave: (Long, Long) -> Unit,
     initialRemoval: Boolean = false,
@@ -209,14 +213,15 @@ internal fun SessionRangeEditorScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().imePadding()) {
             Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 EditorHeaderRow(title = title, isRemoval = isRemoval, onBack = onBack)
                 ModeSegmentedRow(isRemoval = isRemoval, onSelectMode = onSelectMode)
                 DateQuickRow(selectedDate = selectedDate, today = today, onSelectDate = { selectedDate = it }, onOpenPicker = { showDatePicker = true })
                 RangePreviewCard(
                     preview = preview,
+                    is24Hour = is24Hour,
                     onSliderRangeChange = { startSlot, endSlot ->
                         val sMin = startSlot * QUARTER_HOUR_MINUTES
                         val eMin = endSlot * QUARTER_HOUR_MINUTES
@@ -246,7 +251,6 @@ internal fun SessionRangeEditorScreen(
                     },
                 )
             }
-            SnackbarHost(hostState = snackbarHostState, modifier = Modifier.fillMaxWidth())
             EditorFooterBar(
                 errorText = errorText,
                 onSnapClick = snapTarget?.let { target -> { applyRange(target.first, target.second) } },
@@ -257,25 +261,26 @@ internal fun SessionRangeEditorScreen(
         }
     }
 
-    if (showDatePicker) {
-        EditorDatePickerDialog(selectedDate = selectedDate, onDismiss = { showDatePicker = false }) { date ->
-            selectedDate = date
-            showDatePicker = false
-        }
-    }
-    EditorTimeDialogHost(
+    EditorDialogs(
+        showDatePicker = showDatePicker,
+        selectedDate = selectedDate,
         targetIsStart = when {
             editingStart -> true
             editingEnd -> false
             else -> null
         },
-        initial = if (editingStart) LocalTime.of(startHour, startMinute) else LocalTime.of(endHour, endMinute),
-        is24h = is24Hour,
-        onDismiss = {
+        initialTime = if (editingStart) LocalTime.of(startHour, startMinute) else LocalTime.of(endHour, endMinute),
+        is24Hour = is24Hour,
+        onDismissDate = { showDatePicker = false },
+        onConfirmDate = { date ->
+            selectedDate = date
+            showDatePicker = false
+        },
+        onDismissTime = {
             editingStart = false
             editingEnd = false
         },
-        onConfirm = { isStart, time ->
+        onConfirmTime = { isStart, time ->
             if (isStart) {
                 startHour = time.hour
                 startMinute = time.minute
@@ -382,7 +387,7 @@ private fun DateQuickRow(selectedDate: LocalDate, today: LocalDate, onSelectDate
 private fun EditorFooterBar(errorText: String?, onSnapClick: (() -> Unit)?, isRemoval: Boolean, submitEnabled: Boolean, onSubmit: () -> Unit) {
     Surface(color = PreciousMobileColors.Background, tonalElevation = 2.dp) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (errorText != null) {
@@ -470,14 +475,27 @@ private fun TimeInputDialog(initialHour: Int, initialMinute: Int, is24Hour: Bool
 }
 
 @Composable
-private fun EditorTimeDialogHost(targetIsStart: Boolean?, initial: LocalTime, is24h: Boolean, onDismiss: () -> Unit, onConfirm: (Boolean, LocalTime) -> Unit) {
+private fun EditorDialogs(
+    showDatePicker: Boolean,
+    selectedDate: LocalDate,
+    targetIsStart: Boolean?,
+    initialTime: LocalTime,
+    is24Hour: Boolean,
+    onDismissDate: () -> Unit,
+    onConfirmDate: (LocalDate) -> Unit,
+    onDismissTime: () -> Unit,
+    onConfirmTime: (Boolean, LocalTime) -> Unit,
+) {
+    if (showDatePicker) {
+        EditorDatePickerDialog(selectedDate = selectedDate, onDismiss = onDismissDate, onConfirm = onConfirmDate)
+    }
     if (targetIsStart != null) {
         TimeInputDialog(
-            initialHour = initial.hour,
-            initialMinute = initial.minute,
-            is24Hour = is24h,
-            onDismiss = onDismiss,
-            onConfirm = { hour, minute -> onConfirm(targetIsStart, LocalTime.of(hour, minute)) },
+            initialHour = initialTime.hour,
+            initialMinute = initialTime.minute,
+            is24Hour = is24Hour,
+            onDismiss = onDismissTime,
+            onConfirm = { hour, minute -> onConfirmTime(targetIsStart, LocalTime.of(hour, minute)) },
         )
     }
 }
@@ -499,6 +517,11 @@ private fun resolveErrorText(
 ): String? {
     if (errorRes == null) return null
     val ongoingLabel = stringResource(R.string.history_segment_ongoing)
-    val detail = if (hasConflict) formatConflictingSegment(startMs, endMs, segments, selectedDate, is24Hour, zone, nowMs, ongoingLabel) else null
+    val shortDatePattern = stringResource(R.string.history_short_date_pattern)
+    val detail = if (hasConflict) {
+        formatConflictingSegment(startMs, endMs, segments, selectedDate, is24Hour, zone, nowMs, ongoingLabel, shortDatePattern)
+    } else {
+        null
+    }
     return if (detail != null) stringResource(R.string.history_overlap_detail, detail) else stringResource(errorRes)
 }

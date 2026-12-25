@@ -44,6 +44,7 @@ data class MedicalUiState(
     val hasOverride: Boolean = false,
     val phase: ContraceptionPhase = ContraceptionPhase.INITIATION,
     val isConnected: Boolean = false,
+    val isCompanionMode: Boolean = false,
     val isBusy: Boolean = false,
 )
 
@@ -60,9 +61,10 @@ class MedicalViewModel @Inject constructor(
     val uiState: StateFlow<MedicalUiState> = combine(
         repository.snapshotFlow,
         repository.connectionStateFlow,
+        repository.isCompanionModeFlow,
         busyFlow,
-    ) { snapshot, connection, busy ->
-        buildState(snapshot, connection, busy)
+    ) { snapshot, connection, isCompanionMode, busy ->
+        buildState(snapshot, connection, isCompanionMode, busy)
     }
         .flowOn(defaultDispatcher)
         .stateIn(
@@ -131,10 +133,10 @@ class MedicalViewModel @Inject constructor(
         }
     }
 
-    private fun buildState(snapshot: CompanionSnapshot?, connection: WatchConnectionState, busy: Boolean): MedicalUiState {
+    private fun buildState(snapshot: CompanionSnapshot?, connection: WatchConnectionState, isCompanionMode: Boolean, busy: Boolean): MedicalUiState {
         val isConnected = connection.isWritable
         if (snapshot == null) {
-            return MedicalUiState(isConnected = isConnected, isBusy = busy)
+            return MedicalUiState(isConnected = isConnected, isCompanionMode = isCompanionMode, isBusy = busy)
         }
         val now = Instant.now(clock)
         val zone = clock.zone
@@ -151,6 +153,7 @@ class MedicalViewModel @Inject constructor(
             hasOverride = snapshot.settings.nextTestOverrideEpochMs != null,
             phase = SnapshotAnalytics.computeContraceptionPhase(snapshot.spermTests),
             isConnected = isConnected,
+            isCompanionMode = isCompanionMode,
             isBusy = busy,
         )
     }

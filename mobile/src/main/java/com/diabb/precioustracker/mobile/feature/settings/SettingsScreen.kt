@@ -1,8 +1,11 @@
 package com.diabb.precioustracker.mobile.feature.settings
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,7 +39,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -78,11 +80,11 @@ private const val MIME_JSON = "application/json"
 private val IMPORT_MIME_TYPES = arrayOf(MIME_JSON, "text/plain", "application/octet-stream")
 
 @Composable
-fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsRoute(snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }, viewModel: SettingsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val resources = LocalResources.current
+    var showNotifDeniedDialog by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(MIME_JSON),
@@ -92,17 +94,21 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
     ) { uri -> if (uri != null) viewModel.importBackup(context.contentResolver, uri) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
-    ) {}
+    ) { granted ->
+        if (!granted) {
+            showNotifDeniedDialog = true
+        }
+    }
 
-    LaunchedEffect(viewModel) {
+    LaunchedEffect(viewModel, state.isCompanionMode) {
         viewModel.feedbackEvents.collect { feedback ->
             val msgRes = when (feedback) {
-                SettingsFeedback.COMMAND_OK -> R.string.msg_command_ok
+                SettingsFeedback.COMMAND_OK -> if (state.isCompanionMode) R.string.msg_command_ok else R.string.msg_command_ok_local
                 SettingsFeedback.COMMAND_INVALID -> R.string.msg_command_invalid_range
                 SettingsFeedback.COMMAND_FAILED -> R.string.msg_command_failed
                 SettingsFeedback.EXPORT_SUCCESS -> R.string.msg_export_success
                 SettingsFeedback.EXPORT_FAILED -> R.string.msg_export_failed
-                SettingsFeedback.IMPORT_SENT -> R.string.msg_import_sent
+                SettingsFeedback.IMPORT_SENT -> if (state.isCompanionMode) R.string.msg_import_sent else R.string.msg_import_ok_local
                 SettingsFeedback.IMPORT_INVALID -> R.string.msg_import_invalid
                 SettingsFeedback.IMPORT_FAILED -> R.string.msg_import_failed
                 SettingsFeedback.CLEARED -> R.string.msg_cleared
@@ -117,10 +123,13 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
 
     SettingsScreen(
         state = state,
-        snackbarHostState = snackbarHostState,
         onUpdateSettings = { updated ->
-            val enablingNotif = updated.goalNotifEnabled || updated.pauseNotifEnabled || updated.morningNotifEnabled || updated.eveningNotifEnabled
-            if (enablingNotif && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val prev = state.settings
+            val enabledNewReminder = (!prev.goalNotifEnabled && updated.goalNotifEnabled) ||
+                (!prev.pauseNotifEnabled && updated.pauseNotifEnabled) ||
+                (!prev.morningNotifEnabled && updated.morningNotifEnabled) ||
+                (!prev.eveningNotifEnabled && updated.eveningNotifEnabled)
+            if (enabledNewReminder && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
                 if (!granted) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
@@ -132,13 +141,46 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
         onMigrateConfirmed = viewModel::migrateToWatch,
         onSwitchLocalConfirmed = viewModel::switchToAutonomousLocal,
     )
+
+    if (showNotifDeniedDialog) {
+        AlertDialog(
+            onDismissRequest = { showNotifDeniedDialog = false },
+            title = { Text(stringResource(R.string.settings_notif_denied_title)) },
+            text = { Text(stringResource(R.string.settings_notif_denied_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showNotifDeniedDialog = false
+                        val opened = runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                            )
+                        }.isSuccess
+                        if (!opened) {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.fromParts("package", context.packageName, null),
+                                    ),
+                                )
+                            }
+                        }
+                    },
+                ) { Text(stringResource(R.string.settings_open_app_settings)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNotifDeniedDialog = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     state: SettingsUiState,
-    snackbarHostState: SnackbarHostState,
     onUpdateSettings: (SnapshotSettings) -> Unit,
     onExportConfirmed: () -> Unit,
     onImportClick: () -> Unit,
@@ -211,7 +253,6 @@ fun SettingsScreen(
                 )
             }
         }
-        SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }
 
     if (showExportWarning) {
@@ -240,9 +281,10 @@ fun SettingsScreen(
     }
 
     if (showClearConfirm) {
+        val clearBodyRes = if (state.isCompanionMode) R.string.settings_clear_confirm_body else R.string.settings_clear_confirm_body_local
         SettingsConfirmDialog(
             titleRes = R.string.settings_clear_confirm_title,
-            bodyRes = R.string.settings_clear_confirm_body,
+            bodyRes = clearBodyRes,
             isDestructive = true,
             onDismiss = { showClearConfirm = false },
             onConfirm = {
@@ -639,7 +681,6 @@ private fun SettingsScreenPreview() {
                 hasSnapshot = true,
                 connectionState = WatchConnectionState.Connected("w1", "Pixel Watch"),
             ),
-            snackbarHostState = remember { SnackbarHostState() },
             onUpdateSettings = {},
             onExportConfirmed = {},
             onImportClick = {},

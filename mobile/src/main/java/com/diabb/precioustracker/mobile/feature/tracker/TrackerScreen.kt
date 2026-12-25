@@ -25,7 +25,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,10 +55,10 @@ import com.diabb.precioustracker.mobile.core.designsystem.MobileOneRingIndicator
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
+import com.diabb.precioustracker.mobile.feature.history.commandMessageRes
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
-import com.diabb.precioustracker.shared.protocol.CommandStatus
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.roundToInt
@@ -69,28 +68,23 @@ private const val LOW_PAUSE_THRESHOLD = 0.25f
 private const val MAX_INCOMPLETE_PERCENT = 99
 
 @Composable
-fun TrackerRoute(onOpenMedical: () -> Unit = {}, viewModel: TrackerViewModel = hiltViewModel()) {
+fun TrackerRoute(
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    onOpenMedical: () -> Unit = {},
+    viewModel: TrackerViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
 
-    LaunchedEffect(viewModel) {
+    LaunchedEffect(viewModel, state.connectionState) {
         viewModel.feedbackEvents.collect { status ->
-            val msgRes = when (status) {
-                CommandStatus.OK -> R.string.msg_command_ok
-                CommandStatus.OVERLAP -> R.string.msg_command_overlap
-                CommandStatus.NO_OVERLAP -> R.string.msg_command_no_overlap
-                CommandStatus.INVALID_RANGE -> R.string.msg_command_invalid_range
-                CommandStatus.FUTURE_END -> R.string.msg_command_future_end
-                else -> R.string.msg_command_failed
-            }
+            val msgRes = commandMessageRes(status, state.connectionState != WatchConnectionState.AutonomousLocal)
             snackbarHostState.showSnackbar(resources.getString(msgRes))
         }
     }
 
     TrackerScreen(
         state = state,
-        snackbarHostState = snackbarHostState,
         onRefresh = viewModel::onRefresh,
         onStart = viewModel::onStart,
         onPause = viewModel::onPause,
@@ -103,7 +97,6 @@ fun TrackerRoute(onOpenMedical: () -> Unit = {}, viewModel: TrackerViewModel = h
 @Composable
 fun TrackerScreen(
     state: TrackerUiState,
-    snackbarHostState: SnackbarHostState,
     onRefresh: () -> Unit,
     onStart: () -> Unit,
     onPause: () -> Unit,
@@ -194,8 +187,13 @@ fun TrackerScreen(
             }
             if (!state.hasSnapshot) {
                 item(key = "tracker_no_data", contentType = "empty") {
+                    val emptyRes = if (state.connectionState == WatchConnectionState.AutonomousLocal) {
+                        R.string.tracker_no_data_local
+                    } else {
+                        R.string.tracker_no_data
+                    }
                     Text(
-                        text = stringResource(R.string.tracker_no_data),
+                        text = stringResource(emptyRes),
                         style = MaterialTheme.typography.bodyMedium,
                         color = PreciousMobileColors.OnSurfaceMuted,
                         textAlign = TextAlign.Center,
@@ -204,7 +202,6 @@ fun TrackerScreen(
                 }
             }
         }
-        SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }
 
     if (showFinishConfirm) {
@@ -538,7 +535,6 @@ private fun TrackerScreenPreview() {
                 streakDays = 5,
                 daysUntilNextTest = 32L,
             ),
-            snackbarHostState = remember { SnackbarHostState() },
             onRefresh = {},
             onStart = {},
             onPause = {},

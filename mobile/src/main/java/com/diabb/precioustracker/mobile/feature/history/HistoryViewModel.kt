@@ -40,6 +40,7 @@ data class HistoryUiState(
     val stats: HistoryWindowStats = HistoryWindowStats(0, 0L, 0, 7),
     val goalHours: Int = 15,
     val isConnected: Boolean = false,
+    val isCompanionMode: Boolean = false,
     val isBusy: Boolean = false,
 )
 
@@ -57,10 +58,11 @@ class HistoryViewModel @Inject constructor(
     val uiState: StateFlow<HistoryUiState> = combine(
         repository.snapshotFlow,
         repository.connectionStateFlow,
+        repository.isCompanionModeFlow,
         windowDaysFlow,
         busyFlow,
-    ) { snapshot, connection, windowDays, busy ->
-        buildState(snapshot, connection, windowDays, busy)
+    ) { snapshot, connection, isCompanionMode, windowDays, busy ->
+        buildState(snapshot, connection, isCompanionMode, windowDays, busy)
     }
         .flowOn(defaultDispatcher)
         .stateIn(
@@ -128,13 +130,20 @@ class HistoryViewModel @Inject constructor(
         }
     }
 
-    private fun buildState(snapshot: CompanionSnapshot?, connection: WatchConnectionState, windowDays: Int, busy: Boolean): HistoryUiState {
+    private fun buildState(
+        snapshot: CompanionSnapshot?,
+        connection: WatchConnectionState,
+        isCompanionMode: Boolean,
+        windowDays: Int,
+        busy: Boolean,
+    ): HistoryUiState {
         val isConnected = connection.isWritable
         if (snapshot == null) {
             return HistoryUiState(
                 windowDays = windowDays,
                 stats = HistoryWindowStats(0, 0L, 0, windowDays),
                 isConnected = isConnected,
+                isCompanionMode = isCompanionMode,
                 isBusy = busy,
             )
         }
@@ -151,6 +160,7 @@ class HistoryViewModel @Inject constructor(
             stats = stats,
             goalHours = snapshot.settings.goalHours,
             isConnected = isConnected,
+            isCompanionMode = isCompanionMode,
             isBusy = busy,
         )
     }

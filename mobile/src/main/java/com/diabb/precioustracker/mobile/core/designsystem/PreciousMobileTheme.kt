@@ -19,6 +19,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -42,7 +43,7 @@ object PreciousMobileColors {
     val Success = Color(0xFF72C894)
     val OnSuccess = Color(0xFF072112)
     val SageContainer = Color(0xFF12291C)
-    val Error = Color(0xFFE55353)
+    val Error = Color(0xFFE06B6B)
     val OnError = Color(0xFF2B0808)
     val DestructiveContainer = Color(0xFFC93B3B)
     val OnDestructive = Color(0xFFFFFFFF)
@@ -91,10 +92,27 @@ fun PreciousCard(modifier: Modifier = Modifier, content: @Composable ColumnScope
     }
 }
 
+private val PreciousMobileTypography = Typography().let { base ->
+    base.copy(
+        displayLarge = base.displayLarge.copy(fontFeatureSettings = "tnum"),
+        displayMedium = base.displayMedium.copy(fontFeatureSettings = "tnum"),
+        headlineSmall = base.headlineSmall.copy(fontFeatureSettings = "tnum"),
+        titleLarge = base.titleLarge.copy(fontFeatureSettings = "tnum"),
+        titleMedium = base.titleMedium.copy(fontFeatureSettings = "tnum"),
+        titleSmall = base.titleSmall.copy(fontFeatureSettings = "tnum"),
+        labelLarge = base.labelLarge.copy(fontFeatureSettings = "tnum"),
+        labelMedium = base.labelMedium.copy(fontFeatureSettings = "tnum"),
+        labelSmall = base.labelSmall.copy(fontFeatureSettings = "tnum"),
+        bodyMedium = base.bodyMedium.copy(fontFeatureSettings = "tnum"),
+        bodySmall = base.bodySmall.copy(fontFeatureSettings = "tnum"),
+    )
+}
+
 @Composable
 fun PreciousMobileTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = PreciousDarkColorScheme,
+        typography = PreciousMobileTypography,
         content = content,
     )
 }

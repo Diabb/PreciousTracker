@@ -102,6 +102,7 @@ interface WearSessionDao {
     suspend fun pauseActiveSession(now: Instant): Boolean {
         val current = getActiveSession() ?: return false
         if (current.session.state != SessionState.ACTIVE) return false
+        // Clamp against backward NTP/manual clock shifts to avoid negative durations or inverted segments.
         getOpenSegment(current.session.id)?.let { open ->
             updateSegment(open.copy(endedAt = now.coerceAtLeast(open.startedAt)))
         }
