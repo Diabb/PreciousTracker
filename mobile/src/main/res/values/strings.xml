@@ -90,7 +90,8 @@
     <string name="history_edit_day_title">Edit wear time</string>
     <string name="history_mode_add">Add</string>
     <string name="history_mode_remove">Remove</string>
-    <string name="history_existing_segments">Existing wear</string>
+    <string name="history_existing_segments">Existing wear (tap to select)</string>
+    <string name="history_segment_ongoing">ongoing</string>
     <string name="history_snap_after">Snap to free slot</string>
     <string name="history_removed_duration_label">Will remove: %1$s</string>
     <string name="history_start_label">Start</string>
@@ -110,7 +111,7 @@
     <string name="medical_countdown_due">Due today</string>
     <string name="medical_countdown_overdue">Overdue by %1$d d</string>
     <string name="medical_countdown_remaining">%1$d d remaining</string>
-    <string name="medical_override_date">Set date</string>
+    <string name="medical_override_date">Set checkup date</string>
     <string name="medical_level_contraceptive">Contraceptive (&lt;1)</string>
     <string name="medical_level_intermediate">Intermediate (1-15)</string>
     <string name="medical_level_normal">Normal (&gt;15)</string>
@@ -119,6 +120,8 @@
     <string name="medical_abstinence_label">Abstinence (days, 1-30)</string>
     <string name="medical_note_label">Notes (optional, max 1000)</string>
     <string name="medical_empty">No spermogram results yet</string>
+    <string name="medical_empty_hint">90-day tracking evaluates progress between two exams.</string>
+    <string name="medical_new_test_fab">New test</string>
     <string name="medical_delete_title">Delete result</string>
     <string name="medical_delete_body">This spermogram entry will be deleted from your watch.</string>
     <string name="medical_add_title">New spermogram</string>

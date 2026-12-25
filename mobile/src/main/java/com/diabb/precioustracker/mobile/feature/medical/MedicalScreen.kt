@@ -4,17 +4,21 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,6 +44,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -127,10 +132,9 @@ fun MedicalScreen(
             }
             if (state.tests.isEmpty()) {
                 item {
-                    Text(
-                        text = stringResource(R.string.medical_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PreciousMobileColors.OnSurfaceMuted,
+                    MedicalEmptyStateCard(
+                        enabled = state.isConnected && !state.isBusy,
+                        onAddSpermTest = onAddSpermTest,
                     )
                 }
             } else {
@@ -140,14 +144,21 @@ fun MedicalScreen(
                 }
             }
         }
-        if (state.isConnected && !state.isBusy) {
+        if (state.tests.isNotEmpty() && state.isConnected && !state.isBusy) {
             FloatingActionButton(
                 onClick = onAddSpermTest,
                 containerColor = PreciousMobileColors.Primary,
                 contentColor = PreciousMobileColors.OnPrimary,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             ) {
-                Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.action_add_sperm_test))
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_add), contentDescription = null)
+                    Text(stringResource(R.string.medical_new_test_fab))
+                }
             }
         }
         SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
@@ -241,7 +252,17 @@ private fun CountdownCard(state: MedicalUiState, onPickDate: () -> Unit, onReset
                 stringResource(R.string.medical_countdown_remaining, days)
             }
         }
-        Text(text = label, style = MaterialTheme.typography.headlineSmall, color = PreciousMobileColors.Primary)
+        val headlineStyle = if (state.daysUntilNextTest == null) {
+            MaterialTheme.typography.titleMedium
+        } else {
+            MaterialTheme.typography.headlineSmall
+        }
+        val headlineColor = if (state.daysUntilNextTest == null) {
+            PreciousMobileColors.OnSurface
+        } else {
+            PreciousMobileColors.Primary
+        }
+        Text(text = label, style = headlineStyle, color = headlineColor)
         Box(modifier = Modifier.fillMaxWidth().height(6.dp).background(PreciousMobileColors.Track, RoundedCornerShape(3.dp))) {
             if (progress > 0f) {
                 Box(modifier = Modifier.fillMaxWidth(progress).height(6.dp).background(phaseColor, RoundedCornerShape(3.dp)))
@@ -255,6 +276,46 @@ private fun CountdownCard(state: MedicalUiState, onPickDate: () -> Unit, onReset
                 TextButton(onClick = onResetAuto, enabled = state.isConnected && !state.isBusy) {
                     Text(stringResource(R.string.action_reset_auto))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MedicalEmptyStateCard(enabled: Boolean, onAddSpermTest: () -> Unit) {
+    PreciousCard {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_science),
+                contentDescription = null,
+                tint = PreciousMobileColors.OnSurfaceMuted,
+                modifier = Modifier.size(32.dp),
+            )
+            Text(
+                text = stringResource(R.string.medical_empty),
+                style = MaterialTheme.typography.titleSmall,
+                color = PreciousMobileColors.OnSurface,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = stringResource(R.string.medical_empty_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = PreciousMobileColors.OnSurfaceMuted,
+                textAlign = TextAlign.Center,
+            )
+            Button(
+                onClick = onAddSpermTest,
+                enabled = enabled,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(48.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.action_add_sperm_test))
             }
         }
     }

@@ -25,14 +25,16 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
@@ -175,14 +177,7 @@ internal fun SessionRangeEditorScreen(
         selectedDaySummary?.sessions?.flatMap { it.segments }.orEmpty()
     }
     val overlapMillis = computeOverlapMillis(startMs, endMs, segments, nowMs)
-    val projectedDayTotalMillis = computeProjectedDayTotalMillis(
-        currentDayTotalMillis,
-        startMs,
-        endMs,
-        isRemoval,
-        selectedDaySegments,
-        nowMs,
-    )
+    val projectedDayTotalMillis = computeProjectedDayTotalMillis(currentDayTotalMillis, startMs, endMs, isRemoval, selectedDaySegments, nowMs)
     val hasConflict = !isRemoval && (hasOverlap(startMs, endMs) || overlapMillis > 0L)
     val errorRes = resolveEditorError(endMs <= startMs, endMs > nowMs, isRemoval, hasConflict, overlapMillis)
     val errorText = resolveErrorText(errorRes, hasConflict, startMs, endMs, segments, selectedDate, is24Hour, zone, nowMs)
@@ -212,48 +207,51 @@ internal fun SessionRangeEditorScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            EditorHeaderRow(title = title, isRemoval = isRemoval, onBack = onBack)
-            ModeSegmentedRow(isRemoval = isRemoval, onSelectMode = onSelectMode)
-            DateQuickRow(selectedDate = selectedDate, today = today, onSelectDate = { selectedDate = it }, onOpenPicker = { showDatePicker = true })
-            RangePreviewCard(
-                preview = preview,
-                onSliderRangeChange = { startSlot, endSlot ->
-                    val sMin = startSlot * QUARTER_HOUR_MINUTES
-                    val eMin = endSlot * QUARTER_HOUR_MINUTES
-                    applyRange(
-                        LocalTime.of(sMin / MINUTES_PER_HOUR, sMin % MINUTES_PER_HOUR),
-                        LocalTime.of(eMin / MINUTES_PER_HOUR, eMin % MINUTES_PER_HOUR),
-                    )
-                },
-                onSnapClick = snapTarget?.let { target -> { applyRange(target.first, target.second) } },
-            )
-            if (segments.isNotEmpty()) {
-                ExistingSegmentsRow(selectedDate, segments, isRemoval, is24Hour, zone, nowAtComposition, onSegmentClick)
+        Column(modifier = Modifier.fillMaxSize().imePadding()) {
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                EditorHeaderRow(title = title, isRemoval = isRemoval, onBack = onBack)
+                ModeSegmentedRow(isRemoval = isRemoval, onSelectMode = onSelectMode)
+                DateQuickRow(selectedDate = selectedDate, today = today, onSelectDate = { selectedDate = it }, onOpenPicker = { showDatePicker = true })
+                RangePreviewCard(
+                    preview = preview,
+                    onSliderRangeChange = { startSlot, endSlot ->
+                        val sMin = startSlot * QUARTER_HOUR_MINUTES
+                        val eMin = endSlot * QUARTER_HOUR_MINUTES
+                        applyRange(
+                            LocalTime.of(sMin / MINUTES_PER_HOUR, sMin % MINUTES_PER_HOUR),
+                            LocalTime.of(eMin / MINUTES_PER_HOUR, eMin % MINUTES_PER_HOUR),
+                        )
+                    },
+                )
+                if (segments.isNotEmpty()) {
+                    ExistingSegmentsRow(selectedDate, segments, isRemoval, is24Hour, zone, onSegmentClick)
+                }
+                TimeSelectorPairRow(
+                    startText = DurationFormat.formatLocalTime(startHour, startMinute, is24Hour),
+                    endText = DurationFormat.formatLocalTime(endHour, endMinute, is24Hour),
+                    accent = accent,
+                    onEditStart = { editingStart = true },
+                    onEditEnd = { editingEnd = true },
+                )
+                QuickDurationRow(
+                    presetsMinutes = durationPresets,
+                    selectedMinutes = ((endMs - startMs) / MILLIS_PER_MINUTE).toInt(),
+                    onSelectPreset = { minutes ->
+                        val total = (startHour * MINUTES_PER_HOUR + startMinute + minutes) % MINUTES_PER_DAY
+                        endHour = total / MINUTES_PER_HOUR
+                        endMinute = total % MINUTES_PER_HOUR
+                    },
+                )
             }
-            TimeSelectorPairRow(
-                startText = DurationFormat.formatLocalTime(startHour, startMinute, is24Hour),
-                endText = DurationFormat.formatLocalTime(endHour, endMinute, is24Hour),
-                accent = accent,
-                onEditStart = { editingStart = true },
-                onEditEnd = { editingEnd = true },
-            )
-            QuickDurationRow(
-                presetsMinutes = durationPresets,
-                selectedMinutes = ((endMs - startMs) / MILLIS_PER_MINUTE).toInt(),
-                onSelectPreset = { minutes ->
-                    val total = (startHour * MINUTES_PER_HOUR + startMinute + minutes) % MINUTES_PER_DAY
-                    endHour = total / MINUTES_PER_HOUR
-                    endMinute = total % MINUTES_PER_HOUR
-                },
-            )
-            EditorSubmitButton(
+            EditorFooterBar(
+                errorText = errorText,
+                onSnapClick = snapTarget?.let { target -> { applyRange(target.first, target.second) } },
                 isRemoval = isRemoval,
-                enabled = isEnabled && errorRes == null,
-                onClick = { if (isRemoval) onRemoveSave(startMs, endMs, selectedDate.toEpochDay()) else onSave(startMs, endMs) },
+                submitEnabled = isEnabled && errorRes == null,
+                onSubmit = { if (isRemoval) onRemoveSave(startMs, endMs, selectedDate.toEpochDay()) else onSave(startMs, endMs) },
             )
         }
         SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
@@ -317,65 +315,42 @@ private fun EditorHeaderRow(title: String, isRemoval: Boolean, onBack: () -> Uni
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModeSegmentedRow(isRemoval: Boolean, onSelectMode: (Boolean) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        SegmentedButton(
             selected = !isRemoval,
             onClick = { onSelectMode(false) },
-            label = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(text = stringResource(R.string.history_mode_add), maxLines = 1)
-                }
-            },
-            modifier = Modifier.weight(1f).height(48.dp),
-            colors = FilterChipDefaults.filterChipColors(
-                selectedContainerColor = PreciousMobileColors.AmberContainer,
-                selectedLabelColor = PreciousMobileColors.Primary,
-                containerColor = PreciousMobileColors.Surface,
-                labelColor = PreciousMobileColors.OnSurfaceMuted,
+            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+            colors = SegmentedButtonDefaults.colors(
+                activeContainerColor = PreciousMobileColors.AmberContainer,
+                activeContentColor = PreciousMobileColors.Primary,
+                inactiveContainerColor = PreciousMobileColors.Surface,
+                inactiveContentColor = PreciousMobileColors.OnSurfaceMuted,
+                activeBorderColor = PreciousMobileColors.Primary,
+                inactiveBorderColor = PreciousMobileColors.HairlineBronze,
             ),
-            border = FilterChipDefaults.filterChipBorder(
-                enabled = true,
-                selected = !isRemoval,
-                borderColor = PreciousMobileColors.HairlineBronze,
-                selectedBorderColor = PreciousMobileColors.Primary,
-            ),
-        )
-        FilterChip(
+            icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(16.dp)) },
+        ) {
+            Text(text = stringResource(R.string.history_mode_add), maxLines = 1)
+        }
+        SegmentedButton(
             selected = isRemoval,
             onClick = { onSelectMode(true) },
-            label = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(painterResource(R.drawable.ic_delete), contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(text = stringResource(R.string.history_mode_remove), maxLines = 1)
-                }
-            },
-            modifier = Modifier.weight(1f).height(48.dp),
-            colors = FilterChipDefaults.filterChipColors(
-                selectedContainerColor = PreciousMobileColors.CrimsonContainer,
-                selectedLabelColor = PreciousMobileColors.Error,
-                containerColor = PreciousMobileColors.Surface,
-                labelColor = PreciousMobileColors.OnSurfaceMuted,
+            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+            colors = SegmentedButtonDefaults.colors(
+                activeContainerColor = PreciousMobileColors.CrimsonContainer,
+                activeContentColor = PreciousMobileColors.Error,
+                inactiveContainerColor = PreciousMobileColors.Surface,
+                inactiveContentColor = PreciousMobileColors.OnSurfaceMuted,
+                activeBorderColor = PreciousMobileColors.Error,
+                inactiveBorderColor = PreciousMobileColors.HairlineBronze,
             ),
-            border = FilterChipDefaults.filterChipBorder(
-                enabled = true,
-                selected = isRemoval,
-                borderColor = PreciousMobileColors.HairlineBronze,
-                selectedBorderColor = PreciousMobileColors.Error,
-            ),
-        )
+            icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null, modifier = Modifier.size(16.dp)) },
+        ) {
+            Text(text = stringResource(R.string.history_mode_remove), maxLines = 1)
+        }
     }
 }
 
@@ -404,13 +379,36 @@ private fun DateQuickRow(selectedDate: LocalDate, today: LocalDate, onSelectDate
 }
 
 @Composable
+private fun EditorFooterBar(errorText: String?, onSnapClick: (() -> Unit)?, isRemoval: Boolean, submitEnabled: Boolean, onSubmit: () -> Unit) {
+    Surface(color = PreciousMobileColors.Background, tonalElevation = 2.dp) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (errorText != null) {
+                RangeErrorRow(errorText = errorText, onSnapClick = onSnapClick)
+            }
+            EditorSubmitButton(isRemoval = isRemoval, enabled = submitEnabled, onClick = onSubmit)
+        }
+    }
+}
+
+@Composable
 private fun EditorSubmitButton(isRemoval: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val iconRes = if (isRemoval) R.drawable.ic_delete else R.drawable.ic_add
     val labelRes = if (isRemoval) R.string.action_remove_time else R.string.action_save
     val colors = if (isRemoval) {
-        ButtonDefaults.buttonColors(containerColor = PreciousMobileColors.Error, contentColor = PreciousMobileColors.OnError)
+        ButtonDefaults.buttonColors(
+            containerColor = PreciousMobileColors.DestructiveContainer,
+            contentColor = PreciousMobileColors.OnDestructive,
+            disabledContainerColor = PreciousMobileColors.SurfaceElevated,
+            disabledContentColor = PreciousMobileColors.OnSurfaceMuted,
+        )
     } else {
-        ButtonDefaults.buttonColors()
+        ButtonDefaults.buttonColors(
+            disabledContainerColor = PreciousMobileColors.SurfaceElevated,
+            disabledContentColor = PreciousMobileColors.OnSurfaceMuted,
+        )
     }
     Button(
         onClick = onClick,
@@ -500,6 +498,7 @@ private fun resolveErrorText(
     nowMs: Long,
 ): String? {
     if (errorRes == null) return null
-    val detail = if (hasConflict) formatConflictingSegment(startMs, endMs, segments, selectedDate, is24Hour, zone, nowMs) else null
+    val ongoingLabel = stringResource(R.string.history_segment_ongoing)
+    val detail = if (hasConflict) formatConflictingSegment(startMs, endMs, segments, selectedDate, is24Hour, zone, nowMs, ongoingLabel) else null
     return if (detail != null) stringResource(R.string.history_overlap_detail, detail) else stringResource(errorRes)
 }
