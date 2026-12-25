@@ -66,6 +66,8 @@
         <item quantity="other">%d sessions</item>
     </plurals>
     <string name="history_section_days">Daily log</string>
+    <string name="history_date_pattern">EEE d MMM</string>
+    <string name="history_show_more">Show more</string>
     <string name="history_chart_avg_suffix">%1$s/d avg</string>
     <string name="history_chart_a11y">Wear chart: %1$d of %2$d days met goal, total %3$s</string>
     <string name="history_carryover_note">Carry-over from previous day</string>

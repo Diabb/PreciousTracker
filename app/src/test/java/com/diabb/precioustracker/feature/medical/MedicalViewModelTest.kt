@@ -138,12 +138,15 @@ class MedicalViewModelTest {
     }
 
     @Test
-    fun `stepMobility supports optional null value and 5-percent steps`() {
+    fun `stepMobility supports optional null value and tiered 1-percent steps`() {
         assertNull(stepMobility(null, increment = false))
         assertEquals(0, stepMobility(null, increment = true))
-        assertEquals(5, stepMobility(0, increment = true))
+        assertEquals(1, stepMobility(0, increment = true))
+        assertEquals(10, stepMobility(9, increment = true))
+        assertEquals(15, stepMobility(10, increment = true))
         assertNull(stepMobility(0, increment = false))
-        assertEquals(0, stepMobility(5, increment = false))
+        assertEquals(9, stepMobility(10, increment = false))
+        assertEquals(10, stepMobility(15, increment = false))
         assertEquals(100, stepMobility(95, increment = true))
         assertEquals(100, stepMobility(100, increment = true))
         assertEquals(95, stepMobility(100, increment = false))

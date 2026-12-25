@@ -102,7 +102,6 @@ private const val BAR_CORNER_RADIUS_DP = 4f
 private const val BAR_SLOT_RATIO = 0.54f
 private const val DASH_INTERVAL = 6f
 private const val EMPTY_BAR_ALPHA = 0.35f
-private const val RECENT_DAY_LIMIT = 30
 private const val FULL_CIRCLE_DEGREES = 360f
 private const val PROGRESS_RING_START_ANGLE = -90f
 private const val PROGRESS_RING_TRACK_ALPHA = 0.28f
@@ -117,14 +116,21 @@ fun HistoryRoute(onOpenDay: (LocalDate) -> Unit, onAddSession: () -> Unit, viewM
         uiState = uiState,
         onOpenDay = onOpenDay,
         onAddSession = onAddSession,
+        onLoadMore = { viewModel.onAction(HistoryAction.LoadMore) },
     )
 }
 
 @Composable
-fun HistoryScreen(uiState: HistoryUiState, onOpenDay: (LocalDate) -> Unit, onAddSession: () -> Unit, modifier: Modifier = Modifier) {
+fun HistoryScreen(
+    uiState: HistoryUiState,
+    onOpenDay: (LocalDate) -> Unit,
+    onAddSession: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLoadMore: () -> Unit = {},
+) {
     val columnState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
-    val visibleDays = remember(uiState.days) { uiState.days.take(RECENT_DAY_LIMIT) }
+    val visibleDays = uiState.days
     val locale = LocalConfiguration.current.locales[0]
     val datePattern = stringResource(R.string.history_date_pattern)
     val dateFormatter = remember(datePattern, locale) { DateTimeFormatter.ofPattern(datePattern, locale) }
@@ -231,11 +237,7 @@ fun HistoryScreen(uiState: HistoryUiState, onOpenDay: (LocalDate) -> Unit, onAdd
                         transformation = SurfaceTransformation(transformationSpec),
                     ) {
                         Text(
-                            text = pluralStringResource(
-                                R.plurals.history_window_days,
-                                RECENT_DAY_LIMIT,
-                                RECENT_DAY_LIMIT,
-                            ),
+                            text = stringResource(R.string.history_section_days),
                             style = MaterialTheme.typography.titleSmall,
                         )
                     }
@@ -263,9 +265,36 @@ fun HistoryScreen(uiState: HistoryUiState, onOpenDay: (LocalDate) -> Unit, onAdd
                             .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
                     )
                 }
+                if (uiState.hasMoreDays) {
+                    item(key = "history_show_more", contentType = "action") {
+                        HistoryShowMoreButton(
+                            onClick = onLoadMore,
+                            transformation = SurfaceTransformation(transformationSpec),
+                            modifier = Modifier
+                                .transformedHeight(this, transformationSpec)
+                                .minimumVerticalContentPadding(CompactButtonDefaults.minimumVerticalListContentPadding),
+                        )
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun HistoryShowMoreButton(onClick: () -> Unit, transformation: SurfaceTransformation, modifier: Modifier = Modifier) {
+    CompactButton(
+        onClick = onClick,
+        label = {
+            Text(
+                text = stringResource(R.string.history_show_more),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        transformation = transformation,
+        modifier = modifier,
+    )
 }
 
 @Composable

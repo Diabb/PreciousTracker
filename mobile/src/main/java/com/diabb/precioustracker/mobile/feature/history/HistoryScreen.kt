@@ -25,6 +25,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -32,8 +33,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,13 +78,13 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
 
 private const val SUCCESS_HIGHLIGHT_PERCENT = 80
 private const val MAX_INCOMPLETE_PERCENT = 99
+private const val PAGE_SIZE_DAYS = 30
 private const val GOAL_HEADROOM_FACTOR = 1.25f
 private const val CHART_DOT_BOTTOM_MARGIN_PX = 14f
 private const val CHART_TODAY_DOT_RADIUS_PX = 4.5f
@@ -132,10 +135,15 @@ fun HistoryScreen(
     onAddSession: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    val datePattern = stringResource(R.string.history_date_pattern)
+    val dateFormatter = remember(datePattern) { DateTimeFormatter.ofPattern(datePattern, Locale.getDefault()) }
     val today = remember { LocalDate.now() }
     val yesterday = remember(today) { today.minusDays(1) }
     val goalMillis = state.goalHours.coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
+    var visibleDaysLimit by rememberSaveable { mutableIntStateOf(PAGE_SIZE_DAYS) }
+    val visibleSummaries = remember(state.dailySummaries, visibleDaysLimit) {
+        state.dailySummaries.take(visibleDaysLimit)
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -178,7 +186,7 @@ fun HistoryScreen(
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
-                items(state.dailySummaries, key = { it.date.toEpochDay() }) { summary ->
+                items(visibleSummaries, key = { it.date.toEpochDay() }) { summary ->
                     val relativeTag = when (summary.date) {
                         today -> stringResource(R.string.history_today)
                         yesterday -> stringResource(R.string.history_yesterday)
@@ -191,6 +199,21 @@ fun HistoryScreen(
                         goalMillis = goalMillis,
                         onClick = { onOpenDay(summary.date.toEpochDay()) },
                     )
+                }
+                if (state.dailySummaries.size > visibleDaysLimit) {
+                    item {
+                        OutlinedButton(
+                            onClick = { visibleDaysLimit += PAGE_SIZE_DAYS },
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.history_show_more),
+                                color = PreciousMobileColors.Primary,
+                            )
+                        }
+                    }
                 }
             }
         }
