@@ -102,6 +102,40 @@ class SnapshotAnalyticsTest {
         assertEquals((4L * 15L * DomainConstants.MILLIS_PER_HOUR) / 30L, stats30.averageDailyMillis)
         assertEquals(15L * DomainConstants.MILLIS_PER_HOUR, stats30.averageActiveDayMillis)
         assertEquals(100, stats30.successRatePercent)
+        assertEquals(4, stats30.evaluatedDays)
+    }
+
+    @Test
+    fun `window stats excludes incomplete today and rounds success rate`() {
+        val today = LocalDate.of(2026, 12, 20)
+        val h = DomainConstants.MILLIS_PER_HOUR
+        val summariesWithIncompleteToday = listOf(
+            SnapshotDaySummary(today, 8L * h, goalReached = false),
+            SnapshotDaySummary(today.minusDays(1), 15L * h, goalReached = true),
+            SnapshotDaySummary(today.minusDays(2), 15L * h, goalReached = true),
+            SnapshotDaySummary(today.minusDays(3), 15L * h, goalReached = true),
+            SnapshotDaySummary(today.minusDays(4), 15L * h, goalReached = true),
+            SnapshotDaySummary(today.minusDays(5), 15L * h, goalReached = true),
+            SnapshotDaySummary(today.minusDays(6), 15L * h, goalReached = true),
+        )
+        val statsIncomplete = SnapshotAnalytics.computeWindowStats(summariesWithIncompleteToday, today, days = 7)
+        assertEquals(6, statsIncomplete.goalMetDays)
+        assertEquals(6, statsIncomplete.evaluatedDays)
+        assertEquals(100, statsIncomplete.successRatePercent)
+
+        val summariesWithPastMiss = listOf(
+            SnapshotDaySummary(today, 15L * h, goalReached = true),
+            SnapshotDaySummary(today.minusDays(1), 10L * h, goalReached = false),
+            SnapshotDaySummary(today.minusDays(2), 15L * h, goalReached = true),
+            SnapshotDaySummary(today.minusDays(3), 15L * h, goalReached = true),
+            SnapshotDaySummary(today.minusDays(4), 15L * h, goalReached = true),
+            SnapshotDaySummary(today.minusDays(5), 15L * h, goalReached = true),
+            SnapshotDaySummary(today.minusDays(6), 15L * h, goalReached = true),
+        )
+        val statsRounded = SnapshotAnalytics.computeWindowStats(summariesWithPastMiss, today, days = 7)
+        assertEquals(6, statsRounded.goalMetDays)
+        assertEquals(7, statsRounded.evaluatedDays)
+        assertEquals(86, statsRounded.successRatePercent)
     }
 
     @Test
