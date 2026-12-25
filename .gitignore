@@ -5,6 +5,7 @@
 /.idea/
 .DS_Store
 /build
+buildSrc/build/
 /captures
 .externalNativeBuild
 .cxx
@@ -14,3 +15,5 @@ TICKET-GEMINI-*.md
 *.jks
 *.apk
 *.aab
+.specify/
+.agents/

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">PreciousTracker</string>
     <string name="nav_tracker">Tracker</string>
     <string name="nav_history">History</string>
@@ -8,15 +8,10 @@
 
     <string name="connection_connected">Connected: %1$s</string>
     <string name="connection_offline_title">Offline (read-only)</string>
-    <string name="connection_offline_hint">Bring your watch nearby to make changes</string>
-    <string name="connection_last_sync">Last sync: %1$s</string>
     <string name="connection_sync_short">sync %1$s</string>
     <string name="connection_watch_missing_title">Watch app not found</string>
-    <string name="connection_watch_missing_hint">Install PreciousTracker on your paired Wear OS watch</string>
     <string name="connection_gms_missing_title">Play Services unavailable</string>
-    <string name="connection_gms_missing_hint">Local watch sync requires Google Play Services</string>
     <string name="connection_autonomous_title">Phone-only mode</string>
-    <string name="connection_autonomous_hint">All data is stored locally on this phone</string>
 
     <string name="action_refresh">Refresh</string>
     <string name="action_start">Start</string>
@@ -58,6 +53,7 @@
     <string name="tracker_catchup_title">48h catch-up</string>
     <string name="tracker_catchup_body">%1$s / %2$s over 48h (%3$s left)</string>
     <string name="tracker_no_data">Open the app while your watch is nearby to sync data</string>
+    <string name="tracker_no_data_local">Start a session or import a JSON backup to begin</string>
 
     <plurals name="days_count">
         <item quantity="one">%d day</item>
@@ -67,30 +63,36 @@
         <item quantity="one">%d session</item>
         <item quantity="other">%d sessions</item>
     </plurals>
-    <string name="history_section_days">Daily log</string>
     <string name="history_date_pattern">EEE d MMM</string>
-    <string name="history_show_more">Show more</string>
+    <string name="history_short_date_pattern">M/d</string>
     <string name="history_chart_avg_suffix">%1$s/d avg</string>
-    <string name="history_chart_a11y">Wear chart: %1$d of %2$d days met goal, total %3$s</string>
+    <string name="history_chart_a11y" tools:ignore="PluralsCandidate">Wear chart: %1$d of %2$d days met goal, total %3$s</string>
     <string name="history_carryover_note">Carry-over from previous day</string>
     <string name="history_overlap_detail">Overlaps %1$s</string>
 
     <string name="history_range_7d">7 days</string>
     <string name="history_range_30d">30 days</string>
-    <string name="history_avg_label">Daily avg</string>
-    <string name="history_goal_met_label">Goal met</string>
     <string name="history_best_streak">Best: %1$d d</string>
     <string name="history_success_rate_label">Success rate</string>
-    <string name="history_total_label">Period total</string>
-    <string name="history_tracked_days">%1$d tracked d</string>
+    <plurals name="history_tracked_days">
+        <item quantity="one">%1$d tracked day</item>
+        <item quantity="other">%1$d tracked days</item>
+    </plurals>
     <string name="history_avg_active_label">Avg / active d</string>
+    <string name="history_avg_active_sub" tools:ignore="PluralsCandidate">%1$d/%2$d active d</string>
+    <string name="history_avg_delta_label">Avg vs goal</string>
+    <string name="history_avg_delta_sub">%1$dh daily target</string>
+    <string name="history_best_day_label">Best day</string>
+    <string name="history_all_time_label">All-time total</string>
+    <string name="history_calendar_prev">Previous month</string>
+    <string name="history_calendar_next">Next month</string>
+    <string name="history_calendar_empty_day">No wear logged on %1$s</string>
     <string name="history_empty">No wear history yet</string>
     <string name="history_day_detail_title">Day details</string>
     <string name="history_manual_badge">Manual</string>
     <string name="history_delete_session_title">Delete session</string>
     <string name="history_delete_session_body">This session will be removed from your watch.</string>
-    <string name="history_add_session_title">Add manual session</string>
-    <string name="history_remove_time_title">Remove wear time</string>
+    <string name="history_delete_session_body_local">This session will be permanently deleted.</string>
     <string name="history_edit_day_title">Edit wear time</string>
     <string name="history_mode_add">Add</string>
     <string name="history_mode_remove">Remove</string>
@@ -117,25 +119,31 @@
     <string name="medical_countdown_remaining">%1$d d remaining</string>
     <string name="medical_override_date">Set checkup date</string>
     <string name="medical_level_contraceptive">Contraceptive (&lt;1)</string>
-    <string name="medical_level_intermediate">Intermediate (1-15)</string>
+    <string name="medical_level_intermediate">Intermediate (1–15)</string>
     <string name="medical_level_normal">Normal (&gt;15)</string>
     <string name="medical_concentration_label">Concentration (M/mL)</string>
     <string name="medical_mobility_label">Mobility (%)</string>
-    <string name="medical_abstinence_label">Abstinence (days, 1-30)</string>
+    <string name="medical_abstinence_label">Abstinence (days, 1–30)</string>
+    <string name="medical_abstinence_short">%1$dd</string>
     <string name="medical_note_label">Notes (optional, max 1000)</string>
     <string name="medical_empty">No spermogram results yet</string>
     <string name="medical_empty_hint">90-day tracking evaluates progress between two exams.</string>
     <string name="medical_new_test_fab">New test</string>
     <string name="medical_delete_title">Delete result</string>
     <string name="medical_delete_body">This spermogram entry will be deleted from your watch.</string>
+    <string name="medical_delete_body_local">This spermogram entry will be permanently deleted.</string>
     <string name="medical_add_title">New spermogram</string>
     <string name="medical_edit_title">Edit spermogram</string>
     <string name="action_edit">Edit</string>
     <string name="medical_date_label">Date</string>
     <string name="medical_phase_initiation">Initiation (90-day cycle)</string>
-    <string name="medical_phase_pending">1/2 under 1 M/mL</string>
+    <string name="medical_phase_pending" tools:ignore="TypographyFractions">1/2 under 1 M/mL</string>
     <string name="medical_phase_confirmed">Confirmed (2/2 &lt;1 M/mL)</string>
     <string name="medical_who_legend">WHO: 1 M/mL (contraceptive) | 15 M/mL (normal)</string>
+    <plurals name="medical_chart_a11y">
+        <item quantity="one">Concentration trend: %1$d result, latest %2$s M/mL</item>
+        <item quantity="other">Concentration trend: %1$d results, latest %2$s M/mL</item>
+    </plurals>
 
     <string name="settings_goal_section">Daily wear goal</string>
     <string name="settings_goal_decrease_cd">Decrease daily goal by 1 hour</string>
@@ -154,6 +162,10 @@
     <string name="settings_danger_section">Danger zone</string>
     <string name="settings_clear_confirm_title">Clear all data</string>
     <string name="settings_clear_confirm_body">All sessions and spermograms will be erased from your watch and this phone.</string>
+    <string name="settings_clear_confirm_body_local">All sessions and spermograms will be erased from this phone.</string>
+    <string name="settings_notif_denied_title">Notifications disabled</string>
+    <string name="settings_notif_denied_body">Enable notifications in Android settings to receive phone reminders.</string>
+    <string name="settings_open_app_settings">Open settings</string>
     <string name="settings_about_section">About and connection</string>
     <string name="settings_standalone_note" formatted="false">Your Wear OS watch remains 100% standalone. Zero internet permission is used.</string>
     <string name="settings_migrate_to_watch">Transfer to watch</string>
@@ -165,6 +177,7 @@
     <string name="settings_switch_local_body">The last synced data stays on this phone. Changes will no longer sync with your watch.</string>
 
     <string name="msg_command_ok">Updated on watch</string>
+    <string name="msg_command_ok_local">Saved</string>
     <string name="msg_command_overlap">This range overlaps an existing session</string>
     <string name="msg_command_no_overlap">No wear time found in that range</string>
     <string name="msg_command_invalid_range">Invalid values or range</string>
@@ -173,6 +186,7 @@
     <string name="msg_export_success">Backup exported</string>
     <string name="msg_export_failed">Backup export failed</string>
     <string name="msg_import_sent">Backup sent to watch</string>
+    <string name="msg_import_ok_local">Backup imported</string>
     <string name="msg_import_invalid">Invalid or oversized file (max 2 MiB)</string>
     <string name="msg_import_failed">Backup import failed</string>
     <string name="msg_cleared">All data cleared</string>

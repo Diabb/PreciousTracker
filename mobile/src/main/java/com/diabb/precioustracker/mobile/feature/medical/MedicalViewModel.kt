@@ -5,8 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
+import com.diabb.precioustracker.mobile.core.di.DefaultDispatcher
 import com.diabb.precioustracker.shared.domain.ContraceptionPhase
-import com.diabb.precioustracker.shared.domain.DomainConstants
+import com.diabb.precioustracker.shared.domain.DomainValidation
 import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
 import com.diabb.precioustracker.shared.domain.SnapshotConcentrationLevel
 import com.diabb.precioustracker.shared.protocol.CommandStatus
@@ -17,12 +18,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -41,11 +44,16 @@ data class MedicalUiState(
     val hasOverride: Boolean = false,
     val phase: ContraceptionPhase = ContraceptionPhase.INITIATION,
     val isConnected: Boolean = false,
+    val isCompanionMode: Boolean = false,
     val isBusy: Boolean = false,
 )
 
 @HiltViewModel
-class MedicalViewModel @Inject constructor(private val repository: CompanionRepository, private val clock: Clock) : ViewModel() {
+class MedicalViewModel @Inject constructor(
+    private val repository: CompanionRepository,
+    private val clock: Clock,
+    @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+) : ViewModel() {
     private val busyFlow = MutableStateFlow(false)
     private val feedbackChannel = Channel<CommandStatus>(Channel.BUFFERED)
     val feedbackEvents: Flow<CommandStatus> = feedbackChannel.receiveAsFlow()
@@ -53,29 +61,31 @@ class MedicalViewModel @Inject constructor(private val repository: CompanionRepo
     val uiState: StateFlow<MedicalUiState> = combine(
         repository.snapshotFlow,
         repository.connectionStateFlow,
+        repository.isCompanionModeFlow,
         busyFlow,
-    ) { snapshot, connection, busy ->
-        buildState(snapshot, connection, busy)
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-        initialValue = MedicalUiState(),
-    )
+    ) { snapshot, connection, isCompanionMode, busy ->
+        buildState(snapshot, connection, isCompanionMode, busy)
+    }
+        .flowOn(defaultDispatcher)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            initialValue = MedicalUiState(),
+        )
 
     fun testById(id: Long): SnapshotSpermTest? = uiState.value.tests.firstOrNull { it.test.id == id }?.test
 
     fun addSpermTest(dateEpochMs: Long, concentration: Double?, mobility: Int?, abstinenceDays: Int?, note: String, onSaved: () -> Unit = {}) {
-        if (!areInputsValid(dateEpochMs, concentration, mobility, abstinenceDays)) {
+        if (!DomainValidation.isValidSpermTest(dateEpochMs, concentration, mobility, abstinenceDays)) {
             viewModelScope.launch { feedbackChannel.send(CommandStatus.INVALID_RANGE) }
         } else {
-            val cleanNote = note.trim().take(DomainConstants.MAX_NOTE_LENGTH)
             sendMutation(
                 WatchCommand.AddSpermTest(
                     dateEpochMs = dateEpochMs,
                     concentrationMillionPerMl = concentration,
                     mobilityPercent = mobility,
                     abstinenceDays = abstinenceDays,
-                    note = cleanNote,
+                    note = DomainValidation.sanitizeNote(note),
                 ),
                 onSaved = onSaved,
             )
@@ -83,10 +93,9 @@ class MedicalViewModel @Inject constructor(private val repository: CompanionRepo
     }
 
     fun updateSpermTest(id: Long, dateEpochMs: Long, concentration: Double?, mobility: Int?, abstinenceDays: Int?, note: String, onSaved: () -> Unit = {}) {
-        if (!areInputsValid(dateEpochMs, concentration, mobility, abstinenceDays)) {
+        if (!DomainValidation.isValidSpermTest(dateEpochMs, concentration, mobility, abstinenceDays)) {
             viewModelScope.launch { feedbackChannel.send(CommandStatus.INVALID_RANGE) }
         } else {
-            val cleanNote = note.trim().take(DomainConstants.MAX_NOTE_LENGTH)
             sendMutation(
                 WatchCommand.UpdateSpermTest(
                     id = id,
@@ -94,20 +103,11 @@ class MedicalViewModel @Inject constructor(private val repository: CompanionRepo
                     concentrationMillionPerMl = concentration,
                     mobilityPercent = mobility,
                     abstinenceDays = abstinenceDays,
-                    note = cleanNote,
+                    note = DomainValidation.sanitizeNote(note),
                 ),
                 onSaved = onSaved,
             )
         }
-    }
-
-    private fun areInputsValid(dateEpochMs: Long, concentration: Double?, mobility: Int?, abstinenceDays: Int?): Boolean {
-        val concOk = concentration == null ||
-            (concentration.isFinite() && concentration in 0.0..DomainConstants.MAX_CONCENTRATION_MILLION_PER_ML)
-        val mobOk = mobility == null || mobility in 0..DomainConstants.MAX_MOBILITY_PERCENT
-        val abstOk = abstinenceDays == null ||
-            abstinenceDays in DomainConstants.MIN_ABSTINENCE_DAYS..DomainConstants.MAX_ABSTINENCE_DAYS
-        return dateEpochMs > 0L && concOk && mobOk && abstOk && (concentration != null || mobility != null)
     }
 
     fun deleteSpermTest(id: Long) {
@@ -133,10 +133,10 @@ class MedicalViewModel @Inject constructor(private val repository: CompanionRepo
         }
     }
 
-    private fun buildState(snapshot: CompanionSnapshot?, connection: WatchConnectionState, busy: Boolean): MedicalUiState {
+    private fun buildState(snapshot: CompanionSnapshot?, connection: WatchConnectionState, isCompanionMode: Boolean, busy: Boolean): MedicalUiState {
         val isConnected = connection.isWritable
         if (snapshot == null) {
-            return MedicalUiState(isConnected = isConnected, isBusy = busy)
+            return MedicalUiState(isConnected = isConnected, isCompanionMode = isCompanionMode, isBusy = busy)
         }
         val now = Instant.now(clock)
         val zone = clock.zone
@@ -153,6 +153,7 @@ class MedicalViewModel @Inject constructor(private val repository: CompanionRepo
             hasOverride = snapshot.settings.nextTestOverrideEpochMs != null,
             phase = SnapshotAnalytics.computeContraceptionPhase(snapshot.spermTests),
             isConnected = isConnected,
+            isCompanionMode = isCompanionMode,
             isBusy = busy,
         )
     }

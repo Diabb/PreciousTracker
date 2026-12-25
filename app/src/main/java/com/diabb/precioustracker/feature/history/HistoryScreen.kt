@@ -44,7 +44,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -81,11 +80,11 @@ import com.diabb.precioustracker.core.designsystem.PreciousDialogDismissButton
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.domain.DayBarPoint
 import com.diabb.precioustracker.core.domain.DaySummary
-import com.diabb.precioustracker.core.domain.DurationFormat
 import com.diabb.precioustracker.core.domain.SegmentSummary
 import com.diabb.precioustracker.core.domain.SessionSummary
 import com.diabb.precioustracker.core.domain.WearEngine
 import com.diabb.precioustracker.feature.HistoryTestTags
+import com.diabb.precioustracker.shared.domain.DurationFormat
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
@@ -439,7 +438,7 @@ fun WeeklyBarsChart(points: ImmutableList<DayBarPoint>, modifier: Modifier = Mod
                     )
                     Text(
                         text = point.date.dayOfMonth.toString(),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 11.sp),
+                        style = MaterialTheme.typography.labelSmall,
                         color = textColor.copy(alpha = if (point.isToday) 1f else 0.72f),
                         textAlign = TextAlign.Center,
                     )
@@ -845,7 +844,8 @@ private fun formatDayLabel(date: LocalDate, today: LocalDate): String = when (da
     else -> {
         val pattern = stringResource(R.string.history_date_pattern)
         val locale = LocalConfiguration.current.locales[0]
-        date.format(DateTimeFormatter.ofPattern(pattern, locale))
+        val formatter = remember(pattern, locale) { DateTimeFormatter.ofPattern(pattern, locale) }
+        date.format(formatter)
     }
 }
 

@@ -23,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,16 +66,16 @@ fun DayDetailRoute(
     onBack: () -> Unit,
     onAddSession: (Long) -> Unit,
     onRemoveWearTime: (Long) -> Unit,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val summary = state.dailySummaries.firstOrNull { it.date.toEpochDay() == epochDay }
-    val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
 
-    LaunchedEffect(viewModel) {
+    LaunchedEffect(viewModel, state.isCompanionMode) {
         viewModel.feedbackEvents.collect { status ->
-            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status)))
+            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status, state.isCompanionMode)))
         }
     }
 
@@ -91,8 +90,8 @@ fun DayDetailRoute(
         summary = summary,
         goalHours = state.goalHours,
         isConnected = state.isConnected,
+        isCompanionMode = state.isCompanionMode,
         isBusy = state.isBusy,
-        snackbarHostState = snackbarHostState,
         onBack = onBack,
         onAddSession = { onAddSession(epochDay) },
         onRemoveWearTime = { onRemoveWearTime(epochDay) },
@@ -107,13 +106,13 @@ fun DayDetailScreen(
     summary: SnapshotDaySummary?,
     isConnected: Boolean,
     isBusy: Boolean,
-    snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
     onAddSession: () -> Unit,
     onRemoveWearTime: () -> Unit,
     onDeleteSession: (Long) -> Unit,
     modifier: Modifier = Modifier,
     goalHours: Int = 15,
+    isCompanionMode: Boolean = true,
     timelineSegments: List<com.diabb.precioustracker.shared.domain.SnapshotSegmentSummary> = summary?.sessions?.flatMap { it.segments }.orEmpty(),
 ) {
     val datePattern = stringResource(R.string.history_date_pattern)
@@ -127,10 +126,10 @@ fun DayDetailScreen(
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
+            item(key = "day_header", contentType = "header") {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     IconButton(
                         onClick = onBack,
@@ -153,7 +152,7 @@ fun DayDetailScreen(
                     )
                 }
             }
-            item {
+            item(key = "day_timeline", contentType = "timeline") {
                 DayTimelineCard(
                     date = date,
                     totalMillis = summary?.totalMillis ?: 0L,
@@ -161,16 +160,17 @@ fun DayDetailScreen(
                     goalReached = summary?.goalReached ?: false,
                     segments = timelineSegments,
                     zone = zone,
+                    is24Hour = is24Hour,
                 )
             }
-            item {
+            item(key = "day_actions", contentType = "actions") {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = onAddSession,
                         enabled = isConnected && !isBusy,
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                        modifier = Modifier.weight(1f).height(44.dp),
+                        modifier = Modifier.weight(1f).height(48.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.history_mode_add),
@@ -184,7 +184,7 @@ fun DayDetailScreen(
                         enabled = isConnected && !isBusy,
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                        modifier = Modifier.weight(1f).height(44.dp),
+                        modifier = Modifier.weight(1f).height(48.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.action_remove_time),
@@ -196,7 +196,7 @@ fun DayDetailScreen(
                 }
             }
             if (sessions.isEmpty()) {
-                item {
+                item(key = "day_empty", contentType = "empty") {
                     Text(
                         text = stringResource(R.string.history_empty),
                         style = MaterialTheme.typography.bodyMedium,
@@ -206,20 +206,20 @@ fun DayDetailScreen(
                     )
                 }
             } else {
-                items(sessions, key = { it.sessionId }) { session ->
+                items(sessions, key = { it.sessionId }, contentType = { "session_card" }) { session ->
                     SessionDetailCard(session, is24Hour, zone, isConnected && !isBusy) { pendingDeleteId = session.sessionId }
                 }
             }
         }
-        SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }
 
     val deleteId = pendingDeleteId
     if (deleteId != null) {
+        val deleteBodyRes = if (isCompanionMode) R.string.history_delete_session_body else R.string.history_delete_session_body_local
         AlertDialog(
             onDismissRequest = { pendingDeleteId = null },
             title = { Text(stringResource(R.string.history_delete_session_title)) },
-            text = { Text(stringResource(R.string.history_delete_session_body)) },
+            text = { Text(stringResource(deleteBodyRes)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -243,6 +243,7 @@ private fun DayTimelineCard(
     goalReached: Boolean,
     segments: List<com.diabb.precioustracker.shared.domain.SnapshotSegmentSummary>,
     zone: ZoneId,
+    is24Hour: Boolean,
 ) {
     val dayStartSec = date.atStartOfDay(zone).toEpochSecond()
     val nowSec = Instant.now().epochSecond
@@ -291,8 +292,13 @@ private fun DayTimelineCard(
                 }
             }
         }
+        val axisTicks = if (is24Hour) {
+            listOf("00h", "06h", "12h", "18h", "24h")
+        } else {
+            listOf("12a", "6a", "12p", "6p", "12a")
+        }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf("00h", "06h", "12h", "18h", "24h").forEach { tick ->
+            axisTicks.forEach { tick ->
                 Text(text = tick, style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
             }
         }
@@ -348,9 +354,15 @@ private fun SessionDetailCard(session: SnapshotSessionSummary, is24Hour: Boolean
                         )
                     }
                 }
+                val ongoingLabel = stringResource(R.string.history_segment_ongoing)
+                val nextDayTag = stringResource(R.string.history_next_day_tag)
                 session.segments.forEach { seg ->
+                    val startDate = seg.startedAt.atZone(zone).toLocalDate()
                     val startText = DurationFormat.formatTimeOfDay(seg.startedAt, zone, is24Hour)
-                    val endText = seg.endedAt?.let { DurationFormat.formatTimeOfDay(it, zone, is24Hour) } ?: "..."
+                    val endText = seg.endedAt?.let { endInst ->
+                        val formatted = DurationFormat.formatTimeOfDay(endInst, zone, is24Hour)
+                        if (endInst.atZone(zone).toLocalDate() != startDate) "$formatted ($nextDayTag)" else formatted
+                    } ?: ongoingLabel
                     Text(
                         text = "$startText - $endText",
                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),

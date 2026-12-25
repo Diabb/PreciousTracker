@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
+import com.diabb.precioustracker.mobile.core.di.DefaultDispatcher
 import com.diabb.precioustracker.shared.domain.HistoryWindowStats
 import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
 import com.diabb.precioustracker.shared.domain.SnapshotDayBarPoint
@@ -16,12 +17,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -37,11 +40,16 @@ data class HistoryUiState(
     val stats: HistoryWindowStats = HistoryWindowStats(0, 0L, 0, 7),
     val goalHours: Int = 15,
     val isConnected: Boolean = false,
+    val isCompanionMode: Boolean = false,
     val isBusy: Boolean = false,
 )
 
 @HiltViewModel
-class HistoryViewModel @Inject constructor(private val repository: CompanionRepository, private val clock: Clock) : ViewModel() {
+class HistoryViewModel @Inject constructor(
+    private val repository: CompanionRepository,
+    private val clock: Clock,
+    @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+) : ViewModel() {
     private val windowDaysFlow = MutableStateFlow(WINDOW_7_DAYS)
     private val busyFlow = MutableStateFlow(false)
     private val feedbackChannel = Channel<CommandStatus>(Channel.BUFFERED)
@@ -50,15 +58,18 @@ class HistoryViewModel @Inject constructor(private val repository: CompanionRepo
     val uiState: StateFlow<HistoryUiState> = combine(
         repository.snapshotFlow,
         repository.connectionStateFlow,
+        repository.isCompanionModeFlow,
         windowDaysFlow,
         busyFlow,
-    ) { snapshot, connection, windowDays, busy ->
-        buildState(snapshot, connection, windowDays, busy)
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-        initialValue = HistoryUiState(),
-    )
+    ) { snapshot, connection, isCompanionMode, windowDays, busy ->
+        buildState(snapshot, connection, isCompanionMode, windowDays, busy)
+    }
+        .flowOn(defaultDispatcher)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            initialValue = HistoryUiState(),
+        )
 
     fun setWindowDays(days: Int) {
         windowDaysFlow.value = if (days == WINDOW_30_DAYS) WINDOW_30_DAYS else WINDOW_7_DAYS
@@ -119,13 +130,20 @@ class HistoryViewModel @Inject constructor(private val repository: CompanionRepo
         }
     }
 
-    private fun buildState(snapshot: CompanionSnapshot?, connection: WatchConnectionState, windowDays: Int, busy: Boolean): HistoryUiState {
+    private fun buildState(
+        snapshot: CompanionSnapshot?,
+        connection: WatchConnectionState,
+        isCompanionMode: Boolean,
+        windowDays: Int,
+        busy: Boolean,
+    ): HistoryUiState {
         val isConnected = connection.isWritable
         if (snapshot == null) {
             return HistoryUiState(
                 windowDays = windowDays,
                 stats = HistoryWindowStats(0, 0L, 0, windowDays),
                 isConnected = isConnected,
+                isCompanionMode = isCompanionMode,
                 isBusy = busy,
             )
         }
@@ -134,7 +152,7 @@ class HistoryViewModel @Inject constructor(private val repository: CompanionRepo
         val today = now.atZone(zone).toLocalDate()
         val summaries = SnapshotAnalytics.computeDailySummaries(snapshot, now, zone)
         val bars = SnapshotAnalytics.computeDayBars(summaries, snapshot.settings.goalHours, today, windowDays)
-        val stats = SnapshotAnalytics.computeWindowStats(summaries, today, windowDays)
+        val stats = SnapshotAnalytics.computeWindowStats(summaries, today, windowDays, snapshot.settings.goalHours)
         return HistoryUiState(
             windowDays = windowDays,
             bars = bars.toImmutableList(),
@@ -142,6 +160,7 @@ class HistoryViewModel @Inject constructor(private val repository: CompanionRepo
             stats = stats,
             goalHours = snapshot.settings.goalHours,
             isConnected = isConnected,
+            isCompanionMode = isCompanionMode,
             isBusy = busy,
         )
     }

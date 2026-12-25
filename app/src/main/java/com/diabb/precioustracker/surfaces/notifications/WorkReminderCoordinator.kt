@@ -75,6 +75,7 @@ class WorkReminderCoordinator @Inject constructor(
     }
 
     private fun syncGoalWork(progress: ActiveWearProgress) {
+        // Schedule even when goal notifications are disabled so GoalReachedWorker flips Tile/Complication to gold.
         val targetEnd = progress.estimatedGoalEnd
         val desired = if (progress.status == WearStatus.WEARING && !progress.isGoalReached && targetEnd != null) {
             ScheduledKey.Active(targetEnd.truncatedTo(ChronoUnit.SECONDS))
@@ -86,6 +87,7 @@ class WorkReminderCoordinator @Inject constructor(
         when (desired) {
             is ScheduledKey.Active -> {
                 val rawDelayMs = (desired.triggerAt.toEpochMilli() - timeSource.now().toEpochMilli()).coerceAtLeast(0L)
+                // Add safety buffer so WorkManager does not wake before wornMillis reaches goalMillis.
                 val delayMs = rawDelayMs + GOAL_SAFETY_BUFFER_MS
                 val request = OneTimeWorkRequestBuilder<GoalReachedWorker>()
                     .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)

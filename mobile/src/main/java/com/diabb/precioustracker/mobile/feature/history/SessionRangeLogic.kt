@@ -169,13 +169,14 @@ internal fun formatConflictingSegment(
     zone: ZoneId,
     nowMs: Long,
     ongoingLabel: String? = null,
+    shortDatePattern: String = "d/MM",
 ): String? {
     val conflict = segments.firstOrNull { seg ->
         val segStart = seg.startedAt.toEpochMilli()
         val segEnd = (seg.endedAt?.toEpochMilli() ?: nowMs).coerceAtLeast(segStart)
         startMs < segEnd && endMs > segStart
     } ?: return null
-    val shortDate = DateTimeFormatter.ofPattern("d/MM")
+    val shortDate = DateTimeFormatter.ofPattern(shortDatePattern, java.util.Locale.getDefault())
     val segStartDate = conflict.startedAt.atZone(zone).toLocalDate()
     val startTime = DurationFormat.formatTimeOfDay(conflict.startedAt, zone, is24Hour)
     val startLabel = if (segStartDate != selectedDate) "${shortDate.format(segStartDate)} $startTime" else startTime

@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.diabb.precioustracker.core.domain.AppSettings
+import com.diabb.precioustracker.shared.domain.DomainConstants
+import com.diabb.precioustracker.shared.domain.DomainValidation
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -134,12 +136,12 @@ class PreferencesStore private constructor(private val dataStore: DataStore<Pref
 
     companion object {
         const val DEFAULT_GOAL_HOURS = 15
-        const val MIN_GOAL_HOURS = 1
-        const val MAX_GOAL_HOURS = 24
+        const val MIN_GOAL_HOURS = DomainConstants.MIN_GOAL_HOURS
+        const val MAX_GOAL_HOURS = DomainConstants.MAX_GOAL_HOURS
         private const val DEFAULT_MORNING_HOUR = 8
         private const val DEFAULT_EVENING_HOUR = 21
-        private const val MAX_HOUR = 23
-        private const val MAX_MINUTE = 59
+        private const val MAX_HOUR = DomainValidation.MAX_HOUR
+        private const val MAX_MINUTE = DomainValidation.MAX_MINUTE
 
         private val KEY_GOAL_HOURS = intPreferencesKey("goal_hours")
         private val KEY_GOAL_NOTIF = booleanPreferencesKey("goal_notif_enabled")

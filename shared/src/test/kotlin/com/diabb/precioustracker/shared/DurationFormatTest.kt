@@ -1,5 +1,7 @@
-package com.diabb.precioustracker.core.domain
+package com.diabb.precioustracker.shared
 
+import com.diabb.precioustracker.shared.domain.DurationFormat
+import com.diabb.precioustracker.shared.domain.EstimatedEndDisplay
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant

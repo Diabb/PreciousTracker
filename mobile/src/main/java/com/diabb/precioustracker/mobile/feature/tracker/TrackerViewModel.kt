@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
+import com.diabb.precioustracker.mobile.core.di.DefaultDispatcher
 import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
 import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
 import com.diabb.precioustracker.shared.protocol.CommandStatus
@@ -12,6 +13,7 @@ import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
 import com.diabb.precioustracker.shared.protocol.SnapshotSessionState
 import com.diabb.precioustracker.shared.protocol.WatchCommand
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -20,14 +22,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Instant
+import java.time.ZoneId
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 @Immutable
 data class TrackerUiState(
@@ -49,6 +57,8 @@ data class TrackerUiState(
     val catchUp48hTargetMillis: Long? = null,
     val catchUp48hRemainingMillis: Long? = null,
     val isCommandInFlight: Boolean = false,
+    val nowEpochMs: Long = 0L,
+    val zoneId: ZoneId = ZoneId.systemDefault(),
 ) {
     val isConnected: Boolean
         get() = connectionState.isWritable
@@ -56,21 +66,19 @@ data class TrackerUiState(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class TrackerViewModel @Inject constructor(private val repository: CompanionRepository, private val clock: Clock) : ViewModel() {
+class TrackerViewModel @Inject constructor(
+    private val repository: CompanionRepository,
+    private val clock: Clock,
+    @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+) : ViewModel() {
     private val commandInFlight = MutableStateFlow(false)
     private val feedbackChannel = Channel<CommandStatus>(Channel.BUFFERED)
     val feedbackEvents: Flow<CommandStatus> = feedbackChannel.receiveAsFlow()
 
-    private val ticker: Flow<Unit> = repository.snapshotFlow.flatMapLatest { snapshot ->
-        val hasActive = snapshot?.sessions?.any { it.state != SnapshotSessionState.COMPLETED } == true
-        flow {
-            while (true) {
-                emit(Unit)
-                if (!hasActive) break
-                delay(TICK_INTERVAL_MS)
-            }
-        }
-    }
+    private val ticker: Flow<Unit> = repository.snapshotFlow
+        .map { snapshot -> snapshot?.sessions?.any { it.state == SnapshotSessionState.ACTIVE } == true }
+        .distinctUntilChanged()
+        .flatMapLatest { isWearing -> if (isWearing) minuteAlignedTicks() else flowOf(Unit) }
 
     val uiState: StateFlow<TrackerUiState> = combine(
         repository.snapshotFlow,
@@ -86,11 +94,14 @@ class TrackerViewModel @Inject constructor(private val repository: CompanionRepo
             inFlight = inFlight,
             now = Instant.now(clock),
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-        initialValue = TrackerUiState(),
-    )
+    }
+        .distinctUntilChanged()
+        .flowOn(defaultDispatcher)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            initialValue = TrackerUiState(nowEpochMs = clock.millis(), zoneId = clock.zone),
+        )
 
     fun onRefresh() {
         viewModelScope.launch {
@@ -121,15 +132,28 @@ class TrackerViewModel @Inject constructor(private val repository: CompanionRepo
         }
     }
 
+    private fun minuteAlignedTicks(): Flow<Unit> = flow {
+        emit(Unit)
+        while (true) {
+            val nowMs = clock.millis()
+            val remainder = Math.floorMod(nowMs, TICK_INTERVAL_MS)
+            val delayMs = if (remainder == 0L) TICK_INTERVAL_MS else TICK_INTERVAL_MS - remainder
+            delay(delayMs.milliseconds)
+            emit(Unit)
+        }
+    }
+
     private fun buildState(snapshot: CompanionSnapshot?, connection: WatchConnectionState, syncing: Boolean, inFlight: Boolean, now: Instant): TrackerUiState {
+        val zone = clock.zone
         if (snapshot == null) {
             return TrackerUiState(
                 connectionState = connection,
                 isSyncing = syncing,
                 isCommandInFlight = inFlight,
+                nowEpochMs = now.toEpochMilli(),
+                zoneId = zone,
             )
         }
-        val zone = clock.zone
         val active = SnapshotAnalytics.computeActiveProgress(snapshot, now, zone)
         val summaries = SnapshotAnalytics.computeDailySummaries(snapshot, now, zone)
         val today = now.atZone(zone).toLocalDate()
@@ -156,11 +180,13 @@ class TrackerViewModel @Inject constructor(private val repository: CompanionRepo
             catchUp48hTargetMillis = catchUp?.target48hMillis,
             catchUp48hRemainingMillis = catchUp?.remainingTodayMillis,
             isCommandInFlight = inFlight,
+            nowEpochMs = now.toEpochMilli(),
+            zoneId = zone,
         )
     }
 
     companion object {
-        private const val TICK_INTERVAL_MS = 1_000L
+        internal const val TICK_INTERVAL_MS = 60_000L
         private const val STOP_TIMEOUT_MS = 5_000L
     }
 }

@@ -51,6 +51,7 @@ abstract class PreciousDatabase : RoomDatabase() {
         private fun singleActiveSessionCallback() = object : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
+                // Enforce single-active-session at SQLite level; any future Migration recreating wear_sessions must recreate both triggers.
                 db.execSQL(
                     """
                     CREATE TRIGGER IF NOT EXISTS enforce_single_active_session_insert

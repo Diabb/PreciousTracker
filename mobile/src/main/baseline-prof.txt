@@ -1,0 +1,32 @@
+# PreciousTracker Mobile Companion Baseline Profile
+# Merged with Jetpack Compose / Material 3 / Hilt library profiles into assets/dexopt/baseline.prof.
+
+# Cold start & root navigation
+HSPLcom/diabb/precioustracker/mobile/PreciousMobileApp;->**(**)**
+Lcom/diabb/precioustracker/mobile/PreciousMobileApp;
+HSPLcom/diabb/precioustracker/mobile/MainActivity**->**(**)**
+Lcom/diabb/precioustracker/mobile/MainActivity;
+HSPLcom/diabb/precioustracker/mobile/navigation/**->**(**)**
+
+# Theme & One Ring dial indicator
+HSPLcom/diabb/precioustracker/mobile/core/designsystem/PreciousMobileThemeKt**->**(**)**
+HSPLcom/diabb/precioustracker/mobile/core/designsystem/MobileOneRingIndicatorKt**->**(**)**
+
+# Primary tracker screen & ViewModel
+HSPLcom/diabb/precioustracker/mobile/feature/tracker/TrackerScreenKt**->**(**)**
+HSPLcom/diabb/precioustracker/mobile/feature/tracker/TrackerViewModel**->**(**)**
+
+# Repository, local store, controller & shared domain
+HSPLcom/diabb/precioustracker/mobile/core/datalayer/CompanionRepository**->**(**)**
+HSPLcom/diabb/precioustracker/mobile/core/data/LocalSnapshotStore**->**(**)**
+HSPLcom/diabb/precioustracker/mobile/core/data/MobileModeStore**->**(**)**
+HSPLcom/diabb/precioustracker/mobile/core/domain/LocalTrackingController**->**(**)**
+HSPLcom/diabb/precioustracker/shared/domain/SnapshotAnalytics**->**(**)**
+HSPLcom/diabb/precioustracker/shared/domain/DurationFormat**->**(**)**
+HSPLcom/diabb/precioustracker/shared/domain/DomainValidation**->**(**)**
+HSPLcom/diabb/precioustracker/shared/protocol/WearProtocol**->**(**)**
+
+# Secondary tabs & editors
+PLcom/diabb/precioustracker/mobile/feature/history/**->**(**)**
+PLcom/diabb/precioustracker/mobile/feature/medical/**->**(**)**
+PLcom/diabb/precioustracker/mobile/feature/settings/**->**(**)**

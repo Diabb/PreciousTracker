@@ -16,6 +16,9 @@ import com.diabb.precioustracker.core.domain.AppSettings
 import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearEngine
+import com.diabb.precioustracker.shared.backup.toBackupPayload
+import com.diabb.precioustracker.shared.domain.DomainValidation
+import com.diabb.precioustracker.shared.protocol.SnapshotSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -86,49 +89,11 @@ class BackupManager private constructor(
     }
 
     suspend fun exportJsonBackup(): BackupOutcome = withContext(ioDispatcher) {
-        val sessions = sessionDao.getAllSessions()
-        val tests = spermTestDao.getAll()
-        if (sessions.isEmpty() && tests.isEmpty()) return@withContext BackupOutcome.NothingToExport
+        val snapshot = controller.buildCompanionSnapshot()
+        if (snapshot.sessions.isEmpty() && snapshot.spermTests.isEmpty()) return@withContext BackupOutcome.NothingToExport
 
         val now = timeSource.now()
-        val settings = preferences.getSettings()
-        val payload = BackupPayloadV1(
-            exportedAtEpochMs = now.toEpochMilli(),
-            settings = BackupSettings(
-                goalHours = settings.goalHours,
-                goalNotifEnabled = settings.goalNotifEnabled,
-                pauseNotifEnabled = settings.pauseNotifEnabled,
-                morningNotifEnabled = settings.morningNotifEnabled,
-                morningHour = settings.morningHour,
-                morningMinute = settings.morningMinute,
-                eveningNotifEnabled = settings.eveningNotifEnabled,
-                eveningHour = settings.eveningHour,
-                eveningMinute = settings.eveningMinute,
-                nextTestOverrideEpochMs = settings.nextTestOverride?.toEpochMilli(),
-            ),
-            sessions = sessions.map { entry ->
-                BackupSession(
-                    startedAtEpochMs = entry.session.startedAt.toEpochMilli(),
-                    endedAtEpochMs = entry.session.endedAt?.toEpochMilli(),
-                    isManual = entry.session.isManual,
-                    segments = entry.segments.map { seg ->
-                        BackupSegment(
-                            startedAtEpochMs = seg.startedAt.toEpochMilli(),
-                            endedAtEpochMs = seg.endedAt?.toEpochMilli(),
-                        )
-                    },
-                )
-            },
-            spermTests = tests.map { test ->
-                BackupSpermTest(
-                    dateEpochMs = test.date.toEpochMilli(),
-                    concentrationMillionPerMl = test.concentrationMillionPerMl,
-                    mobilityPercent = test.mobilityPercent,
-                    abstinenceDays = test.abstinenceDays,
-                    note = test.note,
-                )
-            },
-        )
+        val payload = snapshot.toBackupPayload(exportedAtEpochMs = now.toEpochMilli())
         val encoded = json.encodeToString(payload)
         val stamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.US)
             .format(now.atZone(timeSource.zoneId()))
@@ -204,40 +169,53 @@ class BackupManager private constructor(
         }
     }
 
-    private fun BackupSettings.toSanitizedAppSettings(fallback: AppSettings): AppSettings = AppSettings(
-        goalHours = goalHours.coerceIn(PreferencesStore.MIN_GOAL_HOURS, PreferencesStore.MAX_GOAL_HOURS),
-        goalNotifEnabled = goalNotifEnabled,
-        pauseNotifEnabled = pauseNotifEnabled,
-        morningNotifEnabled = morningNotifEnabled,
-        morningHour = morningHour.coerceIn(0, MAX_HOUR),
-        morningMinute = morningMinute.coerceIn(0, MAX_MINUTE),
-        eveningNotifEnabled = eveningNotifEnabled ?: fallback.eveningNotifEnabled,
-        eveningHour = (eveningHour ?: fallback.eveningHour).coerceIn(0, MAX_HOUR),
-        eveningMinute = (eveningMinute ?: fallback.eveningMinute).coerceIn(0, MAX_MINUTE),
-        nextTestOverride = nextTestOverrideEpochMs?.takeIf { it > 0L }?.let(Instant::ofEpochMilli),
-    )
+    private fun BackupSettings.toSanitizedAppSettings(fallback: AppSettings): AppSettings {
+        val sanitized = DomainValidation.sanitizeBackupSettings(
+            backup = this,
+            fallback = SnapshotSettings(
+                goalHours = fallback.goalHours,
+                goalNotifEnabled = fallback.goalNotifEnabled,
+                pauseNotifEnabled = fallback.pauseNotifEnabled,
+                morningNotifEnabled = fallback.morningNotifEnabled,
+                morningHour = fallback.morningHour,
+                morningMinute = fallback.morningMinute,
+                eveningNotifEnabled = fallback.eveningNotifEnabled,
+                eveningHour = fallback.eveningHour,
+                eveningMinute = fallback.eveningMinute,
+                nextTestOverrideEpochMs = fallback.nextTestOverride?.toEpochMilli(),
+            ),
+        )
+        return AppSettings(
+            goalHours = sanitized.goalHours,
+            goalNotifEnabled = sanitized.goalNotifEnabled,
+            pauseNotifEnabled = sanitized.pauseNotifEnabled,
+            morningNotifEnabled = sanitized.morningNotifEnabled,
+            morningHour = sanitized.morningHour,
+            morningMinute = sanitized.morningMinute,
+            eveningNotifEnabled = sanitized.eveningNotifEnabled,
+            eveningHour = sanitized.eveningHour,
+            eveningMinute = sanitized.eveningMinute,
+            nextTestOverride = sanitized.nextTestOverrideEpochMs?.let(Instant::ofEpochMilli),
+        )
+    }
 
-    private fun validateBackupSpermTest(test: BackupSpermTest): SpermTestEntity? {
-        if (test.dateEpochMs <= 0L) return null
-        val conc = test.concentrationMillionPerMl
-        val mob = test.mobilityPercent
-        val abst = test.abstinenceDays
-        val concValid = conc == null || (conc.isFinite() && conc in 0.0..MAX_CONCENTRATION)
-        val mobValid = mob == null || mob in 0..MAX_MOBILITY
-        val abstValid = abst == null || abst in TrackingController.MIN_ABSTINENCE_DAYS..TrackingController.MAX_ABSTINENCE_DAYS
-        val metricsValid = concValid && mobValid && abstValid
-        val hasMetric = conc != null || mob != null
-        return if (metricsValid && hasMetric) {
-            SpermTestEntity(
-                date = Instant.ofEpochMilli(test.dateEpochMs),
-                concentrationMillionPerMl = conc,
-                mobilityPercent = mob,
-                abstinenceDays = abst,
-                note = test.note.trim().take(MAX_NOTE_LENGTH),
-            )
-        } else {
-            null
-        }
+    private fun validateBackupSpermTest(test: BackupSpermTest): SpermTestEntity? = if (
+        DomainValidation.isValidSpermTest(
+            dateEpochMs = test.dateEpochMs,
+            concentrationMillionPerMl = test.concentrationMillionPerMl,
+            mobilityPercent = test.mobilityPercent,
+            abstinenceDays = test.abstinenceDays,
+        )
+    ) {
+        SpermTestEntity(
+            date = Instant.ofEpochMilli(test.dateEpochMs),
+            concentrationMillionPerMl = test.concentrationMillionPerMl,
+            mobilityPercent = test.mobilityPercent,
+            abstinenceDays = test.abstinenceDays,
+            note = DomainValidation.sanitizeNote(test.note),
+        )
+    } else {
+        null
     }
 
     private suspend fun importBackupSession(
@@ -280,22 +258,11 @@ class BackupManager private constructor(
         return inserted
     }
 
-    private fun validateSegments(session: BackupSession, exportedAtEpochMs: Long): List<Pair<Instant, Instant>>? {
-        val sorted = session.segments.mapNotNull { seg ->
-            val endMs = seg.endedAtEpochMs
-                ?: session.endedAtEpochMs
-                ?: exportedAtEpochMs.takeIf { it > seg.startedAtEpochMs }
-            if (seg.startedAtEpochMs <= 0L || endMs == null || endMs <= seg.startedAtEpochMs) {
-                null
-            } else {
-                Instant.ofEpochMilli(seg.startedAtEpochMs) to Instant.ofEpochMilli(endMs)
-            }
-        }.sortedBy { it.first }
-
-        if (sorted.isEmpty()) return null
-        val hasInternalOverlap = sorted.zipWithNext().any { (prev, next) -> next.first < prev.second }
-        return if (hasInternalOverlap) null else sorted
-    }
+    private fun validateSegments(session: BackupSession, exportedAtEpochMs: Long): List<Pair<Instant, Instant>>? =
+        DomainValidation.validateBackupSegments(session, exportedAtEpochMs)?.mapNotNull { seg ->
+            val endMs = seg.endedAtEpochMs ?: return@mapNotNull null
+            Instant.ofEpochMilli(seg.startedAtEpochMs) to Instant.ofEpochMilli(endMs)
+        }
 
     private fun buildSessionWithSegments(
         sessionId: Long,
@@ -320,11 +287,6 @@ class BackupManager private constructor(
         private const val JSON_BACKUP_PREFIX = "precious_backup_"
         private const val JSON_SUFFIX = ".json"
         private const val MIME_JSON = "application/json"
-        private const val MAX_HOUR = 23
-        private const val MAX_MINUTE = 59
-        private const val MAX_CONCENTRATION = 500.0
-        private const val MAX_MOBILITY = 100
-        private const val MAX_NOTE_LENGTH = 1_000
         private const val MAX_IMPORT_CHARS = BackupFileStore.DEFAULT_MAX_IMPORT_BYTES
 
         fun forTesting(

@@ -4,6 +4,10 @@ import com.diabb.precioustracker.mobile.core.reminders.MobileReminderScheduler
 import com.diabb.precioustracker.mobile.core.reminders.ReminderType
 import com.diabb.precioustracker.shared.domain.SnapshotActiveProgress
 import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
+import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
+import com.diabb.precioustracker.shared.protocol.SnapshotSegment
+import com.diabb.precioustracker.shared.protocol.SnapshotSession
+import com.diabb.precioustracker.shared.protocol.SnapshotSessionState
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,7 +38,7 @@ class MobileReminderScheduleTest {
     }
 
     @Test
-    fun `schedules prolonged pause and evening when appropriate`() {
+    fun `schedules prolonged pause and evening only when idle with zero wear`() {
         val now = LocalDate.of(2026, 12, 20).atTime(10, 0).atZone(zone).toInstant()
         val pausedProgress = SnapshotActiveProgress(status = SnapshotWearStatus.PAUSED, pausedSince = now.minusSeconds(1_800L))
         val settings = SnapshotSettings(pauseNotifEnabled = true, eveningNotifEnabled = true, eveningHour = 21, eveningMinute = 0)
@@ -43,8 +47,44 @@ class MobileReminderScheduleTest {
         assertEquals(now.plusSeconds(5_400L).toEpochMilli(), pausedResult[ReminderType.PROLONGED_PAUSE])
         assertFalse(ReminderType.EVENING in pausedResult)
 
+        val idleWithWear = SnapshotActiveProgress(status = SnapshotWearStatus.IDLE, wornMillis = 3_600_000L)
+        assertFalse(ReminderType.EVENING in MobileReminderScheduler.computeReminderSchedules(idleWithWear, settings, now, zone))
+
         val idleResult = MobileReminderScheduler.computeReminderSchedules(SnapshotActiveProgress(status = SnapshotWearStatus.IDLE), settings, now, zone)
         assertTrue(ReminderType.EVENING in idleResult)
         assertEquals(LocalDate.of(2026, 12, 20).atTime(21, 0).atZone(zone).toInstant().toEpochMilli(), idleResult[ReminderType.EVENING])
+    }
+
+    @Test
+    fun `daily lead advances early Doze wakeup and shouldNotify blocks stale alarms`() {
+        val earlyWake = LocalDate.of(2026, 12, 20).atTime(7, 59).atZone(zone).toInstant()
+        val settings = SnapshotSettings(morningNotifEnabled = true, morningHour = 8, morningMinute = 0, eveningNotifEnabled = true, eveningHour = 21)
+        val result = MobileReminderScheduler.computeReminderSchedules(
+            progress = SnapshotActiveProgress(status = SnapshotWearStatus.IDLE),
+            settings = settings,
+            now = earlyWake,
+            zone = zone,
+            minDailyLeadSeconds = 120L,
+        )
+        assertEquals(LocalDate.of(2026, 12, 21).atTime(8, 0).atZone(zone).toInstant().toEpochMilli(), result[ReminderType.MORNING])
+
+        val completedStart = LocalDate.of(2026, 12, 20).atTime(8, 0).atZone(zone).toInstant().toEpochMilli()
+        val snapshotWithWear = CompanionSnapshot(
+            revisionEpochMs = completedStart,
+            settings = settings,
+            sessions = listOf(
+                SnapshotSession(
+                    id = 1L,
+                    startedAtEpochMs = completedStart,
+                    endedAtEpochMs = completedStart + 3_600_000L,
+                    state = SnapshotSessionState.COMPLETED,
+                    isManual = false,
+                    segments = listOf(SnapshotSegment(completedStart, completedStart + 3_600_000L)),
+                ),
+            ),
+            spermTests = emptyList(),
+        )
+        assertFalse(MobileReminderScheduler.shouldNotify(ReminderType.EVENING, snapshotWithWear, earlyWake.plusSeconds(13 * 3_600L), zone))
+        assertFalse(MobileReminderScheduler.shouldNotify(ReminderType.GOAL_REACHED, snapshotWithWear, earlyWake, zone))
     }
 }

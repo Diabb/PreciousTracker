@@ -23,6 +23,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,23 +34,33 @@ enum class ReminderType(val requestCode: Int, val titleRes: Int, val bodyRes: In
     EVENING(1004, R.string.reminder_evening_title, R.string.reminder_evening_body),
 }
 
+interface ReminderScheduler {
+    fun sync(snapshot: CompanionSnapshot?, minDailyLeadSeconds: Long = 0L)
+    fun cancelAll()
+}
+
 @Singleton
-open class MobileReminderScheduler @Inject constructor(@ApplicationContext private val context: Context, private val clock: Clock) {
+class MobileReminderScheduler @Inject constructor(@ApplicationContext private val context: Context, private val clock: Clock) : ReminderScheduler {
+    @Volatile
+    private var channelEnsuredLocale: Locale? = null
+    private val channelLock = Any()
+
     private val alarmManager: AlarmManager?
         get() = context.getSystemService(AlarmManager::class.java)
 
     private val notificationManager: NotificationManager?
         get() = context.getSystemService(NotificationManager::class.java)
 
-    open fun sync(snapshot: CompanionSnapshot?) {
+    override fun sync(snapshot: CompanionSnapshot?, minDailyLeadSeconds: Long) {
         if (snapshot == null) {
             cancelAll()
             return
         }
+        // Keep phone reminders active in companion mode too so alerts still fire when the watch is off-wrist or muted.
         val now = Instant.now(clock)
         val zone = clock.zone
         val progress = SnapshotAnalytics.computeActiveProgress(snapshot, now, zone)
-        val schedules = computeReminderSchedules(progress, snapshot.settings, now, zone)
+        val schedules = computeReminderSchedules(progress, snapshot.settings, now, zone, minDailyLeadSeconds)
         ReminderType.entries.forEach { type ->
             val triggerAtMs = schedules[type]
             if (triggerAtMs != null) {
@@ -60,9 +71,11 @@ open class MobileReminderScheduler @Inject constructor(@ApplicationContext priva
         }
     }
 
-    open fun cancelAll() {
+    override fun cancelAll() {
         ReminderType.entries.forEach(::cancel)
     }
+
+    fun shouldNotify(type: ReminderType, snapshot: CompanionSnapshot): Boolean = shouldNotify(type, snapshot, Instant.now(clock), clock.zone)
 
     fun showNotification(type: ReminderType) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -115,23 +128,45 @@ open class MobileReminderScheduler @Inject constructor(@ApplicationContext priva
 
     private fun ensureChannel() {
         val manager = notificationManager ?: return
-        val existing = manager.getNotificationChannel(CHANNEL_ID)
-        if (existing != null) return
-        val channel = NotificationChannel(CHANNEL_ID, context.getString(R.string.reminder_channel_name), NotificationManager.IMPORTANCE_DEFAULT).apply {
-            lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
+        val currentLocale = context.resources.configuration.locales[0] ?: Locale.getDefault()
+        if (channelEnsuredLocale == currentLocale) return
+        synchronized(channelLock) {
+            if (channelEnsuredLocale == currentLocale) return
+            val channel = NotificationChannel(CHANNEL_ID, context.getString(R.string.reminder_channel_name), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
+            }
+            manager.createNotificationChannel(channel)
+            channelEnsuredLocale = currentLocale
         }
-        manager.createNotificationChannel(channel)
     }
 
     companion object {
         const val CHANNEL_ID = "precious_mobile_reminders"
         const val ACTION_TRIGGER_REMINDER = "com.diabb.precioustracker.mobile.ACTION_TRIGGER_REMINDER"
         const val EXTRA_REMINDER_TYPE = "reminder_type"
+        internal const val DAILY_RESCHEDULE_LEAD_SECONDS = 120L
         private const val PAUSE_REMINDER_DELAY_MS = 2L * 3_600_000L
         private const val MAX_HOUR = 23
         private const val MAX_MINUTE = 59
 
-        fun computeReminderSchedules(progress: SnapshotActiveProgress, settings: SnapshotSettings, now: Instant, zone: ZoneId): Map<ReminderType, Long> {
+        fun shouldNotify(type: ReminderType, snapshot: CompanionSnapshot, now: Instant, zone: ZoneId): Boolean {
+            val progress = SnapshotAnalytics.computeActiveProgress(snapshot, now, zone)
+            val settings = snapshot.settings
+            return when (type) {
+                ReminderType.GOAL_REACHED -> settings.goalNotifEnabled && progress.status == SnapshotWearStatus.WEARING && progress.isGoalReached
+                ReminderType.PROLONGED_PAUSE -> settings.pauseNotifEnabled && progress.status == SnapshotWearStatus.PAUSED && !progress.isGoalReached
+                ReminderType.MORNING -> settings.morningNotifEnabled && progress.status == SnapshotWearStatus.IDLE && !progress.isGoalReached
+                ReminderType.EVENING -> settings.eveningNotifEnabled && progress.status == SnapshotWearStatus.IDLE && progress.wornMillis == 0L
+            }
+        }
+
+        fun computeReminderSchedules(
+            progress: SnapshotActiveProgress,
+            settings: SnapshotSettings,
+            now: Instant,
+            zone: ZoneId,
+            minDailyLeadSeconds: Long = 0L,
+        ): Map<ReminderType, Long> {
             val result = mutableMapOf<ReminderType, Long>()
             val nowMs = now.toEpochMilli()
 
@@ -151,20 +186,22 @@ open class MobileReminderScheduler @Inject constructor(@ApplicationContext priva
 
             if (settings.morningNotifEnabled) {
                 val skipToday = progress.status == SnapshotWearStatus.WEARING
-                result[ReminderType.MORNING] = nextDailyTriggerMs(now, zone, settings.morningHour, settings.morningMinute, skipToday)
+                result[ReminderType.MORNING] = nextDailyTriggerMs(now, zone, settings.morningHour, settings.morningMinute, skipToday, minDailyLeadSeconds)
             }
 
-            if (settings.eveningNotifEnabled && progress.status == SnapshotWearStatus.IDLE) {
-                result[ReminderType.EVENING] = nextDailyTriggerMs(now, zone, settings.eveningHour, settings.eveningMinute, false)
+            if (settings.eveningNotifEnabled && progress.status == SnapshotWearStatus.IDLE && progress.wornMillis == 0L) {
+                result[ReminderType.EVENING] = nextDailyTriggerMs(now, zone, settings.eveningHour, settings.eveningMinute, false, minDailyLeadSeconds)
             }
 
             return result
         }
 
-        private fun nextDailyTriggerMs(now: Instant, zone: ZoneId, hour: Int, minute: Int, skipToday: Boolean): Long {
+        private fun nextDailyTriggerMs(now: Instant, zone: ZoneId, hour: Int, minute: Int, skipToday: Boolean, minDailyLeadSeconds: Long): Long {
             val localNow = now.atZone(zone)
+            // Advance past the lead window after firing so Doze jitter never double-triggers the same day.
+            val threshold = now.plusSeconds(minDailyLeadSeconds.coerceAtLeast(0L))
             val todayTarget = localNow.toLocalDate().atTime(LocalTime.of(hour.coerceIn(0, MAX_HOUR), minute.coerceIn(0, MAX_MINUTE))).atZone(zone)
-            val target = if (skipToday || !todayTarget.toInstant().isAfter(now)) {
+            val target = if (skipToday || !todayTarget.toInstant().isAfter(threshold)) {
                 todayTarget.plusDays(1)
             } else {
                 todayTarget

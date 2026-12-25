@@ -2,7 +2,6 @@ package com.diabb.precioustracker.mobile.feature.history
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,28 +19,27 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -48,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
@@ -77,15 +78,19 @@ import com.diabb.precioustracker.shared.domain.SnapshotDaySummary
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private const val SUCCESS_HIGHLIGHT_PERCENT = 80
 private const val MAX_INCOMPLETE_PERCENT = 99
-private const val PAGE_SIZE_DAYS = 30
+private const val DAYS_PER_WEEK = 7
+private const val CALENDAR_EMPTY_CELL_ALPHA = 0.45f
 private const val GOAL_HEADROOM_FACTOR = 1.25f
 private const val CHART_DOT_BOTTOM_MARGIN_PX = 14f
 private const val CHART_TODAY_DOT_RADIUS_PX = 4.5f
@@ -109,20 +114,23 @@ private const val GOAL_LABEL_VERTICAL_PADDING_PX = 2f
 private const val GOAL_LABEL_BACKDROP_ALPHA = 0.88f
 
 @Composable
-fun HistoryRoute(onOpenDay: (Long) -> Unit, onAddSession: () -> Unit, viewModel: HistoryViewModel = hiltViewModel()) {
+fun HistoryRoute(
+    onOpenDay: (Long) -> Unit,
+    onAddSession: () -> Unit,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    viewModel: HistoryViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
 
-    LaunchedEffect(viewModel) {
+    LaunchedEffect(viewModel, state.isCompanionMode) {
         viewModel.feedbackEvents.collect { status ->
-            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status)))
+            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status, state.isCompanionMode)))
         }
     }
 
     HistoryScreen(
         state = state,
-        snackbarHostState = snackbarHostState,
         onSelectWindow = viewModel::setWindowDays,
         onOpenDay = onOpenDay,
         onAddSession = onAddSession,
@@ -130,37 +138,31 @@ fun HistoryRoute(onOpenDay: (Long) -> Unit, onAddSession: () -> Unit, viewModel:
 }
 
 @Composable
-fun HistoryScreen(
-    state: HistoryUiState,
-    snackbarHostState: SnackbarHostState,
-    onSelectWindow: (Int) -> Unit,
-    onOpenDay: (Long) -> Unit,
-    onAddSession: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun HistoryScreen(state: HistoryUiState, onSelectWindow: (Int) -> Unit, onOpenDay: (Long) -> Unit, onAddSession: () -> Unit, modifier: Modifier = Modifier) {
     val datePattern = stringResource(R.string.history_date_pattern)
     val dateFormatter = remember(datePattern) { DateTimeFormatter.ofPattern(datePattern, Locale.getDefault()) }
     val today = remember { LocalDate.now() }
     val yesterday = remember(today) { today.minusDays(1) }
     val goalMillis = state.goalHours.coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
-    var visibleDaysLimit by rememberSaveable { mutableIntStateOf(PAGE_SIZE_DAYS) }
-    val visibleSummaries = remember(state.dailySummaries, visibleDaysLimit) {
-        state.dailySummaries.take(visibleDaysLimit)
-    }
+    val summaryByDate = remember(state.dailySummaries) { state.dailySummaries.associateBy { it.date } }
+    var selectedEpochDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
+    val selectedDate = remember(selectedEpochDay) { LocalDate.ofEpochDay(selectedEpochDay) }
+    var displayedMonthRaw by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
+    val displayedMonth = remember(displayedMonthRaw) { YearMonth.parse(displayedMonthRaw) }
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 88.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
+            item(key = "history_header", contentType = "header") {
                 HistoryHeaderRow(
                     windowDays = state.windowDays,
                     onSelectWindow = onSelectWindow,
                 )
             }
-            item {
+            item(key = "history_chart", contentType = "chart") {
                 HistoryBarChartCard(
                     bars = state.bars,
                     dailySummaries = state.dailySummaries,
@@ -169,9 +171,11 @@ fun HistoryScreen(
                     onBarClick = onOpenDay,
                 )
             }
-            item { HistoryStatsGrid(stats = state.stats) }
+            item(key = "history_stats", contentType = "stats") {
+                HistoryStatsGrid(stats = state.stats, goalHours = state.goalHours, dateFormatter = dateFormatter)
+            }
             if (state.dailySummaries.isEmpty()) {
-                item {
+                item(key = "history_empty", contentType = "empty") {
                     Text(
                         text = stringResource(R.string.history_empty),
                         style = MaterialTheme.typography.bodyMedium,
@@ -181,42 +185,42 @@ fun HistoryScreen(
                     )
                 }
             } else {
-                item {
-                    Text(
-                        text = stringResource(R.string.history_section_days),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = PreciousMobileColors.OnSurfaceMuted,
-                        modifier = Modifier.padding(top = 4.dp),
+                item(key = "history_calendar", contentType = "calendar") {
+                    HistoryCalendarCard(
+                        displayedMonth = displayedMonth,
+                        today = today,
+                        selectedDate = selectedDate,
+                        summaryByDate = summaryByDate,
+                        onPrevMonth = { displayedMonthRaw = displayedMonth.minusMonths(1).toString() },
+                        onNextMonth = {
+                            if (displayedMonth.isBefore(YearMonth.from(today))) {
+                                displayedMonthRaw = displayedMonth.plusMonths(1).toString()
+                            }
+                        },
+                        onSelectDate = { date -> selectedEpochDay = date.toEpochDay() },
                     )
                 }
-                items(visibleSummaries, key = { it.date.toEpochDay() }) { summary ->
-                    val relativeTag = when (summary.date) {
-                        today -> stringResource(R.string.history_today)
-                        yesterday -> stringResource(R.string.history_yesterday)
-                        else -> null
-                    }
-                    DaySummaryRow(
-                        summary = summary,
-                        dateLabel = dateFormatter.format(summary.date),
-                        relativeTag = relativeTag,
-                        isToday = summary.date == today,
-                        goalMillis = goalMillis,
-                        onClick = { onOpenDay(summary.date.toEpochDay()) },
-                    )
-                }
-                if (state.dailySummaries.size > visibleDaysLimit) {
-                    item {
-                        OutlinedButton(
-                            onClick = { visibleDaysLimit += PAGE_SIZE_DAYS },
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.history_show_more),
-                                color = PreciousMobileColors.Primary,
-                            )
+                item(key = "history_selected_day", contentType = "day_row") {
+                    val selectedSummary = summaryByDate[selectedDate]
+                    if (selectedSummary != null) {
+                        val relativeTag = when (selectedSummary.date) {
+                            today -> stringResource(R.string.history_today)
+                            yesterday -> stringResource(R.string.history_yesterday)
+                            else -> null
                         }
+                        DaySummaryRow(
+                            summary = selectedSummary,
+                            dateLabel = dateFormatter.format(selectedSummary.date),
+                            relativeTag = relativeTag,
+                            isToday = selectedSummary.date == today,
+                            goalMillis = goalMillis,
+                            onClick = { onOpenDay(selectedSummary.date.toEpochDay()) },
+                        )
+                    } else {
+                        EmptySelectedDayCard(
+                            dateLabel = dateFormatter.format(selectedDate),
+                            onClick = { onOpenDay(selectedDate.toEpochDay()) },
+                        )
                     }
                 }
             }
@@ -231,7 +235,6 @@ fun HistoryScreen(
                 Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.action_add_session))
             }
         }
-        SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -306,7 +309,8 @@ private fun HistoryBarChartCard(
     stats: HistoryWindowStats,
     onBarClick: (Long) -> Unit,
 ) {
-    val shortDate = remember { DateTimeFormatter.ofPattern("d/MM") }
+    val shortDatePattern = stringResource(R.string.history_short_date_pattern)
+    val shortDate = remember(shortDatePattern) { DateTimeFormatter.ofPattern(shortDatePattern, Locale.getDefault()) }
     val locale = remember { Locale.getDefault() }
     val millisByDate = remember(dailySummaries) { dailySummaries.associate { it.date to it.totalMillis } }
     val safeGoalHours = goalHours.coerceAtLeast(1).toFloat()
@@ -397,32 +401,36 @@ private fun HistoryBarsCanvas(
     } else {
         Modifier
     }
-    Canvas(
+    Spacer(
         modifier = Modifier
             .fillMaxWidth()
             .height(132.dp)
             .semantics { contentDescription = chartDescription }
-            .then(tapModifier),
-    ) {
-        if (bars.isEmpty()) return@Canvas
-        val slotWidth = size.width / bars.size
-        val barWidth = (slotWidth * CHART_BAR_WIDTH_RATIO).coerceAtLeast(CHART_MIN_BAR_SIZE_PX)
-        val plotBottom = size.height - CHART_DOT_BOTTOM_MARGIN_PX
-        val goalY = plotBottom * (1f - safeGoalHours / scaleHours)
-        bars.forEachIndexed { index, point ->
-            val x = index * slotWidth + (slotWidth - barWidth) / 2f
-            drawBarSlot(
-                point = point,
-                hours = (millisByDate[point.date] ?: 0L).toFloat() / DomainConstants.MILLIS_PER_HOUR,
-                scaleHours = scaleHours,
-                x = x,
-                barWidth = barWidth,
-                plotBottom = plotBottom,
-                isSelected = selectedDate == point.date,
-            )
-        }
-        drawGoalLineWithLabel(goalY = goalY, plotBottom = plotBottom, goalLabelResult = goalLabelResult)
-    }
+            .then(tapModifier)
+            .drawWithCache {
+                val dashEffect = PathEffect.dashPathEffect(floatArrayOf(CHART_DASH_ON_PX, CHART_DASH_OFF_PX))
+                onDrawBehind {
+                    if (bars.isEmpty()) return@onDrawBehind
+                    val slotWidth = size.width / bars.size
+                    val barWidth = (slotWidth * CHART_BAR_WIDTH_RATIO).coerceAtLeast(CHART_MIN_BAR_SIZE_PX)
+                    val plotBottom = size.height - CHART_DOT_BOTTOM_MARGIN_PX
+                    val goalY = plotBottom * (1f - safeGoalHours / scaleHours)
+                    bars.forEachIndexed { index, point ->
+                        val x = index * slotWidth + (slotWidth - barWidth) / 2f
+                        drawBarSlot(
+                            point = point,
+                            hours = (millisByDate[point.date] ?: 0L).toFloat() / DomainConstants.MILLIS_PER_HOUR,
+                            scaleHours = scaleHours,
+                            x = x,
+                            barWidth = barWidth,
+                            plotBottom = plotBottom,
+                            isSelected = selectedDate == point.date,
+                        )
+                    }
+                    drawGoalLineWithLabel(goalY = goalY, plotBottom = plotBottom, goalLabelResult = goalLabelResult, dashEffect = dashEffect)
+                }
+            },
+    )
 }
 
 private fun DrawScope.drawBarSlot(
@@ -495,8 +503,7 @@ private fun DrawScope.drawBarSlot(
     }
 }
 
-private fun DrawScope.drawGoalLineWithLabel(goalY: Float, plotBottom: Float, goalLabelResult: TextLayoutResult) {
-    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(CHART_DASH_ON_PX, CHART_DASH_OFF_PX))
+private fun DrawScope.drawGoalLineWithLabel(goalY: Float, plotBottom: Float, goalLabelResult: TextLayoutResult, dashEffect: PathEffect) {
     drawLine(
         color = PreciousMobileColors.Success.copy(alpha = CHART_GOAL_LINE_ALPHA),
         start = Offset(0f, goalY),
@@ -580,27 +587,237 @@ private fun SelectedBarBanner(date: LocalDate, wornMillis: Long, shortDate: Date
 }
 
 @Composable
-private fun HistoryStatsGrid(stats: HistoryWindowStats) {
+private fun HistoryStatsGrid(stats: HistoryWindowStats, goalHours: Int, dateFormatter: DateTimeFormatter) {
     val rateColor = if (stats.successRatePercent >= SUCCESS_HIGHLIGHT_PERCENT) {
         PreciousMobileColors.Success
     } else {
         PreciousMobileColors.Primary
     }
-    Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatCard(
-            label = stringResource(R.string.tracker_streak_label),
-            value = pluralStringResource(R.plurals.days_count, stats.streakDays, stats.streakDays),
-            valueColor = PreciousMobileColors.OnSurface,
-            subtitle = stringResource(R.string.history_best_streak, stats.bestStreakDays),
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-        )
-        StatCard(
-            label = stringResource(R.string.history_success_rate_label),
-            value = "${stats.successRatePercent}%",
-            valueColor = rateColor,
-            subtitle = "${stats.goalMetDays}/${stats.evaluatedDays}",
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-        )
+    val deltaColor = when {
+        stats.evaluatedDays == 0 -> PreciousMobileColors.OnSurfaceMuted
+        stats.averageDeltaMillis >= 0L -> PreciousMobileColors.Success
+        else -> PreciousMobileColors.Error
+    }
+    val deltaValue = if (stats.evaluatedDays == 0) {
+        "-"
+    } else {
+        val prefix = if (stats.averageDeltaMillis >= 0L) "+" else "-"
+        "$prefix${DurationFormat.formatCompact(abs(stats.averageDeltaMillis))}"
+    }
+    val bestDaySub = stats.bestDayEpochDay?.let { dateFormatter.format(LocalDate.ofEpochDay(it)) } ?: "-"
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatCard(
+                label = stringResource(R.string.tracker_streak_label),
+                value = pluralStringResource(R.plurals.days_count, stats.streakDays, stats.streakDays),
+                valueColor = PreciousMobileColors.OnSurface,
+                subtitle = stringResource(R.string.history_best_streak, stats.bestStreakDays),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+            StatCard(
+                label = stringResource(R.string.history_success_rate_label),
+                value = "${stats.successRatePercent}%",
+                valueColor = rateColor,
+                subtitle = "${stats.goalMetDays}/${stats.evaluatedDays}",
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+        }
+        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatCard(
+                label = stringResource(R.string.history_avg_active_label),
+                value = DurationFormat.formatCompact(stats.averageActiveDayMillis),
+                valueColor = PreciousMobileColors.OnSurface,
+                subtitle = stringResource(R.string.history_avg_active_sub, stats.activeDays, stats.totalDays),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+            StatCard(
+                label = stringResource(R.string.history_avg_delta_label),
+                value = deltaValue,
+                valueColor = deltaColor,
+                subtitle = stringResource(R.string.history_avg_delta_sub, goalHours),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+        }
+        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatCard(
+                label = stringResource(R.string.history_best_day_label),
+                value = if (stats.bestDayMillis > 0L) DurationFormat.formatCompact(stats.bestDayMillis) else "-",
+                valueColor = PreciousMobileColors.Primary,
+                subtitle = bestDaySub,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+            StatCard(
+                label = stringResource(R.string.history_all_time_label),
+                value = DurationFormat.formatCompact(stats.allTimeTotalMillis),
+                valueColor = PreciousMobileColors.OnSurface,
+                subtitle = pluralStringResource(R.plurals.history_tracked_days, stats.allTimeDaysCount, stats.allTimeDaysCount),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HistoryCalendarCard(
+    displayedMonth: YearMonth,
+    today: LocalDate,
+    selectedDate: LocalDate,
+    summaryByDate: Map<LocalDate, SnapshotDaySummary>,
+    onPrevMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onSelectDate: (LocalDate) -> Unit,
+) {
+    val locale = remember { Locale.getDefault() }
+    val monthTitle = remember(displayedMonth, locale) {
+        val raw = DateTimeFormatter.ofPattern("LLLL yyyy", locale).format(displayedMonth.atDay(1))
+        raw.replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
+    }
+    val canGoNext = displayedMonth.isBefore(YearMonth.from(today))
+    val firstDay = displayedMonth.atDay(1)
+    val leadingEmpty = firstDay.dayOfWeek.value - 1
+    val daysInMonth = displayedMonth.lengthOfMonth()
+    val totalSlots = leadingEmpty + daysInMonth
+    val weeks = (totalSlots + DAYS_PER_WEEK - 1) / DAYS_PER_WEEK
+
+    PreciousCard {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            IconButton(onClick = onPrevMonth, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = stringResource(R.string.history_calendar_prev),
+                    tint = PreciousMobileColors.Primary,
+                    modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 180f },
+                )
+            }
+            Text(text = monthTitle, style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
+            IconButton(onClick = onNextMonth, enabled = canGoNext, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = stringResource(R.string.history_calendar_next),
+                    tint = if (canGoNext) PreciousMobileColors.Primary else PreciousMobileColors.OnSurfaceMuted.copy(alpha = 0.35f),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            DayOfWeek.entries.forEach { dayOfWeek ->
+                Text(
+                    text = dayOfWeek.getDisplayName(TextStyle.NARROW, locale).uppercase(locale),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = PreciousMobileColors.OnSurfaceMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (week in 0 until weeks) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (col in 0 until DAYS_PER_WEEK) {
+                        val dayIndex = week * DAYS_PER_WEEK + col - leadingEmpty + 1
+                        if (dayIndex in 1..daysInMonth) {
+                            val date = displayedMonth.atDay(dayIndex)
+                            CalendarDayCell(
+                                date = date,
+                                summary = summaryByDate[date],
+                                isToday = date == today,
+                                isSelected = date == selectedDate,
+                                isFuture = date.isAfter(today),
+                                onClick = { onSelectDate(date) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else {
+                            Box(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarDayCell(
+    date: LocalDate,
+    summary: SnapshotDaySummary?,
+    isToday: Boolean,
+    isSelected: Boolean,
+    isFuture: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val hasWear = summary != null && summary.totalMillis > 0L
+    val (bgColor, textColor) = when {
+        summary?.goalReached == true -> PreciousMobileColors.SageContainer to PreciousMobileColors.Success
+        isToday -> PreciousMobileColors.AmberContainer to PreciousMobileColors.Primary
+        hasWear -> PreciousMobileColors.CrimsonContainer to PreciousMobileColors.Error
+        else -> PreciousMobileColors.SurfaceElevated.copy(alpha = CALENDAR_EMPTY_CELL_ALPHA) to PreciousMobileColors.OnSurfaceMuted
+    }
+    val borderStroke = when {
+        isSelected -> BorderStroke(1.5.dp, PreciousMobileColors.OnSurface)
+        isToday -> BorderStroke(1.dp, PreciousMobileColors.Primary)
+        else -> null
+    }
+    Surface(
+        onClick = onClick,
+        enabled = !isFuture,
+        shape = RoundedCornerShape(10.dp),
+        color = bgColor,
+        border = borderStroke,
+        modifier = modifier.height(48.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(vertical = 3.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = date.dayOfMonth.toString(),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Medium,
+                color = if (isFuture) PreciousMobileColors.OnSurfaceMuted.copy(alpha = 0.35f) else textColor,
+            )
+            if (hasWear) {
+                Text(
+                    text = DurationFormat.formatCompact(summary.totalMillis),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp, fontFeatureSettings = "tnum"),
+                    color = textColor,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptySelectedDayCard(dateLabel: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = PreciousMobileColors.Surface,
+        border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(R.string.history_calendar_empty_day, dateLabel),
+                style = MaterialTheme.typography.bodyMedium,
+                color = PreciousMobileColors.OnSurfaceMuted,
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right),
+                contentDescription = stringResource(R.string.history_day_detail_title),
+                tint = PreciousMobileColors.Primary,
+                modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }
 
@@ -762,8 +979,8 @@ private fun DaySummaryRow(summary: SnapshotDaySummary, dateLabel: String, relati
     }
 }
 
-internal fun commandMessageRes(status: CommandStatus): Int = when (status) {
-    CommandStatus.OK -> R.string.msg_command_ok
+internal fun commandMessageRes(status: CommandStatus, isCompanionMode: Boolean = true): Int = when (status) {
+    CommandStatus.OK -> if (isCompanionMode) R.string.msg_command_ok else R.string.msg_command_ok_local
     CommandStatus.OVERLAP -> R.string.msg_command_overlap
     CommandStatus.NO_OVERLAP -> R.string.msg_command_no_overlap
     CommandStatus.INVALID_RANGE -> R.string.msg_command_invalid_range
@@ -797,7 +1014,6 @@ private fun HistoryScreenPreview() {
                 ),
                 isConnected = true,
             ),
-            snackbarHostState = remember { SnackbarHostState() },
             onSelectWindow = {},
             onOpenDay = {},
             onAddSession = {},

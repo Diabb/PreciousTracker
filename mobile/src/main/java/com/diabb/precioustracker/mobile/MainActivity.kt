@@ -1,6 +1,5 @@
 package com.diabb.precioustracker.mobile
 
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,15 +12,26 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
@@ -64,11 +74,10 @@ class MainActivity : ComponentActivity() {
     lateinit var repository: CompanionRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
-        }
+        window.isNavigationBarContrastEnforced = false
         setContent {
             PreciousMobileTheme {
                 MobileAppRoot()
@@ -86,112 +95,152 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun MobileAppRoot() {
-    val backStack = rememberNavBackStack(TrackerTabKey)
-    val currentKey = backStack.lastOrNull()
+    var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
+    val backStacks: Map<MobileRoute, NavBackStack<NavKey>> = TopLevelTabs.associate { tab ->
+        tab.route to rememberNavBackStack(tab.route)
+    }
+    val currentTab = TopLevelTabs[selectedTabIndex].route
+    val currentStack = backStacks.getValue(currentTab)
+    val currentKey = currentStack.lastOrNull()
     val showBottomBar = TopLevelTabs.any { it.route == currentKey }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val pushUnique: (NavKey) -> Unit = { key ->
+        if (currentStack.lastOrNull() != key) {
+            currentStack.add(key)
+        }
+    }
+    val popBack: () -> Unit = {
+        if (currentStack.size > 1) {
+            currentStack.removeAt(currentStack.lastIndex)
+        }
+    }
+    val onSystemBack: () -> Unit = {
+        if (currentStack.size > 1) {
+            currentStack.removeAt(currentStack.lastIndex)
+        } else if (currentTab != TrackerTabKey) {
+            selectedTabIndex = 0
+        }
+    }
 
-    Scaffold(
-        containerColor = PreciousMobileColors.Background,
-        bottomBar = {
-            if (showBottomBar) {
-                NavigationBar(containerColor = PreciousMobileColors.Surface) {
-                    TopLevelTabs.forEach { tab ->
-                        val selected = currentKey == tab.route
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                if (currentKey != tab.route) {
-                                    backStack.clear()
-                                    backStack.add(tab.route)
-                                }
-                            },
-                            icon = {
-                                Icon(
-                                    painter = painterResource(tab.iconRes),
-                                    contentDescription = stringResource(tab.labelRes),
-                                    modifier = Modifier.size(24.dp),
-                                )
-                            },
-                            label = { Text(text = stringResource(tab.labelRes)) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = PreciousMobileColors.Primary,
-                                selectedTextColor = PreciousMobileColors.Primary,
-                                indicatorColor = PreciousMobileColors.AmberContainer,
-                                unselectedIconColor = PreciousMobileColors.OnSurfaceMuted,
-                                unselectedTextColor = PreciousMobileColors.OnSurfaceMuted,
-                            ),
-                        )
-                    }
-                }
-            }
-        },
-    ) { innerPadding ->
-        NavDisplay(
-            backStack = backStack,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            onBack = {
-                if (backStack.size > 1) {
-                    backStack.removeAt(backStack.lastIndex)
-                }
-            },
+    val provider = entryProvider<NavKey> {
+        entry<TrackerTabKey> {
+            TrackerRoute(
+                snackbarHostState = snackbarHostState,
+                onOpenMedical = {
+                    selectedTabIndex = TopLevelTabs.indexOfFirst { it.route == MedicalTabKey }
+                },
+            )
+        }
+        entry<HistoryTabKey> {
+            HistoryRoute(
+                snackbarHostState = snackbarHostState,
+                onOpenDay = { epochDay -> pushUnique(DayDetailKey(epochDay)) },
+                onAddSession = { pushUnique(AddSessionKey(null)) },
+            )
+        }
+        entry<MedicalTabKey> {
+            MedicalRoute(
+                snackbarHostState = snackbarHostState,
+                onAddSpermTest = { pushUnique(AddSpermTestKey()) },
+                onEditSpermTest = { id -> pushUnique(AddSpermTestKey(editTestId = id)) },
+            )
+        }
+        entry<SettingsTabKey> {
+            SettingsRoute(snackbarHostState = snackbarHostState)
+        }
+        entry<DayDetailKey> { key ->
+            DayDetailRoute(
+                epochDay = key.epochDay,
+                snackbarHostState = snackbarHostState,
+                onBack = popBack,
+                onAddSession = { day -> pushUnique(AddSessionKey(day)) },
+                onRemoveWearTime = { day -> pushUnique(RemoveWearTimeKey(day)) },
+            )
+        }
+        entry<AddSessionKey> { key ->
+            AddSessionRoute(
+                initialEpochDay = key.epochDay,
+                snackbarHostState = snackbarHostState,
+                onBack = popBack,
+            )
+        }
+        entry<RemoveWearTimeKey> { key ->
+            RemoveWearTimeRoute(
+                epochDay = key.epochDay,
+                snackbarHostState = snackbarHostState,
+                onBack = popBack,
+            )
+        }
+        entry<AddSpermTestKey> { key ->
+            AddSpermTestRoute(
+                editTestId = key.editTestId,
+                snackbarHostState = snackbarHostState,
+                onBack = popBack,
+            )
+        }
+    }
+
+    val decoratedEntries = backStacks.mapValues { (_, stack) ->
+        rememberDecoratedNavEntries(
+            backStack = stack,
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
             ),
-            entryProvider = { key ->
-                when (key) {
-                    TrackerTabKey -> NavEntry(key) {
-                        TrackerRoute(
-                            onOpenMedical = {
-                                backStack.clear()
-                                backStack.add(MedicalTabKey)
-                            },
-                        )
-                    }
-                    HistoryTabKey -> NavEntry(key) {
-                        HistoryRoute(
-                            onOpenDay = { epochDay -> backStack.add(DayDetailKey(epochDay)) },
-                            onAddSession = { backStack.add(AddSessionKey(null)) },
-                        )
-                    }
-                    MedicalTabKey -> NavEntry(key) {
-                        MedicalRoute(
-                            onAddSpermTest = { backStack.add(AddSpermTestKey()) },
-                            onEditSpermTest = { id -> backStack.add(AddSpermTestKey(editTestId = id)) },
-                        )
-                    }
-                    SettingsTabKey -> NavEntry(key) { SettingsRoute() }
-                    is DayDetailKey -> NavEntry(key) {
-                        DayDetailRoute(
-                            epochDay = key.epochDay,
-                            onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-                            onAddSession = { day -> backStack.add(AddSessionKey(day)) },
-                            onRemoveWearTime = { day -> backStack.add(RemoveWearTimeKey(day)) },
-                        )
-                    }
-                    is AddSessionKey -> NavEntry(key) {
-                        AddSessionRoute(
-                            initialEpochDay = key.epochDay,
-                            onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-                        )
-                    }
-                    is RemoveWearTimeKey -> NavEntry(key) {
-                        RemoveWearTimeRoute(
-                            epochDay = key.epochDay,
-                            onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-                        )
-                    }
-                    is AddSpermTestKey -> NavEntry(key) {
-                        AddSpermTestRoute(
-                            editTestId = key.editTestId,
-                            onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-                        )
-                    }
-                    else -> NavEntry(key) { TrackerRoute() }
-                }
-            },
+            entryProvider = provider,
         )
+    }
+    val activeEntries = if (currentTab == TrackerTabKey) {
+        decoratedEntries.getValue(TrackerTabKey)
+    } else {
+        decoratedEntries.getValue(TrackerTabKey) + decoratedEntries.getValue(currentTab)
+    }
+
+    Scaffold(
+        containerColor = PreciousMobileColors.Background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            if (showBottomBar) {
+                MobileNavigationBar(
+                    selectedTabIndex = selectedTabIndex,
+                    onSelectTab = { index -> selectedTabIndex = index },
+                )
+            }
+        },
+    ) { innerPadding ->
+        NavDisplay(
+            entries = activeEntries,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            onBack = onSystemBack,
+        )
+    }
+}
+
+@Composable
+private fun MobileNavigationBar(selectedTabIndex: Int, onSelectTab: (Int) -> Unit) {
+    NavigationBar(containerColor = PreciousMobileColors.Surface) {
+        TopLevelTabs.forEachIndexed { index, tab ->
+            NavigationBarItem(
+                selected = selectedTabIndex == index,
+                onClick = { onSelectTab(index) },
+                icon = {
+                    Icon(
+                        painter = painterResource(tab.iconRes),
+                        contentDescription = stringResource(tab.labelRes),
+                        modifier = Modifier.size(24.dp),
+                    )
+                },
+                label = { Text(text = stringResource(tab.labelRes)) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = PreciousMobileColors.Primary,
+                    selectedTextColor = PreciousMobileColors.Primary,
+                    indicatorColor = PreciousMobileColors.AmberContainer,
+                    unselectedIconColor = PreciousMobileColors.OnSurfaceMuted,
+                    unselectedTextColor = PreciousMobileColors.OnSurfaceMuted,
+                ),
+            )
+        }
     }
 }

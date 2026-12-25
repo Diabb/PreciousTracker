@@ -16,7 +16,6 @@ import com.diabb.precioustracker.shared.protocol.SnapshotSettings
 import com.diabb.precioustracker.shared.protocol.SnapshotSpermTest
 import com.diabb.precioustracker.shared.protocol.WatchCommand
 import com.diabb.precioustracker.shared.protocol.WatchResponse
-import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -78,10 +77,10 @@ class MedicalViewModelTest {
             store,
             LocalTrackingController(store, fixedClock),
             MobileModeStore.forTesting(true),
-            mockk(relaxed = true),
+            FakeReminderScheduler(),
             testDispatcher,
         )
-        val viewModel = MedicalViewModel(repo, fixedClock)
+        val viewModel = MedicalViewModel(repo, fixedClock, testDispatcher)
 
         viewModel.uiState.test {
             val state = awaitItem()

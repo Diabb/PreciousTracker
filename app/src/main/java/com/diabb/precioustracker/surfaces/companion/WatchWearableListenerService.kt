@@ -72,13 +72,15 @@ class WatchWearableListenerService : WearableListenerService() {
         serviceScope.launch {
             val channelClient = Wearable.getChannelClient(this@WatchWearableListenerService)
             try {
-                if (!isNearbyNode(channel.nodeId)) return@launch
-                val input = channelClient.getInputStream(channel).await()
-                val rawBytes = input.use { stream ->
-                    GzipCodec.decompressBounded(stream, WearProtocol.MAX_TRANSFER_BYTES)
-                } ?: return@launch
-                backupManager.importJsonContent(rawBytes.decodeToString())
-                companionSync.pushSnapshotToNode(channel.nodeId)
+                withTimeout(CHANNEL_TIMEOUT_MS) {
+                    if (!isNearbyNode(channel.nodeId)) return@withTimeout
+                    val input = channelClient.getInputStream(channel).await()
+                    val rawBytes = input.use { stream ->
+                        GzipCodec.decompressBounded(stream, WearProtocol.MAX_TRANSFER_BYTES)
+                    } ?: return@withTimeout
+                    backupManager.importJsonContent(rawBytes.decodeToString())
+                    companionSync.pushSnapshotToNode(channel.nodeId)
+                }
             } catch (error: Exception) {
                 Timber.w(error, "Failed to process backup import channel")
             } finally {
@@ -102,4 +104,8 @@ class WatchWearableListenerService : WearableListenerService() {
     private fun encodeErrorResponse(): ByteArray = WearProtocol.JsonFormat
         .encodeToString(WatchResponse.serializer(), WatchResponse(status = CommandStatus.ERROR))
         .encodeToByteArray()
+
+    companion object {
+        private const val CHANNEL_TIMEOUT_MS = 30_000L
+    }
 }

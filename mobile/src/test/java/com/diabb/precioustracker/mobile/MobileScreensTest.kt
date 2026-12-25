@@ -1,7 +1,5 @@
 package com.diabb.precioustracker.mobile
 
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -70,7 +68,6 @@ class MobileScreensTest {
                         hasSnapshot = true,
                         status = SnapshotWearStatus.IDLE,
                     ),
-                    snackbarHostState = remember { SnackbarHostState() },
                     onRefresh = {},
                     onStart = {},
                     onPause = {},
@@ -103,7 +100,6 @@ class MobileScreensTest {
                         catchUp48hTargetMillis = 30L * 3_600_000L,
                         catchUp48hRemainingMillis = 10L * 3_600_000L,
                     ),
-                    snackbarHostState = remember { SnackbarHostState() },
                     onRefresh = {},
                     onStart = {},
                     onPause = {},
@@ -142,7 +138,6 @@ class MobileScreensTest {
                         progress = 0.33f,
                         remainingPauseMillis = 7L * 3_600_000L,
                     ),
-                    snackbarHostState = remember { SnackbarHostState() },
                     onRefresh = {},
                     onStart = {},
                     onPause = {},
@@ -202,7 +197,6 @@ class MobileScreensTest {
                         ),
                         isConnected = true,
                     ),
-                    snackbarHostState = remember { SnackbarHostState() },
                     onSelectWindow = {},
                     onOpenDay = {},
                     onAddSession = { added = true },
@@ -213,6 +207,8 @@ class MobileScreensTest {
         composeRule.onNodeWithText("30 days").assertIsDisplayed()
         composeRule.onNodeWithText("15h · 15h/d avg").assertIsDisplayed()
         composeRule.onNodeWithText("Success rate").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Best day").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("All-time total").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Add session").assertIsDisplayed().performClick()
         assertTrue(added)
     }
@@ -247,7 +243,6 @@ class MobileScreensTest {
                     summary = summary,
                     isConnected = true,
                     isBusy = false,
-                    snackbarHostState = remember { SnackbarHostState() },
                     onBack = {},
                     onAddSession = {},
                     onRemoveWearTime = {},
@@ -277,7 +272,6 @@ class MobileScreensTest {
                         phase = ContraceptionPhase.CONFIRMED,
                         isConnected = true,
                     ),
-                    snackbarHostState = remember { SnackbarHostState() },
                     onAddSpermTest = {},
                     onDeleteTest = {},
                     onSetOverride = {},
@@ -302,7 +296,6 @@ class MobileScreensTest {
                         phase = ContraceptionPhase.INITIATION,
                         isConnected = true,
                     ),
-                    snackbarHostState = remember { SnackbarHostState() },
                     onAddSpermTest = { added = true },
                     onDeleteTest = {},
                     onSetOverride = {},
@@ -344,7 +337,6 @@ class MobileScreensTest {
                     title = "Edit wear time",
                     initialDate = day,
                     isEnabled = true,
-                    snackbarHostState = remember { SnackbarHostState() },
                     onBack = {},
                     onSave = { startMs, endMs ->
                         savedStart = startMs
@@ -390,7 +382,6 @@ class MobileScreensTest {
                     title = "Edit wear time",
                     initialDate = day,
                     isEnabled = true,
-                    snackbarHostState = remember { SnackbarHostState() },
                     onBack = {},
                     onSave = { _, _ -> },
                     initialRemoval = true,
@@ -418,7 +409,6 @@ class MobileScreensTest {
             PreciousMobileTheme {
                 AddSpermTestScreen(
                     isEnabled = true,
-                    snackbarHostState = remember { SnackbarHostState() },
                     onBack = {},
                     onSave = { _, _, _, _, note -> savedNote = note },
                 )
@@ -440,7 +430,6 @@ class MobileScreensTest {
                         hasSnapshot = true,
                         connectionState = WatchConnectionState.Disconnected,
                     ),
-                    snackbarHostState = remember { SnackbarHostState() },
                     onUpdateSettings = {},
                     onExportConfirmed = { exported = true },
                     onImportClick = {},
@@ -472,7 +461,6 @@ class MobileScreensTest {
                         hasSnapshot = true,
                         connectionState = WatchConnectionState.Connected("w1", "Pixel Watch"),
                     ),
-                    snackbarHostState = remember { SnackbarHostState() },
                     onUpdateSettings = {},
                     onExportConfirmed = {},
                     onImportClick = { importLaunched = true },
@@ -494,5 +482,117 @@ class MobileScreensTest {
     fun `duration format respects 12h and 24h settings`() {
         assertEquals("21:05", DurationFormat.formatLocalTime(21, 5, is24Hour = true, locale = Locale.US))
         assertEquals("9:05 PM", DurationFormat.formatLocalTime(21, 5, is24Hour = false, locale = Locale.US))
+    }
+
+    @Test
+    fun `autonomous tracker displays phone-only empty copy`() {
+        composeRule.setContent {
+            PreciousMobileTheme {
+                TrackerScreen(
+                    state = TrackerUiState(
+                        connectionState = WatchConnectionState.AutonomousLocal,
+                        hasSnapshot = false,
+                    ),
+                    onRefresh = {},
+                    onStart = {},
+                    onPause = {},
+                    onResume = {},
+                    onFinish = {},
+                )
+            }
+        }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Start a session or import a JSON backup to begin"))
+        composeRule.onNodeWithText("Start a session or import a JSON backup to begin").assertIsDisplayed()
+    }
+
+    @Test
+    fun `autonomous settings clear dialog displays phone-only copy`() {
+        composeRule.setContent {
+            PreciousMobileTheme {
+                SettingsScreen(
+                    state = SettingsUiState(
+                        settings = SnapshotSettings(goalHours = 15),
+                        hasSnapshot = true,
+                        connectionState = WatchConnectionState.AutonomousLocal,
+                    ),
+                    onUpdateSettings = {},
+                    onExportConfirmed = {},
+                    onImportClick = {},
+                    onClearConfirmed = {},
+                )
+            }
+        }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Clear all data"))
+        composeRule.onNodeWithText("Clear all data").performClick()
+        composeRule.onNodeWithText("All sessions and spermograms will be erased from this phone.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `day detail renders overnight and ongoing markers`() {
+        val day = LocalDate.of(2026, 12, 20)
+        val summary = SnapshotDaySummary(
+            date = day,
+            totalMillis = 10L * 3_600_000L,
+            goalReached = false,
+            sessions = listOf(
+                SnapshotSessionSummary(
+                    sessionId = 1L,
+                    totalMillis = 10L * 3_600_000L,
+                    isManual = false,
+                    segments = listOf(
+                        SnapshotSegmentSummary(
+                            Instant.parse("2026-12-20T22:00:00Z"),
+                            Instant.parse("2026-12-21T02:00:00Z"),
+                        ),
+                        SnapshotSegmentSummary(
+                            Instant.parse("2026-12-20T10:00:00Z"),
+                            null,
+                        ),
+                    ),
+                ),
+            ),
+        )
+        composeRule.setContent {
+            PreciousMobileTheme {
+                DayDetailScreen(
+                    date = day,
+                    summary = summary,
+                    isConnected = true,
+                    isBusy = false,
+                    onBack = {},
+                    onAddSession = {},
+                    onRemoveWearTime = {},
+                    onDeleteSession = {},
+                )
+            }
+        }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("(+1d)", substring = true))
+        composeRule.onNodeWithText("(+1d)", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("ongoing", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `medical chart exposes accessibility description and localized abstinence`() {
+        composeRule.setContent {
+            PreciousMobileTheme {
+                MedicalScreen(
+                    state = MedicalUiState(
+                        tests = persistentListOf(
+                            SpermTestItem(
+                                SnapshotSpermTest(1L, 1_766_220_000_000L, 0.4, 15, 3, ""),
+                                SnapshotConcentrationLevel.CONTRACEPTIVE,
+                            ),
+                        ),
+                        isConnected = true,
+                    ),
+                    onAddSpermTest = {},
+                    onDeleteTest = {},
+                    onSetOverride = {},
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription("Concentration trend: 1 result, latest 0.4 M/mL").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("3d", substring = true))
+        composeRule.onNodeWithText("3d", substring = true).assertIsDisplayed()
     }
 }

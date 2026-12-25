@@ -26,7 +26,6 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,7 +41,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -67,20 +69,23 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-fun MedicalRoute(onAddSpermTest: () -> Unit, onEditSpermTest: (Long) -> Unit = {}, viewModel: MedicalViewModel = hiltViewModel()) {
+fun MedicalRoute(
+    onAddSpermTest: () -> Unit,
+    onEditSpermTest: (Long) -> Unit = {},
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    viewModel: MedicalViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
 
-    LaunchedEffect(viewModel) {
+    LaunchedEffect(viewModel, state.isCompanionMode) {
         viewModel.feedbackEvents.collect { status ->
-            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status)))
+            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status, state.isCompanionMode)))
         }
     }
 
     MedicalScreen(
         state = state,
-        snackbarHostState = snackbarHostState,
         onAddSpermTest = onAddSpermTest,
         onEditSpermTest = onEditSpermTest,
         onDeleteTest = viewModel::deleteSpermTest,
@@ -92,7 +97,6 @@ fun MedicalRoute(onAddSpermTest: () -> Unit, onEditSpermTest: (Long) -> Unit = {
 @Composable
 fun MedicalScreen(
     state: MedicalUiState,
-    snackbarHostState: SnackbarHostState,
     onAddSpermTest: () -> Unit,
     onDeleteTest: (Long) -> Unit,
     onSetOverride: (Long?) -> Unit,
@@ -110,7 +114,7 @@ fun MedicalScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
+            item(key = "medical_header", contentType = "header") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(
                         painter = painterResource(R.drawable.ic_science),
@@ -126,21 +130,21 @@ fun MedicalScreen(
                     )
                 }
             }
-            item {
+            item(key = "medical_countdown", contentType = "countdown") {
                 CountdownCard(state = state, onPickDate = { showOverridePicker = true }, onResetAuto = { onSetOverride(null) })
             }
             if (state.tests.any { it.test.concentrationMillionPerMl != null }) {
-                item { ConcentrationChartCard(tests = state.tests) }
+                item(key = "medical_chart", contentType = "chart") { ConcentrationChartCard(tests = state.tests) }
             }
             if (state.tests.isEmpty()) {
-                item {
+                item(key = "medical_empty", contentType = "empty") {
                     MedicalEmptyStateCard(
                         enabled = state.isConnected && !state.isBusy,
                         onAddSpermTest = onAddSpermTest,
                     )
                 }
             } else {
-                items(state.tests, key = { it.test.id }) { item ->
+                items(state.tests, key = { it.test.id }, contentType = { "test_card" }) { item ->
                     val dateLabel = dateFormatter.format(Instant.ofEpochMilli(item.test.dateEpochMs).atZone(zone).toLocalDate())
                     SpermTestCard(
                         item = item,
@@ -169,15 +173,15 @@ fun MedicalScreen(
                 }
             }
         }
-        SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }
 
     val deleteId = pendingDeleteId
     if (deleteId != null) {
+        val deleteBodyRes = if (state.isCompanionMode) R.string.medical_delete_body else R.string.medical_delete_body_local
         AlertDialog(
             onDismissRequest = { pendingDeleteId = null },
             title = { Text(stringResource(R.string.medical_delete_title)) },
-            text = { Text(stringResource(R.string.medical_delete_body)) },
+            text = { Text(stringResource(deleteBodyRes)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -332,9 +336,16 @@ private fun MedicalEmptyStateCard(enabled: Boolean, onAddSpermTest: () -> Unit) 
 @Composable
 private fun ConcentrationChartCard(tests: ImmutableList<SpermTestItem>) {
     val points = tests.reversed().mapNotNull { it.test.concentrationMillionPerMl }
+    val latestText = points.lastOrNull()?.toString().orEmpty()
+    val chartA11y = pluralStringResource(R.plurals.medical_chart_a11y, points.size, points.size, latestText)
     PreciousCard {
         Text(stringResource(R.string.medical_who_legend), style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
-        Canvas(modifier = Modifier.fillMaxWidth().height(130.dp)) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(130.dp)
+                .semantics { contentDescription = chartA11y },
+        ) {
             if (points.isEmpty()) return@Canvas
             val maxVal = maxOf(20.0, points.maxOrNull() ?: 20.0)
             val y1 = size.height * (1f - (DomainConstants.SPERM_CONTRACEPTIVE_THRESHOLD / maxVal).toFloat())
@@ -392,7 +403,7 @@ private fun SpermTestCard(item: SpermTestItem, dateLabel: String, canModify: Boo
         val metrics = buildList {
             item.test.concentrationMillionPerMl?.let { add("$it M/mL") }
             item.test.mobilityPercent?.let { add("$it%") }
-            item.test.abstinenceDays?.let { add("${it}d") }
+            item.test.abstinenceDays?.let { add(stringResource(R.string.medical_abstinence_short, it)) }
         }.joinToString("  |  ")
         if (metrics.isNotEmpty()) {
             Text(text = metrics, style = MaterialTheme.typography.bodyMedium, color = PreciousMobileColors.OnSurface)
@@ -428,7 +439,6 @@ private fun MedicalScreenPreview() {
                 daysUntilNextTest = 42L,
                 isConnected = true,
             ),
-            snackbarHostState = remember { SnackbarHostState() },
             onAddSpermTest = {},
             onDeleteTest = {},
             onSetOverride = {},

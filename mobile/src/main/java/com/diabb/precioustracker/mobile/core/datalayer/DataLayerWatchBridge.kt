@@ -115,6 +115,7 @@ class DataLayerWatchBridge @Inject constructor(@ApplicationContext private val c
         val reachable = capabilityClient
             .getCapability(WearProtocol.CAPABILITY_WATCH, CapabilityClient.FILTER_REACHABLE)
             .await()
+        // ADR-07: require direct nearby transport only; cloud-backed DataClient is intentionally excluded.
         val nearby = reachable.nodes.firstOrNull { it.isNearby }
         when {
             nearby != null -> WatchConnectionState.Connected(

@@ -1,7 +1,7 @@
 package com.diabb.precioustracker.mobile.core.domain
 
 import com.diabb.precioustracker.mobile.core.data.LocalSnapshotStore
-import com.diabb.precioustracker.shared.domain.DomainConstants
+import com.diabb.precioustracker.shared.domain.DomainValidation
 import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
 import com.diabb.precioustracker.shared.domain.WearTimeRemoval
 import com.diabb.precioustracker.shared.protocol.CommandStatus
@@ -16,6 +16,7 @@ import com.diabb.precioustracker.shared.protocol.WatchResponse
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.time.Clock
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -36,9 +37,14 @@ class LocalTrackingController @Inject constructor(private val snapshotStore: Loc
         WatchCommand.Pause -> pauseSession(current, nowMs)
         WatchCommand.Resume -> resumeSession(current, nowMs)
         WatchCommand.Finish -> finishSession(current, nowMs)
-        WatchCommand.ClearAll -> emptySnapshot(nowMs) to CommandStatus.OK
+        WatchCommand.ClearAll -> current.copy(
+            revisionEpochMs = nowMs,
+            settings = current.settings.copy(nextTestOverrideEpochMs = null),
+            sessions = emptyList(),
+            spermTests = emptyList(),
+        ) to CommandStatus.OK
         is WatchCommand.AddManualSession -> addManualSession(current, command.startEpochMs, command.endEpochMs, nowMs)
-        is WatchCommand.RemoveWearTime -> removeWearTime(current, command.startEpochMs, command.endEpochMs, nowMs)
+        is WatchCommand.RemoveWearTime -> removeWearTime(current, command.startEpochMs, command.endEpochMs, command.targetDateEpochDay, nowMs)
         is WatchCommand.DeleteSession -> deleteSession(current, command.sessionId, nowMs)
         is WatchCommand.AddSpermTest -> addSpermTest(current, command, nowMs)
         is WatchCommand.UpdateSpermTest -> updateSpermTest(current, command, nowMs)
@@ -84,7 +90,10 @@ class LocalTrackingController @Inject constructor(private val snapshotStore: Loc
             if (session.state != SnapshotSessionState.PAUSED) {
                 session
             } else {
-                val newSeg = SnapshotSegment(startedAtEpochMs = nowMs, endedAtEpochMs = null)
+                val latestTimestamp = session.segments.fold(session.startedAtEpochMs) { acc, seg ->
+                    maxOf(acc, seg.endedAtEpochMs ?: seg.startedAtEpochMs)
+                }
+                val newSeg = SnapshotSegment(startedAtEpochMs = nowMs.coerceAtLeast(latestTimestamp), endedAtEpochMs = null)
                 session.copy(state = SnapshotSessionState.ACTIVE, segments = session.segments + newSeg)
             }
         }
@@ -99,9 +108,12 @@ class LocalTrackingController @Inject constructor(private val snapshotStore: Loc
                 val closedSegments = session.segments.map { seg ->
                     if (seg.endedAtEpochMs == null) seg.copy(endedAtEpochMs = nowMs.coerceAtLeast(seg.startedAtEpochMs)) else seg
                 }
+                val latestTimestamp = closedSegments.fold(session.startedAtEpochMs) { acc, seg ->
+                    maxOf(acc, seg.endedAtEpochMs ?: seg.startedAtEpochMs)
+                }
                 session.copy(
                     state = SnapshotSessionState.COMPLETED,
-                    endedAtEpochMs = nowMs.coerceAtLeast(session.startedAtEpochMs),
+                    endedAtEpochMs = maxOf(nowMs, latestTimestamp),
                     segments = closedSegments,
                 )
             }
@@ -129,14 +141,28 @@ class LocalTrackingController @Inject constructor(private val snapshotStore: Loc
         return current.copy(revisionEpochMs = nowMs, sessions = current.sessions + session) to CommandStatus.OK
     }
 
-    private fun removeWearTime(current: CompanionSnapshot, startMs: Long, endMs: Long, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> {
+    private fun removeWearTime(
+        current: CompanionSnapshot,
+        startMs: Long,
+        endMs: Long,
+        targetDateEpochDay: Long?,
+        nowMs: Long,
+    ): Pair<CompanionSnapshot?, CommandStatus> {
         val error = when {
             endMs <= startMs -> CommandStatus.INVALID_RANGE
             endMs > nowMs -> CommandStatus.FUTURE_END
             else -> null
         }
         if (error != null) return null to error
-        val plan = WearTimeRemoval.planWearTimeRemoval(current.sessions, startMs, endMs, nowMs)
+        val zone = clock.zone
+        val candidates = if (targetDateEpochDay == null) {
+            current.sessions
+        } else {
+            current.sessions.filter { session ->
+                Instant.ofEpochMilli(session.startedAtEpochMs).atZone(zone).toLocalDate().toEpochDay() == targetDateEpochDay
+            }
+        }
+        val plan = WearTimeRemoval.planWearTimeRemoval(candidates, startMs, endMs, nowMs)
         if (!plan.hasChanges) return null to CommandStatus.NO_OVERLAP
         val deleteIds = plan.sessionIdsToDelete.toHashSet()
         val replacements = plan.sessionsToUpdate.associate { it.updatedSession.id to it.updatedSession }
@@ -151,15 +177,8 @@ class LocalTrackingController @Inject constructor(private val snapshotStore: Loc
         sessions = current.sessions.filterNot { it.id == sessionId },
     ) to CommandStatus.OK
 
-    private fun areSpermTestInputsValid(dateEpochMs: Long, conc: Double?, mob: Int?, abst: Int?): Boolean {
-        val concOk = conc == null || (conc.isFinite() && conc in 0.0..DomainConstants.MAX_CONCENTRATION_MILLION_PER_ML)
-        val mobOk = mob == null || mob in 0..DomainConstants.MAX_MOBILITY_PERCENT
-        val abstOk = abst == null || abst in DomainConstants.MIN_ABSTINENCE_DAYS..DomainConstants.MAX_ABSTINENCE_DAYS
-        return dateEpochMs > 0L && concOk && mobOk && abstOk && (conc != null || mob != null)
-    }
-
     private fun addSpermTest(current: CompanionSnapshot, command: WatchCommand.AddSpermTest, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> {
-        if (!areSpermTestInputsValid(command.dateEpochMs, command.concentrationMillionPerMl, command.mobilityPercent, command.abstinenceDays)) {
+        if (!DomainValidation.isValidSpermTest(command.dateEpochMs, command.concentrationMillionPerMl, command.mobilityPercent, command.abstinenceDays)) {
             return null to CommandStatus.INVALID_RANGE
         }
         val nextId = (current.spermTests.maxOfOrNull { it.id } ?: 0L) + 1L
@@ -169,15 +188,19 @@ class LocalTrackingController @Inject constructor(private val snapshotStore: Loc
             concentrationMillionPerMl = command.concentrationMillionPerMl,
             mobilityPercent = command.mobilityPercent,
             abstinenceDays = command.abstinenceDays,
-            note = command.note.trim().take(DomainConstants.MAX_NOTE_LENGTH),
+            note = DomainValidation.sanitizeNote(command.note),
         )
-        return current.copy(revisionEpochMs = nowMs, spermTests = current.spermTests + test) to CommandStatus.OK
+        return current.copy(
+            revisionEpochMs = nowMs,
+            settings = current.settings.copy(nextTestOverrideEpochMs = null),
+            spermTests = current.spermTests + test,
+        ) to CommandStatus.OK
     }
 
     private fun updateSpermTest(current: CompanionSnapshot, command: WatchCommand.UpdateSpermTest, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> =
         when {
             command.id <= 0L || current.spermTests.none { it.id == command.id } -> null to CommandStatus.INVALID_PAYLOAD
-            !areSpermTestInputsValid(command.dateEpochMs, command.concentrationMillionPerMl, command.mobilityPercent, command.abstinenceDays) ->
+            !DomainValidation.isValidSpermTest(command.dateEpochMs, command.concentrationMillionPerMl, command.mobilityPercent, command.abstinenceDays) ->
                 null to CommandStatus.INVALID_RANGE
             else -> {
                 val updated = SnapshotSpermTest(
@@ -186,7 +209,7 @@ class LocalTrackingController @Inject constructor(private val snapshotStore: Loc
                     concentrationMillionPerMl = command.concentrationMillionPerMl,
                     mobilityPercent = command.mobilityPercent,
                     abstinenceDays = command.abstinenceDays,
-                    note = command.note.trim().take(DomainConstants.MAX_NOTE_LENGTH),
+                    note = DomainValidation.sanitizeNote(command.note),
                 )
                 current.copy(
                     revisionEpochMs = nowMs,
@@ -201,7 +224,7 @@ class LocalTrackingController @Inject constructor(private val snapshotStore: Loc
     ) to CommandStatus.OK
 
     private fun updateSettings(current: CompanionSnapshot, settings: SnapshotSettings, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> {
-        if (settings.goalHours !in DomainConstants.MIN_GOAL_HOURS..DomainConstants.MAX_GOAL_HOURS) {
+        if (!DomainValidation.isValidSettings(settings)) {
             return null to CommandStatus.INVALID_RANGE
         }
         return current.copy(revisionEpochMs = nowMs, settings = settings) to CommandStatus.OK

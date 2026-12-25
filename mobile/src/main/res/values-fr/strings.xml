@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">PreciousTracker</string>
     <string name="nav_tracker">Suivi</string>
     <string name="nav_history">Historique</string>
@@ -8,15 +8,10 @@
 
     <string name="connection_connected">Connecté : %1$s</string>
     <string name="connection_offline_title">Hors-ligne (lecture seule)</string>
-    <string name="connection_offline_hint">Rapprochez votre montre pour modifier</string>
-    <string name="connection_last_sync">Dernière synchro : %1$s</string>
     <string name="connection_sync_short">synchro %1$s</string>
     <string name="connection_watch_missing_title">App montre introuvable</string>
-    <string name="connection_watch_missing_hint">Installez PreciousTracker sur votre montre Wear OS appairée</string>
     <string name="connection_gms_missing_title">Play Services indisponible</string>
-    <string name="connection_gms_missing_hint">La synchro locale nécessite Google Play Services</string>
     <string name="connection_autonomous_title">Mode téléphone seul</string>
-    <string name="connection_autonomous_hint">Toutes les données restent sur ce téléphone</string>
 
     <string name="action_refresh">Rafraîchir</string>
     <string name="action_start">Porter</string>
@@ -58,39 +53,49 @@
     <string name="tracker_catchup_title">Rattrapage 48h</string>
     <string name="tracker_catchup_body">%1$s / %2$s sur 48h (reste %3$s)</string>
     <string name="tracker_no_data">Ouvrez l\'app avec la montre à proximité pour synchroniser</string>
+    <string name="tracker_no_data_local">Démarrez une session ou importez une sauvegarde JSON pour commencer</string>
 
     <plurals name="days_count">
         <item quantity="one">%d jour</item>
+        <item quantity="many">%d jours</item>
         <item quantity="other">%d jours</item>
     </plurals>
     <plurals name="sessions_count">
         <item quantity="one">%d session</item>
+        <item quantity="many">%d sessions</item>
         <item quantity="other">%d sessions</item>
     </plurals>
-    <string name="history_section_days">Journal quotidien</string>
     <string name="history_date_pattern">EEE d MMM</string>
-    <string name="history_show_more">Voir plus</string>
+    <string name="history_short_date_pattern">d/MM</string>
     <string name="history_chart_avg_suffix">moy. %1$s/j</string>
-    <string name="history_chart_a11y">Graphique de port : %1$d jours sur %2$d validés, total %3$s</string>
+    <string name="history_chart_a11y" tools:ignore="PluralsCandidate">Graphique de port : %1$d jours sur %2$d validés, total %3$s</string>
     <string name="history_carryover_note">Report de la veille</string>
     <string name="history_overlap_detail">Chevauche %1$s</string>
 
     <string name="history_range_7d">7 jours</string>
     <string name="history_range_30d">30 jours</string>
-    <string name="history_avg_label">Moyenne / j</string>
-    <string name="history_goal_met_label">Objectif atteint</string>
     <string name="history_best_streak">Record : %1$d j</string>
     <string name="history_success_rate_label">Réussite</string>
-    <string name="history_total_label">Cumul</string>
-    <string name="history_tracked_days">%1$d j suivis</string>
+    <plurals name="history_tracked_days">
+        <item quantity="one">%1$d j suivi</item>
+        <item quantity="many">%1$d j suivis</item>
+        <item quantity="other">%1$d j suivis</item>
+    </plurals>
     <string name="history_avg_active_label">Moy. / j actif</string>
+    <string name="history_avg_active_sub" tools:ignore="PluralsCandidate">%1$d/%2$d j actifs</string>
+    <string name="history_avg_delta_label">Écart moy. objectif</string>
+    <string name="history_avg_delta_sub">Objectif %1$dh/j</string>
+    <string name="history_best_day_label">Meilleur jour</string>
+    <string name="history_all_time_label">Cumul global</string>
+    <string name="history_calendar_prev">Mois précédent</string>
+    <string name="history_calendar_next">Mois suivant</string>
+    <string name="history_calendar_empty_day">Aucun port le %1$s</string>
     <string name="history_empty">Aucun historique pour le moment</string>
     <string name="history_day_detail_title">Détail du jour</string>
     <string name="history_manual_badge">Manuelle</string>
     <string name="history_delete_session_title">Supprimer la session</string>
     <string name="history_delete_session_body">Cette session sera supprimée de la montre.</string>
-    <string name="history_add_session_title">Ajouter une session</string>
-    <string name="history_remove_time_title">Retirer du temps de port</string>
+    <string name="history_delete_session_body_local">Cette session sera définitivement supprimée.</string>
     <string name="history_edit_day_title">Modifier le port</string>
     <string name="history_mode_add">Ajouter</string>
     <string name="history_mode_remove">Retirer</string>
@@ -117,25 +122,32 @@
     <string name="medical_countdown_remaining">%1$d j restants</string>
     <string name="medical_override_date">Fixer date du contrôle</string>
     <string name="medical_level_contraceptive">Contraceptif (&lt;1)</string>
-    <string name="medical_level_intermediate">Intermédiaire (1-15)</string>
+    <string name="medical_level_intermediate">Intermédiaire (1–15)</string>
     <string name="medical_level_normal">Normal (&gt;15)</string>
     <string name="medical_concentration_label">Concentration (M/mL)</string>
     <string name="medical_mobility_label">Mobilité (%)</string>
-    <string name="medical_abstinence_label">Abstinence (jours, 1-30)</string>
+    <string name="medical_abstinence_label">Abstinence (jours, 1–30)</string>
+    <string name="medical_abstinence_short">%1$d j</string>
     <string name="medical_note_label">Notes (optionnel, max 1000)</string>
     <string name="medical_empty">Aucun spermogramme enregistré</string>
     <string name="medical_empty_hint">Le suivi sur 90 jours évalue l\'évolution entre deux examens.</string>
     <string name="medical_new_test_fab">Nouveau test</string>
     <string name="medical_delete_title">Supprimer le résultat</string>
     <string name="medical_delete_body">Ce résultat sera supprimé de la montre.</string>
+    <string name="medical_delete_body_local">Ce résultat sera définitivement supprimé.</string>
     <string name="medical_add_title">Nouveau spermogramme</string>
     <string name="medical_edit_title">Modifier le spermogramme</string>
     <string name="action_edit">Modifier</string>
     <string name="medical_date_label">Date</string>
     <string name="medical_phase_initiation">Initiation (cycle 90 j)</string>
-    <string name="medical_phase_pending">1/2 sous 1 M/mL</string>
+    <string name="medical_phase_pending" tools:ignore="TypographyFractions">1/2 sous 1 M/mL</string>
     <string name="medical_phase_confirmed">Confirmé (2/2 &lt;1 M/mL)</string>
     <string name="medical_who_legend">OMS : 1 M/mL (contraceptif) | 15 M/mL (normal)</string>
+    <plurals name="medical_chart_a11y">
+        <item quantity="one">Évolution de la concentration : %1$d résultat, dernier %2$s M/mL</item>
+        <item quantity="many">Évolution de la concentration : %1$d résultats, dernier %2$s M/mL</item>
+        <item quantity="other">Évolution de la concentration : %1$d résultats, dernier %2$s M/mL</item>
+    </plurals>
 
     <string name="settings_goal_section">Objectif quotidien</string>
     <string name="settings_goal_decrease_cd">Diminuer l\'objectif quotidien d\'1 heure</string>
@@ -154,6 +166,10 @@
     <string name="settings_danger_section">Zone danger</string>
     <string name="settings_clear_confirm_title">Tout supprimer</string>
     <string name="settings_clear_confirm_body">Toutes les sessions et spermogrammes seront effacés de la montre et du téléphone.</string>
+    <string name="settings_clear_confirm_body_local">Toutes les sessions et spermogrammes seront effacés de ce téléphone.</string>
+    <string name="settings_notif_denied_title">Notifications désactivées</string>
+    <string name="settings_notif_denied_body">Activez les notifications dans les réglages Android pour recevoir les rappels sur ce téléphone.</string>
+    <string name="settings_open_app_settings">Ouvrir les réglages</string>
     <string name="settings_about_section">À propos et connexion</string>
     <string name="settings_standalone_note" formatted="false">La montre Wear OS reste 100 % autonome. Aucune permission Internet n\'est utilisée.</string>
     <string name="settings_migrate_to_watch">Transférer vers la montre</string>
@@ -165,6 +181,7 @@
     <string name="settings_switch_local_body">Les dernières données synchronisées restent sur ce téléphone. Les modifications ne seront plus synchronisées avec la montre.</string>
 
     <string name="msg_command_ok">Mis à jour sur la montre</string>
+    <string name="msg_command_ok_local">Enregistré</string>
     <string name="msg_command_overlap">Cette plage chevauche une session existante</string>
     <string name="msg_command_no_overlap">Aucun temps de port sur cette plage</string>
     <string name="msg_command_invalid_range">Valeurs ou plage invalides</string>
@@ -173,6 +190,7 @@
     <string name="msg_export_success">Sauvegarde exportée</string>
     <string name="msg_export_failed">Échec de l\'export</string>
     <string name="msg_import_sent">Sauvegarde envoyée à la montre</string>
+    <string name="msg_import_ok_local">Sauvegarde importée</string>
     <string name="msg_import_invalid">Fichier invalide ou trop volumineux (max 2 Mio)</string>
     <string name="msg_import_failed">Échec de l\'import</string>
     <string name="msg_cleared">Toutes les données ont été effacées</string>

@@ -95,7 +95,7 @@ internal data class RangePreviewState(
 )
 
 @Composable
-internal fun RangePreviewCard(preview: RangePreviewState, onSliderRangeChange: (Int, Int) -> Unit) {
+internal fun RangePreviewCard(preview: RangePreviewState, is24Hour: Boolean, onSliderRangeChange: (Int, Int) -> Unit) {
     val zone = ZoneId.systemDefault()
     val dayStart = preview.selectedDate.atStartOfDay(zone).toInstant()
     val existingColor = PreciousMobileColors.Primary.copy(alpha = if (preview.isRemoval) 0.9f else 0.35f)
@@ -139,11 +139,16 @@ internal fun RangePreviewCard(preview: RangePreviewState, onSliderRangeChange: (
             existingColor = existingColor,
             selectionColor = selectionColor,
         )
+        val axisTicks = if (is24Hour) {
+            listOf("00h", "06h", "12h", "18h", "24h")
+        } else {
+            listOf("12a", "6a", "12p", "6p", "12a")
+        }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = if (preview.crossesMidnight) 0.dp else 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            listOf("00h", "06h", "12h", "18h", "24h").forEach { label ->
+            axisTicks.forEach { label ->
                 Text(label, style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
             }
         }
@@ -304,7 +309,8 @@ internal fun ExistingSegmentsRow(
     zone: ZoneId,
     onSegmentClick: (SnapshotSegmentSummary) -> Unit,
 ) {
-    val shortDate = remember { DateTimeFormatter.ofPattern("d/MM") }
+    val shortDatePattern = stringResource(R.string.history_short_date_pattern)
+    val shortDate = remember(shortDatePattern) { DateTimeFormatter.ofPattern(shortDatePattern, java.util.Locale.getDefault()) }
     val ongoingLabel = stringResource(R.string.history_segment_ongoing)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.history_existing_segments), style = MaterialTheme.typography.labelMedium, color = PreciousMobileColors.OnSurfaceMuted)

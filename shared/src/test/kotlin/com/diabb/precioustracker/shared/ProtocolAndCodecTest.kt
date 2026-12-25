@@ -1,5 +1,12 @@
 package com.diabb.precioustracker.shared
 
+import com.diabb.precioustracker.shared.backup.BackupPayloadV1
+import com.diabb.precioustracker.shared.backup.BackupSegment
+import com.diabb.precioustracker.shared.backup.BackupSession
+import com.diabb.precioustracker.shared.backup.BackupSettings
+import com.diabb.precioustracker.shared.backup.BackupSpermTest
+import com.diabb.precioustracker.shared.domain.DomainConstants
+import com.diabb.precioustracker.shared.domain.DomainValidation
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
 import com.diabb.precioustracker.shared.protocol.GzipCodec
@@ -13,7 +20,9 @@ import com.diabb.precioustracker.shared.protocol.WatchResponse
 import com.diabb.precioustracker.shared.protocol.WearProtocol
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 
@@ -110,5 +119,58 @@ class ProtocolAndCodecTest {
 
         val malformed = GzipCodec.decompressBounded(ByteArrayInputStream(byteArrayOf(1, 2, 3, 4)), maxBytes = 1024)
         assertNull(malformed)
+    }
+
+    @Test
+    fun `domain validation rejects invalid inputs and sanitizes backup payload`() {
+        assertFalse(DomainValidation.isValidSpermTest(1_000L, Double.NaN, 10, 3))
+        assertFalse(DomainValidation.isValidSpermTest(1_000L, null, null, 3))
+        assertFalse(DomainValidation.isValidSpermTest(1_000L, 1.0, 101, 3))
+        assertFalse(DomainValidation.isValidSpermTest(1_000L, 1.0, 10, 0))
+        assertTrue(DomainValidation.isValidSpermTest(1_000L, 0.5, 10, 3))
+
+        assertFalse(DomainValidation.isValidSettings(SnapshotSettings(goalHours = 0)))
+        assertFalse(DomainValidation.isValidSettings(SnapshotSettings(morningHour = 24)))
+        assertFalse(DomainValidation.isValidSettings(SnapshotSettings(eveningMinute = 60)))
+        assertTrue(DomainValidation.isValidSettings(SnapshotSettings(goalHours = 15, morningHour = 8, eveningHour = 21)))
+
+        val exportedAt = 20_000L
+        val payload = BackupPayloadV1(
+            exportedAtEpochMs = exportedAt,
+            settings = BackupSettings(
+                goalHours = 99,
+                goalNotifEnabled = true,
+                pauseNotifEnabled = true,
+                morningNotifEnabled = true,
+                morningHour = 25,
+                morningMinute = -1,
+                eveningNotifEnabled = null,
+                eveningHour = 23,
+                eveningMinute = 99,
+                nextTestOverrideEpochMs = -5L,
+            ),
+            sessions = listOf(
+                BackupSession(1_000L, null, false, listOf(BackupSegment(1_000L, null))),
+                BackupSession(5_000L, 15_000L, true, listOf(BackupSegment(5_000L, 15_000L))),
+                BackupSession(30_000L, 40_000L, true, listOf(BackupSegment(30_000L, 36_000L), BackupSegment(35_000L, 40_000L))),
+            ),
+            spermTests = listOf(
+                BackupSpermTest(1_000L, Double.NaN, 10, 3, "bad"),
+                BackupSpermTest(2_000L, 0.4, 15, 4, "  " + "x".repeat(1_200) + "  "),
+                BackupSpermTest(2_000L, 0.4, 15, 4, "duplicate"),
+            ),
+        )
+
+        val sanitized = DomainValidation.sanitizeBackupPayloadToSnapshot(payload)
+        assertEquals(DomainConstants.MAX_GOAL_HOURS, sanitized.settings.goalHours)
+        assertEquals(DomainValidation.MAX_HOUR, sanitized.settings.morningHour)
+        assertEquals(0, sanitized.settings.morningMinute)
+        assertEquals(DomainValidation.MAX_MINUTE, sanitized.settings.eveningMinute)
+        assertNull(sanitized.settings.nextTestOverrideEpochMs)
+        assertEquals(1, sanitized.sessions.size)
+        assertEquals(exportedAt, sanitized.sessions.single().endedAtEpochMs)
+        assertEquals(SnapshotSessionState.COMPLETED, sanitized.sessions.single().state)
+        assertEquals(1, sanitized.spermTests.size)
+        assertEquals(DomainConstants.MAX_NOTE_LENGTH, sanitized.spermTests.single().note.length)
     }
 }

@@ -82,7 +82,7 @@ class SettingsViewModelTest {
             store,
             LocalTrackingController(store, fixedClock),
             MobileModeStore.forTesting(true),
-            mockk(relaxed = true),
+            FakeReminderScheduler(),
             testDispatcher,
         )
         val viewModel = SettingsViewModel(repo, fixedClock)
