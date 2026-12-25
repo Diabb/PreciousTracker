@@ -6,7 +6,9 @@ import android.os.Build
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +37,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -147,6 +150,7 @@ fun SettingsScreen(
     val is24Hour = DateFormat.is24HourFormat(context)
     val enabled = state.isConnected && !state.isBusy
     var showExportWarning by remember { mutableStateOf(false) }
+    var showImportConfirm by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
     var showMigrateConfirm by remember { mutableStateOf(false) }
     var showSwitchLocalConfirm by remember { mutableStateOf(false) }
@@ -180,6 +184,7 @@ fun SettingsScreen(
                 RemindersSectionCard(
                     settings = state.settings,
                     enabled = enabled,
+                    isCompanionMode = state.isCompanionMode,
                     is24Hour = is24Hour,
                     onUpdateSettings = onUpdateSettings,
                     onEditMorning = { editingMorningTime = true },
@@ -187,21 +192,21 @@ fun SettingsScreen(
                 )
             }
             item {
-                BackupSectionCard(state.hasSnapshot && !state.isBusy, enabled, { showExportWarning = true }, onImportClick)
+                BackupSectionCard(state.hasSnapshot && !state.isBusy, enabled, { showExportWarning = true }, { showImportConfirm = true })
             }
             item {
                 DangerSectionCard(
                     enabled = enabled,
-                    canSwitchToLocal = state.isCompanionMode && !state.isBusy,
                     onClearClick = { showClearConfirm = true },
-                    onSwitchLocalClick = { showSwitchLocalConfirm = true },
                 )
             }
             item {
                 AboutSectionCard(
                     connectionState = state.connectionState,
                     canMigrate = !state.isCompanionMode && state.nearbyWatchConnected && !state.isBusy,
+                    canSwitchToLocal = state.isCompanionMode && !state.isBusy,
                     onMigrateClick = { showMigrateConfirm = true },
+                    onSwitchLocalClick = { showSwitchLocalConfirm = true },
                 )
             }
         }
@@ -216,6 +221,19 @@ fun SettingsScreen(
             onConfirm = {
                 showExportWarning = false
                 onExportConfirmed()
+            },
+        )
+    }
+
+    if (showImportConfirm) {
+        SettingsConfirmDialog(
+            titleRes = R.string.settings_import_confirm_title,
+            bodyRes = R.string.settings_import_confirm_body,
+            isDestructive = true,
+            onDismiss = { showImportConfirm = false },
+            onConfirm = {
+                showImportConfirm = false
+                onImportClick()
             },
         )
     }
@@ -365,7 +383,7 @@ private fun GoalSectionCard(settings: SnapshotSettings, enabled: Boolean, onUpda
                         inactiveTickColor = PreciousMobileColors.OnSurfaceMuted,
                     ),
                 )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("${DomainConstants.MIN_GOAL_HOURS}h", style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
                     Text("${DomainConstants.MAX_GOAL_HOURS}h", style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
                 }
@@ -393,13 +411,19 @@ private fun GoalSectionCard(settings: SnapshotSettings, enabled: Boolean, onUpda
 private fun RemindersSectionCard(
     settings: SnapshotSettings,
     enabled: Boolean,
+    isCompanionMode: Boolean,
     is24Hour: Boolean,
     onUpdateSettings: (SnapshotSettings) -> Unit,
     onEditMorning: () -> Unit,
     onEditEvening: () -> Unit,
 ) {
+    val sectionTitleRes = if (isCompanionMode) {
+        R.string.settings_reminders_section
+    } else {
+        R.string.settings_reminders_section_local
+    }
     PreciousCard {
-        Text(stringResource(R.string.settings_reminders_section), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
+        Text(stringResource(sectionTitleRes), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
         ToggleRow(stringResource(R.string.settings_goal_notif), settings.goalNotifEnabled, enabled, null, null) {
             onUpdateSettings(settings.copy(goalNotifEnabled = it))
         }
@@ -428,9 +452,30 @@ private fun ToggleRow(label: String, checked: Boolean, enabled: Boolean, timeTex
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(text = label, style = MaterialTheme.typography.bodyMedium, color = PreciousMobileColors.OnSurface, modifier = Modifier.weight(1f))
         if (timeText != null && onTimeClick != null) {
-            TextButton(onClick = onTimeClick, enabled = enabled) {
-                val timeColor = if (checked) PreciousMobileColors.Primary else PreciousMobileColors.OnSurfaceMuted
-                Text(text = timeText, color = timeColor)
+            val timeColor = if (checked && enabled) PreciousMobileColors.Primary else PreciousMobileColors.OnSurfaceMuted
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = PreciousMobileColors.SurfaceElevated,
+                border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
+                modifier = Modifier.clickable(enabled = enabled, onClick = onTimeClick),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = timeText,
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                        color = timeColor,
+                    )
+                    Icon(
+                        painter = painterResource(R.drawable.ic_chevron_right),
+                        contentDescription = null,
+                        tint = timeColor,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
             }
         }
         Switch(
@@ -453,12 +498,12 @@ private fun BackupSectionCard(canExport: Boolean, canImport: Boolean, onExportCl
     PreciousCard {
         Text(stringResource(R.string.settings_backup_section), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onExportClick, enabled = canExport, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f).height(48.dp)) {
+            Button(onClick = onExportClick, enabled = canExport, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f).height(48.dp)) {
                 Icon(painterResource(R.drawable.ic_export), contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.action_export_json))
             }
-            Button(onClick = onImportClick, enabled = canImport, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f).height(48.dp)) {
+            OutlinedButton(onClick = onImportClick, enabled = canImport, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f).height(48.dp)) {
                 Icon(painterResource(R.drawable.ic_import), contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.action_import_json))
@@ -468,19 +513,17 @@ private fun BackupSectionCard(canExport: Boolean, canImport: Boolean, onExportCl
 }
 
 @Composable
-private fun DangerSectionCard(enabled: Boolean, canSwitchToLocal: Boolean, onClearClick: () -> Unit, onSwitchLocalClick: () -> Unit) {
+private fun DangerSectionCard(enabled: Boolean, onClearClick: () -> Unit) {
     PreciousCard {
         Text(stringResource(R.string.settings_danger_section), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.Error)
-        if (canSwitchToLocal) {
-            OutlinedButton(onClick = onSwitchLocalClick, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                Text(stringResource(R.string.settings_switch_to_local))
-            }
-        }
         Button(
             onClick = onClearClick,
             enabled = enabled,
             shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = PreciousMobileColors.Error),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = PreciousMobileColors.DestructiveContainer,
+                contentColor = PreciousMobileColors.OnDestructive,
+            ),
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
             Icon(painterResource(R.drawable.ic_delete), contentDescription = null, modifier = Modifier.size(16.dp))
@@ -491,21 +534,60 @@ private fun DangerSectionCard(enabled: Boolean, canSwitchToLocal: Boolean, onCle
 }
 
 @Composable
-private fun AboutSectionCard(connectionState: WatchConnectionState, canMigrate: Boolean, onMigrateClick: () -> Unit) {
+private fun AboutSectionCard(
+    connectionState: WatchConnectionState,
+    canMigrate: Boolean,
+    canSwitchToLocal: Boolean,
+    onMigrateClick: () -> Unit,
+    onSwitchLocalClick: () -> Unit,
+) {
     PreciousCard {
         Text(stringResource(R.string.settings_about_section), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
-        val status = when (connectionState) {
-            is WatchConnectionState.Connected -> stringResource(R.string.connection_connected, connectionState.displayName)
-            WatchConnectionState.Disconnected -> stringResource(R.string.connection_offline_title)
-            WatchConnectionState.WatchAppNotInstalled -> stringResource(R.string.connection_watch_missing_title)
-            WatchConnectionState.AutonomousLocal -> stringResource(R.string.connection_autonomous_title)
-            WatchConnectionState.PlayServicesUnavailable -> stringResource(R.string.connection_gms_missing_title)
+        val (dotColor, statusColor, status) = when (connectionState) {
+            is WatchConnectionState.Connected -> Triple(
+                PreciousMobileColors.Success,
+                PreciousMobileColors.Success,
+                stringResource(R.string.connection_connected, connectionState.displayName),
+            )
+            WatchConnectionState.Disconnected -> Triple(
+                PreciousMobileColors.Primary,
+                PreciousMobileColors.OnSurface,
+                stringResource(R.string.connection_offline_title),
+            )
+            WatchConnectionState.WatchAppNotInstalled -> Triple(
+                PreciousMobileColors.Primary,
+                PreciousMobileColors.OnSurface,
+                stringResource(R.string.connection_watch_missing_title),
+            )
+            WatchConnectionState.AutonomousLocal -> Triple(
+                PreciousMobileColors.Primary,
+                PreciousMobileColors.OnSurface,
+                stringResource(R.string.connection_autonomous_title),
+            )
+            WatchConnectionState.PlayServicesUnavailable -> Triple(
+                PreciousMobileColors.Error,
+                PreciousMobileColors.Error,
+                stringResource(R.string.connection_gms_missing_title),
+            )
         }
-        Text(status, style = MaterialTheme.typography.bodyMedium, color = PreciousMobileColors.Primary)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(modifier = Modifier.size(8.dp).background(dotColor, RoundedCornerShape(4.dp)))
+            Text(status, style = MaterialTheme.typography.bodyMedium, color = statusColor)
+        }
         if (canMigrate) {
             Button(onClick = onMigrateClick, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
                 Text(stringResource(R.string.settings_migrate_to_watch))
             }
+        }
+        if (canSwitchToLocal) {
+            OutlinedButton(onClick = onSwitchLocalClick, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                Text(stringResource(R.string.settings_switch_to_local))
+            }
+            Text(
+                text = stringResource(R.string.settings_switch_local_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = PreciousMobileColors.OnSurfaceMuted,
+            )
         }
         Text(stringResource(R.string.settings_standalone_note), style = MaterialTheme.typography.bodySmall, color = PreciousMobileColors.OnSurfaceMuted)
     }

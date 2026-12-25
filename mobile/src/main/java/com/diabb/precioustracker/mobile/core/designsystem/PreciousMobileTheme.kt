@@ -14,16 +14,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
@@ -39,12 +42,14 @@ object PreciousMobileColors {
     val Success = Color(0xFF72C894)
     val OnSuccess = Color(0xFF072112)
     val SageContainer = Color(0xFF12291C)
-    val Error = Color(0xFFE06B6B)
+    val Error = Color(0xFFE55353)
     val OnError = Color(0xFF2B0808)
+    val DestructiveContainer = Color(0xFFC93B3B)
+    val OnDestructive = Color(0xFFFFFFFF)
     val CrimsonContainer = Color(0xFF3A1414)
     val OnSurface = Color(0xFFF5EFE6)
     val OnSurfaceMuted = Color(0xFFB8AEA1)
-    val Track = Color(0xFF2E2924)
+    val Track = Color(0xFF352F29)
 }
 
 private val PreciousDarkColorScheme = darkColorScheme(
@@ -102,74 +107,73 @@ fun ConnectionBanner(
     onRefreshClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val (accent, title, subtitle) = when (connectionState) {
-        is WatchConnectionState.Connected -> Triple(
-            PreciousMobileColors.Success,
-            stringResource(R.string.connection_connected, connectionState.displayName),
-            lastSyncLabel?.let { stringResource(R.string.connection_last_sync, it) },
-        )
-        WatchConnectionState.Disconnected -> Triple(
-            PreciousMobileColors.Primary,
-            stringResource(R.string.connection_offline_title),
-            lastSyncLabel?.let { stringResource(R.string.connection_last_sync, it) }
-                ?: stringResource(R.string.connection_offline_hint),
-        )
-        WatchConnectionState.WatchAppNotInstalled -> Triple(
-            PreciousMobileColors.Primary,
-            stringResource(R.string.connection_watch_missing_title),
-            stringResource(R.string.connection_watch_missing_hint),
-        )
-        WatchConnectionState.AutonomousLocal -> Triple(
-            PreciousMobileColors.Primary,
-            stringResource(R.string.connection_autonomous_title),
-            stringResource(R.string.connection_autonomous_hint),
-        )
-        WatchConnectionState.PlayServicesUnavailable -> Triple(
-            PreciousMobileColors.Error,
-            stringResource(R.string.connection_gms_missing_title),
-            stringResource(R.string.connection_gms_missing_hint),
-        )
+    val (accent, title) = when (connectionState) {
+        is WatchConnectionState.Connected -> PreciousMobileColors.Success to connectionState.displayName
+        WatchConnectionState.Disconnected -> PreciousMobileColors.Primary to stringResource(R.string.connection_offline_title)
+        WatchConnectionState.WatchAppNotInstalled -> PreciousMobileColors.Primary to stringResource(R.string.connection_watch_missing_title)
+        WatchConnectionState.AutonomousLocal -> PreciousMobileColors.Primary to stringResource(R.string.connection_autonomous_title)
+        WatchConnectionState.PlayServicesUnavailable -> PreciousMobileColors.Error to stringResource(R.string.connection_gms_missing_title)
+    }
+    val syncLabel = if (connectionState is WatchConnectionState.Connected || connectionState == WatchConnectionState.Disconnected) {
+        lastSyncLabel
+    } else {
+        null
     }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(999.dp),
         color = PreciousMobileColors.Surface,
         border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(10.dp)
-                    .background(accent, RoundedCornerShape(5.dp)),
+                    .size(8.dp)
+                    .background(accent, RoundedCornerShape(4.dp)),
             )
-            Column(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelLarge,
                     color = PreciousMobileColors.OnSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-                if (subtitle != null) {
+                if (syncLabel != null) {
                     Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
+                        text = "· ${stringResource(R.string.connection_sync_short, syncLabel)}",
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         color = PreciousMobileColors.OnSurfaceMuted,
+                        maxLines = 1,
                     )
                 }
             }
             if (isSyncing) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = PreciousMobileColors.Primary,
-                )
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = PreciousMobileColors.Primary,
+                    )
+                }
             } else if (connectionState is WatchConnectionState.Connected) {
-                TextButton(onClick = onRefreshClick) {
-                    Text(text = stringResource(R.string.action_refresh))
+                IconButton(onClick = onRefreshClick, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_refresh),
+                        contentDescription = stringResource(R.string.action_refresh),
+                        tint = PreciousMobileColors.Primary,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
         }

@@ -142,7 +142,14 @@ private fun MobileAppRoot() {
             ),
             entryProvider = { key ->
                 when (key) {
-                    TrackerTabKey -> NavEntry(key) { TrackerRoute() }
+                    TrackerTabKey -> NavEntry(key) {
+                        TrackerRoute(
+                            onOpenMedical = {
+                                backStack.clear()
+                                backStack.add(MedicalTabKey)
+                            },
+                        )
+                    }
                     HistoryTabKey -> NavEntry(key) {
                         HistoryRoute(
                             onOpenDay = { epochDay -> backStack.add(DayDetailKey(epochDay)) },
