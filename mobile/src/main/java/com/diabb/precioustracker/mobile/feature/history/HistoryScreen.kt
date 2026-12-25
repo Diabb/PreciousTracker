@@ -96,7 +96,9 @@ private const val CHART_DASH_ON_PX = 10f
 private const val CHART_DASH_OFF_PX = 8f
 private const val CHART_GOAL_STROKE_PX = 2f
 private const val CHART_TODAY_BORDER_DP = 1.5f
-private const val CHART_SELECTED_HIGHLIGHT_ALPHA = 0.08f
+private const val CHART_SELECTED_HIGHLIGHT_ALPHA = 0.16f
+private const val CHART_SELECTED_BORDER_DP = 1.5f
+private const val CHART_SELECTED_BORDER_ALPHA = 0.85f
 private const val CHART_TODAY_FILL_ALPHA = 0.28f
 private const val CHART_TRACK_ALPHA = 0.45f
 private const val CHART_TODAY_TRACK_ALPHA = 0.85f
@@ -434,24 +436,28 @@ private fun DrawScope.drawBarSlot(
 ) {
     val radius = CornerRadius(CHART_BAR_CORNER_RADIUS_PX, CHART_BAR_CORNER_RADIUS_PX)
     val trackAlpha = if (point.isToday) CHART_TODAY_TRACK_ALPHA else CHART_TRACK_ALPHA
-    if (isSelected) {
-        drawRoundRect(
-            color = PreciousMobileColors.OnSurface.copy(alpha = CHART_SELECTED_HIGHLIGHT_ALPHA),
-            topLeft = Offset(x, 0f),
-            size = Size(barWidth, plotBottom),
-            cornerRadius = radius,
-        )
-    }
     drawRoundRect(
         color = PreciousMobileColors.Track.copy(alpha = trackAlpha),
         topLeft = Offset(x, 0f),
         size = Size(barWidth, plotBottom),
         cornerRadius = radius,
     )
+    if (isSelected) {
+        drawRoundRect(
+            color = PreciousMobileColors.Primary.copy(alpha = CHART_SELECTED_HIGHLIGHT_ALPHA),
+            topLeft = Offset(x, 0f),
+            size = Size(barWidth, plotBottom),
+            cornerRadius = radius,
+        )
+    }
+    var selectedOutlineTopLeft = Offset(x, 0f)
+    var selectedOutlineSize = Size(barWidth, plotBottom)
     if (hours > 0f) {
         val barHeight = (plotBottom * (hours / scaleHours)).coerceIn(CHART_MIN_BAR_SIZE_PX, plotBottom)
         val topLeft = Offset(x, plotBottom - barHeight)
         val barSize = Size(barWidth, barHeight)
+        selectedOutlineTopLeft = topLeft
+        selectedOutlineSize = barSize
         if (point.isToday && !point.goalReached) {
             drawRoundRect(
                 color = PreciousMobileColors.Primary.copy(alpha = CHART_TODAY_FILL_ALPHA),
@@ -470,6 +476,15 @@ private fun DrawScope.drawBarSlot(
             val color = if (point.goalReached) PreciousMobileColors.Success else PreciousMobileColors.Error
             drawRoundRect(color = color, topLeft = topLeft, size = barSize, cornerRadius = radius)
         }
+    }
+    if (isSelected) {
+        drawRoundRect(
+            color = PreciousMobileColors.OnSurface.copy(alpha = CHART_SELECTED_BORDER_ALPHA),
+            topLeft = selectedOutlineTopLeft,
+            size = selectedOutlineSize,
+            cornerRadius = radius,
+            style = Stroke(width = CHART_SELECTED_BORDER_DP.dp.toPx()),
+        )
     }
     if (point.isToday) {
         drawCircle(
