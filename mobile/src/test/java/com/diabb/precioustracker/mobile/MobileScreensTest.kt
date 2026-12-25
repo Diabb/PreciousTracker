@@ -147,7 +147,7 @@ class MobileScreensTest {
     }
 
     @Test
-    fun `history and day detail screens render stats and delete confirmation`() {
+    fun `history screen renders chart labels, summary cards, and add fab`() {
         val today = LocalDate.of(2026, 12, 20)
         val summary = SnapshotDaySummary(
             date = today,
@@ -167,8 +167,7 @@ class MobileScreensTest {
                 ),
             ),
         )
-        var deletedId: Long? = null
-
+        var added = false
         composeRule.setContent {
             PreciousMobileTheme {
                 HistoryScreen(
@@ -192,8 +191,43 @@ class MobileScreensTest {
                     snackbarHostState = remember { SnackbarHostState() },
                     onSelectWindow = {},
                     onOpenDay = {},
-                    onAddSession = {},
+                    onAddSession = { added = true },
                 )
+            }
+        }
+        composeRule.onNodeWithText("7 days").assertIsDisplayed()
+        composeRule.onNodeWithText("30 days").assertIsDisplayed()
+        composeRule.onNodeWithText("15h · 15h/d avg").assertIsDisplayed()
+        composeRule.onNodeWithText("Success rate").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Add session").assertIsDisplayed().performClick()
+        assertTrue(added)
+    }
+
+    @Test
+    fun `day detail screen renders manual badge and delete confirmation`() {
+        val today = LocalDate.of(2026, 12, 20)
+        val summary = SnapshotDaySummary(
+            date = today,
+            totalMillis = 15L * 3_600_000L,
+            goalReached = true,
+            sessions = listOf(
+                SnapshotSessionSummary(
+                    sessionId = 7L,
+                    totalMillis = 15L * 3_600_000L,
+                    isManual = true,
+                    segments = listOf(
+                        SnapshotSegmentSummary(
+                            Instant.parse("2026-12-20T06:00:00Z"),
+                            Instant.parse("2026-12-20T21:00:00Z"),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        var deletedId: Long? = null
+
+        composeRule.setContent {
+            PreciousMobileTheme {
                 DayDetailScreen(
                     date = today,
                     summary = summary,
@@ -207,10 +241,6 @@ class MobileScreensTest {
                 )
             }
         }
-        composeRule.onNodeWithText("7 days").assertIsDisplayed()
-        composeRule.onNodeWithText("30 days").assertIsDisplayed()
-        composeRule.onNodeWithText("Success rate").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Period total").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Manual").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Delete").performClick()
         composeRule.onNodeWithText("Confirm").performClick()

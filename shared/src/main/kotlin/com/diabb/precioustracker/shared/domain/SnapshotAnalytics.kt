@@ -8,6 +8,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
 
 enum class SnapshotWearStatus {
     IDLE,
@@ -61,6 +62,7 @@ data class HistoryWindowStats(
     val activeDays: Int = 0,
     val averageActiveDayMillis: Long = 0L,
     val successRatePercent: Int = 0,
+    val evaluatedDays: Int = activeDays,
 )
 
 object SnapshotAnalytics {
@@ -248,7 +250,12 @@ object SnapshotAnalytics {
         val goalMetDays = inWindow.count { it.goalReached }
         val activeDays = inWindow.count { it.totalMillis > 0L }
         val averageActiveDayMillis = if (activeDays > 0) totalMillis / activeDays else 0L
-        val successRatePercent = if (activeDays > 0) ((goalMetDays * 100) / activeDays).coerceIn(0, 100) else 0
+        val evaluatedDays = inWindow.count { it.totalMillis > 0L && (!it.date.isEqual(today) || it.goalReached) }
+        val successRatePercent = if (evaluatedDays > 0) {
+            ((goalMetDays * 100f) / evaluatedDays).roundToInt().coerceIn(0, 100)
+        } else {
+            0
+        }
         return HistoryWindowStats(
             streakDays = streak,
             averageDailyMillis = totalMillis / days,
@@ -259,6 +266,7 @@ object SnapshotAnalytics {
             activeDays = activeDays,
             averageActiveDayMillis = averageActiveDayMillis,
             successRatePercent = successRatePercent,
+            evaluatedDays = evaluatedDays,
         )
     }
 
