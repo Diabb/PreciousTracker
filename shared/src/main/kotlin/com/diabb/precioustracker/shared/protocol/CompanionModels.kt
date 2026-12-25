@@ -94,6 +94,16 @@ sealed interface WatchCommand {
     ) : WatchCommand
 
     @Serializable
+    data class UpdateSpermTest(
+        val id: Long,
+        val dateEpochMs: Long,
+        val concentrationMillionPerMl: Double?,
+        val mobilityPercent: Int?,
+        val abstinenceDays: Int?,
+        val note: String = "",
+    ) : WatchCommand
+
+    @Serializable
     data class DeleteSpermTest(val id: Long) : WatchCommand
 
     @Serializable

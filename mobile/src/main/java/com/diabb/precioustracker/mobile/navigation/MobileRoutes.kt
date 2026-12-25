@@ -28,4 +28,4 @@ data class AddSessionKey(val epochDay: Long? = null) : MobileRoute
 data class RemoveWearTimeKey(val epochDay: Long) : MobileRoute
 
 @Serializable
-data object AddSpermTestKey : MobileRoute
+data class AddSpermTestKey(val editTestId: Long? = null) : MobileRoute

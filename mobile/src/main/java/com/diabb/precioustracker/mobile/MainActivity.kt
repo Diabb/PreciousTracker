@@ -157,7 +157,10 @@ private fun MobileAppRoot() {
                         )
                     }
                     MedicalTabKey -> NavEntry(key) {
-                        MedicalRoute(onAddSpermTest = { backStack.add(AddSpermTestKey) })
+                        MedicalRoute(
+                            onAddSpermTest = { backStack.add(AddSpermTestKey()) },
+                            onEditSpermTest = { id -> backStack.add(AddSpermTestKey(editTestId = id)) },
+                        )
                     }
                     SettingsTabKey -> NavEntry(key) { SettingsRoute() }
                     is DayDetailKey -> NavEntry(key) {
@@ -180,8 +183,11 @@ private fun MobileAppRoot() {
                             onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
                         )
                     }
-                    AddSpermTestKey -> NavEntry(key) {
-                        AddSpermTestRoute(onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) })
+                    is AddSpermTestKey -> NavEntry(key) {
+                        AddSpermTestRoute(
+                            editTestId = key.editTestId,
+                            onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                        )
                     }
                     else -> NavEntry(key) { TrackerRoute() }
                 }

@@ -73,6 +73,10 @@ class LocalTrackingControllerTest {
         assertEquals(2, store.snapshotFlow.value?.sessions?.single()?.segments?.size)
 
         assertEquals(CommandStatus.OK, controller.execute(WatchCommand.AddSpermTest(start, 0.4, 20, 3, "Note")).status)
+        val createdTestId = store.snapshotFlow.value?.spermTests?.single()?.id ?: 0L
+        assertEquals(CommandStatus.OK, controller.execute(WatchCommand.UpdateSpermTest(createdTestId, start, 0.2, 15, 4, "Edited")).status)
+        assertEquals(0.2, store.snapshotFlow.value?.spermTests?.single()?.concentrationMillionPerMl ?: 0.0, 0.001)
+        assertEquals(CommandStatus.INVALID_PAYLOAD, controller.execute(WatchCommand.UpdateSpermTest(999L, start, 0.2, 15, 4, "Missing")).status)
         assertEquals(1, store.snapshotFlow.value?.spermTests?.size)
         assertEquals(CommandStatus.OK, controller.execute(WatchCommand.UpdateSettings(SnapshotSettings(goalHours = 16))).status)
         assertEquals(16, store.snapshotFlow.value?.settings?.goalHours)

@@ -1,5 +1,6 @@
 package com.diabb.precioustracker.mobile.feature.history
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -95,7 +96,7 @@ private const val CHART_DASH_ON_PX = 10f
 private const val CHART_DASH_OFF_PX = 8f
 private const val CHART_GOAL_STROKE_PX = 2f
 private const val CHART_TODAY_BORDER_DP = 1.5f
-private const val CHART_SELECTED_BORDER_DP = 1.5f
+private const val CHART_SELECTED_HIGHLIGHT_ALPHA = 0.08f
 private const val CHART_TODAY_FILL_ALPHA = 0.28f
 private const val CHART_TRACK_ALPHA = 0.45f
 private const val CHART_TODAY_TRACK_ALPHA = 0.85f
@@ -358,13 +359,15 @@ private fun HistoryBarChartCard(
         )
         ChartXAxisRow(bars = bars, selectedDate = selectedDate, shortDate = shortDate, locale = locale)
         val activeSelected = selectedDate
-        if (isTappable && activeSelected != null) {
-            SelectedBarBanner(
-                date = activeSelected,
-                wornMillis = millisByDate[activeSelected] ?: 0L,
-                shortDate = shortDate,
-                onOpen = { onBarClick(activeSelected.toEpochDay()) },
-            )
+        AnimatedVisibility(visible = isTappable && activeSelected != null) {
+            if (activeSelected != null) {
+                SelectedBarBanner(
+                    date = activeSelected,
+                    wornMillis = millisByDate[activeSelected] ?: 0L,
+                    shortDate = shortDate,
+                    onOpen = { onBarClick(activeSelected.toEpochDay()) },
+                )
+            }
         }
     }
 }
@@ -431,6 +434,14 @@ private fun DrawScope.drawBarSlot(
 ) {
     val radius = CornerRadius(CHART_BAR_CORNER_RADIUS_PX, CHART_BAR_CORNER_RADIUS_PX)
     val trackAlpha = if (point.isToday) CHART_TODAY_TRACK_ALPHA else CHART_TRACK_ALPHA
+    if (isSelected) {
+        drawRoundRect(
+            color = PreciousMobileColors.OnSurface.copy(alpha = CHART_SELECTED_HIGHLIGHT_ALPHA),
+            topLeft = Offset(x, 0f),
+            size = Size(barWidth, plotBottom),
+            cornerRadius = radius,
+        )
+    }
     drawRoundRect(
         color = PreciousMobileColors.Track.copy(alpha = trackAlpha),
         topLeft = Offset(x, 0f),
@@ -459,15 +470,6 @@ private fun DrawScope.drawBarSlot(
             val color = if (point.goalReached) PreciousMobileColors.Success else PreciousMobileColors.Error
             drawRoundRect(color = color, topLeft = topLeft, size = barSize, cornerRadius = radius)
         }
-    }
-    if (isSelected) {
-        drawRoundRect(
-            color = PreciousMobileColors.OnSurface,
-            topLeft = Offset(x, 0f),
-            size = Size(barWidth, plotBottom),
-            cornerRadius = radius,
-            style = Stroke(width = CHART_SELECTED_BORDER_DP.dp.toPx()),
-        )
     }
     if (point.isToday) {
         drawCircle(
@@ -541,7 +543,6 @@ private fun SelectedBarBanner(date: LocalDate, wornMillis: Long, shortDate: Date
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
         shape = RoundedCornerShape(10.dp),
         color = PreciousMobileColors.SurfaceElevated,
-        border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),

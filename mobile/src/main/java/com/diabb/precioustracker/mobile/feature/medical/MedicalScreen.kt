@@ -67,7 +67,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-fun MedicalRoute(onAddSpermTest: () -> Unit, viewModel: MedicalViewModel = hiltViewModel()) {
+fun MedicalRoute(onAddSpermTest: () -> Unit, onEditSpermTest: (Long) -> Unit = {}, viewModel: MedicalViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -82,6 +82,7 @@ fun MedicalRoute(onAddSpermTest: () -> Unit, viewModel: MedicalViewModel = hiltV
         state = state,
         snackbarHostState = snackbarHostState,
         onAddSpermTest = onAddSpermTest,
+        onEditSpermTest = onEditSpermTest,
         onDeleteTest = viewModel::deleteSpermTest,
         onSetOverride = viewModel::setNextTestOverride,
     )
@@ -96,6 +97,7 @@ fun MedicalScreen(
     onDeleteTest: (Long) -> Unit,
     onSetOverride: (Long?) -> Unit,
     modifier: Modifier = Modifier,
+    onEditSpermTest: (Long) -> Unit = {},
 ) {
     val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     val zone = ZoneId.systemDefault()
@@ -140,7 +142,13 @@ fun MedicalScreen(
             } else {
                 items(state.tests, key = { it.test.id }) { item ->
                     val dateLabel = dateFormatter.format(Instant.ofEpochMilli(item.test.dateEpochMs).atZone(zone).toLocalDate())
-                    SpermTestCard(item, dateLabel, state.isConnected && !state.isBusy) { pendingDeleteId = item.test.id }
+                    SpermTestCard(
+                        item = item,
+                        dateLabel = dateLabel,
+                        canModify = state.isConnected && !state.isBusy,
+                        onEditClick = { onEditSpermTest(item.test.id) },
+                        onDeleteClick = { pendingDeleteId = item.test.id },
+                    )
                 }
             }
         }
@@ -347,7 +355,7 @@ private fun ConcentrationChartCard(tests: ImmutableList<SpermTestItem>) {
 }
 
 @Composable
-private fun SpermTestCard(item: SpermTestItem, dateLabel: String, canDelete: Boolean, onDeleteClick: () -> Unit) {
+private fun SpermTestCard(item: SpermTestItem, dateLabel: String, canModify: Boolean, onEditClick: () -> Unit, onDeleteClick: () -> Unit) {
     val badge = when (item.level) {
         SnapshotConcentrationLevel.CONTRACEPTIVE -> Triple(
             stringResource(R.string.medical_level_contraceptive),
@@ -392,8 +400,11 @@ private fun SpermTestCard(item: SpermTestItem, dateLabel: String, canDelete: Boo
         if (item.test.note.isNotBlank()) {
             Text(text = item.test.note, style = MaterialTheme.typography.bodySmall, color = PreciousMobileColors.OnSurfaceMuted)
         }
-        if (canDelete) {
+        if (canModify) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onEditClick) {
+                    Text(text = stringResource(R.string.action_edit), color = PreciousMobileColors.Primary)
+                }
                 TextButton(onClick = onDeleteClick) {
                     Text(text = stringResource(R.string.action_delete), color = PreciousMobileColors.Error)
                 }

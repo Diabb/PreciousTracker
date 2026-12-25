@@ -74,7 +74,12 @@ class WatchCommandHandlerTest {
         assertEquals(1, snapshot.spermTests.size)
         assertEquals(DomainConstants.MAX_NOTE_LENGTH, snapshot.spermTests.single().note.length)
 
-        assertEquals(CommandStatus.OK, send(WatchCommand.DeleteSpermTest(snapshot.spermTests.single().id)).status)
+        val testId = snapshot.spermTests.single().id
+        assertEquals(CommandStatus.OK, send(WatchCommand.UpdateSpermTest(testId, nowMs, 0.2, 15, 4, "Updated")).status)
+        assertEquals("Updated", rule.controller.buildCompanionSnapshot().spermTests.single().note)
+        assertEquals(CommandStatus.INVALID_PAYLOAD, send(WatchCommand.UpdateSpermTest(9999L, nowMs, 0.2, 15, 4, "Missing")).status)
+
+        assertEquals(CommandStatus.OK, send(WatchCommand.DeleteSpermTest(testId)).status)
         assertTrue(rule.controller.buildCompanionSnapshot().spermTests.isEmpty())
 
         assertEquals(CommandStatus.INVALID_RANGE, send(WatchCommand.UpdateSettings(SnapshotSettings(goalHours = 99))).status)

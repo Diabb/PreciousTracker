@@ -41,6 +41,7 @@ class LocalTrackingController @Inject constructor(private val snapshotStore: Loc
         is WatchCommand.RemoveWearTime -> removeWearTime(current, command.startEpochMs, command.endEpochMs, nowMs)
         is WatchCommand.DeleteSession -> deleteSession(current, command.sessionId, nowMs)
         is WatchCommand.AddSpermTest -> addSpermTest(current, command, nowMs)
+        is WatchCommand.UpdateSpermTest -> updateSpermTest(current, command, nowMs)
         is WatchCommand.DeleteSpermTest -> deleteSpermTest(current, command.id, nowMs)
         is WatchCommand.UpdateSettings -> updateSettings(current, command.settings, nowMs)
         is WatchCommand.SetNextTestOverride -> current.copy(
@@ -150,29 +151,49 @@ class LocalTrackingController @Inject constructor(private val snapshotStore: Loc
         sessions = current.sessions.filterNot { it.id == sessionId },
     ) to CommandStatus.OK
 
-    private fun addSpermTest(current: CompanionSnapshot, command: WatchCommand.AddSpermTest, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> {
-        val conc = command.concentrationMillionPerMl
-        val mob = command.mobilityPercent
-        val abst = command.abstinenceDays
+    private fun areSpermTestInputsValid(dateEpochMs: Long, conc: Double?, mob: Int?, abst: Int?): Boolean {
         val concOk = conc == null || (conc.isFinite() && conc in 0.0..DomainConstants.MAX_CONCENTRATION_MILLION_PER_ML)
         val mobOk = mob == null || mob in 0..DomainConstants.MAX_MOBILITY_PERCENT
         val abstOk = abst == null || abst in DomainConstants.MIN_ABSTINENCE_DAYS..DomainConstants.MAX_ABSTINENCE_DAYS
-        val hasMetric = conc != null || mob != null
-        val rangesOk = concOk && mobOk && abstOk
-        if (command.dateEpochMs <= 0L || !rangesOk || !hasMetric) {
+        return dateEpochMs > 0L && concOk && mobOk && abstOk && (conc != null || mob != null)
+    }
+
+    private fun addSpermTest(current: CompanionSnapshot, command: WatchCommand.AddSpermTest, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> {
+        if (!areSpermTestInputsValid(command.dateEpochMs, command.concentrationMillionPerMl, command.mobilityPercent, command.abstinenceDays)) {
             return null to CommandStatus.INVALID_RANGE
         }
         val nextId = (current.spermTests.maxOfOrNull { it.id } ?: 0L) + 1L
         val test = SnapshotSpermTest(
             id = nextId,
             dateEpochMs = command.dateEpochMs,
-            concentrationMillionPerMl = conc,
-            mobilityPercent = mob,
-            abstinenceDays = abst,
+            concentrationMillionPerMl = command.concentrationMillionPerMl,
+            mobilityPercent = command.mobilityPercent,
+            abstinenceDays = command.abstinenceDays,
             note = command.note.trim().take(DomainConstants.MAX_NOTE_LENGTH),
         )
         return current.copy(revisionEpochMs = nowMs, spermTests = current.spermTests + test) to CommandStatus.OK
     }
+
+    private fun updateSpermTest(current: CompanionSnapshot, command: WatchCommand.UpdateSpermTest, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> =
+        when {
+            command.id <= 0L || current.spermTests.none { it.id == command.id } -> null to CommandStatus.INVALID_PAYLOAD
+            !areSpermTestInputsValid(command.dateEpochMs, command.concentrationMillionPerMl, command.mobilityPercent, command.abstinenceDays) ->
+                null to CommandStatus.INVALID_RANGE
+            else -> {
+                val updated = SnapshotSpermTest(
+                    id = command.id,
+                    dateEpochMs = command.dateEpochMs,
+                    concentrationMillionPerMl = command.concentrationMillionPerMl,
+                    mobilityPercent = command.mobilityPercent,
+                    abstinenceDays = command.abstinenceDays,
+                    note = command.note.trim().take(DomainConstants.MAX_NOTE_LENGTH),
+                )
+                current.copy(
+                    revisionEpochMs = nowMs,
+                    spermTests = current.spermTests.map { if (it.id == command.id) updated else it },
+                ) to CommandStatus.OK
+            }
+        }
 
     private fun deleteSpermTest(current: CompanionSnapshot, id: Long, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> = current.copy(
         revisionEpochMs = nowMs,

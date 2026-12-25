@@ -62,15 +62,10 @@ class MedicalViewModel @Inject constructor(private val repository: CompanionRepo
         initialValue = MedicalUiState(),
     )
 
+    fun testById(id: Long): SnapshotSpermTest? = uiState.value.tests.firstOrNull { it.test.id == id }?.test
+
     fun addSpermTest(dateEpochMs: Long, concentration: Double?, mobility: Int?, abstinenceDays: Int?, note: String, onSaved: () -> Unit = {}) {
-        val concOk = concentration == null ||
-            (concentration.isFinite() && concentration in 0.0..DomainConstants.MAX_CONCENTRATION_MILLION_PER_ML)
-        val mobOk = mobility == null || mobility in 0..DomainConstants.MAX_MOBILITY_PERCENT
-        val abstOk = abstinenceDays == null ||
-            abstinenceDays in DomainConstants.MIN_ABSTINENCE_DAYS..DomainConstants.MAX_ABSTINENCE_DAYS
-        val hasMetric = concentration != null || mobility != null
-        val valid = dateEpochMs > 0L && concOk && mobOk && abstOk && hasMetric
-        if (!valid) {
+        if (!areInputsValid(dateEpochMs, concentration, mobility, abstinenceDays)) {
             viewModelScope.launch { feedbackChannel.send(CommandStatus.INVALID_RANGE) }
         } else {
             val cleanNote = note.trim().take(DomainConstants.MAX_NOTE_LENGTH)
@@ -85,6 +80,34 @@ class MedicalViewModel @Inject constructor(private val repository: CompanionRepo
                 onSaved = onSaved,
             )
         }
+    }
+
+    fun updateSpermTest(id: Long, dateEpochMs: Long, concentration: Double?, mobility: Int?, abstinenceDays: Int?, note: String, onSaved: () -> Unit = {}) {
+        if (!areInputsValid(dateEpochMs, concentration, mobility, abstinenceDays)) {
+            viewModelScope.launch { feedbackChannel.send(CommandStatus.INVALID_RANGE) }
+        } else {
+            val cleanNote = note.trim().take(DomainConstants.MAX_NOTE_LENGTH)
+            sendMutation(
+                WatchCommand.UpdateSpermTest(
+                    id = id,
+                    dateEpochMs = dateEpochMs,
+                    concentrationMillionPerMl = concentration,
+                    mobilityPercent = mobility,
+                    abstinenceDays = abstinenceDays,
+                    note = cleanNote,
+                ),
+                onSaved = onSaved,
+            )
+        }
+    }
+
+    private fun areInputsValid(dateEpochMs: Long, concentration: Double?, mobility: Int?, abstinenceDays: Int?): Boolean {
+        val concOk = concentration == null ||
+            (concentration.isFinite() && concentration in 0.0..DomainConstants.MAX_CONCENTRATION_MILLION_PER_ML)
+        val mobOk = mobility == null || mobility in 0..DomainConstants.MAX_MOBILITY_PERCENT
+        val abstOk = abstinenceDays == null ||
+            abstinenceDays in DomainConstants.MIN_ABSTINENCE_DAYS..DomainConstants.MAX_ABSTINENCE_DAYS
+        return dateEpochMs > 0L && concOk && mobOk && abstOk && (concentration != null || mobility != null)
     }
 
     fun deleteSpermTest(id: Long) {

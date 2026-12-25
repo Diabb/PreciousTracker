@@ -41,6 +41,7 @@ import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
 import com.diabb.precioustracker.mobile.feature.history.commandMessageRes
 import com.diabb.precioustracker.shared.domain.DomainConstants
+import com.diabb.precioustracker.shared.protocol.SnapshotSpermTest
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -49,10 +50,13 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-fun AddSpermTestRoute(onBack: () -> Unit, viewModel: MedicalViewModel = hiltViewModel()) {
+fun AddSpermTestRoute(onBack: () -> Unit, editTestId: Long? = null, viewModel: MedicalViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
+    val initialTest = remember(editTestId, state.tests) {
+        editTestId?.let { id -> state.tests.firstOrNull { it.test.id == id }?.test }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { status ->
@@ -65,8 +69,13 @@ fun AddSpermTestRoute(onBack: () -> Unit, viewModel: MedicalViewModel = hiltView
         snackbarHostState = snackbarHostState,
         onBack = onBack,
         onSave = { dateMs, conc, mob, abst, note ->
-            viewModel.addSpermTest(dateMs, conc, mob, abst, note, onSaved = onBack)
+            if (editTestId != null) {
+                viewModel.updateSpermTest(editTestId, dateMs, conc, mob, abst, note, onSaved = onBack)
+            } else {
+                viewModel.addSpermTest(dateMs, conc, mob, abst, note, onSaved = onBack)
+            }
         },
+        initialTest = initialTest,
     )
 }
 
@@ -78,15 +87,28 @@ fun AddSpermTestScreen(
     onBack: () -> Unit,
     onSave: (Long, Double?, Int?, Int?, String) -> Unit,
     modifier: Modifier = Modifier,
+    initialTest: SnapshotSpermTest? = null,
 ) {
     val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     val zone = ZoneId.systemDefault()
-    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    var selectedDate by remember(initialTest?.id) {
+        mutableStateOf(
+            initialTest?.let { Instant.ofEpochMilli(it.dateEpochMs).atZone(zone).toLocalDate() } ?: LocalDate.now(),
+        )
+    }
     var showDatePicker by remember { mutableStateOf(false) }
-    var concentration by remember { mutableStateOf("") }
-    var mobility by remember { mutableStateOf("") }
-    var abstinence by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
+    var concentration by remember(initialTest?.id) {
+        mutableStateOf(initialTest?.concentrationMillionPerMl?.toString().orEmpty())
+    }
+    var mobility by remember(initialTest?.id) {
+        mutableStateOf(initialTest?.mobilityPercent?.toString().orEmpty())
+    }
+    var abstinence by remember(initialTest?.id) {
+        mutableStateOf(initialTest?.abstinenceDays?.toString().orEmpty())
+    }
+    var note by remember(initialTest?.id) {
+        mutableStateOf(initialTest?.note.orEmpty())
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(
@@ -104,7 +126,9 @@ fun AddSpermTestScreen(
             ) {
                 TextButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
                 Text(
-                    text = stringResource(R.string.medical_add_title),
+                    text = stringResource(
+                        if (initialTest != null) R.string.medical_edit_title else R.string.medical_add_title,
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     color = PreciousMobileColors.OnSurface,
                 )

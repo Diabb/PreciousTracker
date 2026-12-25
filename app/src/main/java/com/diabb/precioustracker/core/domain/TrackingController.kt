@@ -184,6 +184,28 @@ class TrackingController @Inject constructor(
         companionSync.notifyStateChanged()
     }
 
+    suspend fun updateSpermTest(
+        id: Long,
+        date: Instant,
+        concentrationMillionPerMl: Double?,
+        mobilityPercent: Int?,
+        abstinenceDays: Int? = null,
+        note: String = "",
+    ): Boolean {
+        val updated = spermTestDao.update(
+            id = id,
+            date = date,
+            conc = concentrationMillionPerMl,
+            mob = mobilityPercent,
+            abst = abstinenceDays?.coerceIn(MIN_ABSTINENCE_DAYS, MAX_ABSTINENCE_DAYS),
+            note = note,
+        ) > 0
+        if (updated) {
+            companionSync.notifyStateChanged()
+        }
+        return updated
+    }
+
     suspend fun deleteSpermTest(id: Long) {
         spermTestDao.deleteById(id)
         companionSync.notifyStateChanged()
