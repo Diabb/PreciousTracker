@@ -49,7 +49,7 @@ private const val OVERLAP_RIM_STROKE_RATIO = 0.0042f
 private const val OVERLAP_GLOW_STROKE_RATIO = 0.0085f
 private const val TICK_LENGTH_RATIO = 0.020f
 private const val TICK_GAP_RATIO = 0.010f
-private const val NOW_EXTEND_RATIO = 0.014f
+private const val NOW_EXTEND_RATIO = 0.018f
 
 private const val HANDLE_ACTIVE_GLOW_RATIO = 0.038f
 private const val HANDLE_ACTIVE_RADIUS_RATIO = 0.017f
@@ -444,8 +444,8 @@ class OneRingRangeRenderer {
         val cosR = cos(rad).toFloat()
         val sinR = sin(rad).toFloat()
         val extend = minDim * NOW_EXTEND_RATIO
-        val innerR = ringRadius - bandWidth / 2f - extend
-        val outerR = ringRadius + bandWidth / 2f + extend * 0.4f
+        val innerR = ringRadius - bandWidth / 2f - extend * 1.15f
+        val outerR = ringRadius + bandWidth / 2f + extend * 0.9f
 
         tickPaint.color = WHITE_HOT_GOLD
         tickPaint.strokeWidth = (minDim * FEATHER_INNER_RIM_RATIO * 1.4f).coerceAtLeast(2f)

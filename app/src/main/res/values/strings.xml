@@ -201,4 +201,5 @@
     <string name="a11y_day_summary_goal_not_reached">%1$s, %2$s %3$s, goal not reached</string>
     <string name="a11y_total_goal_reached">Total wear time: %1$s %2$s, goal reached</string>
     <string name="a11y_total_goal_not_reached">Total wear time: %1$s %2$s, goal not reached</string>
+    <string name="history_segment_ongoing">ongoing</string>
 </resources>

@@ -1,6 +1,7 @@
 package com.diabb.precioustracker.feature.history
 
 import android.text.format.DateFormat
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalScrollCaptureInProgress
@@ -41,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -98,6 +102,10 @@ private const val BAR_SLOT_RATIO = 0.54f
 private const val DASH_INTERVAL = 6f
 private const val EMPTY_BAR_ALPHA = 0.35f
 private const val RECENT_DAY_LIMIT = 30
+private const val MILLIS_PER_HOUR = 3_600_000f
+private const val FULL_CIRCLE_DEGREES = 360f
+private const val PROGRESS_RING_START_ANGLE = -90f
+private const val PROGRESS_RING_TRACK_ALPHA = 0.28f
 
 @Composable
 fun HistoryRoute(onOpenDay: (LocalDate) -> Unit, onAddSession: () -> Unit, viewModel: HistoryViewModel = hiltViewModel()) {
@@ -193,7 +201,7 @@ fun HistoryScreen(uiState: HistoryUiState, onOpenDay: (LocalDate) -> Unit, onAdd
                         points = uiState.last7Days,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            .padding(horizontal = 18.dp, vertical = 4.dp),
                     )
                 }
             }
@@ -242,8 +250,10 @@ fun HistoryScreen(uiState: HistoryUiState, onOpenDay: (LocalDate) -> Unit, onAdd
                         uiState.today.minusDays(1) -> yesterdayLabel
                         else -> day.date.format(dateFormatter)
                     }
+                    val goalMillis = uiState.goalHours.coerceAtLeast(1) * MILLIS_PER_HOUR
                     DaySummaryRow(
                         day = day,
+                        progress = (day.totalMillis / goalMillis).coerceIn(0f, 1f),
                         dateLabel = dateLabel,
                         onClick = { onOpenDay(day.date) },
                         transformation = SurfaceTransformation(transformationSpec),
@@ -381,25 +391,45 @@ fun WeeklyBarsChart(points: ImmutableList<DayBarPoint>, modifier: Modifier = Mod
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             points.forEachIndexed { index, point ->
-                Text(
-                    text = dayInitials[index],
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (point.isToday) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    textAlign = TextAlign.Center,
+                val textColor = if (point.isToday) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Column(
                     modifier = Modifier.weight(1f),
-                )
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = dayInitials[index],
+                        style = MaterialTheme.typography.labelSmall,
+                        color = textColor,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        text = point.date.dayOfMonth.toString(),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 10.sp),
+                        color = textColor.copy(alpha = if (point.isToday) 1f else 0.72f),
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun DaySummaryRow(day: DaySummary, dateLabel: String, onClick: () -> Unit, transformation: SurfaceTransformation, modifier: Modifier = Modifier) {
+private fun DaySummaryRow(
+    day: DaySummary,
+    progress: Float,
+    dateLabel: String,
+    onClick: () -> Unit,
+    transformation: SurfaceTransformation,
+    modifier: Modifier = Modifier,
+) {
     val extended = LocalPreciousColors.current
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PROGRESS_RING_TRACK_ALPHA)
     val durationLabel = DurationFormat.formatClock(day.totalMillis)
     val hours = DurationFormat.hoursOf(day.totalMillis)
     val minutes = DurationFormat.minutesOf(day.totalMillis)
@@ -419,14 +449,41 @@ private fun DaySummaryRow(day: DaySummary, dateLabel: String, onClick: () -> Uni
         transformation = transformation,
         modifier = modifier.semantics { contentDescription = dayA11y },
         icon = {
-            Icon(
-                painter = painterResource(
-                    if (day.goalReached) R.drawable.ic_check else R.drawable.ic_circle_outline,
-                ),
-                contentDescription = null,
-                tint = if (day.goalReached) extended.sage else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
+            if (day.goalReached) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_check),
+                    contentDescription = null,
+                    tint = extended.sage,
+                    modifier = Modifier.size(18.dp),
+                )
+            } else {
+                Canvas(modifier = Modifier.size(18.dp)) {
+                    val strokePx = 2.dp.toPx()
+                    val diameter = size.minDimension - strokePx
+                    val topLeft = Offset(strokePx / 2f, strokePx / 2f)
+                    val arcSize = Size(diameter, diameter)
+                    drawArc(
+                        color = trackColor,
+                        startAngle = 0f,
+                        sweepAngle = FULL_CIRCLE_DEGREES,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                    )
+                    if (progress > 0f) {
+                        drawArc(
+                            color = primaryColor,
+                            startAngle = PROGRESS_RING_START_ANGLE,
+                            sweepAngle = FULL_CIRCLE_DEGREES * progress.coerceIn(0f, 1f),
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                        )
+                    }
+                }
+            }
         },
         secondaryLabel = {
             Text(
@@ -722,7 +779,7 @@ private fun SessionCard(
                     val startText = DurationFormat.formatTimeOfDay(seg.startedAt, zoneId, is24Hour, locale)
                     val endInstant = seg.endedAt
                     val endText = if (endInstant == null) {
-                        "..."
+                        stringResource(R.string.history_segment_ongoing)
                     } else {
                         val dayDelta = ChronoUnit.DAYS.between(dayDate, endInstant.atZone(zoneId).toLocalDate())
                         val formattedEnd = DurationFormat.formatTimeOfDay(endInstant, zoneId, is24Hour, locale)
