@@ -86,7 +86,6 @@
     <string name="history_all_time_label">All-time total</string>
     <string name="history_calendar_prev">Previous month</string>
     <string name="history_calendar_next">Next month</string>
-    <string name="history_calendar_empty_day">No wear logged on %1$s</string>
     <string name="history_empty">No wear history yet</string>
     <string name="history_day_detail_title">Day details</string>
     <string name="history_manual_badge">Manual</string>
@@ -118,9 +117,6 @@
     <string name="medical_countdown_overdue">Overdue by %1$d d</string>
     <string name="medical_countdown_remaining">%1$d d remaining</string>
     <string name="medical_override_date">Set checkup date</string>
-    <string name="medical_level_contraceptive">Contraceptive (&lt;1)</string>
-    <string name="medical_level_intermediate">Intermediate (1–15)</string>
-    <string name="medical_level_normal">Normal (&gt;15)</string>
     <string name="medical_concentration_label">Concentration (M/mL)</string>
     <string name="medical_mobility_label">Mobility (%)</string>
     <string name="medical_abstinence_label">Abstinence (days, 1–30)</string>
@@ -134,12 +130,18 @@
     <string name="medical_delete_body_local">This spermogram entry will be permanently deleted.</string>
     <string name="medical_add_title">New spermogram</string>
     <string name="medical_edit_title">Edit spermogram</string>
-    <string name="action_edit">Edit</string>
     <string name="medical_date_label">Date</string>
     <string name="medical_phase_initiation">Initiation (90-day cycle)</string>
     <string name="medical_phase_pending" tools:ignore="TypographyFractions">1/2 under 1 M/mL</string>
     <string name="medical_phase_confirmed">Confirmed (2/2 &lt;1 M/mL)</string>
     <string name="medical_who_legend">WHO: 1 M/mL (contraceptive) | 15 M/mL (normal)</string>
+    <string name="medical_latest_value">Latest: %1$s M/mL</string>
+    <string name="medical_conc_short">Conc.</string>
+    <string name="medical_mobility_short">Mobility</string>
+    <string name="medical_abstinence_column">Abstinence</string>
+    <string name="medical_level_short_contraceptive">&lt; 1</string>
+    <string name="medical_level_short_intermediate">1–15</string>
+    <string name="medical_level_short_normal">&gt; 15</string>
     <plurals name="medical_chart_a11y">
         <item quantity="one">Concentration trend: %1$d result, latest %2$s M/mL</item>
         <item quantity="other">Concentration trend: %1$d results, latest %2$s M/mL</item>

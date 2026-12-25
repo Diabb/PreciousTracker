@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,7 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -118,12 +121,12 @@ fun TrackerScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item(key = "tracker_header", contentType = "header") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -131,23 +134,35 @@ fun TrackerScreen(
                         painter = painterResource(R.drawable.ic_precious),
                         contentDescription = null,
                         tint = PreciousMobileColors.Primary,
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(24.dp),
                     )
                     Text(
                         text = stringResource(R.string.app_name),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = PreciousMobileColors.OnSurface,
+                        modifier = Modifier.weight(1f),
                     )
+                    if (state.connectionState is WatchConnectionState.Connected) {
+                        ConnectedHeaderStatus(
+                            isSyncing = state.isSyncing,
+                            lastSyncLabel = lastSyncLabel,
+                            onRefresh = onRefresh,
+                        )
+                    }
                 }
             }
-            item(key = "tracker_connection", contentType = "banner") {
-                ConnectionBanner(
-                    connectionState = state.connectionState,
-                    isSyncing = state.isSyncing,
-                    lastSyncLabel = lastSyncLabel,
-                    onRefreshClick = onRefresh,
-                )
+            val showBanner = state.connectionState !is WatchConnectionState.Connected &&
+                state.connectionState != WatchConnectionState.AutonomousLocal
+            if (showBanner) {
+                item(key = "tracker_connection", contentType = "banner") {
+                    ConnectionBanner(
+                        connectionState = state.connectionState,
+                        isSyncing = state.isSyncing,
+                        lastSyncLabel = lastSyncLabel,
+                        onRefreshClick = onRefresh,
+                    )
+                }
             }
             item(key = "tracker_hero", contentType = "hero") {
                 TrackerHeroSection(state = state, is24Hour = is24Hour, now = now, zone = zone)
@@ -221,6 +236,35 @@ fun TrackerScreen(
                 TextButton(onClick = { showFinishConfirm = false }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
+    }
+}
+
+@Composable
+private fun ConnectedHeaderStatus(isSyncing: Boolean, lastSyncLabel: String?, onRefresh: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(modifier = Modifier.size(8.dp).background(PreciousMobileColors.Success, RoundedCornerShape(4.dp)))
+        if (lastSyncLabel != null) {
+            Text(
+                text = lastSyncLabel,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = PreciousMobileColors.OnSurfaceMuted,
+                maxLines = 1,
+            )
+        }
+        if (isSyncing) {
+            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = PreciousMobileColors.Primary)
+            }
+        } else {
+            IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_refresh),
+                    contentDescription = stringResource(R.string.action_refresh),
+                    tint = PreciousMobileColors.Primary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
     }
 }
 

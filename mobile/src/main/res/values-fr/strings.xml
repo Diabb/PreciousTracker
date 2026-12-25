@@ -89,7 +89,6 @@
     <string name="history_all_time_label">Cumul global</string>
     <string name="history_calendar_prev">Mois précédent</string>
     <string name="history_calendar_next">Mois suivant</string>
-    <string name="history_calendar_empty_day">Aucun port le %1$s</string>
     <string name="history_empty">Aucun historique pour le moment</string>
     <string name="history_day_detail_title">Détail du jour</string>
     <string name="history_manual_badge">Manuelle</string>
@@ -121,9 +120,6 @@
     <string name="medical_countdown_overdue">En retard de %1$d j</string>
     <string name="medical_countdown_remaining">%1$d j restants</string>
     <string name="medical_override_date">Fixer date du contrôle</string>
-    <string name="medical_level_contraceptive">Contraceptif (&lt;1)</string>
-    <string name="medical_level_intermediate">Intermédiaire (1–15)</string>
-    <string name="medical_level_normal">Normal (&gt;15)</string>
     <string name="medical_concentration_label">Concentration (M/mL)</string>
     <string name="medical_mobility_label">Mobilité (%)</string>
     <string name="medical_abstinence_label">Abstinence (jours, 1–30)</string>
@@ -137,12 +133,18 @@
     <string name="medical_delete_body_local">Ce résultat sera définitivement supprimé.</string>
     <string name="medical_add_title">Nouveau spermogramme</string>
     <string name="medical_edit_title">Modifier le spermogramme</string>
-    <string name="action_edit">Modifier</string>
     <string name="medical_date_label">Date</string>
     <string name="medical_phase_initiation">Initiation (cycle 90 j)</string>
     <string name="medical_phase_pending" tools:ignore="TypographyFractions">1/2 sous 1 M/mL</string>
     <string name="medical_phase_confirmed">Confirmé (2/2 &lt;1 M/mL)</string>
     <string name="medical_who_legend">OMS : 1 M/mL (contraceptif) | 15 M/mL (normal)</string>
+    <string name="medical_latest_value">Dernier : %1$s M/mL</string>
+    <string name="medical_conc_short">Conc.</string>
+    <string name="medical_mobility_short">Mobilité</string>
+    <string name="medical_abstinence_column">Abstinence</string>
+    <string name="medical_level_short_contraceptive">&lt; 1</string>
+    <string name="medical_level_short_intermediate">1–15</string>
+    <string name="medical_level_short_normal">&gt; 15</string>
     <plurals name="medical_chart_a11y">
         <item quantity="one">Évolution de la concentration : %1$d résultat, dernier %2$s M/mL</item>
         <item quantity="many">Évolution de la concentration : %1$d résultats, dernier %2$s M/mL</item>

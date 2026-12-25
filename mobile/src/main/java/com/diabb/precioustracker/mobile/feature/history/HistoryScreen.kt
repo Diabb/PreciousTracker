@@ -2,7 +2,6 @@ package com.diabb.precioustracker.mobile.feature.history
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,9 +47,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -85,33 +86,25 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 private const val SUCCESS_HIGHLIGHT_PERCENT = 80
-private const val MAX_INCOMPLETE_PERCENT = 99
 private const val DAYS_PER_WEEK = 7
 private const val CALENDAR_EMPTY_CELL_ALPHA = 0.45f
 private const val GOAL_HEADROOM_FACTOR = 1.25f
-private const val CHART_DOT_BOTTOM_MARGIN_PX = 14f
-private const val CHART_TODAY_DOT_RADIUS_PX = 4.5f
-private const val CHART_BAR_CORNER_RADIUS_PX = 6f
+private const val CHART_BAR_CORNER_RADIUS_PX = 8f
 private const val CHART_MIN_BAR_SIZE_PX = 3f
-private const val CHART_BAR_WIDTH_RATIO = 0.62f
+private const val CHART_BAR_WIDTH_RATIO_7D = 0.48f
+private const val CHART_BAR_WIDTH_RATIO_30D = 0.70f
 private const val CHART_DASH_ON_PX = 10f
 private const val CHART_DASH_OFF_PX = 8f
 private const val CHART_GOAL_STROKE_PX = 2f
-private const val CHART_TODAY_BORDER_DP = 1.5f
-private const val CHART_SELECTED_HIGHLIGHT_ALPHA = 0.16f
-private const val CHART_SELECTED_BORDER_DP = 1.5f
-private const val CHART_SELECTED_BORDER_ALPHA = 0.85f
-private const val CHART_TODAY_FILL_ALPHA = 0.28f
-private const val CHART_TRACK_ALPHA = 0.45f
-private const val CHART_TODAY_TRACK_ALPHA = 0.85f
-private const val CHART_GOAL_LINE_ALPHA = 0.75f
+private const val CHART_TRACK_ALPHA = 0.30f
+private const val CHART_INCOMPLETE_BAR_ALPHA = 0.72f
+private const val CHART_DIMMED_BAR_ALPHA = 0.35f
+private const val CHART_GOAL_LINE_ALPHA = 0.45f
+private const val CHART_GOAL_LABEL_GAP_DP = 8f
 private const val CHART_MAX_TAPPABLE_BARS = 7
-private const val GOAL_LABEL_HORIZONTAL_PADDING_PX = 6f
-private const val GOAL_LABEL_VERTICAL_PADDING_PX = 2f
-private const val GOAL_LABEL_BACKDROP_ALPHA = 0.88f
+private const val CHART_DAY_NUMBER_MUTED_ALPHA = 0.72f
 
 @Composable
 fun HistoryRoute(
@@ -142,8 +135,6 @@ fun HistoryScreen(state: HistoryUiState, onSelectWindow: (Int) -> Unit, onOpenDa
     val datePattern = stringResource(R.string.history_date_pattern)
     val dateFormatter = remember(datePattern) { DateTimeFormatter.ofPattern(datePattern, Locale.getDefault()) }
     val today = remember { LocalDate.now() }
-    val yesterday = remember(today) { today.minusDays(1) }
-    val goalMillis = state.goalHours.coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
     val summaryByDate = remember(state.dailySummaries) { state.dailySummaries.associateBy { it.date } }
     var selectedEpochDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
     val selectedDate = remember(selectedEpochDay) { LocalDate.ofEpochDay(selectedEpochDay) }
@@ -190,6 +181,7 @@ fun HistoryScreen(state: HistoryUiState, onSelectWindow: (Int) -> Unit, onOpenDa
                         displayedMonth = displayedMonth,
                         today = today,
                         selectedDate = selectedDate,
+                        dateFormatter = dateFormatter,
                         summaryByDate = summaryByDate,
                         onPrevMonth = { displayedMonthRaw = displayedMonth.minusMonths(1).toString() },
                         onNextMonth = {
@@ -197,31 +189,15 @@ fun HistoryScreen(state: HistoryUiState, onSelectWindow: (Int) -> Unit, onOpenDa
                                 displayedMonthRaw = displayedMonth.plusMonths(1).toString()
                             }
                         },
-                        onSelectDate = { date -> selectedEpochDay = date.toEpochDay() },
+                        onSelectDate = { date ->
+                            if (selectedDate == date) {
+                                onOpenDay(date.toEpochDay())
+                            } else {
+                                selectedEpochDay = date.toEpochDay()
+                            }
+                        },
+                        onOpenDay = { date -> onOpenDay(date.toEpochDay()) },
                     )
-                }
-                item(key = "history_selected_day", contentType = "day_row") {
-                    val selectedSummary = summaryByDate[selectedDate]
-                    if (selectedSummary != null) {
-                        val relativeTag = when (selectedSummary.date) {
-                            today -> stringResource(R.string.history_today)
-                            yesterday -> stringResource(R.string.history_yesterday)
-                            else -> null
-                        }
-                        DaySummaryRow(
-                            summary = selectedSummary,
-                            dateLabel = dateFormatter.format(selectedSummary.date),
-                            relativeTag = relativeTag,
-                            isToday = selectedSummary.date == today,
-                            goalMillis = goalMillis,
-                            onClick = { onOpenDay(selectedSummary.date.toEpochDay()) },
-                        )
-                    } else {
-                        EmptySelectedDayCard(
-                            dateLabel = dateFormatter.format(selectedDate),
-                            onClick = { onOpenDay(selectedDate.toEpochDay()) },
-                        )
-                    }
                 }
             }
         }
@@ -241,20 +217,20 @@ fun HistoryScreen(state: HistoryUiState, onSelectWindow: (Int) -> Unit, onOpenDa
 @Composable
 private fun HistoryHeaderRow(windowDays: Int, onSelectWindow: (Int) -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_history),
                 contentDescription = null,
                 tint = PreciousMobileColors.Primary,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(24.dp),
             )
             Text(
                 text = stringResource(R.string.nav_history),
@@ -329,11 +305,13 @@ private fun HistoryBarChartCard(
     val textMeasurer = rememberTextMeasurer()
     val goalLabelStyle = MaterialTheme.typography.labelSmall.copy(
         fontFeatureSettings = "tnum",
-        color = PreciousMobileColors.Success,
+        color = PreciousMobileColors.OnSurfaceMuted,
     )
     val goalLabelResult = remember(goalHours, goalLabelStyle) {
         textMeasurer.measure("${goalHours}h", style = goalLabelStyle)
     }
+    val density = LocalDensity.current
+    val rightGutterDp = with(density) { goalLabelResult.size.width.toDp() } + CHART_GOAL_LABEL_GAP_DP.dp
 
     PreciousCard {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -363,7 +341,13 @@ private fun HistoryBarChartCard(
                 if (selectedDate == tapped) onBarClick(tapped.toEpochDay()) else selectedDate = tapped
             },
         )
-        ChartXAxisRow(bars = bars, selectedDate = selectedDate, shortDate = shortDate, locale = locale)
+        ChartXAxisRow(
+            bars = bars,
+            selectedDate = selectedDate,
+            shortDate = shortDate,
+            locale = locale,
+            modifier = Modifier.padding(end = rightGutterDp),
+        )
         val activeSelected = selectedDate
         AnimatedVisibility(visible = isTappable && activeSelected != null) {
             if (activeSelected != null) {
@@ -391,10 +375,12 @@ private fun HistoryBarsCanvas(
     onBarTap: (LocalDate) -> Unit,
 ) {
     val tapModifier = if (isTappable) {
-        Modifier.pointerInput(bars) {
+        Modifier.pointerInput(bars, goalLabelResult) {
+            val gutterPx = goalLabelResult.size.width + CHART_GOAL_LABEL_GAP_DP.dp.toPx()
             detectTapGestures { offset ->
-                if (bars.isEmpty() || size.width <= 0) return@detectTapGestures
-                val index = ((offset.x / size.width) * bars.size).toInt().coerceIn(0, bars.lastIndex)
+                val plotWidth = (size.width - gutterPx).coerceAtLeast(1f)
+                if (bars.isEmpty() || offset.x > plotWidth) return@detectTapGestures
+                val index = ((offset.x / plotWidth) * bars.size).toInt().coerceIn(0, bars.lastIndex)
                 onBarTap(bars[index].date)
             }
         }
@@ -404,19 +390,33 @@ private fun HistoryBarsCanvas(
     Spacer(
         modifier = Modifier
             .fillMaxWidth()
-            .height(132.dp)
+            .height(120.dp)
             .semantics { contentDescription = chartDescription }
             .then(tapModifier)
             .drawWithCache {
                 val dashEffect = PathEffect.dashPathEffect(floatArrayOf(CHART_DASH_ON_PX, CHART_DASH_OFF_PX))
+                val labelGapPx = CHART_GOAL_LABEL_GAP_DP.dp.toPx()
+                val gutterPx = goalLabelResult.size.width + labelGapPx
                 onDrawBehind {
                     if (bars.isEmpty()) return@onDrawBehind
-                    val slotWidth = size.width / bars.size
-                    val barWidth = (slotWidth * CHART_BAR_WIDTH_RATIO).coerceAtLeast(CHART_MIN_BAR_SIZE_PX)
-                    val plotBottom = size.height - CHART_DOT_BOTTOM_MARGIN_PX
+                    val plotWidth = (size.width - gutterPx).coerceAtLeast(1f)
+                    val plotBottom = size.height
                     val goalY = plotBottom * (1f - safeGoalHours / scaleHours)
+                    // Draw goal line behind bars with its label isolated in the reserved right gutter.
+                    drawGoalLineWithLabel(
+                        goalY = goalY,
+                        plotWidth = plotWidth,
+                        plotBottom = plotBottom,
+                        labelGapPx = labelGapPx,
+                        goalLabelResult = goalLabelResult,
+                        dashEffect = dashEffect,
+                    )
+                    val slotWidth = plotWidth / bars.size
+                    val widthRatio = if (bars.size <= CHART_MAX_TAPPABLE_BARS) CHART_BAR_WIDTH_RATIO_7D else CHART_BAR_WIDTH_RATIO_30D
+                    val barWidth = (slotWidth * widthRatio).coerceAtLeast(CHART_MIN_BAR_SIZE_PX)
                     bars.forEachIndexed { index, point ->
                         val x = index * slotWidth + (slotWidth - barWidth) / 2f
+                        val isDimmed = selectedDate != null && selectedDate != point.date
                         drawBarSlot(
                             point = point,
                             hours = (millisByDate[point.date] ?: 0L).toFloat() / DomainConstants.MILLIS_PER_HOUR,
@@ -424,10 +424,9 @@ private fun HistoryBarsCanvas(
                             x = x,
                             barWidth = barWidth,
                             plotBottom = plotBottom,
-                            isSelected = selectedDate == point.date,
+                            isDimmed = isDimmed,
                         )
                     }
-                    drawGoalLineWithLabel(goalY = goalY, plotBottom = plotBottom, goalLabelResult = goalLabelResult, dashEffect = dashEffect)
                 }
             },
     )
@@ -440,99 +439,65 @@ private fun DrawScope.drawBarSlot(
     x: Float,
     barWidth: Float,
     plotBottom: Float,
-    isSelected: Boolean,
+    isDimmed: Boolean,
 ) {
     val radius = CornerRadius(CHART_BAR_CORNER_RADIUS_PX, CHART_BAR_CORNER_RADIUS_PX)
-    val trackAlpha = if (point.isToday) CHART_TODAY_TRACK_ALPHA else CHART_TRACK_ALPHA
     drawRoundRect(
-        color = PreciousMobileColors.Track.copy(alpha = trackAlpha),
+        color = PreciousMobileColors.Track.copy(alpha = CHART_TRACK_ALPHA),
         topLeft = Offset(x, 0f),
         size = Size(barWidth, plotBottom),
         cornerRadius = radius,
     )
-    if (isSelected) {
-        drawRoundRect(
-            color = PreciousMobileColors.Primary.copy(alpha = CHART_SELECTED_HIGHLIGHT_ALPHA),
-            topLeft = Offset(x, 0f),
-            size = Size(barWidth, plotBottom),
-            cornerRadius = radius,
-        )
-    }
-    var selectedOutlineTopLeft = Offset(x, 0f)
-    var selectedOutlineSize = Size(barWidth, plotBottom)
     if (hours > 0f) {
         val barHeight = (plotBottom * (hours / scaleHours)).coerceIn(CHART_MIN_BAR_SIZE_PX, plotBottom)
-        val topLeft = Offset(x, plotBottom - barHeight)
-        val barSize = Size(barWidth, barHeight)
-        selectedOutlineTopLeft = topLeft
-        selectedOutlineSize = barSize
-        if (point.isToday && !point.goalReached) {
-            drawRoundRect(
-                color = PreciousMobileColors.Primary.copy(alpha = CHART_TODAY_FILL_ALPHA),
-                topLeft = topLeft,
-                size = barSize,
-                cornerRadius = radius,
-            )
-            drawRoundRect(
-                color = PreciousMobileColors.Primary,
-                topLeft = topLeft,
-                size = barSize,
-                cornerRadius = radius,
-                style = Stroke(width = CHART_TODAY_BORDER_DP.dp.toPx()),
-            )
-        } else {
-            val color = if (point.goalReached) PreciousMobileColors.Success else PreciousMobileColors.Error
-            drawRoundRect(color = color, topLeft = topLeft, size = barSize, cornerRadius = radius)
+        val baseColor = when {
+            point.goalReached -> PreciousMobileColors.Success
+            point.isToday -> PreciousMobileColors.Primary
+            else -> PreciousMobileColors.Error.copy(alpha = CHART_INCOMPLETE_BAR_ALPHA)
         }
-    }
-    if (isSelected) {
+        val color = if (isDimmed) baseColor.copy(alpha = baseColor.alpha * CHART_DIMMED_BAR_ALPHA) else baseColor
         drawRoundRect(
-            color = PreciousMobileColors.OnSurface.copy(alpha = CHART_SELECTED_BORDER_ALPHA),
-            topLeft = selectedOutlineTopLeft,
-            size = selectedOutlineSize,
+            color = color,
+            topLeft = Offset(x, plotBottom - barHeight),
+            size = Size(barWidth, barHeight),
             cornerRadius = radius,
-            style = Stroke(width = CHART_SELECTED_BORDER_DP.dp.toPx()),
-        )
-    }
-    if (point.isToday) {
-        drawCircle(
-            color = if (point.goalReached) PreciousMobileColors.Success else PreciousMobileColors.Primary,
-            radius = CHART_TODAY_DOT_RADIUS_PX,
-            center = Offset(x + barWidth / 2f, size.height - CHART_TODAY_DOT_RADIUS_PX),
         )
     }
 }
 
-private fun DrawScope.drawGoalLineWithLabel(goalY: Float, plotBottom: Float, goalLabelResult: TextLayoutResult, dashEffect: PathEffect) {
+private fun DrawScope.drawGoalLineWithLabel(
+    goalY: Float,
+    plotWidth: Float,
+    plotBottom: Float,
+    labelGapPx: Float,
+    goalLabelResult: TextLayoutResult,
+    dashEffect: PathEffect,
+) {
     drawLine(
-        color = PreciousMobileColors.Success.copy(alpha = CHART_GOAL_LINE_ALPHA),
+        color = PreciousMobileColors.OnSurfaceMuted.copy(alpha = CHART_GOAL_LINE_ALPHA),
         start = Offset(0f, goalY),
-        end = Offset(size.width, goalY),
+        end = Offset(plotWidth, goalY),
         strokeWidth = CHART_GOAL_STROKE_PX,
         pathEffect = dashEffect,
     )
-    val labelW = goalLabelResult.size.width.toFloat()
     val labelH = goalLabelResult.size.height.toFloat()
-    val pillW = labelW + GOAL_LABEL_HORIZONTAL_PADDING_PX * 2
-    val pillH = labelH + GOAL_LABEL_VERTICAL_PADDING_PX * 2
-    val pillTop = (goalY - pillH - 2f).coerceIn(0f, (plotBottom - pillH).coerceAtLeast(0f))
-    val pillLeft = (size.width - pillW).coerceAtLeast(0f)
-    drawRoundRect(
-        color = PreciousMobileColors.Surface.copy(alpha = GOAL_LABEL_BACKDROP_ALPHA),
-        topLeft = Offset(pillLeft, pillTop),
-        size = Size(pillW, pillH),
-        cornerRadius = CornerRadius(CHART_BAR_CORNER_RADIUS_PX, CHART_BAR_CORNER_RADIUS_PX),
-    )
+    val labelTop = (goalY - labelH / 2f).coerceIn(0f, (plotBottom - labelH).coerceAtLeast(0f))
     drawText(
         textLayoutResult = goalLabelResult,
-        topLeft = Offset(pillLeft + GOAL_LABEL_HORIZONTAL_PADDING_PX, pillTop + GOAL_LABEL_VERTICAL_PADDING_PX),
+        topLeft = Offset(plotWidth + labelGapPx, labelTop),
     )
 }
 
 @Composable
-private fun ChartXAxisRow(bars: ImmutableList<SnapshotDayBarPoint>, selectedDate: LocalDate?, shortDate: DateTimeFormatter, locale: Locale) {
+private fun ChartXAxisRow(
+    bars: ImmutableList<SnapshotDayBarPoint>,
+    selectedDate: LocalDate?,
+    shortDate: DateTimeFormatter,
+    locale: Locale,
+    modifier: Modifier = Modifier,
+) {
     if (bars.size in 2..CHART_MAX_TAPPABLE_BARS) {
-        Row(modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = modifier.fillMaxWidth()) {
             bars.forEach { point ->
                 val dayChar = point.date.dayOfWeek.getDisplayName(TextStyle.NARROW, locale).uppercase(locale)
                 val labelColor = when {
@@ -540,18 +505,31 @@ private fun ChartXAxisRow(bars: ImmutableList<SnapshotDayBarPoint>, selectedDate
                     point.isToday -> PreciousMobileColors.Primary
                     else -> PreciousMobileColors.OnSurfaceMuted
                 }
-                Text(
-                    text = dayChar,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (point.isToday || selectedDate == point.date) FontWeight.SemiBold else FontWeight.Normal,
-                    color = labelColor,
-                    textAlign = TextAlign.Center,
+                val isHighlighted = point.isToday || selectedDate == point.date
+                val fontWeight = if (isHighlighted) FontWeight.SemiBold else FontWeight.Normal
+                Column(
                     modifier = Modifier.weight(1f),
-                )
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = dayChar,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = fontWeight,
+                        color = labelColor,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        text = point.date.dayOfMonth.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = fontWeight,
+                        color = labelColor.copy(alpha = if (isHighlighted) 1f else CHART_DAY_NUMBER_MUTED_ALPHA),
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     } else if (bars.size > CHART_MAX_TAPPABLE_BARS) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(shortDate.format(bars.first().date), style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
             Text(shortDate.format(bars[bars.size / 2].date), style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
             Text(shortDate.format(bars.last().date), style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.Primary)
@@ -663,10 +641,12 @@ private fun HistoryCalendarCard(
     displayedMonth: YearMonth,
     today: LocalDate,
     selectedDate: LocalDate,
+    dateFormatter: DateTimeFormatter,
     summaryByDate: Map<LocalDate, SnapshotDaySummary>,
     onPrevMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onSelectDate: (LocalDate) -> Unit,
+    onOpenDay: (LocalDate) -> Unit,
 ) {
     val locale = remember { Locale.getDefault() }
     val monthTitle = remember(displayedMonth, locale) {
@@ -734,6 +714,48 @@ private fun HistoryCalendarCard(
                 }
             }
         }
+        HorizontalDivider(color = PreciousMobileColors.HairlineBronze.copy(alpha = 0.35f))
+        CalendarSelectedFooter(
+            date = selectedDate,
+            summary = summaryByDate[selectedDate],
+            dateFormatter = dateFormatter,
+            onOpen = { onOpenDay(selectedDate) },
+        )
+    }
+}
+
+@Composable
+private fun CalendarSelectedFooter(date: LocalDate, summary: SnapshotDaySummary?, dateFormatter: DateTimeFormatter, onOpen: () -> Unit) {
+    val label = if (summary != null) {
+        val count = summary.sessions.size
+        val sessionsLabel = pluralStringResource(R.plurals.sessions_count, count, count)
+        "${dateFormatter.format(date)} · ${DurationFormat.formatCompact(summary.totalMillis)} · $sessionsLabel"
+    } else {
+        "${dateFormatter.format(date)} · ${DurationFormat.formatCompact(0L)}"
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+            color = PreciousMobileColors.OnSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            painter = painterResource(R.drawable.ic_chevron_right),
+            contentDescription = stringResource(R.string.history_day_detail_title),
+            tint = PreciousMobileColors.Primary,
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 
@@ -775,7 +797,7 @@ private fun CalendarDayCell(
             Text(
                 text = date.dayOfMonth.toString(),
                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
                 color = if (isFuture) PreciousMobileColors.OnSurfaceMuted.copy(alpha = 0.35f) else textColor,
             )
             if (hasWear) {
@@ -788,35 +810,6 @@ private fun CalendarDayCell(
                     overflow = TextOverflow.Clip,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun EmptySelectedDayCard(dateLabel: String, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = PreciousMobileColors.Surface,
-        border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = stringResource(R.string.history_calendar_empty_day, dateLabel),
-                style = MaterialTheme.typography.bodyMedium,
-                color = PreciousMobileColors.OnSurfaceMuted,
-            )
-            Icon(
-                painter = painterResource(R.drawable.ic_chevron_right),
-                contentDescription = stringResource(R.string.history_day_detail_title),
-                tint = PreciousMobileColors.Primary,
-                modifier = Modifier.size(16.dp),
-            )
         }
     }
 }
@@ -858,123 +851,6 @@ private fun StatCard(label: String, value: String, valueColor: Color, subtitle: 
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-    }
-}
-
-@Composable
-private fun DaySummaryRow(summary: SnapshotDaySummary, dateLabel: String, relativeTag: String?, isToday: Boolean, goalMillis: Long, onClick: () -> Unit) {
-    val accent = when {
-        summary.goalReached -> PreciousMobileColors.Success
-        isToday -> PreciousMobileColors.Primary
-        else -> PreciousMobileColors.Error
-    }
-    val rawProgress = summary.totalMillis.toFloat() / goalMillis.coerceAtLeast(1L)
-    val progress = rawProgress.coerceIn(0f, 1f)
-    val roundedPercent = (rawProgress * 100f).roundToInt()
-    val percent = if (!summary.goalReached) {
-        roundedPercent.coerceIn(0, MAX_INCOMPLETE_PERCENT)
-    } else {
-        roundedPercent.coerceAtLeast(0)
-    }
-    val deltaMillis = summary.totalMillis - goalMillis
-    val sessionCount = summary.sessions.size
-    Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = PreciousMobileColors.Surface,
-        border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = dateLabel,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = PreciousMobileColors.OnSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (relativeTag != null) {
-                            Text(
-                                text = relativeTag,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = PreciousMobileColors.Primary,
-                                maxLines = 1,
-                                modifier = Modifier
-                                    .background(PreciousMobileColors.AmberContainer, RoundedCornerShape(999.dp))
-                                    .padding(horizontal = 6.dp, vertical = 1.dp),
-                            )
-                        }
-                    }
-                    Text(
-                        text = pluralStringResource(R.plurals.sessions_count, sessionCount, sessionCount),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = PreciousMobileColors.OnSurfaceMuted,
-                        maxLines = 1,
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (summary.goalReached) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_check),
-                            contentDescription = null,
-                            tint = PreciousMobileColors.Success,
-                            modifier = Modifier.size(15.dp),
-                        )
-                        if (deltaMillis > 0L) {
-                            Text(
-                                text = "+${DurationFormat.formatCompact(deltaMillis)}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                color = PreciousMobileColors.Success,
-                                maxLines = 1,
-                                modifier = Modifier
-                                    .background(PreciousMobileColors.SageContainer, RoundedCornerShape(999.dp))
-                                    .padding(horizontal = 7.dp, vertical = 2.dp),
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = "$percent%",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                            color = PreciousMobileColors.OnSurfaceMuted,
-                            maxLines = 1,
-                            modifier = Modifier
-                                .background(PreciousMobileColors.SurfaceElevated, RoundedCornerShape(999.dp))
-                                .padding(horizontal = 7.dp, vertical = 2.dp),
-                        )
-                    }
-                    Text(
-                        text = DurationFormat.formatCompact(summary.totalMillis),
-                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.SemiBold,
-                        color = accent,
-                        maxLines = 1,
-                    )
-                    Icon(
-                        painter = painterResource(R.drawable.ic_chevron_right),
-                        contentDescription = null,
-                        tint = PreciousMobileColors.OnSurfaceMuted,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
-            if (!summary.goalReached) {
-                Box(modifier = Modifier.fillMaxWidth().height(5.dp).background(PreciousMobileColors.Track, RoundedCornerShape(3.dp))) {
-                    if (progress > 0f) {
-                        Box(modifier = Modifier.fillMaxWidth(progress).height(5.dp).background(accent, RoundedCornerShape(3.dp)))
-                    }
-                }
-            }
         }
     }
 }

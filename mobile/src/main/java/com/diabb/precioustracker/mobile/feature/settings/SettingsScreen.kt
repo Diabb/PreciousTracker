@@ -32,6 +32,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -207,7 +208,11 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "settings_header", contentType = "header") {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_settings),
                         contentDescription = null,
@@ -238,10 +243,7 @@ fun SettingsScreen(
                 BackupSectionCard(state.hasSnapshot && !state.isBusy, enabled, { showExportWarning = true }, { showImportConfirm = true })
             }
             item(key = "settings_danger", contentType = "danger") {
-                DangerSectionCard(
-                    enabled = enabled,
-                    onClearClick = { showClearConfirm = true },
-                )
+                DangerSectionCard(enabled = enabled, onClearClick = { showClearConfirm = true })
             }
             item(key = "settings_about", contentType = "about") {
                 AboutSectionCard(
@@ -467,59 +469,72 @@ private fun RemindersSectionCard(
     }
     PreciousCard {
         Text(stringResource(sectionTitleRes), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
-        ToggleRow(stringResource(R.string.settings_goal_notif), settings.goalNotifEnabled, enabled, null, null) {
-            onUpdateSettings(settings.copy(goalNotifEnabled = it))
+        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+            ToggleRow(stringResource(R.string.settings_goal_notif), settings.goalNotifEnabled, enabled, null, null) {
+                onUpdateSettings(settings.copy(goalNotifEnabled = it))
+            }
+            HorizontalDivider(color = PreciousMobileColors.HairlineBronze.copy(alpha = 0.35f))
+            ToggleRow(stringResource(R.string.settings_pause_notif), settings.pauseNotifEnabled, enabled, null, null) {
+                onUpdateSettings(settings.copy(pauseNotifEnabled = it))
+            }
+            HorizontalDivider(color = PreciousMobileColors.HairlineBronze.copy(alpha = 0.35f))
+            ToggleRow(
+                label = stringResource(R.string.settings_morning_notif),
+                checked = settings.morningNotifEnabled,
+                enabled = enabled,
+                timeText = DurationFormat.formatLocalTime(settings.morningHour, settings.morningMinute, is24Hour),
+                onTimeClick = onEditMorning,
+            ) { onUpdateSettings(settings.copy(morningNotifEnabled = it)) }
+            HorizontalDivider(color = PreciousMobileColors.HairlineBronze.copy(alpha = 0.35f))
+            ToggleRow(
+                label = stringResource(R.string.settings_evening_notif),
+                checked = settings.eveningNotifEnabled,
+                enabled = enabled,
+                timeText = DurationFormat.formatLocalTime(settings.eveningHour, settings.eveningMinute, is24Hour),
+                onTimeClick = onEditEvening,
+            ) { onUpdateSettings(settings.copy(eveningNotifEnabled = it)) }
         }
-        ToggleRow(stringResource(R.string.settings_pause_notif), settings.pauseNotifEnabled, enabled, null, null) {
-            onUpdateSettings(settings.copy(pauseNotifEnabled = it))
-        }
-        ToggleRow(
-            label = stringResource(R.string.settings_morning_notif),
-            checked = settings.morningNotifEnabled,
-            enabled = enabled,
-            timeText = DurationFormat.formatLocalTime(settings.morningHour, settings.morningMinute, is24Hour),
-            onTimeClick = onEditMorning,
-        ) { onUpdateSettings(settings.copy(morningNotifEnabled = it)) }
-        ToggleRow(
-            label = stringResource(R.string.settings_evening_notif),
-            checked = settings.eveningNotifEnabled,
-            enabled = enabled,
-            timeText = DurationFormat.formatLocalTime(settings.eveningHour, settings.eveningMinute, is24Hour),
-            onTimeClick = onEditEvening,
-        ) { onUpdateSettings(settings.copy(eveningNotifEnabled = it)) }
     }
 }
 
 @Composable
 private fun ToggleRow(label: String, checked: Boolean, enabled: Boolean, timeText: String?, onTimeClick: (() -> Unit)?, onCheckedChange: (Boolean) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Text(text = label, style = MaterialTheme.typography.bodyMedium, color = PreciousMobileColors.OnSurface, modifier = Modifier.weight(1f))
         if (timeText != null && onTimeClick != null) {
             val timeColor = if (checked && enabled) PreciousMobileColors.Primary else PreciousMobileColors.OnSurfaceMuted
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = PreciousMobileColors.SurfaceElevated,
-                border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
+            Box(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .clickable(enabled = enabled, onClick = onTimeClick),
+                contentAlignment = Alignment.Center,
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = PreciousMobileColors.SurfaceElevated,
+                    border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
                 ) {
-                    Text(
-                        text = timeText,
-                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                        color = timeColor,
-                    )
-                    Icon(
-                        painter = painterResource(R.drawable.ic_chevron_right),
-                        contentDescription = null,
-                        tint = timeColor,
-                        modifier = Modifier.size(14.dp),
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = timeText,
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                            color = timeColor,
+                        )
+                        Icon(
+                            painter = painterResource(R.drawable.ic_chevron_right),
+                            contentDescription = null,
+                            tint = timeColor,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
                 }
             }
         }

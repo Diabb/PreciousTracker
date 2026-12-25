@@ -302,7 +302,7 @@ class MobileScreensTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Set checkup date").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Set checkup date").assertIsDisplayed()
         composeRule.onNodeWithText("New test").assertDoesNotExist()
         composeRule.onNodeWithText("Add result").performScrollTo().performClick()
         assertTrue(added)

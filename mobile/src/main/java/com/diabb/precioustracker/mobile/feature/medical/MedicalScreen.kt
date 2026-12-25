@@ -1,5 +1,6 @@
 package com.diabb.precioustracker.mobile.feature.medical
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,9 +26,10 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -39,14 +42,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -115,7 +124,11 @@ fun MedicalScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "medical_header", contentType = "header") {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_science),
                         contentDescription = null,
@@ -131,7 +144,13 @@ fun MedicalScreen(
                 }
             }
             item(key = "medical_countdown", contentType = "countdown") {
-                CountdownCard(state = state, onPickDate = { showOverridePicker = true }, onResetAuto = { onSetOverride(null) })
+                CountdownCard(
+                    state = state,
+                    dateFormatter = dateFormatter,
+                    zone = zone,
+                    onPickDate = { showOverridePicker = true },
+                    onResetAuto = { onSetOverride(null) },
+                )
             }
             if (state.tests.any { it.test.concentrationMillionPerMl != null }) {
                 item(key = "medical_chart", contentType = "chart") { ConcentrationChartCard(tests = state.tests) }
@@ -221,74 +240,99 @@ fun MedicalScreen(
 }
 
 @Composable
-private fun CountdownCard(state: MedicalUiState, onPickDate: () -> Unit, onResetAuto: () -> Unit) {
-    val (phaseText, phaseColor, phaseBg) = when (state.phase) {
-        ContraceptionPhase.INITIATION -> Triple(
-            stringResource(R.string.medical_phase_initiation),
-            PreciousMobileColors.Primary,
-            PreciousMobileColors.AmberContainer,
-        )
-        ContraceptionPhase.PENDING_CONFIRMATION -> Triple(
-            stringResource(R.string.medical_phase_pending),
-            PreciousMobileColors.Primary,
-            PreciousMobileColors.AmberContainer,
-        )
-        ContraceptionPhase.CONFIRMED -> Triple(
-            stringResource(R.string.medical_phase_confirmed),
-            PreciousMobileColors.Success,
-            PreciousMobileColors.SageContainer,
-        )
+private fun CountdownCard(state: MedicalUiState, dateFormatter: DateTimeFormatter, zone: ZoneId, onPickDate: () -> Unit, onResetAuto: () -> Unit) {
+    val (phaseText, phaseColor, filledDots) = when (state.phase) {
+        ContraceptionPhase.INITIATION -> Triple(stringResource(R.string.medical_phase_initiation), PreciousMobileColors.Primary, 0)
+        ContraceptionPhase.PENDING_CONFIRMATION -> Triple(stringResource(R.string.medical_phase_pending), PreciousMobileColors.Primary, 1)
+        ContraceptionPhase.CONFIRMED -> Triple(stringResource(R.string.medical_phase_confirmed), PreciousMobileColors.Success, 2)
     }
     val progress = state.daysUntilNextTest?.let { days ->
         ((DomainConstants.SPERM_CYCLE_DAYS - days).toFloat() / DomainConstants.SPERM_CYCLE_DAYS).coerceIn(0f, 1f)
     } ?: 0f
+    val targetDateLabel = state.nextTestDateEpochMs?.let {
+        dateFormatter.format(Instant.ofEpochMilli(it).atZone(zone).toLocalDate())
+    }
+    val countdownLabel = when (val days = state.daysUntilNextTest) {
+        null -> stringResource(R.string.medical_countdown_unset)
+        0L -> stringResource(R.string.medical_countdown_due)
+        else -> if (days < 0L) {
+            stringResource(R.string.medical_countdown_overdue, -days)
+        } else {
+            stringResource(R.string.medical_countdown_remaining, days)
+        }
+    }
 
-    PreciousCard {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.medical_countdown_title), style = MaterialTheme.typography.labelLarge, color = PreciousMobileColors.OnSurfaceMuted)
-            Text(
-                text = phaseText,
-                style = MaterialTheme.typography.labelSmall,
-                color = phaseColor,
-                modifier = Modifier
-                    .background(phaseBg, RoundedCornerShape(999.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            )
-        }
-        val label = when (val days = state.daysUntilNextTest) {
-            null -> stringResource(R.string.medical_countdown_unset)
-            0L -> stringResource(R.string.medical_countdown_due)
-            else -> if (days < 0L) {
-                stringResource(R.string.medical_countdown_overdue, -days)
-            } else {
-                stringResource(R.string.medical_countdown_remaining, days)
-            }
-        }
-        val headlineStyle = if (state.daysUntilNextTest == null) {
-            MaterialTheme.typography.titleMedium
-        } else {
-            MaterialTheme.typography.headlineSmall
-        }
-        val headlineColor = if (state.daysUntilNextTest == null) {
-            PreciousMobileColors.OnSurface
-        } else {
-            PreciousMobileColors.Primary
-        }
-        Text(text = label, style = headlineStyle, color = headlineColor)
-        Box(modifier = Modifier.fillMaxWidth().height(6.dp).background(PreciousMobileColors.Track, RoundedCornerShape(3.dp))) {
-            if (progress > 0f) {
-                Box(modifier = Modifier.fillMaxWidth(progress).height(6.dp).background(phaseColor, RoundedCornerShape(3.dp)))
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onPickDate, enabled = state.isConnected && !state.isBusy, shape = RoundedCornerShape(12.dp)) {
-                Text(stringResource(R.string.medical_override_date))
-            }
-            if (state.hasOverride) {
-                TextButton(onClick = onResetAuto, enabled = state.isConnected && !state.isBusy) {
-                    Text(stringResource(R.string.action_reset_auto))
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = PreciousMobileColors.Surface,
+        border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PhaseStepperDots(filledDots = filledDots, activeColor = phaseColor)
+                        Text(
+                            text = phaseText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = phaseColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = countdownLabel,
+                            style = if (state.daysUntilNextTest == null) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (state.daysUntilNextTest == null) PreciousMobileColors.OnSurface else PreciousMobileColors.Primary,
+                            maxLines = 2,
+                        )
+                        if (targetDateLabel != null) {
+                            Text(
+                                text = "· $targetDateLabel",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                color = PreciousMobileColors.OnSurfaceMuted,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+                IconButton(onClick = onPickDate, enabled = state.isConnected && !state.isBusy, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_clock),
+                        contentDescription = stringResource(R.string.medical_override_date),
+                        tint = if (state.isConnected && !state.isBusy) PreciousMobileColors.Primary else PreciousMobileColors.OnSurfaceMuted,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
+            Box(modifier = Modifier.fillMaxWidth().height(4.dp).background(PreciousMobileColors.Track, RoundedCornerShape(2.dp))) {
+                if (progress > 0f) {
+                    Box(modifier = Modifier.fillMaxWidth(progress).height(4.dp).background(phaseColor, RoundedCornerShape(2.dp)))
+                }
+            }
+            if (state.hasOverride) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onResetAuto, enabled = state.isConnected && !state.isBusy) {
+                        Text(stringResource(R.string.action_reset_auto))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhaseStepperDots(filledDots: Int, activeColor: Color) {
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(2) { index ->
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .background(if (index < filledDots) activeColor else PreciousMobileColors.Track, RoundedCornerShape(4.dp)),
+            )
         }
     }
 }
@@ -297,7 +341,7 @@ private fun CountdownCard(state: MedicalUiState, onPickDate: () -> Unit, onReset
 private fun MedicalEmptyStateCard(enabled: Boolean, onAddSpermTest: () -> Unit) {
     PreciousCard {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -305,7 +349,7 @@ private fun MedicalEmptyStateCard(enabled: Boolean, onAddSpermTest: () -> Unit) 
                 painter = painterResource(R.drawable.ic_science),
                 contentDescription = null,
                 tint = PreciousMobileColors.OnSurfaceMuted,
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(28.dp),
             )
             Text(
                 text = stringResource(R.string.medical_empty),
@@ -335,32 +379,80 @@ private fun MedicalEmptyStateCard(enabled: Boolean, onAddSpermTest: () -> Unit) 
 
 @Composable
 private fun ConcentrationChartCard(tests: ImmutableList<SpermTestItem>) {
-    val points = tests.reversed().mapNotNull { it.test.concentrationMillionPerMl }
+    val ordered = remember(tests) { tests.reversed().filter { it.test.concentrationMillionPerMl != null } }
+    val points = remember(ordered) { ordered.mapNotNull { it.test.concentrationMillionPerMl } }
     val latestText = points.lastOrNull()?.toString().orEmpty()
     val chartA11y = pluralStringResource(R.plurals.medical_chart_a11y, points.size, points.size, latestText)
+    val shortDate = remember { DateTimeFormatter.ofPattern("d MMM") }
+    val zone = remember { ZoneId.systemDefault() }
+    val textMeasurer = rememberTextMeasurer()
+    val label1Style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum", color = PreciousMobileColors.Success)
+    val label15Style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum", color = PreciousMobileColors.Error)
+    val label1 = remember(label1Style) { textMeasurer.measure("1", style = label1Style) }
+    val label15 = remember(label15Style) { textMeasurer.measure("15", style = label15Style) }
+    val density = LocalDensity.current
+    val rightGutterDp = with(density) { maxOf(label1.size.width, label15.size.width).toDp() } + 8.dp
+
     PreciousCard {
-        Text(stringResource(R.string.medical_who_legend), style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.medical_who_legend),
+                style = MaterialTheme.typography.labelSmall,
+                color = PreciousMobileColors.OnSurfaceMuted,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (latestText.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.medical_latest_value, latestText),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = PreciousMobileColors.OnSurface,
+                    maxLines = 1,
+                )
+            }
+        }
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(130.dp)
+                .height(112.dp)
                 .semantics { contentDescription = chartA11y },
         ) {
             if (points.isEmpty()) return@Canvas
-            val maxVal = maxOf(20.0, points.maxOrNull() ?: 20.0)
+            val gapPx = 8.dp.toPx()
+            val gutterPx = maxOf(label1.size.width, label15.size.width) + gapPx
+            val plotWidth = (size.width - gutterPx).coerceAtLeast(1f)
+            val maxVal = maxOf(20.0, (points.maxOrNull() ?: 20.0) * 1.1)
+            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))
             val y1 = size.height * (1f - (DomainConstants.SPERM_CONTRACEPTIVE_THRESHOLD / maxVal).toFloat())
             val y15 = size.height * (1f - (DomainConstants.SPERM_NORMAL_THRESHOLD / maxVal).toFloat())
-            drawLine(PreciousMobileColors.Success.copy(alpha = 0.55f), Offset(0f, y1), Offset(size.width, y1), strokeWidth = 2f)
-            drawLine(PreciousMobileColors.Error.copy(alpha = 0.55f), Offset(0f, y15), Offset(size.width, y15), strokeWidth = 2f)
+            drawLine(PreciousMobileColors.Success.copy(alpha = 0.55f), Offset(0f, y1), Offset(plotWidth, y1), strokeWidth = 2f, pathEffect = dashEffect)
+            drawLine(PreciousMobileColors.Error.copy(alpha = 0.55f), Offset(0f, y15), Offset(plotWidth, y15), strokeWidth = 2f, pathEffect = dashEffect)
+            drawText(label1, topLeft = Offset(plotWidth + gapPx, (y1 - label1.size.height / 2f).coerceIn(0f, size.height - label1.size.height)))
+            drawText(label15, topLeft = Offset(plotWidth + gapPx, (y15 - label15.size.height / 2f).coerceIn(0f, size.height - label15.size.height)))
 
-            val step = if (points.size > 1) size.width / (points.size - 1) else 0f
+            val step = if (points.size > 1) plotWidth / (points.size - 1) else 0f
             val coords = points.mapIndexed { idx, conc ->
-                val x = if (points.size > 1) idx * step else size.width / 2f
+                val x = if (points.size > 1) idx * step else plotWidth / 2f
                 val y = size.height * (1f - (conc / maxVal).toFloat().coerceIn(0f, 1f))
                 Offset(x, y)
             }
             coords.zipWithNext().forEach { (a, b) -> drawLine(PreciousMobileColors.Primary, a, b, strokeWidth = 4f) }
             coords.forEach { center -> drawCircle(PreciousMobileColors.Primary, radius = 6f, center = center) }
+        }
+        if (ordered.size >= 2) {
+            Row(modifier = Modifier.fillMaxWidth().padding(end = rightGutterDp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    text = shortDate.format(Instant.ofEpochMilli(ordered.first().test.dateEpochMs).atZone(zone).toLocalDate()),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = PreciousMobileColors.OnSurfaceMuted,
+                )
+                Text(
+                    text = shortDate.format(Instant.ofEpochMilli(ordered.last().test.dateEpochMs).atZone(zone).toLocalDate()),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = PreciousMobileColors.Primary,
+                )
+            }
         }
     }
 }
@@ -369,58 +461,93 @@ private fun ConcentrationChartCard(tests: ImmutableList<SpermTestItem>) {
 private fun SpermTestCard(item: SpermTestItem, dateLabel: String, canModify: Boolean, onEditClick: () -> Unit, onDeleteClick: () -> Unit) {
     val badge = when (item.level) {
         SnapshotConcentrationLevel.CONTRACEPTIVE -> Triple(
-            stringResource(R.string.medical_level_contraceptive),
+            stringResource(R.string.medical_level_short_contraceptive),
             PreciousMobileColors.Success,
             PreciousMobileColors.SageContainer,
         )
         SnapshotConcentrationLevel.INTERMEDIATE -> Triple(
-            stringResource(R.string.medical_level_intermediate),
+            stringResource(R.string.medical_level_short_intermediate),
             PreciousMobileColors.Primary,
             PreciousMobileColors.AmberContainer,
         )
         SnapshotConcentrationLevel.NORMAL -> Triple(
-            stringResource(R.string.medical_level_normal),
+            stringResource(R.string.medical_level_short_normal),
             PreciousMobileColors.Error,
             PreciousMobileColors.CrimsonContainer,
         )
         null -> null
     }
+    val concValue = item.test.concentrationMillionPerMl?.let { "$it M/mL" } ?: "-"
+    val mobilityValue = item.test.mobilityPercent?.let { "$it%" } ?: "-"
+    val abstinenceValue = item.test.abstinenceDays?.let { stringResource(R.string.medical_abstinence_short, it) } ?: "-"
+    val concColor = badge?.second ?: PreciousMobileColors.OnSurface
 
-    PreciousCard {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(text = dateLabel, style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
-            if (badge != null) {
+    Surface(
+        onClick = onEditClick,
+        enabled = canModify,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = PreciousMobileColors.Surface,
+        border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text = dateLabel, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = PreciousMobileColors.OnSurface)
+                if (badge != null) {
+                    Text(
+                        text = badge.first,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = badge.second,
+                        modifier = Modifier
+                            .background(badge.third, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                if (canModify) {
+                    IconButton(onClick = onDeleteClick, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_delete),
+                            contentDescription = stringResource(R.string.action_delete),
+                            tint = PreciousMobileColors.Error,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MetricColumn(stringResource(R.string.medical_conc_short), concValue, concColor, Modifier.weight(1f))
+                MetricColumn(stringResource(R.string.medical_mobility_short), mobilityValue, PreciousMobileColors.OnSurface, Modifier.weight(1f))
+                MetricColumn(stringResource(R.string.medical_abstinence_column), abstinenceValue, PreciousMobileColors.OnSurface, Modifier.weight(1f))
+            }
+            if (item.test.note.isNotBlank()) {
                 Text(
-                    text = badge.first,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = badge.second,
-                    modifier = Modifier
-                        .background(badge.third, RoundedCornerShape(999.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    text = item.test.note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PreciousMobileColors.OnSurfaceMuted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(end = 8.dp),
                 )
             }
         }
-        val metrics = buildList {
-            item.test.concentrationMillionPerMl?.let { add("$it M/mL") }
-            item.test.mobilityPercent?.let { add("$it%") }
-            item.test.abstinenceDays?.let { add(stringResource(R.string.medical_abstinence_short, it)) }
-        }.joinToString("  |  ")
-        if (metrics.isNotEmpty()) {
-            Text(text = metrics, style = MaterialTheme.typography.bodyMedium, color = PreciousMobileColors.OnSurface)
-        }
-        if (item.test.note.isNotBlank()) {
-            Text(text = item.test.note, style = MaterialTheme.typography.bodySmall, color = PreciousMobileColors.OnSurfaceMuted)
-        }
-        if (canModify) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onEditClick) {
-                    Text(text = stringResource(R.string.action_edit), color = PreciousMobileColors.Primary)
-                }
-                TextButton(onClick = onDeleteClick) {
-                    Text(text = stringResource(R.string.action_delete), color = PreciousMobileColors.Error)
-                }
-            }
-        }
+    }
+}
+
+@Composable
+private fun MetricColumn(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted, maxLines = 1)
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.SemiBold,
+            color = valueColor,
+            maxLines = 1,
+        )
     }
 }
 
