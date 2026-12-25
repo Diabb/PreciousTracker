@@ -178,12 +178,15 @@ fun TrackerScreen(
             item {
                 TrackerSummaryCards(state = state, onOpenMedical = onOpenMedical)
             }
-            if (state.hasSnapshot) {
+            val maxPauseMillis = (FULL_DAY_HOURS - state.goalHours).coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
+            if (state.hasSnapshot && (state.status == SnapshotWearStatus.PAUSED || state.remainingPauseMillis < maxPauseMillis)) {
                 item {
                     TrackerPauseMarginCard(
                         status = state.status,
                         remainingPauseMillis = state.remainingPauseMillis,
                         goalHours = state.goalHours,
+                        is24Hour = is24Hour,
+                        zone = zone,
                     )
                 }
             }
@@ -458,7 +461,7 @@ private fun TrackerCatchUpCard(combinedMillis: Long, targetMillis: Long, remaini
 }
 
 @Composable
-private fun TrackerPauseMarginCard(status: SnapshotWearStatus, remainingPauseMillis: Long, goalHours: Int) {
+private fun TrackerPauseMarginCard(status: SnapshotWearStatus, remainingPauseMillis: Long, goalHours: Int, is24Hour: Boolean, zone: ZoneId) {
     val maxPauseMillis = (FULL_DAY_HOURS - goalHours).coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
     val ratio = (remainingPauseMillis.toFloat() / maxPauseMillis).coerceIn(0f, 1f)
     val valueColor = when {
@@ -470,6 +473,18 @@ private fun TrackerPauseMarginCard(status: SnapshotWearStatus, remainingPauseMil
         remainingPauseMillis == 0L || ratio < LOW_PAUSE_THRESHOLD -> PreciousMobileColors.Error
         status == SnapshotWearStatus.PAUSED -> PreciousMobileColors.Primary
         else -> PreciousMobileColors.Success
+    }
+    val hintText = when {
+        remainingPauseMillis == 0L -> stringResource(R.string.tracker_pause_budget_exhausted)
+        status == SnapshotWearStatus.PAUSED -> {
+            val deadline = Instant.now().plusMillis(remainingPauseMillis)
+            stringResource(
+                R.string.tracker_pause_resume_before,
+                DurationFormat.formatTimeOfDay(deadline, zone, is24Hour),
+                goalHours,
+            )
+        }
+        else -> stringResource(R.string.tracker_pause_budget_hint)
     }
     PreciousCard {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -498,9 +513,9 @@ private fun TrackerPauseMarginCard(status: SnapshotWearStatus, remainingPauseMil
             }
         }
         Text(
-            text = stringResource(R.string.tracker_pause_budget_hint),
+            text = hintText,
             style = MaterialTheme.typography.bodySmall,
-            color = PreciousMobileColors.OnSurfaceMuted,
+            color = if (remainingPauseMillis == 0L) PreciousMobileColors.Error else PreciousMobileColors.OnSurfaceMuted,
         )
     }
 }

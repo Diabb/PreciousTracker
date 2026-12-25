@@ -53,6 +53,8 @@
     <string name="tracker_next_test_none">No results</string>
     <string name="tracker_pause_budget_label">Pause margin (24h)</string>
     <string name="tracker_pause_budget_hint">Remaining pause time before breaking target</string>
+    <string name="tracker_pause_resume_before">Resume before %1$s to reach %2$dh</string>
+    <string name="tracker_pause_budget_exhausted">Pause budget exhausted for today\'s goal</string>
     <string name="tracker_catchup_title">48h catch-up</string>
     <string name="tracker_catchup_body">%1$s / %2$s over 48h (%3$s left)</string>
     <string name="tracker_no_data">Open the app while your watch is nearby to sync data</string>
@@ -127,6 +129,8 @@
     <string name="medical_delete_title">Delete result</string>
     <string name="medical_delete_body">This spermogram entry will be deleted from your watch.</string>
     <string name="medical_add_title">New spermogram</string>
+    <string name="medical_edit_title">Edit spermogram</string>
+    <string name="action_edit">Edit</string>
     <string name="medical_date_label">Date</string>
     <string name="medical_phase_initiation">Initiation (90-day cycle)</string>
     <string name="medical_phase_pending">1/2 under 1 M/mL</string>

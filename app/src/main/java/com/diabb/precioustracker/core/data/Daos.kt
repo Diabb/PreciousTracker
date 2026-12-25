@@ -203,6 +203,12 @@ interface SpermTestDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(test: SpermTestEntity): Long
 
+    @Query(
+        "UPDATE sperm_tests SET date = :date, concentrationMillionPerMl = :conc, " +
+            "mobilityPercent = :mob, abstinenceDays = :abst, note = :note WHERE id = :id",
+    )
+    suspend fun update(id: Long, date: Instant, conc: Double?, mob: Int?, abst: Int?, note: String): Int
+
     @Query("DELETE FROM sperm_tests WHERE id = :id")
     suspend fun deleteById(id: Long)
 

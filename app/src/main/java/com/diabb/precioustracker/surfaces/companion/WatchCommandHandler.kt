@@ -106,6 +106,7 @@ class WatchCommandHandler @Inject constructor(
             CommandStatus.OK
         }
         is WatchCommand.AddSpermTest -> handleAddSpermTest(command)
+        is WatchCommand.UpdateSpermTest -> handleUpdateSpermTest(command)
         is WatchCommand.DeleteSpermTest -> {
             controller.deleteSpermTest(command.id)
             CommandStatus.OK
@@ -117,26 +118,42 @@ class WatchCommandHandler @Inject constructor(
         }
     }
 
-    private suspend fun handleAddSpermTest(command: WatchCommand.AddSpermTest): CommandStatus {
-        val conc = command.concentrationMillionPerMl
-        val mob = command.mobilityPercent
-        val abst = command.abstinenceDays
+    private fun areSpermTestInputsValid(dateEpochMs: Long, conc: Double?, mob: Int?, abst: Int?): Boolean {
         val concValid = conc == null || (conc.isFinite() && conc in 0.0..DomainConstants.MAX_CONCENTRATION_MILLION_PER_ML)
         val mobValid = mob == null || mob in 0..DomainConstants.MAX_MOBILITY_PERCENT
         val abstValid = abst == null || abst in DomainConstants.MIN_ABSTINENCE_DAYS..DomainConstants.MAX_ABSTINENCE_DAYS
-        val metricsValid = concValid && mobValid && abstValid
-        val isValid = command.dateEpochMs > 0L && metricsValid && (conc != null || mob != null)
-        return if (!isValid) {
+        return dateEpochMs > 0L && concValid && mobValid && abstValid && (conc != null || mob != null)
+    }
+
+    private suspend fun handleAddSpermTest(command: WatchCommand.AddSpermTest): CommandStatus = if (
+        !areSpermTestInputsValid(command.dateEpochMs, command.concentrationMillionPerMl, command.mobilityPercent, command.abstinenceDays)
+    ) {
+        CommandStatus.INVALID_RANGE
+    } else {
+        controller.addSpermTest(
+            date = Instant.ofEpochMilli(command.dateEpochMs),
+            concentrationMillionPerMl = command.concentrationMillionPerMl,
+            mobilityPercent = command.mobilityPercent,
+            abstinenceDays = command.abstinenceDays,
+            note = command.note.trim().take(DomainConstants.MAX_NOTE_LENGTH),
+        )
+        CommandStatus.OK
+    }
+
+    private suspend fun handleUpdateSpermTest(command: WatchCommand.UpdateSpermTest): CommandStatus = when {
+        command.id <= 0L -> CommandStatus.INVALID_PAYLOAD
+        !areSpermTestInputsValid(command.dateEpochMs, command.concentrationMillionPerMl, command.mobilityPercent, command.abstinenceDays) ->
             CommandStatus.INVALID_RANGE
-        } else {
-            controller.addSpermTest(
+        else -> {
+            val updated = controller.updateSpermTest(
+                id = command.id,
                 date = Instant.ofEpochMilli(command.dateEpochMs),
-                concentrationMillionPerMl = conc,
-                mobilityPercent = mob,
-                abstinenceDays = abst,
+                concentrationMillionPerMl = command.concentrationMillionPerMl,
+                mobilityPercent = command.mobilityPercent,
+                abstinenceDays = command.abstinenceDays,
                 note = command.note.trim().take(DomainConstants.MAX_NOTE_LENGTH),
             )
-            CommandStatus.OK
+            if (updated) CommandStatus.OK else CommandStatus.INVALID_PAYLOAD
         }
     }
 
