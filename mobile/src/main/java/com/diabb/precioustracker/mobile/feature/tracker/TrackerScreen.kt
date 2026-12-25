@@ -114,7 +114,8 @@ fun TrackerScreen(
 ) {
     val context = LocalContext.current
     val is24Hour = DateFormat.is24HourFormat(context)
-    val zone = ZoneId.systemDefault()
+    val zone = state.zoneId
+    val now = if (state.nowEpochMs > 0L) Instant.ofEpochMilli(state.nowEpochMs) else Instant.now()
     val lastSyncLabel = state.lastSyncEpochMs?.let {
         DurationFormat.formatTimeOfDay(Instant.ofEpochMilli(it), zone, is24Hour)
     }
@@ -127,7 +128,7 @@ fun TrackerScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            item {
+            item(key = "tracker_header", contentType = "header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -147,7 +148,7 @@ fun TrackerScreen(
                     )
                 }
             }
-            item {
+            item(key = "tracker_connection", contentType = "banner") {
                 ConnectionBanner(
                     connectionState = state.connectionState,
                     isSyncing = state.isSyncing,
@@ -155,10 +156,10 @@ fun TrackerScreen(
                     onRefreshClick = onRefresh,
                 )
             }
-            item {
-                TrackerHeroSection(state = state, is24Hour = is24Hour, zone = zone)
+            item(key = "tracker_hero", contentType = "hero") {
+                TrackerHeroSection(state = state, is24Hour = is24Hour, now = now, zone = zone)
             }
-            item {
+            item(key = "tracker_controls", contentType = "controls") {
                 TrackerControlsRow(state, onStart, onPause, onResume) { showFinishConfirm = true }
             }
             if (state.hasSnapshot) {
@@ -166,7 +167,7 @@ fun TrackerScreen(
                 val catchUpCombined = state.catchUp48hCombinedMillis
                 val catchUpTarget = state.catchUp48hTargetMillis
                 if (catchUpRemaining != null && catchUpCombined != null && catchUpTarget != null) {
-                    item {
+                    item(key = "tracker_catchup", contentType = "card") {
                         TrackerCatchUpCard(
                             combinedMillis = catchUpCombined,
                             targetMillis = catchUpTarget,
@@ -175,23 +176,24 @@ fun TrackerScreen(
                     }
                 }
             }
-            item {
+            item(key = "tracker_summary", contentType = "summary") {
                 TrackerSummaryCards(state = state, onOpenMedical = onOpenMedical)
             }
             val maxPauseMillis = (FULL_DAY_HOURS - state.goalHours).coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
             if (state.hasSnapshot && (state.status == SnapshotWearStatus.PAUSED || state.remainingPauseMillis < maxPauseMillis)) {
-                item {
+                item(key = "tracker_pause_margin", contentType = "card") {
                     TrackerPauseMarginCard(
                         status = state.status,
                         remainingPauseMillis = state.remainingPauseMillis,
                         goalHours = state.goalHours,
                         is24Hour = is24Hour,
+                        now = now,
                         zone = zone,
                     )
                 }
             }
             if (!state.hasSnapshot) {
-                item {
+                item(key = "tracker_no_data", contentType = "empty") {
                     Text(
                         text = stringResource(R.string.tracker_no_data),
                         style = MaterialTheme.typography.bodyMedium,
@@ -226,7 +228,7 @@ fun TrackerScreen(
 }
 
 @Composable
-private fun TrackerHeroSection(state: TrackerUiState, is24Hour: Boolean, zone: ZoneId) {
+private fun TrackerHeroSection(state: TrackerUiState, is24Hour: Boolean, now: Instant, zone: ZoneId) {
     val (accent, pillBg) = when {
         state.isOvertime24h -> PreciousMobileColors.Error to PreciousMobileColors.CrimsonContainer
         state.isGoalReached -> PreciousMobileColors.Success to PreciousMobileColors.SageContainer
@@ -291,12 +293,12 @@ private fun TrackerHeroSection(state: TrackerUiState, is24Hour: Boolean, zone: Z
                 )
             }
         }
-        TrackerStatusFootnote(state = state, is24Hour = is24Hour, zone = zone)
+        TrackerStatusFootnote(state = state, is24Hour = is24Hour, now = now, zone = zone)
     }
 }
 
 @Composable
-private fun TrackerStatusFootnote(state: TrackerUiState, is24Hour: Boolean, zone: ZoneId) {
+private fun TrackerStatusFootnote(state: TrackerUiState, is24Hour: Boolean, now: Instant, zone: ZoneId) {
     when {
         state.isOvertime24h -> Text(
             text = stringResource(R.string.tracker_overtime_warning),
@@ -311,7 +313,7 @@ private fun TrackerStatusFootnote(state: TrackerUiState, is24Hour: Boolean, zone
         state.estimatedGoalEndEpochMs != null -> {
             val estimate = DurationFormat.formatEstimatedEnd(
                 estimatedGoalEnd = Instant.ofEpochMilli(state.estimatedGoalEndEpochMs),
-                now = Instant.now(),
+                now = now,
                 zoneId = zone,
                 is24Hour = is24Hour,
             )
@@ -461,7 +463,7 @@ private fun TrackerCatchUpCard(combinedMillis: Long, targetMillis: Long, remaini
 }
 
 @Composable
-private fun TrackerPauseMarginCard(status: SnapshotWearStatus, remainingPauseMillis: Long, goalHours: Int, is24Hour: Boolean, zone: ZoneId) {
+private fun TrackerPauseMarginCard(status: SnapshotWearStatus, remainingPauseMillis: Long, goalHours: Int, is24Hour: Boolean, now: Instant, zone: ZoneId) {
     val maxPauseMillis = (FULL_DAY_HOURS - goalHours).coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
     val ratio = (remainingPauseMillis.toFloat() / maxPauseMillis).coerceIn(0f, 1f)
     val valueColor = when {
@@ -477,7 +479,7 @@ private fun TrackerPauseMarginCard(status: SnapshotWearStatus, remainingPauseMil
     val hintText = when {
         remainingPauseMillis == 0L -> stringResource(R.string.tracker_pause_budget_exhausted)
         status == SnapshotWearStatus.PAUSED -> {
-            val deadline = Instant.now().plusMillis(remainingPauseMillis)
+            val deadline = now.plusMillis(remainingPauseMillis)
             stringResource(
                 R.string.tracker_pause_resume_before,
                 DurationFormat.formatTimeOfDay(deadline, zone, is24Hour),

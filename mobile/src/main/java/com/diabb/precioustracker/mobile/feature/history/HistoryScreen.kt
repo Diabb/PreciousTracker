@@ -2,7 +2,6 @@ package com.diabb.precioustracker.mobile.feature.history
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,12 +33,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -148,7 +150,7 @@ fun HistoryScreen(
     val yesterday = remember(today) { today.minusDays(1) }
     val goalMillis = state.goalHours.coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
     val summaryByDate = remember(state.dailySummaries) { state.dailySummaries.associateBy { it.date } }
-    var selectedEpochDay by rememberSaveable { mutableStateOf(today.toEpochDay()) }
+    var selectedEpochDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
     val selectedDate = remember(selectedEpochDay) { LocalDate.ofEpochDay(selectedEpochDay) }
     var displayedMonthRaw by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
     val displayedMonth = remember(displayedMonthRaw) { YearMonth.parse(displayedMonthRaw) }
@@ -159,13 +161,13 @@ fun HistoryScreen(
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item {
+            item(key = "history_header", contentType = "header") {
                 HistoryHeaderRow(
                     windowDays = state.windowDays,
                     onSelectWindow = onSelectWindow,
                 )
             }
-            item {
+            item(key = "history_chart", contentType = "chart") {
                 HistoryBarChartCard(
                     bars = state.bars,
                     dailySummaries = state.dailySummaries,
@@ -174,9 +176,11 @@ fun HistoryScreen(
                     onBarClick = onOpenDay,
                 )
             }
-            item { HistoryStatsGrid(stats = state.stats, goalHours = state.goalHours, dateFormatter = dateFormatter) }
+            item(key = "history_stats", contentType = "stats") {
+                HistoryStatsGrid(stats = state.stats, goalHours = state.goalHours, dateFormatter = dateFormatter)
+            }
             if (state.dailySummaries.isEmpty()) {
-                item {
+                item(key = "history_empty", contentType = "empty") {
                     Text(
                         text = stringResource(R.string.history_empty),
                         style = MaterialTheme.typography.bodyMedium,
@@ -186,7 +190,7 @@ fun HistoryScreen(
                     )
                 }
             } else {
-                item {
+                item(key = "history_calendar", contentType = "calendar") {
                     HistoryCalendarCard(
                         displayedMonth = displayedMonth,
                         today = today,
@@ -201,7 +205,7 @@ fun HistoryScreen(
                         onSelectDate = { date -> selectedEpochDay = date.toEpochDay() },
                     )
                 }
-                item {
+                item(key = "history_selected_day", contentType = "day_row") {
                     val selectedSummary = summaryByDate[selectedDate]
                     if (selectedSummary != null) {
                         val relativeTag = when (selectedSummary.date) {
@@ -402,32 +406,36 @@ private fun HistoryBarsCanvas(
     } else {
         Modifier
     }
-    Canvas(
+    Spacer(
         modifier = Modifier
             .fillMaxWidth()
             .height(132.dp)
             .semantics { contentDescription = chartDescription }
-            .then(tapModifier),
-    ) {
-        if (bars.isEmpty()) return@Canvas
-        val slotWidth = size.width / bars.size
-        val barWidth = (slotWidth * CHART_BAR_WIDTH_RATIO).coerceAtLeast(CHART_MIN_BAR_SIZE_PX)
-        val plotBottom = size.height - CHART_DOT_BOTTOM_MARGIN_PX
-        val goalY = plotBottom * (1f - safeGoalHours / scaleHours)
-        bars.forEachIndexed { index, point ->
-            val x = index * slotWidth + (slotWidth - barWidth) / 2f
-            drawBarSlot(
-                point = point,
-                hours = (millisByDate[point.date] ?: 0L).toFloat() / DomainConstants.MILLIS_PER_HOUR,
-                scaleHours = scaleHours,
-                x = x,
-                barWidth = barWidth,
-                plotBottom = plotBottom,
-                isSelected = selectedDate == point.date,
-            )
-        }
-        drawGoalLineWithLabel(goalY = goalY, plotBottom = plotBottom, goalLabelResult = goalLabelResult)
-    }
+            .then(tapModifier)
+            .drawWithCache {
+                val dashEffect = PathEffect.dashPathEffect(floatArrayOf(CHART_DASH_ON_PX, CHART_DASH_OFF_PX))
+                onDrawBehind {
+                    if (bars.isEmpty()) return@onDrawBehind
+                    val slotWidth = size.width / bars.size
+                    val barWidth = (slotWidth * CHART_BAR_WIDTH_RATIO).coerceAtLeast(CHART_MIN_BAR_SIZE_PX)
+                    val plotBottom = size.height - CHART_DOT_BOTTOM_MARGIN_PX
+                    val goalY = plotBottom * (1f - safeGoalHours / scaleHours)
+                    bars.forEachIndexed { index, point ->
+                        val x = index * slotWidth + (slotWidth - barWidth) / 2f
+                        drawBarSlot(
+                            point = point,
+                            hours = (millisByDate[point.date] ?: 0L).toFloat() / DomainConstants.MILLIS_PER_HOUR,
+                            scaleHours = scaleHours,
+                            x = x,
+                            barWidth = barWidth,
+                            plotBottom = plotBottom,
+                            isSelected = selectedDate == point.date,
+                        )
+                    }
+                    drawGoalLineWithLabel(goalY = goalY, plotBottom = plotBottom, goalLabelResult = goalLabelResult, dashEffect = dashEffect)
+                }
+            },
+    )
 }
 
 private fun DrawScope.drawBarSlot(
@@ -500,8 +508,7 @@ private fun DrawScope.drawBarSlot(
     }
 }
 
-private fun DrawScope.drawGoalLineWithLabel(goalY: Float, plotBottom: Float, goalLabelResult: TextLayoutResult) {
-    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(CHART_DASH_ON_PX, CHART_DASH_OFF_PX))
+private fun DrawScope.drawGoalLineWithLabel(goalY: Float, plotBottom: Float, goalLabelResult: TextLayoutResult, dashEffect: PathEffect) {
     drawLine(
         color = PreciousMobileColors.Success.copy(alpha = CHART_GOAL_LINE_ALPHA),
         start = Offset(0f, goalY),

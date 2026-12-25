@@ -27,7 +27,9 @@ Lcom/diabb/precioustracker/feature/tracker/TrackerUiState;
 
 # Domain engine, controller & local persistence (Room + DataStore)
 HSPLcom/diabb/precioustracker/core/domain/WearEngine**->**(**)**
-HSPLcom/diabb/precioustracker/core/domain/DurationFormat**->**(**)**
+HSPLcom/diabb/precioustracker/shared/domain/DurationFormat**->**(**)**
+HSPLcom/diabb/precioustracker/shared/domain/SnapshotAnalytics**->**(**)**
+HSPLcom/diabb/precioustracker/shared/domain/WearTimeRemoval**->**(**)**
 HSPLcom/diabb/precioustracker/core/domain/TrackingController**->**(**)**
 HSPLcom/diabb/precioustracker/core/data/PreciousDatabase**->**(**)**
 HSPLcom/diabb/precioustracker/core/data/WearSessionDao**->**(**)**

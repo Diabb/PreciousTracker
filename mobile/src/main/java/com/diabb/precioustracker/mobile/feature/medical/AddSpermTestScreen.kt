@@ -44,6 +44,7 @@ import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.protocol.SnapshotSpermTest
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -174,7 +175,8 @@ fun AddSpermTestScreen(
 
             Button(
                 onClick = {
-                    val dateMs = selectedDate.atStartOfDay(zone).toInstant().toEpochMilli()
+                    // Anchor sperm test dates at local noon so timezone shifts never roll the day backwards.
+                    val dateMs = selectedDate.atTime(LocalTime.NOON).atZone(zone).toInstant().toEpochMilli()
                     val concVal = concentration.replace(',', '.').toDoubleOrNull()
                     val mobVal = mobility.toIntOrNull()
                     val abstVal = abstinence.toIntOrNull()

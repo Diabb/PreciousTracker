@@ -8,6 +8,7 @@ import android.provider.MediaStore
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStream
 
 internal data class TextCandidate(val content: String, val modifiedEpochMs: Long)
@@ -99,11 +100,18 @@ internal class BackupFileStore(private val context: Context, private val maxImpo
         val target = File(dir, fileName)
         val temp = File(dir, "$fileName.tmp")
         runCatching {
-            temp.writeText(content, Charsets.UTF_8)
-            if (target.exists()) target.delete()
+            FileOutputStream(temp).use { out ->
+                out.write(content.toByteArray(Charsets.UTF_8))
+                out.flush()
+                out.fd.sync()
+            }
             if (!temp.renameTo(target)) {
-                temp.copyTo(target, overwrite = true)
-                temp.delete()
+                // Fallback for non-POSIX filesystems (e.g., Windows JVM tests) where renameTo fails over an existing target.
+                if (target.exists()) target.delete()
+                if (!temp.renameTo(target)) {
+                    temp.copyTo(target, overwrite = true)
+                    temp.delete()
+                }
             }
         }.onFailure {
             runCatching { temp.delete() }

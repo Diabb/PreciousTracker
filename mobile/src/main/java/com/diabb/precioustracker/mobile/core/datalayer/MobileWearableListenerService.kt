@@ -2,7 +2,7 @@ package com.diabb.precioustracker.mobile.core.datalayer
 
 import com.diabb.precioustracker.mobile.core.data.LocalSnapshotStore
 import com.diabb.precioustracker.mobile.core.di.IoDispatcher
-import com.diabb.precioustracker.mobile.core.reminders.MobileReminderScheduler
+import com.diabb.precioustracker.mobile.core.reminders.ReminderScheduler
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
 import com.diabb.precioustracker.shared.protocol.GzipCodec
 import com.diabb.precioustracker.shared.protocol.WearProtocol
@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeout
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -26,7 +27,7 @@ class MobileWearableListenerService : WearableListenerService() {
     lateinit var snapshotStore: LocalSnapshotStore
 
     @Inject
-    lateinit var reminderScheduler: MobileReminderScheduler
+    lateinit var reminderScheduler: ReminderScheduler
 
     @Inject
     @IoDispatcher
@@ -42,21 +43,23 @@ class MobileWearableListenerService : WearableListenerService() {
         serviceScope.launch {
             val channelClient = Wearable.getChannelClient(this@MobileWearableListenerService)
             try {
-                if (!isNearbyNode(channel.nodeId)) return@launch
-                val input = channelClient.getInputStream(channel).await()
-                val rawBytes = input.use { stream ->
-                    GzipCodec.decompressBounded(stream, WearProtocol.MAX_TRANSFER_BYTES)
-                } ?: return@launch
-                val snapshot = WearProtocol.JsonFormat.decodeFromString(
-                    CompanionSnapshot.serializer(),
-                    rawBytes.decodeToString(),
-                )
-                if (snapshot.protocolVersion != WearProtocol.PROTOCOL_VERSION) {
-                    Timber.w("Ignoring snapshot with unsupported protocol version %d", snapshot.protocolVersion)
-                    return@launch
+                withTimeout(CHANNEL_TIMEOUT_MS) {
+                    if (!isNearbyNode(channel.nodeId)) return@withTimeout
+                    val input = channelClient.getInputStream(channel).await()
+                    val rawBytes = input.use { stream ->
+                        GzipCodec.decompressBounded(stream, WearProtocol.MAX_TRANSFER_BYTES)
+                    } ?: return@withTimeout
+                    val snapshot = WearProtocol.JsonFormat.decodeFromString(
+                        CompanionSnapshot.serializer(),
+                        rawBytes.decodeToString(),
+                    )
+                    if (snapshot.protocolVersion != WearProtocol.PROTOCOL_VERSION) {
+                        Timber.w("Ignoring snapshot with unsupported protocol version %d", snapshot.protocolVersion)
+                        return@withTimeout
+                    }
+                    snapshotStore.save(snapshot)
+                    reminderScheduler.sync(snapshot)
                 }
-                snapshotStore.save(snapshot)
-                reminderScheduler.sync(snapshot)
             } catch (error: Exception) {
                 Timber.w(error, "Failed to receive watch snapshot")
             } finally {
@@ -76,4 +79,8 @@ class MobileWearableListenerService : WearableListenerService() {
 
     private fun hasPlayServices(): Boolean = GoogleApiAvailability.getInstance()
         .isGooglePlayServicesAvailable(this) == ConnectionResult.SUCCESS
+
+    companion object {
+        private const val CHANNEL_TIMEOUT_MS = 30_000L
+    }
 }

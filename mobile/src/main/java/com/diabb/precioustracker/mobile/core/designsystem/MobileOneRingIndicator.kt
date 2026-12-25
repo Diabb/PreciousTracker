@@ -8,17 +8,22 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.SweepGradient
 import android.graphics.Typeface
+import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import androidx.core.content.res.ResourcesCompat
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
@@ -324,11 +329,11 @@ private class MobileOneRingRenderer {
     }
 }
 
-private object TengwarFontCache {
+internal object TengwarFontCache {
     @Volatile
     private var typeface: Typeface? = null
 
-    fun get(context: Context): Typeface? {
+    fun load(context: Context): Typeface? {
         typeface?.let { return it }
         val loaded = runCatching { ResourcesCompat.getFont(context, R.font.tngani) }.getOrNull()
         if (loaded != null) {
@@ -337,6 +342,22 @@ private object TengwarFontCache {
         return loaded
     }
 }
+
+private data class MobileRingLayerKey(
+    val widthPx: Int,
+    val heightPx: Int,
+    val progressStep: Int,
+    val status: SnapshotWearStatus,
+    val isGoalReached: Boolean,
+    val isOvertime24h: Boolean,
+    val hasTypeface: Boolean,
+)
+
+private class MobileRingLayerCache {
+    var lastKey: MobileRingLayerKey? = null
+}
+
+private const val PROGRESS_CACHE_STEPS = 400
 
 @Composable
 fun MobileOneRingIndicator(
@@ -348,27 +369,56 @@ fun MobileOneRingIndicator(
     content: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val typeface = remember(context) { TengwarFontCache.get(context) }
+    val typeface = remember(context) { TengwarFontCache.load(context) }
     val renderer = remember { MobileOneRingRenderer() }
-    val animatedProgress by animateFloatAsState(
+    val ringLayer = rememberGraphicsLayer().apply {
+        compositingStrategy = CompositingStrategy.Offscreen
+    }
+    val layerCache = remember { MobileRingLayerCache() }
+    val reducedMotion = remember(context) {
+        runCatching {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        }.getOrDefault(false)
+    }
+    val animatedProgressState = animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = if (reducedMotion) snap() else androidx.compose.animation.core.spring(),
         label = "mobileOneRingProgress",
     )
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.matchParentSize()) {
-            drawIntoCanvas { canvas ->
-                renderer.draw(
-                    canvas = canvas.nativeCanvas,
-                    width = size.width,
-                    height = size.height,
-                    typeface = typeface,
-                    progress = animatedProgress,
-                    status = status,
-                    isGoalReached = isGoalReached,
-                    isOvertime24h = isOvertime24h,
-                )
+            val widthPx = size.width.roundToInt()
+            val heightPx = size.height.roundToInt()
+            if (widthPx <= 0 || heightPx <= 0) return@Canvas
+            val currentProgress = animatedProgressState.value
+            val key = MobileRingLayerKey(
+                widthPx = widthPx,
+                heightPx = heightPx,
+                progressStep = (currentProgress * PROGRESS_CACHE_STEPS).roundToInt(),
+                status = status,
+                isGoalReached = isGoalReached,
+                isOvertime24h = isOvertime24h,
+                hasTypeface = typeface != null,
+            )
+            if (layerCache.lastKey != key) {
+                ringLayer.record(size = IntSize(widthPx, heightPx)) {
+                    drawIntoCanvas { canvas ->
+                        renderer.draw(
+                            canvas = canvas.nativeCanvas,
+                            width = size.width,
+                            height = size.height,
+                            typeface = typeface,
+                            progress = currentProgress,
+                            status = status,
+                            isGoalReached = isGoalReached,
+                            isOvertime24h = isOvertime24h,
+                        )
+                    }
+                }
+                layerCache.lastKey = key
             }
+            drawLayer(ringLayer)
         }
         content()
     }

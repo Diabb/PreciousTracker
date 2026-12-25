@@ -89,6 +89,9 @@ class WatchCommandHandlerTest {
         assertEquals(CommandStatus.OK, send(WatchCommand.SetNextTestOverride(nowMs + 86_400_000L)).status)
         assertEquals(nowMs + 86_400_000L, rule.controller.buildCompanionSnapshot().settings.nextTestOverrideEpochMs)
 
+        assertEquals(CommandStatus.OK, send(WatchCommand.AddSpermTest(nowMs + 1_000L, 0.4, 20, 3, "clears override")).status)
+        assertEquals(null, rule.controller.buildCompanionSnapshot().settings.nextTestOverrideEpochMs)
+
         assertEquals(CommandStatus.OK, send(WatchCommand.RequestSnapshot, nodeId = "phone-1").status)
         assertEquals(listOf("phone-1"), rule.pushedSnapshotNodeIds)
 

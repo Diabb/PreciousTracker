@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
+import com.diabb.precioustracker.mobile.core.di.DefaultDispatcher
 import com.diabb.precioustracker.shared.domain.HistoryWindowStats
 import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
 import com.diabb.precioustracker.shared.domain.SnapshotDayBarPoint
@@ -16,12 +17,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -41,7 +44,11 @@ data class HistoryUiState(
 )
 
 @HiltViewModel
-class HistoryViewModel @Inject constructor(private val repository: CompanionRepository, private val clock: Clock) : ViewModel() {
+class HistoryViewModel @Inject constructor(
+    private val repository: CompanionRepository,
+    private val clock: Clock,
+    @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+) : ViewModel() {
     private val windowDaysFlow = MutableStateFlow(WINDOW_7_DAYS)
     private val busyFlow = MutableStateFlow(false)
     private val feedbackChannel = Channel<CommandStatus>(Channel.BUFFERED)
@@ -54,11 +61,13 @@ class HistoryViewModel @Inject constructor(private val repository: CompanionRepo
         busyFlow,
     ) { snapshot, connection, windowDays, busy ->
         buildState(snapshot, connection, windowDays, busy)
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-        initialValue = HistoryUiState(),
-    )
+    }
+        .flowOn(defaultDispatcher)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            initialValue = HistoryUiState(),
+        )
 
     fun setWindowDays(days: Int) {
         windowDaysFlow.value = if (days == WINDOW_30_DAYS) WINDOW_30_DAYS else WINDOW_7_DAYS

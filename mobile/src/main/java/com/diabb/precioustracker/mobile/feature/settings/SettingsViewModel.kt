@@ -9,7 +9,7 @@ import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.datalayer.ImportBackupResult
 import com.diabb.precioustracker.mobile.core.datalayer.MigrationResult
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
-import com.diabb.precioustracker.shared.domain.DomainConstants
+import com.diabb.precioustracker.shared.domain.DomainValidation
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
 import com.diabb.precioustracker.shared.protocol.WatchCommand
@@ -83,10 +83,7 @@ class SettingsViewModel @Inject constructor(private val repository: CompanionRep
     )
 
     fun updateSettings(settings: SnapshotSettings) {
-        val validGoal = settings.goalHours in DomainConstants.MIN_GOAL_HOURS..DomainConstants.MAX_GOAL_HOURS
-        val validMorning = settings.morningHour in 0..MAX_HOUR && settings.morningMinute in 0..MAX_MINUTE
-        val validEvening = settings.eveningHour in 0..MAX_HOUR && settings.eveningMinute in 0..MAX_MINUTE
-        if (!validGoal || !validMorning || !validEvening) {
+        if (!DomainValidation.isValidSettings(settings)) {
             viewModelScope.launch { feedbackChannel.send(SettingsFeedback.COMMAND_INVALID) }
         } else {
             runBusy {
@@ -154,6 +151,7 @@ class SettingsViewModel @Inject constructor(private val repository: CompanionRep
     }
 
     private fun runBusy(block: suspend () -> Unit) {
+        if (busyFlow.value) return
         viewModelScope.launch {
             busyFlow.value = true
             try {
@@ -165,8 +163,6 @@ class SettingsViewModel @Inject constructor(private val repository: CompanionRep
     }
 
     companion object {
-        private const val MAX_HOUR = 23
-        private const val MAX_MINUTE = 59
         private const val STOP_TIMEOUT_MS = 5_000L
     }
 }

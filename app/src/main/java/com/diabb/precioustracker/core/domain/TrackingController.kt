@@ -6,6 +6,7 @@ import com.diabb.precioustracker.core.data.SessionWithSegments
 import com.diabb.precioustracker.core.data.SpermTestDao
 import com.diabb.precioustracker.core.data.SpermTestEntity
 import com.diabb.precioustracker.core.data.WearSessionDao
+import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
 import com.diabb.precioustracker.shared.protocol.SnapshotSegment
 import com.diabb.precioustracker.shared.protocol.SnapshotSession
@@ -171,18 +172,19 @@ class TrackingController @Inject constructor(
         syncAfterMutation()
     }
 
-    suspend fun addSpermTest(date: Instant, concentrationMillionPerMl: Double?, mobilityPercent: Int?, abstinenceDays: Int? = null, note: String = "") {
-        spermTestDao.insert(
-            SpermTestEntity(
-                date = date,
-                concentrationMillionPerMl = concentrationMillionPerMl,
-                mobilityPercent = mobilityPercent,
-                abstinenceDays = abstinenceDays?.coerceIn(MIN_ABSTINENCE_DAYS, MAX_ABSTINENCE_DAYS),
-                note = note,
-            ),
-        )
-        companionSync.notifyStateChanged()
-    }
+    suspend fun addSpermTest(date: Instant, concentrationMillionPerMl: Double?, mobilityPercent: Int?, abstinenceDays: Int? = null, note: String = "") =
+        withContext(NonCancellable) {
+            spermTestDao.insert(
+                SpermTestEntity(
+                    date = date,
+                    concentrationMillionPerMl = concentrationMillionPerMl,
+                    mobilityPercent = mobilityPercent,
+                    abstinenceDays = abstinenceDays?.coerceIn(MIN_ABSTINENCE_DAYS, MAX_ABSTINENCE_DAYS),
+                    note = note,
+                ),
+            )
+            companionSync.notifyStateChanged()
+        }
 
     suspend fun updateSpermTest(
         id: Long,
@@ -191,7 +193,7 @@ class TrackingController @Inject constructor(
         mobilityPercent: Int?,
         abstinenceDays: Int? = null,
         note: String = "",
-    ): Boolean {
+    ): Boolean = withContext(NonCancellable) {
         val updated = spermTestDao.update(
             id = id,
             date = date,
@@ -203,10 +205,10 @@ class TrackingController @Inject constructor(
         if (updated) {
             companionSync.notifyStateChanged()
         }
-        return updated
+        updated
     }
 
-    suspend fun deleteSpermTest(id: Long) {
+    suspend fun deleteSpermTest(id: Long) = withContext(NonCancellable) {
         spermTestDao.deleteById(id)
         companionSync.notifyStateChanged()
     }
@@ -252,7 +254,7 @@ class TrackingController @Inject constructor(
         companionSync.notifyStateChanged()
     }
 
-    suspend fun setNextTestOverride(date: Instant?) {
+    suspend fun setNextTestOverride(date: Instant?) = withContext(NonCancellable) {
         preferences.setNextTestOverride(date)
         companionSync.notifyStateChanged()
     }
@@ -366,8 +368,8 @@ class TrackingController @Inject constructor(
     private fun startOfLocalDay(now: Instant, zone: ZoneId): Instant = now.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant()
 
     companion object {
-        const val MIN_ABSTINENCE_DAYS = 1
-        const val MAX_ABSTINENCE_DAYS = 30
+        const val MIN_ABSTINENCE_DAYS = DomainConstants.MIN_ABSTINENCE_DAYS
+        const val MAX_ABSTINENCE_DAYS = DomainConstants.MAX_ABSTINENCE_DAYS
         internal const val DAILY_RESCHEDULE_LEAD_SECONDS = 120L
     }
 }

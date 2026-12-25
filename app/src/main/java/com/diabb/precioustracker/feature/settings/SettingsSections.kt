@@ -34,11 +34,12 @@ import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.domain.AppSettings
-import com.diabb.precioustracker.core.domain.DurationFormat
 import com.diabb.precioustracker.feature.SettingsTestTags
+import com.diabb.precioustracker.shared.domain.DomainConstants
+import com.diabb.precioustracker.shared.domain.DurationFormat
 
-internal const val MIN_GOAL_HOURS = 1
-internal const val MAX_GOAL_HOURS = 24
+internal const val MIN_GOAL_HOURS = DomainConstants.MIN_GOAL_HOURS
+internal const val MAX_GOAL_HOURS = DomainConstants.MAX_GOAL_HOURS
 
 internal fun TransformingLazyColumnScope.settingsGoalSection(goalHours: Int, transformationSpec: TransformationSpec, onSetGoal: (Int) -> Unit) {
     item(key = "section_goal", contentType = "subheader") {

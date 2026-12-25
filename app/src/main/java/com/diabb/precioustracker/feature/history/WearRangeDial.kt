@@ -89,9 +89,9 @@ import com.diabb.precioustracker.core.designsystem.OneRingRangeRenderer
 import com.diabb.precioustracker.core.designsystem.OneRingRenderer
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.designsystem.PreciousTokens
-import com.diabb.precioustracker.core.domain.DurationFormat
 import com.diabb.precioustracker.core.domain.SegmentSummary
 import com.diabb.precioustracker.feature.DialTestTags
+import com.diabb.precioustracker.shared.domain.DurationFormat
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.time.Instant

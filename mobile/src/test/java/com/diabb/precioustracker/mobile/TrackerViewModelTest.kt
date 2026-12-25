@@ -17,7 +17,6 @@ import com.diabb.precioustracker.shared.protocol.SnapshotSessionState
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
 import com.diabb.precioustracker.shared.protocol.WatchCommand
 import com.diabb.precioustracker.shared.protocol.WatchResponse
-import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -88,10 +87,10 @@ class TrackerViewModelTest {
             store,
             LocalTrackingController(store, fixedClock),
             MobileModeStore.forTesting(true),
-            mockk(relaxed = true),
+            FakeReminderScheduler(),
             testDispatcher,
         )
-        val viewModel = TrackerViewModel(repo, fixedClock)
+        val viewModel = TrackerViewModel(repo, fixedClock, testDispatcher)
 
         viewModel.uiState.test {
             val state = awaitItem()

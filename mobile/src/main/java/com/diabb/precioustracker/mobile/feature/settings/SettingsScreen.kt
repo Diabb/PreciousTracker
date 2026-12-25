@@ -164,7 +164,7 @@ fun SettingsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
+            item(key = "settings_header", contentType = "header") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(
                         painter = painterResource(R.drawable.ic_settings),
@@ -180,8 +180,8 @@ fun SettingsScreen(
                     )
                 }
             }
-            item { GoalSectionCard(state.settings, enabled, onUpdateSettings) }
-            item {
+            item(key = "settings_goal", contentType = "goal") { GoalSectionCard(state.settings, enabled, onUpdateSettings) }
+            item(key = "settings_reminders", contentType = "reminders") {
                 RemindersSectionCard(
                     settings = state.settings,
                     enabled = enabled,
@@ -192,16 +192,16 @@ fun SettingsScreen(
                     onEditEvening = { editingEveningTime = true },
                 )
             }
-            item {
+            item(key = "settings_backup", contentType = "backup") {
                 BackupSectionCard(state.hasSnapshot && !state.isBusy, enabled, { showExportWarning = true }, { showImportConfirm = true })
             }
-            item {
+            item(key = "settings_danger", contentType = "danger") {
                 DangerSectionCard(
                     enabled = enabled,
                     onClearClick = { showClearConfirm = true },
                 )
             }
-            item {
+            item(key = "settings_about", contentType = "about") {
                 AboutSectionCard(
                     connectionState = state.connectionState,
                     canMigrate = !state.isCompanionMode && state.nearbyWatchConnected && !state.isBusy,

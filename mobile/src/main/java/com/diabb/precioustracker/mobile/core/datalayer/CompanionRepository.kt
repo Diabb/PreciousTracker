@@ -6,16 +6,14 @@ import com.diabb.precioustracker.mobile.core.data.LocalSnapshotStore
 import com.diabb.precioustracker.mobile.core.data.MobileModeStore
 import com.diabb.precioustracker.mobile.core.di.IoDispatcher
 import com.diabb.precioustracker.mobile.core.domain.LocalTrackingController
-import com.diabb.precioustracker.mobile.core.reminders.MobileReminderScheduler
+import com.diabb.precioustracker.mobile.core.reminders.ReminderScheduler
 import com.diabb.precioustracker.shared.backup.BackupPayloadV1
 import com.diabb.precioustracker.shared.backup.toBackupPayload
+import com.diabb.precioustracker.shared.domain.DomainValidation
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
-import com.diabb.precioustracker.shared.protocol.SnapshotSegment
-import com.diabb.precioustracker.shared.protocol.SnapshotSession
 import com.diabb.precioustracker.shared.protocol.SnapshotSessionState
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
-import com.diabb.precioustracker.shared.protocol.SnapshotSpermTest
 import com.diabb.precioustracker.shared.protocol.WatchCommand
 import com.diabb.precioustracker.shared.protocol.WatchResponse
 import com.diabb.precioustracker.shared.protocol.WearProtocol
@@ -54,7 +52,7 @@ class CompanionRepository @Inject constructor(
     private val snapshotStore: LocalSnapshotStore,
     private val localController: LocalTrackingController,
     private val modeStore: MobileModeStore,
-    private val reminderScheduler: MobileReminderScheduler,
+    private val reminderScheduler: ReminderScheduler,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
@@ -89,7 +87,9 @@ class CompanionRepository @Inject constructor(
 
     suspend fun requestSync(): Boolean {
         if (!modeStore.isCompanionMode.value) {
-            snapshotStore.load()
+            if (snapshotFlow.value == null) {
+                snapshotStore.load()
+            }
             return true
         }
         val state = watchBridge.refreshConnectionState()
@@ -203,49 +203,14 @@ class CompanionRepository @Inject constructor(
             return@withContext ImportBackupResult.INVALID_OR_TOO_LARGE
         }
         if (!isCompanion) {
-            val snapshot = payload.toSnapshot()
+            val fallbackSettings = snapshotFlow.value?.settings ?: SnapshotSettings()
+            val snapshot = DomainValidation.sanitizeBackupPayloadToSnapshot(payload, fallbackSettings = fallbackSettings)
             val ok = snapshotStore.save(snapshot)
             if (ok) reminderScheduler.sync(snapshot)
             return@withContext if (ok) ImportBackupResult.SENT else ImportBackupResult.FAILED
         }
         if (sendBackupImport(rawBytes)) ImportBackupResult.SENT else ImportBackupResult.FAILED
     }
-
-    private fun BackupPayloadV1.toSnapshot(): CompanionSnapshot = CompanionSnapshot(
-        revisionEpochMs = exportedAtEpochMs,
-        settings = SnapshotSettings(
-            goalHours = settings.goalHours,
-            goalNotifEnabled = settings.goalNotifEnabled,
-            pauseNotifEnabled = settings.pauseNotifEnabled,
-            morningNotifEnabled = settings.morningNotifEnabled,
-            morningHour = settings.morningHour,
-            morningMinute = settings.morningMinute,
-            eveningNotifEnabled = settings.eveningNotifEnabled ?: false,
-            eveningHour = settings.eveningHour ?: 21,
-            eveningMinute = settings.eveningMinute ?: 0,
-            nextTestOverrideEpochMs = settings.nextTestOverrideEpochMs,
-        ),
-        sessions = sessions.mapIndexed { idx, s ->
-            SnapshotSession(
-                id = (idx + 1).toLong(),
-                startedAtEpochMs = s.startedAtEpochMs,
-                endedAtEpochMs = s.endedAtEpochMs,
-                state = SnapshotSessionState.COMPLETED,
-                isManual = s.isManual,
-                segments = s.segments.map { SnapshotSegment(it.startedAtEpochMs, it.endedAtEpochMs) },
-            )
-        },
-        spermTests = spermTests.mapIndexed { idx, t ->
-            SnapshotSpermTest(
-                id = (idx + 1).toLong(),
-                dateEpochMs = t.dateEpochMs,
-                concentrationMillionPerMl = t.concentrationMillionPerMl,
-                mobilityPercent = t.mobilityPercent,
-                abstinenceDays = t.abstinenceDays,
-                note = t.note,
-            )
-        },
-    )
 
     private fun readBoundedBytes(contentResolver: ContentResolver, uri: Uri, maxBytes: Int): ByteArray? = runCatching {
         val input = contentResolver.openInputStream(uri) ?: return null

@@ -90,9 +90,9 @@ import com.diabb.precioustracker.core.designsystem.pauseBreathing
 import com.diabb.precioustracker.core.designsystem.rememberPauseBreathingPhase
 import com.diabb.precioustracker.core.designsystem.rememberReducedMotion
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
-import com.diabb.precioustracker.core.domain.DurationFormat
 import com.diabb.precioustracker.core.domain.WearStatus
 import com.diabb.precioustracker.feature.TrackerTestTags
+import com.diabb.precioustracker.shared.domain.DurationFormat
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId

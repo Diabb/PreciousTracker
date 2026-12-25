@@ -130,7 +130,7 @@ fun DayDetailScreen(
             contentPadding = PaddingValues(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item {
+            item(key = "day_header", contentType = "header") {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     IconButton(
                         onClick = onBack,
@@ -153,7 +153,7 @@ fun DayDetailScreen(
                     )
                 }
             }
-            item {
+            item(key = "day_timeline", contentType = "timeline") {
                 DayTimelineCard(
                     date = date,
                     totalMillis = summary?.totalMillis ?: 0L,
@@ -163,7 +163,7 @@ fun DayDetailScreen(
                     zone = zone,
                 )
             }
-            item {
+            item(key = "day_actions", contentType = "actions") {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = onAddSession,
@@ -196,7 +196,7 @@ fun DayDetailScreen(
                 }
             }
             if (sessions.isEmpty()) {
-                item {
+                item(key = "day_empty", contentType = "empty") {
                     Text(
                         text = stringResource(R.string.history_empty),
                         style = MaterialTheme.typography.bodyMedium,
@@ -206,7 +206,7 @@ fun DayDetailScreen(
                     )
                 }
             } else {
-                items(sessions, key = { it.sessionId }) { session ->
+                items(sessions, key = { it.sessionId }, contentType = { "session_card" }) { session ->
                     SessionDetailCard(session, is24Hour, zone, isConnected && !isBusy) { pendingDeleteId = session.sessionId }
                 }
             }

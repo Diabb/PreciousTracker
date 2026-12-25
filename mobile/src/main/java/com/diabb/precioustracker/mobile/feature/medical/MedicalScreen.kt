@@ -110,7 +110,7 @@ fun MedicalScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
+            item(key = "medical_header", contentType = "header") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(
                         painter = painterResource(R.drawable.ic_science),
@@ -126,21 +126,21 @@ fun MedicalScreen(
                     )
                 }
             }
-            item {
+            item(key = "medical_countdown", contentType = "countdown") {
                 CountdownCard(state = state, onPickDate = { showOverridePicker = true }, onResetAuto = { onSetOverride(null) })
             }
             if (state.tests.any { it.test.concentrationMillionPerMl != null }) {
-                item { ConcentrationChartCard(tests = state.tests) }
+                item(key = "medical_chart", contentType = "chart") { ConcentrationChartCard(tests = state.tests) }
             }
             if (state.tests.isEmpty()) {
-                item {
+                item(key = "medical_empty", contentType = "empty") {
                     MedicalEmptyStateCard(
                         enabled = state.isConnected && !state.isBusy,
                         onAddSpermTest = onAddSpermTest,
                     )
                 }
             } else {
-                items(state.tests, key = { it.test.id }) { item ->
+                items(state.tests, key = { it.test.id }, contentType = { "test_card" }) { item ->
                     val dateLabel = dateFormatter.format(Instant.ofEpochMilli(item.test.dateEpochMs).atZone(zone).toLocalDate())
                     SpermTestCard(
                         item = item,

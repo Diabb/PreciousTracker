@@ -2,6 +2,8 @@ package com.diabb.precioustracker.mobile.core.di
 
 import com.diabb.precioustracker.mobile.core.datalayer.DataLayerWatchBridge
 import com.diabb.precioustracker.mobile.core.datalayer.WatchBridge
+import com.diabb.precioustracker.mobile.core.reminders.MobileReminderScheduler
+import com.diabb.precioustracker.mobile.core.reminders.ReminderScheduler
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -45,4 +47,8 @@ abstract class MobileBindingsModule {
     @Binds
     @Singleton
     abstract fun bindWatchBridge(impl: DataLayerWatchBridge): WatchBridge
+
+    @Binds
+    @Singleton
+    abstract fun bindReminderScheduler(impl: MobileReminderScheduler): ReminderScheduler
 }

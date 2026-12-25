@@ -79,10 +79,12 @@ class LocalSnapshotStore private constructor(private val file: File, private val
                 output.flush()
                 output.fd.sync()
             }
-            if (file.exists() && !file.delete()) {
-                return@runCatching false
+            if (tmpFile.renameTo(file)) {
+                true
+            } else {
+                // Fallback for non-POSIX filesystems (e.g., Windows JVM unit tests) where renameTo fails over an existing target.
+                (!file.exists() || file.delete()) && tmpFile.renameTo(file)
             }
-            tmpFile.renameTo(file)
         }.onFailure { error ->
             Timber.w(error, "Failed to write cached companion snapshot")
             tmpFile.delete()

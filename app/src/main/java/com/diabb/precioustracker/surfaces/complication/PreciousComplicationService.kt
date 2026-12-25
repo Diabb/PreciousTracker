@@ -18,10 +18,10 @@ import androidx.wear.watchface.complications.datasource.SuspendingComplicationDa
 import com.diabb.precioustracker.MainActivity
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
-import com.diabb.precioustracker.core.domain.DurationFormat
 import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearStatus
+import com.diabb.precioustracker.shared.domain.DurationFormat
 import dagger.hilt.android.AndroidEntryPoint
 import java.time.Instant
 import java.util.concurrent.TimeUnit
