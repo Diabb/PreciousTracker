@@ -99,8 +99,8 @@ import java.time.ZoneId
 
 // Official Wear OS large-screen breakpoint (225dp) and percentage-based margins for circular displays.
 private const val LARGE_DISPLAY_BREAKPOINT_DP = 225f
-private const val CENTER_TOP_PADDING_RATIO = 0.118f
-private const val CENTER_BOTTOM_PADDING_RATIO = 0.255f
+private const val CENTER_TOP_PADDING_RATIO = 0.105f
+private const val CENTER_BOTTOM_PADDING_RATIO = 0.240f
 private const val CENTER_HORIZONTAL_PADDING_RATIO = 0.166f
 private const val AMBIENT_CLOCK_ALPHA = 0.72f
 private const val AMBIENT_SUBTITLE_ALPHA = 0.55f
@@ -361,7 +361,7 @@ private fun TrackerCenterContent(
                 .semantics { contentDescription = a11yClock },
         )
 
-        Spacer(modifier = Modifier.height(if (showEstimatedEndPill && isLargeDisplay) 4.dp else 2.dp))
+        Spacer(modifier = Modifier.height(if (showEstimatedEndPill && isLargeDisplay) 2.dp else 1.dp))
 
         val reducedMotion = rememberReducedMotion()
         AnimatedContent(
@@ -529,6 +529,7 @@ private fun TrackerPrimaryEdgeButton(status: WearStatus, onToggle: () -> Unit) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(bottom = 4.dp),
                 ) {
                     Icon(
                         painter = painterResource(iconRes),
