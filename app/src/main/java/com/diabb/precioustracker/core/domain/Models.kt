@@ -50,7 +50,7 @@ data class SessionSummary(val sessionId: Long, val totalMillis: Long, val isManu
 data class DaySummary(val date: LocalDate, val totalMillis: Long, val goalReached: Boolean, val sessions: ImmutableList<SessionSummary> = persistentListOf())
 
 @Immutable
-data class DayBarPoint(val date: LocalDate, val progress: Float, val goalReached: Boolean, val isToday: Boolean)
+data class DayBarPoint(val date: LocalDate, val progress: Float, val goalReached: Boolean, val isToday: Boolean, val rawRatio: Float = progress)
 
 enum class SpermConcentrationLevel {
     CONTRACEPTIVE,

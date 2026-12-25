@@ -152,11 +152,13 @@ private fun PreciousAppRoot(preferencesStore: PreferencesStore) {
                     }
                     entry<MedicalNavKey> {
                         MedicalRoute(
-                            onAddTest = { pushUnique(AddSpermTestNavKey) },
+                            onAddTest = { pushUnique(AddSpermTestNavKey()) },
+                            onEditTest = { id -> pushUnique(AddSpermTestNavKey(editTestId = id)) },
                         )
                     }
-                    entry<AddSpermTestNavKey> {
+                    entry<AddSpermTestNavKey> { key ->
                         AddSpermTestRoute(
+                            editTestId = key.editTestId,
                             onFinished = {
                                 if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
                             },

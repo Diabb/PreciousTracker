@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">PreciousTracker</string>
 
     <!-- Tracker -->
@@ -91,7 +91,9 @@
 
     <!-- Medical -->
     <string name="medical_title">Suivi médical</string>
+    <string name="medical_results_section">Résultats</string>
     <string name="medical_add">Nouveau test</string>
+    <string name="medical_edit_title">Modifier le test</string>
     <string name="medical_empty">Aucun spermogramme enregistré.</string>
     <string name="medical_next_test">Prochain test dans %1$d j</string>
     <string name="medical_test_overdue">Test dépassé</string>
@@ -100,14 +102,17 @@
     <string name="medical_mobility_label">Mobilité (%)</string>
     <string name="medical_abstinence_label">Abstinence (jours)</string>
     <string name="medical_abstinence_days_short">%1$d j</string>
+    <string name="medical_abstinence_short_label">Abst. %1$d j</string>
     <string name="medical_abstinence_unset">--</string>
     <string name="medical_date_label">Date</string>
     <string name="medical_concentration_value">%1$s M/mL</string>
     <string name="medical_mobility_value">Mobilité %1$d%%</string>
-    <string name="medical_abstinence_value">Abstinence %1$d j</string>
-    <string name="medical_level_contraceptive">Sous 1 M/mL</string>
-    <string name="medical_level_intermediate">1–15 M/mL</string>
-    <string name="medical_level_normal">Plus de 15 M/mL</string>
+    <string name="medical_phase_initiation">Initiation</string>
+    <string name="medical_phase_pending" tools:ignore="TypographyFractions">1/2 &lt; 1 M/mL</string>
+    <string name="medical_phase_confirmed">Confirmé (2/2)</string>
+    <string name="medical_level_short_contraceptive">&lt; 1</string>
+    <string name="medical_level_short_intermediate">1–15</string>
+    <string name="medical_level_short_normal">&gt; 15</string>
     <string name="medical_delete_title">Supprimer le résultat ?</string>
     <string name="medical_adjust_title">Date du prochain test</string>
     <string name="medical_adjust_minus">-7j</string>

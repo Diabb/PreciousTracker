@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.ButtonDefaults
@@ -107,8 +109,12 @@ internal fun stepMobility(current: Int?, increment: Boolean): Int? = if (increme
 }
 
 @Composable
-fun AddSpermTestRoute(onFinished: () -> Unit, viewModel: MedicalViewModel = hiltViewModel()) {
+fun AddSpermTestRoute(onFinished: () -> Unit, editTestId: Long? = null, viewModel: MedicalViewModel = hiltViewModel()) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val today = remember(viewModel) { viewModel.currentDate() }
+    val existing = remember(editTestId, uiState.tests) {
+        if (editTestId != null) uiState.tests.firstOrNull { it.id == editTestId } else null
+    }
     var isSaving by remember { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) {
@@ -119,25 +125,46 @@ fun AddSpermTestRoute(onFinished: () -> Unit, viewModel: MedicalViewModel = hilt
         }
     }
 
-    AddSpermTestScreen(
-        today = today,
-        isSaving = isSaving,
-        onSave = { date, concentration, mobility, abstinenceDays ->
-            if (!isSaving) {
-                isSaving = true
-                viewModel.onAction(MedicalAction.AddTest(date, concentration, mobility, abstinenceDays))
-            }
-        },
-    )
+    key(existing?.id) {
+        AddSpermTestScreen(
+            today = today,
+            isSaving = isSaving,
+            isEditing = editTestId != null,
+            initialDate = existing?.date?.atZone(uiState.zoneId)?.toLocalDate() ?: today,
+            initialConcentration = existing?.concentrationMillionPerMl ?: DEFAULT_CONCENTRATION,
+            initialMobility = existing?.mobilityPercent,
+            initialAbstinenceDays = existing?.abstinenceDays,
+            onSave = { date, concentration, mobility, abstinenceDays ->
+                if (!isSaving) {
+                    isSaving = true
+                    if (editTestId != null) {
+                        viewModel.onAction(MedicalAction.UpdateTest(editTestId, date, concentration, mobility, abstinenceDays))
+                    } else {
+                        viewModel.onAction(MedicalAction.AddTest(date, concentration, mobility, abstinenceDays))
+                    }
+                }
+            },
+        )
+    }
 }
 
 @Composable
-fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int?, Int?) -> Unit, modifier: Modifier = Modifier, isSaving: Boolean = false) {
+fun AddSpermTestScreen(
+    today: LocalDate,
+    onSave: (LocalDate, Double, Int?, Int?) -> Unit,
+    modifier: Modifier = Modifier,
+    isSaving: Boolean = false,
+    isEditing: Boolean = false,
+    initialDate: LocalDate = today,
+    initialConcentration: Double = DEFAULT_CONCENTRATION,
+    initialMobility: Int? = null,
+    initialAbstinenceDays: Int? = null,
+) {
     val haptic = LocalHapticFeedback.current
-    var date by remember { mutableStateOf(today) }
-    var concentration by remember { mutableDoubleStateOf(DEFAULT_CONCENTRATION) }
-    var mobility by remember { mutableStateOf<Int?>(null) }
-    var abstinenceDays by remember { mutableStateOf<Int?>(null) }
+    var date by remember { mutableStateOf(initialDate) }
+    var concentration by remember { mutableDoubleStateOf(initialConcentration) }
+    var mobility by remember { mutableStateOf(initialMobility) }
+    var abstinenceDays by remember { mutableStateOf(initialAbstinenceDays) }
     var showDatePicker by remember { mutableStateOf(false) }
 
     if (showDatePicker) {
@@ -218,7 +245,7 @@ fun AddSpermTestScreen(today: LocalDate, onSave: (LocalDate, Double, Int?, Int?)
                     transformation = SurfaceTransformation(transformationSpec),
                 ) {
                     Text(
-                        text = stringResource(R.string.medical_add),
+                        text = stringResource(if (isEditing) R.string.medical_edit_title else R.string.medical_add),
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }

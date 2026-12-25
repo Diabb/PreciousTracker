@@ -44,7 +44,7 @@ data class SnapshotSessionSummary(val sessionId: Long, val totalMillis: Long, va
 
 data class SnapshotDaySummary(val date: LocalDate, val totalMillis: Long, val goalReached: Boolean, val sessions: List<SnapshotSessionSummary> = emptyList())
 
-data class SnapshotDayBarPoint(val date: LocalDate, val progress: Float, val goalReached: Boolean, val isToday: Boolean)
+data class SnapshotDayBarPoint(val date: LocalDate, val progress: Float, val goalReached: Boolean, val isToday: Boolean, val rawRatio: Float = progress)
 
 enum class SnapshotConcentrationLevel {
     CONTRACEPTIVE,
@@ -211,11 +211,13 @@ object SnapshotAnalytics {
             val date = today.minusDays(daysAgo.toLong())
             val summary = byDate[date]
             val millis = summary?.totalMillis ?: 0L
+            val rawRatio = (millis / goalMillis).coerceAtLeast(0f)
             SnapshotDayBarPoint(
                 date = date,
-                progress = (millis / goalMillis).coerceIn(0f, 1f),
+                progress = rawRatio.coerceIn(0f, 1f),
                 goalReached = summary?.goalReached ?: false,
                 isToday = daysAgo == 0,
+                rawRatio = rawRatio,
             )
         }
     }

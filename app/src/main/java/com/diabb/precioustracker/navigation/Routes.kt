@@ -19,7 +19,7 @@ data object AddSessionNavKey : NavKey
 data object MedicalNavKey : NavKey
 
 @Serializable
-data object AddSpermTestNavKey : NavKey
+data class AddSpermTestNavKey(val editTestId: Long? = null) : NavKey
 
 @Serializable
 data object SettingsNavKey : NavKey

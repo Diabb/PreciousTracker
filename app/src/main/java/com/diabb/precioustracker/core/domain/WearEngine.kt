@@ -4,6 +4,7 @@ import com.diabb.precioustracker.core.data.SessionState
 import com.diabb.precioustracker.core.data.SessionWithSegments
 import com.diabb.precioustracker.core.data.WearSegmentEntity
 import com.diabb.precioustracker.core.data.WearSessionEntity
+import com.diabb.precioustracker.shared.domain.ContraceptionPhase
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
 import com.diabb.precioustracker.shared.domain.SnapshotConcentrationLevel
@@ -122,6 +123,7 @@ object WearEngine {
             progress = bar.progress,
             goalReached = bar.goalReached,
             isToday = bar.isToday,
+            rawRatio = bar.rawRatio,
         )
     }.toImmutableList()
 
@@ -181,6 +183,9 @@ object WearEngine {
 
     fun classifyConcentration(concentrationMillionPerMl: Double?): SpermConcentrationLevel? =
         SnapshotAnalytics.classifyConcentration(concentrationMillionPerMl)?.toWearLevel()
+
+    fun computeContraceptionPhase(tests: List<SpermTest>): ContraceptionPhase =
+        SnapshotAnalytics.computeContraceptionPhase(tests.map { it.toSnapshotSpermTest() })
 
     fun daysUntil(target: Instant?, now: Instant, zone: ZoneId): Long? = SnapshotAnalytics.daysUntil(target, now, zone)
 

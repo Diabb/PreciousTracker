@@ -97,6 +97,7 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private const val BAR_MIN_FRACTION = 0.08f
+private const val GOAL_HEADROOM_FACTOR = 1.25f
 private const val BAR_CORNER_RADIUS_DP = 4f
 private const val BAR_SLOT_RATIO = 0.54f
 private const val DASH_INTERVAL = 6f
@@ -360,7 +361,7 @@ fun WeeklyBarsChart(points: ImmutableList<DayBarPoint>, modifier: Modifier = Mod
         Spacer(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(56.dp)
                 .drawWithCache {
                     val corner = CornerRadius(BAR_CORNER_RADIUS_DP.dp.toPx(), BAR_CORNER_RADIUS_DP.dp.toPx())
                     val dashEffect = PathEffect.dashPathEffect(floatArrayOf(DASH_INTERVAL, DASH_INTERVAL))
@@ -370,11 +371,14 @@ fun WeeklyBarsChart(points: ImmutableList<DayBarPoint>, modifier: Modifier = Mod
                         val count = points.size.coerceAtLeast(1)
                         val slotWidth = size.width / count
                         val barWidth = slotWidth * BAR_SLOT_RATIO
+                        val scale = maxOf(GOAL_HEADROOM_FACTOR, points.maxOfOrNull { it.rawRatio } ?: 1f)
+                        val goalY = size.height * (1f - 1f / scale)
 
+                        // Reserve headroom above the dashed goal line so overtime bars visibly cross it.
                         drawLine(
                             color = outlineColor,
-                            start = Offset(0f, strokePx),
-                            end = Offset(size.width, strokePx),
+                            start = Offset(0f, goalY),
+                            end = Offset(size.width, goalY),
                             strokeWidth = strokePx,
                             pathEffect = dashEffect,
                         )
@@ -382,8 +386,8 @@ fun WeeklyBarsChart(points: ImmutableList<DayBarPoint>, modifier: Modifier = Mod
                         for (index in points.indices) {
                             val point = points[index]
                             val left = (index * slotWidth) + ((slotWidth - barWidth) / 2f)
-                            val heightFraction = if (point.progress > 0f) {
-                                point.progress.coerceIn(BAR_MIN_FRACTION, 1f)
+                            val heightFraction = if (point.rawRatio > 0f) {
+                                (point.rawRatio / scale).coerceIn(BAR_MIN_FRACTION, 1f)
                             } else {
                                 BAR_MIN_FRACTION
                             }
@@ -391,8 +395,8 @@ fun WeeklyBarsChart(points: ImmutableList<DayBarPoint>, modifier: Modifier = Mod
                             val top = size.height - barHeight
                             val barColor = when {
                                 point.goalReached -> sageColor
-                                point.progress > 0f && point.isToday -> primaryColor
-                                point.progress > 0f -> errorColor
+                                point.rawRatio > 0f && point.isToday -> primaryColor
+                                point.rawRatio > 0f -> errorColor
                                 else -> trackColor.copy(alpha = EMPTY_BAR_ALPHA)
                             }
                             drawRoundRect(

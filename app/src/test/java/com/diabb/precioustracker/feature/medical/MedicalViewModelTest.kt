@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.diabb.precioustracker.MainDispatcherRule
 import com.diabb.precioustracker.PreciousTestRule
 import com.diabb.precioustracker.awaitUntil
+import com.diabb.precioustracker.shared.domain.ContraceptionPhase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -150,5 +151,44 @@ class MedicalViewModelTest {
         assertEquals(100, stepMobility(95, increment = true))
         assertEquals(100, stepMobility(100, increment = true))
         assertEquals(95, stepMobility(100, increment = false))
+    }
+
+    @Test
+    fun `updateTest preserves existing note and advances contraception phase`() = runTest {
+        harness.controller.addSpermTest(
+            date = Instant.parse("2026-08-01T12:00:00Z"),
+            concentrationMillionPerMl = 0.6,
+            mobilityPercent = 10,
+            abstinenceDays = 3,
+            note = "Keep phone note",
+        )
+        harness.controller.addSpermTest(
+            date = Instant.parse("2026-11-01T12:00:00Z"),
+            concentrationMillionPerMl = 2.0,
+            mobilityPercent = 20,
+            abstinenceDays = 4,
+            note = "Second note",
+        )
+
+        viewModel.uiState.test {
+            val loaded = awaitUntil { it.tests.size == 2 }
+            assertEquals(ContraceptionPhase.INITIATION, loaded.phase)
+            val latest = loaded.tests.first()
+
+            viewModel.onAction(
+                MedicalAction.UpdateTest(
+                    id = latest.id,
+                    date = LocalDate.of(2026, 11, 1),
+                    concentrationMillionPerMl = 0.3,
+                    mobilityPercent = 12,
+                    abstinenceDays = 5,
+                ),
+            )
+            val confirmed = awaitUntil { it.phase == ContraceptionPhase.CONFIRMED }
+            val updated = confirmed.tests.first { it.id == latest.id }
+            assertEquals(0.3, updated.concentrationMillionPerMl ?: -1.0, 0.0001)
+            assertEquals("Second note", updated.note)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 }

@@ -92,6 +92,11 @@ class SnapshotAnalyticsTest {
         assertTrue(bars7.last().isToday)
         assertTrue(bars7.last().goalReached)
 
+        val overtimeSummaries = listOf(SnapshotDaySummary(today, 18L * DomainConstants.MILLIS_PER_HOUR, goalReached = true))
+        val overtimeBar = SnapshotAnalytics.computeDayBars(overtimeSummaries, goalHours = 15, today = today, days = 1).single()
+        assertEquals(1f, overtimeBar.progress, 0.0001f)
+        assertEquals(1.2f, overtimeBar.rawRatio, 0.0001f)
+
         val stats30 = SnapshotAnalytics.computeWindowStats(summaries, today, days = 30)
         assertEquals(3, stats30.streakDays)
         assertEquals(3, stats30.bestStreakDays)

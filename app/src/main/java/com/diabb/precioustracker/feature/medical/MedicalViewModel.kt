@@ -8,6 +8,7 @@ import com.diabb.precioustracker.core.domain.SpermTest
 import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearEngine
+import com.diabb.precioustracker.shared.domain.ContraceptionPhase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -40,12 +41,21 @@ data class MedicalUiState(
     val nextTestDate: Instant? = null,
     val daysUntilNextTest: Long? = null,
     val hasManualOverride: Boolean = false,
+    val phase: ContraceptionPhase = ContraceptionPhase.INITIATION,
     val today: LocalDate = LocalDate.now(),
     val zoneId: ZoneId = ZoneId.systemDefault(),
 )
 
 sealed interface MedicalAction {
     data class AddTest(val date: LocalDate, val concentrationMillionPerMl: Double?, val mobilityPercent: Int?, val abstinenceDays: Int? = null) : MedicalAction
+
+    data class UpdateTest(
+        val id: Long,
+        val date: LocalDate,
+        val concentrationMillionPerMl: Double?,
+        val mobilityPercent: Int?,
+        val abstinenceDays: Int? = null,
+    ) : MedicalAction
 
     data class DeleteTest(val id: Long) : MedicalAction
     data class ShiftNextTestDays(val deltaDays: Long) : MedicalAction
@@ -84,6 +94,7 @@ class MedicalViewModel @Inject constructor(
             nextTestDate = nextDate,
             daysUntilNextTest = WearEngine.daysUntil(nextDate, now, zone),
             hasManualOverride = settings.nextTestOverride != null,
+            phase = WearEngine.computeContraceptionPhase(tests),
             today = now.atZone(zone).toLocalDate(),
             zoneId = zone,
         )
@@ -117,6 +128,24 @@ class MedicalViewModel @Inject constructor(
                         abstinenceDays = action.abstinenceDays,
                     )
                     controller.setNextTestOverride(null)
+                }
+                _events.send(MedicalEvent.Saved)
+            }
+            is MedicalAction.UpdateTest -> viewModelScope.launch {
+                val instant = action.date
+                    .atTime(LocalTime.NOON)
+                    .atZone(timeSource.zoneId())
+                    .toInstant()
+                val existingNote = uiState.value.tests.firstOrNull { it.id == action.id }?.note.orEmpty()
+                withContext(NonCancellable) {
+                    controller.updateSpermTest(
+                        id = action.id,
+                        date = instant,
+                        concentrationMillionPerMl = action.concentrationMillionPerMl,
+                        mobilityPercent = action.mobilityPercent,
+                        abstinenceDays = action.abstinenceDays,
+                        note = existingNote,
+                    )
                 }
                 _events.send(MedicalEvent.Saved)
             }

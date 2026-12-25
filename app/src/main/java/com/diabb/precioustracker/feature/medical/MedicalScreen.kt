@@ -74,6 +74,7 @@ import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.domain.SpermConcentrationLevel
 import com.diabb.precioustracker.core.domain.SpermTest
 import com.diabb.precioustracker.core.domain.WearEngine
+import com.diabb.precioustracker.shared.domain.ContraceptionPhase
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -84,7 +85,7 @@ import java.time.format.DateTimeFormatter
 private const val SHIFT_WEEK_DAYS = 7L
 
 @Composable
-fun MedicalRoute(onAddTest: () -> Unit, viewModel: MedicalViewModel = hiltViewModel()) {
+fun MedicalRoute(onAddTest: () -> Unit, onEditTest: (Long) -> Unit = {}, viewModel: MedicalViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         viewModel.onAction(MedicalAction.Refresh)
@@ -92,12 +93,19 @@ fun MedicalRoute(onAddTest: () -> Unit, viewModel: MedicalViewModel = hiltViewMo
     MedicalScreen(
         uiState = uiState,
         onAddTest = onAddTest,
+        onEditTest = onEditTest,
         onAction = viewModel::onAction,
     )
 }
 
 @Composable
-fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (MedicalAction) -> Unit, modifier: Modifier = Modifier) {
+fun MedicalScreen(
+    uiState: MedicalUiState,
+    onAddTest: () -> Unit,
+    onAction: (MedicalAction) -> Unit,
+    modifier: Modifier = Modifier,
+    onEditTest: (Long) -> Unit = {},
+) {
     val columnState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
     var pendingDeleteId by remember { mutableStateOf<Long?>(null) }
@@ -220,6 +228,12 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
                     )
                 }
             } else {
+                item(key = "medical_results_header", contentType = "subheader") {
+                    ResultsSectionHeader(
+                        transformation = SurfaceTransformation(transformationSpec),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).transformedHeight(this, transformationSpec),
+                    )
+                }
                 items(
                     items = uiState.tests,
                     key = { it.id },
@@ -231,6 +245,7 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
                         dateFormatter = dateFormatter,
                         isListScrolling = { columnState.isScrollInProgress },
                         dismissRevealCounter = dismissRevealCounter,
+                        onEditClick = { onEditTest(test.id) },
                         onDeleteClick = { pendingDeleteId = test.id },
                         transformation = SurfaceTransformation(transformationSpec),
                         modifier = Modifier
@@ -241,6 +256,21 @@ fun MedicalScreen(uiState: MedicalUiState, onAddTest: () -> Unit, onAction: (Med
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ResultsSectionHeader(transformation: SurfaceTransformation, modifier: Modifier = Modifier) {
+    ListHeader(
+        modifier = modifier,
+        contentColor = ListHeaderDefaults.subHeaderContentColor,
+        contentPadding = ListHeaderDefaults.SubHeaderContentPadding,
+        transformation = transformation,
+    ) {
+        Text(
+            text = stringResource(R.string.medical_results_section),
+            style = MaterialTheme.typography.titleSmall,
+        )
     }
 }
 
@@ -265,23 +295,43 @@ private fun NextTestCard(
         else -> extended.sage
     }
 
+    val (phaseTextRes, phaseColor) = when (uiState.phase) {
+        ContraceptionPhase.INITIATION -> R.string.medical_phase_initiation to MaterialTheme.colorScheme.primary
+        ContraceptionPhase.PENDING_CONFIRMATION -> R.string.medical_phase_pending to MaterialTheme.colorScheme.primary
+        ContraceptionPhase.CONFIRMED -> R.string.medical_phase_confirmed to extended.sage
+    }
+
     Card(
         onClick = onClick,
         enabled = uiState.nextTestDate != null,
         transformation = transformation,
         modifier = modifier,
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = stringResource(phaseTextRes),
+                style = MaterialTheme.typography.labelSmall,
+                color = phaseColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 text = titleText,
                 style = MaterialTheme.typography.titleMedium,
                 color = accent,
+                textAlign = TextAlign.Center,
             )
             uiState.nextTestDate?.let { date ->
                 Text(
                     text = date.atZone(uiState.zoneId).toLocalDate().format(dateFormatter),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
@@ -295,6 +345,7 @@ private fun SpermTestCard(
     dateFormatter: DateTimeFormatter,
     isListScrolling: () -> Boolean,
     dismissRevealCounter: Int,
+    onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
     transformation: SurfaceTransformation,
     modifier: Modifier = Modifier,
@@ -343,6 +394,8 @@ private fun SpermTestCard(
             onClick = {
                 if (revealState.currentValue != RevealValue.Covered) {
                     scope.launch { revealState.animateTo(RevealValue.Covered) }
+                } else {
+                    onEditClick()
                 }
             },
             transformation = transformation,
@@ -357,36 +410,56 @@ private fun SpermTestCard(
                     )
                 },
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = dateLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = dateLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    level?.let {
+                        ConcentrationThresholdBadge(level = it)
+                    }
+                }
                 test.concentrationMillionPerMl?.let { conc ->
                     val formatted = String.format(locale, "%.1f", conc)
                     Text(
                         text = stringResource(R.string.medical_concentration_value, formatted),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
                     )
                 }
-                level?.let {
-                    ConcentrationThresholdBadge(level = it)
-                }
-                test.mobilityPercent?.let { mob ->
-                    Text(
-                        text = stringResource(R.string.medical_mobility_value, mob),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                test.abstinenceDays?.let { days ->
-                    Text(
-                        text = stringResource(R.string.medical_abstinence_value, days),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                if (test.mobilityPercent != null || test.abstinenceDays != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        test.mobilityPercent?.let { mob ->
+                            Text(
+                                text = stringResource(R.string.medical_mobility_value, mob),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                        test.abstinenceDays?.let { days ->
+                            Text(
+                                text = stringResource(R.string.medical_abstinence_short_label, days),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -398,24 +471,23 @@ private fun ConcentrationThresholdBadge(level: SpermConcentrationLevel) {
     val extended = LocalPreciousColors.current
     val (labelRes, containerColor, contentColor) = when (level) {
         SpermConcentrationLevel.CONTRACEPTIVE -> Triple(
-            R.string.medical_level_contraceptive,
+            R.string.medical_level_short_contraceptive,
             extended.sageContainer,
             extended.sage,
         )
         SpermConcentrationLevel.INTERMEDIATE -> Triple(
-            R.string.medical_level_intermediate,
+            R.string.medical_level_short_intermediate,
             MaterialTheme.colorScheme.primaryContainer,
             MaterialTheme.colorScheme.primary,
         )
         SpermConcentrationLevel.NORMAL -> Triple(
-            R.string.medical_level_normal,
-            MaterialTheme.colorScheme.surfaceContainerHigh,
-            MaterialTheme.colorScheme.onSurfaceVariant,
+            R.string.medical_level_short_normal,
+            MaterialTheme.colorScheme.errorContainer,
+            MaterialTheme.colorScheme.error,
         )
     }
     Box(
         modifier = Modifier
-            .padding(top = 3.dp, bottom = 2.dp)
             .background(containerColor, RoundedCornerShape(999.dp))
             .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {

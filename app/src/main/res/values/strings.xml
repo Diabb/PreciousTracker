@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">PreciousTracker</string>
 
     <!-- Tracker -->
@@ -88,7 +88,9 @@
 
     <!-- Medical -->
     <string name="medical_title">Medical</string>
+    <string name="medical_results_section">Results</string>
     <string name="medical_add">New test</string>
+    <string name="medical_edit_title">Edit test</string>
     <string name="medical_empty">No spermogram recorded yet.</string>
     <string name="medical_next_test">Next test in %1$d d</string>
     <string name="medical_test_overdue">Test overdue</string>
@@ -97,14 +99,17 @@
     <string name="medical_mobility_label">Mobility (%)</string>
     <string name="medical_abstinence_label">Abstinence (days)</string>
     <string name="medical_abstinence_days_short">%1$d d</string>
+    <string name="medical_abstinence_short_label">Abst. %1$d d</string>
     <string name="medical_abstinence_unset">--</string>
     <string name="medical_date_label">Date</string>
     <string name="medical_concentration_value">%1$s M/mL</string>
     <string name="medical_mobility_value">%1$d%% mobility</string>
-    <string name="medical_abstinence_value">Abstinence %1$d d</string>
-    <string name="medical_level_contraceptive">Under 1 M/mL</string>
-    <string name="medical_level_intermediate">1–15 M/mL</string>
-    <string name="medical_level_normal">Above 15 M/mL</string>
+    <string name="medical_phase_initiation">Initiation</string>
+    <string name="medical_phase_pending" tools:ignore="TypographyFractions">1/2 &lt; 1 M/mL</string>
+    <string name="medical_phase_confirmed">Confirmed (2/2)</string>
+    <string name="medical_level_short_contraceptive">&lt; 1</string>
+    <string name="medical_level_short_intermediate">1–15</string>
+    <string name="medical_level_short_normal">&gt; 15</string>
     <string name="medical_delete_title">Delete result?</string>
     <string name="medical_adjust_title">Next test date</string>
     <string name="medical_adjust_minus">-7d</string>
