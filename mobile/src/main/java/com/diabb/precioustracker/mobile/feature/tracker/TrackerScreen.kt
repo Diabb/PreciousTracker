@@ -66,6 +66,7 @@ import kotlin.math.roundToInt
 
 private const val FULL_DAY_HOURS = 24
 private const val LOW_PAUSE_THRESHOLD = 0.25f
+private const val MAX_INCOMPLETE_PERCENT = 99
 
 @Composable
 fun TrackerRoute(onOpenMedical: () -> Unit = {}, viewModel: TrackerViewModel = hiltViewModel()) {
@@ -236,7 +237,12 @@ private fun TrackerHeroSection(state: TrackerUiState, is24Hour: Boolean, zone: Z
     }
 
     val goalMillis = state.goalHours.coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
-    val percent = ((state.wornMillis.toFloat() / goalMillis) * 100f).roundToInt()
+    val rawPercent = ((state.wornMillis.toFloat() / goalMillis) * 100f).roundToInt()
+    val percent = if (!state.isGoalReached) {
+        rawPercent.coerceIn(0, MAX_INCOMPLETE_PERCENT)
+    } else {
+        rawPercent.coerceAtLeast(0)
+    }
     val remainingMillis = (goalMillis - state.wornMillis).coerceAtLeast(0L)
 
     Column(
@@ -456,7 +462,7 @@ private fun TrackerPauseMarginCard(status: SnapshotWearStatus, remainingPauseMil
     val maxPauseMillis = (FULL_DAY_HOURS - goalHours).coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
     val ratio = (remainingPauseMillis.toFloat() / maxPauseMillis).coerceIn(0f, 1f)
     val valueColor = when {
-        remainingPauseMillis == 0L -> PreciousMobileColors.Error
+        remainingPauseMillis == 0L || ratio < LOW_PAUSE_THRESHOLD -> PreciousMobileColors.Error
         status == SnapshotWearStatus.PAUSED -> PreciousMobileColors.Primary
         else -> PreciousMobileColors.OnSurface
     }

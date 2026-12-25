@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -457,7 +458,9 @@ private fun ToggleRow(label: String, checked: Boolean, enabled: Boolean, timeTex
                 shape = RoundedCornerShape(10.dp),
                 color = PreciousMobileColors.SurfaceElevated,
                 border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
-                modifier = Modifier.clickable(enabled = enabled, onClick = onTimeClick),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clickable(enabled = enabled, onClick = onTimeClick),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
