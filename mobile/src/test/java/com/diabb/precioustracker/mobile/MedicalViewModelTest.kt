@@ -12,6 +12,9 @@ import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.SnapshotConcentrationLevel
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
+import com.diabb.precioustracker.shared.protocol.SnapshotSegment
+import com.diabb.precioustracker.shared.protocol.SnapshotSession
+import com.diabb.precioustracker.shared.protocol.SnapshotSessionState
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
 import com.diabb.precioustracker.shared.protocol.SnapshotSpermTest
 import com.diabb.precioustracker.shared.protocol.WatchCommand
@@ -62,11 +65,22 @@ class MedicalViewModelTest {
             testDispatcher,
         )
         val testDate = fixedNow.minusSeconds(30L * 86_400L).toEpochMilli()
+        val priorStart = testDate - 5L * 86_400_000L
+        val priorEnd = priorStart + 15L * 3_600_000L
         store.save(
             CompanionSnapshot(
                 revisionEpochMs = fixedNow.toEpochMilli(),
                 settings = SnapshotSettings(),
-                sessions = emptyList(),
+                sessions = listOf(
+                    SnapshotSession(
+                        id = 1L,
+                        startedAtEpochMs = priorStart,
+                        endedAtEpochMs = priorEnd,
+                        state = SnapshotSessionState.COMPLETED,
+                        isManual = false,
+                        segments = listOf(SnapshotSegment(priorStart, priorEnd)),
+                    ),
+                ),
                 spermTests = listOf(SnapshotSpermTest(1L, testDate, 0.3, 12, 3, "Baseline")),
             ),
         )
@@ -86,6 +100,9 @@ class MedicalViewModelTest {
             val state = awaitItem()
             assertEquals(60L, state.daysUntilNextTest)
             assertEquals(SnapshotConcentrationLevel.CONTRACEPTIVE, state.tests.single().level)
+            val compliance = state.tests.single().compliance90d
+            assertEquals(1, compliance?.trackedDays)
+            assertEquals(100, compliance?.successRatePercent)
             cancelAndIgnoreRemainingEvents()
         }
 

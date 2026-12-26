@@ -10,6 +10,7 @@ object DomainConstants {
     const val MAX_CONCENTRATION_MILLION_PER_ML = 500.0
     const val MAX_NOTE_LENGTH = 1_000
     const val SPERM_CYCLE_DAYS = 90L
+    const val WINDOW_90_DAYS = 90
     const val SPERM_CONTRACEPTIVE_THRESHOLD = 1.0
     const val SPERM_NORMAL_THRESHOLD = 15.0
     const val OVERTIME_THRESHOLD_HOURS = 24L

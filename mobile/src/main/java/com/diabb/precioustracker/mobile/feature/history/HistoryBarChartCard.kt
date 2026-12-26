@@ -62,6 +62,8 @@ private const val CHART_BAR_CORNER_RADIUS_PX = 8f
 private const val CHART_MIN_BAR_SIZE_PX = 3f
 private const val CHART_BAR_WIDTH_RATIO_7D = 0.48f
 private const val CHART_BAR_WIDTH_RATIO_30D = 0.70f
+private const val CHART_BAR_WIDTH_RATIO_90D = 0.78f
+private const val CHART_30D_THRESHOLD = 30
 private const val CHART_DASH_ON_PX = 10f
 private const val CHART_DASH_OFF_PX = 8f
 private const val CHART_GOAL_STROKE_PX = 2f
@@ -208,8 +210,12 @@ private fun HistoryBarsCanvas(
                         dashEffect = dashEffect,
                     )
                     val slotWidth = plotWidth / bars.size
-                    val widthRatio = if (bars.size <= CHART_MAX_TAPPABLE_BARS) CHART_BAR_WIDTH_RATIO_7D else CHART_BAR_WIDTH_RATIO_30D
-                    val barWidth = (slotWidth * widthRatio).coerceAtLeast(CHART_MIN_BAR_SIZE_PX)
+                    val widthRatio = when {
+                        bars.size <= CHART_MAX_TAPPABLE_BARS -> CHART_BAR_WIDTH_RATIO_7D
+                        bars.size <= CHART_30D_THRESHOLD -> CHART_BAR_WIDTH_RATIO_30D
+                        else -> CHART_BAR_WIDTH_RATIO_90D
+                    }
+                    val barWidth = (slotWidth * widthRatio).coerceIn(minOf(CHART_MIN_BAR_SIZE_PX, slotWidth), slotWidth)
                     bars.forEachIndexed { index, point ->
                         val x = index * slotWidth + (slotWidth - barWidth) / 2f
                         val isDimmed = selectedDate != null && selectedDate != point.date

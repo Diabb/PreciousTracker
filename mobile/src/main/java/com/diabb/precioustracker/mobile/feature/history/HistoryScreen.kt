@@ -2,6 +2,7 @@ package com.diabb.precioustracker.mobile.feature.history
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -157,6 +158,17 @@ fun HistoryScreen(state: HistoryUiState, onSelectWindow: (Int) -> Unit, onOpenDa
                     )
                 }
             }
+            if (state.monthlyComparison.isNotEmpty()) {
+                item(key = "history_monthly", contentType = "monthly_comparison") {
+                    MonthlyComparisonCard(months = state.monthlyComparison)
+                }
+            }
+            val wearProfile = state.wearProfile
+            if (wearProfile != null) {
+                item(key = "history_profile", contentType = "wear_profile") {
+                    WearProfileCard(profile = wearProfile)
+                }
+            }
         }
         if (state.isConnected && !state.isBusy) {
             FloatingActionButton(
@@ -173,15 +185,14 @@ fun HistoryScreen(state: HistoryUiState, onSelectWindow: (Int) -> Unit, onOpenDa
 
 @Composable
 private fun HistoryHeaderRow(windowDays: Int, onSelectWindow: (Int) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_history),
@@ -198,7 +209,7 @@ private fun HistoryHeaderRow(windowDays: Int, onSelectWindow: (Int) -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RangeChip(
                 label = stringResource(R.string.history_range_7d),
                 selected = windowDays == HistoryViewModel.WINDOW_7_DAYS,
@@ -208,6 +219,11 @@ private fun HistoryHeaderRow(windowDays: Int, onSelectWindow: (Int) -> Unit) {
                 label = stringResource(R.string.history_range_30d),
                 selected = windowDays == HistoryViewModel.WINDOW_30_DAYS,
                 onClick = { onSelectWindow(HistoryViewModel.WINDOW_30_DAYS) },
+            )
+            RangeChip(
+                label = stringResource(R.string.history_range_90d),
+                selected = windowDays == HistoryViewModel.WINDOW_90_DAYS,
+                onClick = { onSelectWindow(HistoryViewModel.WINDOW_90_DAYS) },
             )
         }
     }

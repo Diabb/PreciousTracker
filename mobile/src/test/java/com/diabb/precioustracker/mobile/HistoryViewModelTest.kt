@@ -97,9 +97,14 @@ class HistoryViewModelTest {
         val viewModel = HistoryViewModel(repo, fixedClock, testDispatcher)
 
         viewModel.uiState.test {
-            assertEquals(7, awaitItem().bars.size)
+            val initial = awaitItem()
+            assertEquals(7, initial.bars.size)
+            assertEquals(1, initial.monthlyComparison.size)
+            assertEquals(1, initial.wearProfile?.analyzedDays)
             viewModel.setWindowDays(30)
             assertEquals(30, awaitItem().bars.size)
+            viewModel.setWindowDays(90)
+            assertEquals(90, awaitItem().bars.size)
             cancelAndIgnoreRemainingEvents()
         }
 

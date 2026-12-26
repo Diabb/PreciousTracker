@@ -6,10 +6,12 @@ import androidx.lifecycle.viewModelScope
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.di.DefaultDispatcher
+import com.diabb.precioustracker.shared.domain.AdvancedAnalytics
 import com.diabb.precioustracker.shared.domain.ContraceptionPhase
 import com.diabb.precioustracker.shared.domain.DomainValidation
 import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
 import com.diabb.precioustracker.shared.domain.SnapshotConcentrationLevel
+import com.diabb.precioustracker.shared.domain.SpermTestCompliance
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
 import com.diabb.precioustracker.shared.protocol.SnapshotSpermTest
@@ -37,7 +39,7 @@ import java.time.Instant
 import javax.inject.Inject
 
 @Immutable
-data class SpermTestItem(val test: SnapshotSpermTest, val level: SnapshotConcentrationLevel?)
+data class SpermTestItem(val test: SnapshotSpermTest, val level: SnapshotConcentrationLevel?, val compliance90d: SpermTestCompliance? = null)
 
 @Immutable
 data class MedicalUiState(
@@ -154,9 +156,17 @@ class MedicalViewModel @Inject constructor(
         val zone = clock.zone
         val nextTest = SnapshotAnalytics.computeNextTestDate(snapshot.spermTests, snapshot.settings.nextTestOverrideEpochMs)
         val daysUntil = SnapshotAnalytics.daysUntil(nextTest, now, zone)
+        val summaries = SnapshotAnalytics.computeDailySummaries(snapshot, now, zone)
+        val complianceByTest = AdvancedAnalytics.computeSpermTestCompliance(summaries, snapshot.spermTests, zone)
         val items = snapshot.spermTests
             .sortedByDescending { it.dateEpochMs }
-            .map { test -> SpermTestItem(test, SnapshotAnalytics.classifyConcentration(test.concentrationMillionPerMl)) }
+            .map { test ->
+                SpermTestItem(
+                    test = test,
+                    level = SnapshotAnalytics.classifyConcentration(test.concentrationMillionPerMl),
+                    compliance90d = complianceByTest[test.id],
+                )
+            }
             .toImmutableList()
         return MedicalUiState(
             tests = items,
