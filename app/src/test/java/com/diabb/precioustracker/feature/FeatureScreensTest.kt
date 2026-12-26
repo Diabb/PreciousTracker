@@ -7,12 +7,17 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performRotaryScrollInput
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.domain.AppSettings
@@ -23,6 +28,7 @@ import com.diabb.precioustracker.core.domain.SegmentSummary
 import com.diabb.precioustracker.core.domain.SessionSummary
 import com.diabb.precioustracker.feature.history.AddSessionScreen
 import com.diabb.precioustracker.feature.history.DayDetailScreen
+import com.diabb.precioustracker.feature.history.HistoryMonthGroup
 import com.diabb.precioustracker.feature.history.HistoryScreen
 import com.diabb.precioustracker.feature.history.HistoryUiState
 import com.diabb.precioustracker.feature.history.RemoveWearTimeScreen
@@ -41,6 +47,7 @@ import org.robolectric.Shadows
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
@@ -404,5 +411,60 @@ class FeatureScreensTest {
         // A single large detent delta (120px) on a physical bezel must advance by exactly 1 step (-5m)
         composeRule.onRoot().performRotaryScrollInput { rotateToScrollVertically(-120f) }
         composeRule.onNodeWithTag(DialTestTags.DELTA_TEXT).assertTextEquals("-1h05")
+    }
+
+    @Test
+    fun historyScreen_olderMonthsAccordionExpandsCollapsesAndLoadsMore() {
+        var loadMoreClicked = false
+        val today = LocalDate.of(2026, 11, 28)
+        val octDay = LocalDate.of(2026, 10, 15)
+        val olderMonths = persistentListOf(
+            HistoryMonthGroup(
+                yearMonth = YearMonth.of(2026, 10),
+                days = persistentListOf(
+                    DaySummary(
+                        date = octDay,
+                        totalMillis = 15 * 3_600_000L,
+                        goalReached = true,
+                    ),
+                ),
+                goalMetDays = 1,
+            ),
+        )
+
+        composeRule.setContent {
+            PreciousTheme {
+                HistoryScreen(
+                    uiState = HistoryUiState(
+                        olderMonths = olderMonths,
+                        hasOlderHistory = true,
+                        goalHours = 15,
+                        today = today,
+                        zoneId = ZoneId.of("UTC"),
+                    ),
+                    onOpenDay = {},
+                    onAddSession = {},
+                    onLoadMore = { loadMoreClicked = true },
+                )
+            }
+        }
+
+        val monthTag = HistoryTestTags.monthRow("2026-10")
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag(monthTag))
+        composeRule.onNodeWithTag(monthTag).assertIsDisplayed()
+        composeRule.onNodeWithText("1/1 days met", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Thu 15 Oct", substring = true).assertDoesNotExist()
+
+        composeRule.onNodeWithTag(monthTag).performClick()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Thu 15 Oct", substring = true))
+        composeRule.onNodeWithContentDescription("Thu 15 Oct", substring = true).assertIsDisplayed()
+
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag(monthTag))
+        composeRule.onNodeWithTag(monthTag).performClick()
+        composeRule.onNodeWithContentDescription("Thu 15 Oct", substring = true).assertDoesNotExist()
+
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag(HistoryTestTags.OLDER_MONTHS_BUTTON))
+        composeRule.onNodeWithTag(HistoryTestTags.OLDER_MONTHS_BUTTON).performClick()
+        assertTrue(loadMoreClicked)
     }
 }

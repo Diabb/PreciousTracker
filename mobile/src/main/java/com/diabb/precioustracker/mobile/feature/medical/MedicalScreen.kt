@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,13 +39,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -59,8 +65,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
@@ -86,10 +95,15 @@ fun MedicalRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val resources = LocalResources.current
+    val latestIsCompanion by rememberUpdatedState(state.isCompanionMode)
 
-    LaunchedEffect(viewModel, state.isCompanionMode) {
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        viewModel.refresh()
+    }
+
+    LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { status ->
-            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status, state.isCompanionMode)))
+            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status, latestIsCompanion)))
         }
     }
 
@@ -112,14 +126,19 @@ fun MedicalScreen(
     modifier: Modifier = Modifier,
     onEditSpermTest: (Long) -> Unit = {},
 ) {
-    val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    val locale = LocalConfiguration.current.locales[0]
+    val dateFormatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
+    val haptic = LocalHapticFeedback.current
     val zone = ZoneId.systemDefault()
-    var pendingDeleteId by remember { mutableStateOf<Long?>(null) }
-    var showOverridePicker by remember { mutableStateOf(false) }
+    var pendingDeleteId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showOverridePicker by rememberSaveable { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .widthIn(max = MobileContentMaxWidth)
+                .fillMaxWidth()
+                .align(Alignment.TopCenter),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -205,9 +224,10 @@ fun MedicalScreen(
                 TextButton(
                     onClick = {
                         pendingDeleteId = null
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                         onDeleteTest(deleteId)
                     },
-                ) { Text(stringResource(R.string.action_confirm)) }
+                ) { Text(stringResource(R.string.action_confirm), color = PreciousMobileColors.Error) }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteId = null }) { Text(stringResource(R.string.action_cancel)) }
@@ -383,7 +403,8 @@ private fun ConcentrationChartCard(tests: ImmutableList<SpermTestItem>) {
     val points = remember(ordered) { ordered.mapNotNull { it.test.concentrationMillionPerMl } }
     val latestText = points.lastOrNull()?.toString().orEmpty()
     val chartA11y = pluralStringResource(R.plurals.medical_chart_a11y, points.size, points.size, latestText)
-    val shortDate = remember { DateTimeFormatter.ofPattern("d MMM") }
+    val locale = LocalConfiguration.current.locales[0]
+    val shortDate = remember(locale) { DateTimeFormatter.ofPattern("d MMM", locale) }
     val zone = remember { ZoneId.systemDefault() }
     val textMeasurer = rememberTextMeasurer()
     val label1Style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum", color = PreciousMobileColors.Success)

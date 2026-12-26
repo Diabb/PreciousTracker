@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -29,6 +30,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalScrollCaptureInProgress
@@ -41,6 +43,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,6 +52,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AlertDialog
@@ -69,6 +73,7 @@ import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.SwipeToReveal
 import androidx.wear.compose.material3.SwipeToRevealDefaults
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.material3.rememberRevealState
@@ -130,12 +135,14 @@ fun HistoryScreen(
 ) {
     val columnState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
-    val visibleDays = uiState.days
     val locale = LocalConfiguration.current.locales[0]
     val datePattern = stringResource(R.string.history_date_pattern)
     val dateFormatter = remember(datePattern, locale) { DateTimeFormatter.ofPattern(datePattern, locale) }
+    val monthFormatter = remember(locale) { DateTimeFormatter.ofPattern("LLLL yyyy", locale) }
     val todayLabel = stringResource(R.string.history_today)
     val yesterdayLabel = stringResource(R.string.history_yesterday)
+    var expandedMonthKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val isCompletelyEmpty = uiState.days.isEmpty() && uiState.olderMonths.isEmpty() && !uiState.hasOlderHistory
 
     ScreenScaffold(
         scrollState = columnState,
@@ -212,7 +219,7 @@ fun HistoryScreen(
                 }
             }
 
-            if (visibleDays.isEmpty()) {
+            if (isCompletelyEmpty) {
                 item(key = "history_empty", contentType = "empty") {
                     Text(
                         text = stringResource(R.string.history_empty),
@@ -226,58 +233,210 @@ fun HistoryScreen(
                     )
                 }
             } else {
-                item(key = "history_window", contentType = "subheader") {
-                    ListHeader(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .transformedHeight(this, transformationSpec),
-                        contentColor = ListHeaderDefaults.subHeaderContentColor,
-                        contentPadding = ListHeaderDefaults.SubHeaderContentPadding,
-                        transformation = SurfaceTransformation(transformationSpec),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.history_section_days),
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                    }
-                }
-                items(
-                    items = visibleDays,
-                    key = { it.date.toEpochDay() },
-                    contentType = { "day_row" },
-                ) { day ->
-                    val dateLabel = when (day.date) {
-                        uiState.today -> todayLabel
-                        uiState.today.minusDays(1) -> yesterdayLabel
-                        else -> day.date.format(dateFormatter)
-                    }
-                    val goalMillis = uiState.goalHours.coerceAtLeast(1) * WearEngine.MILLIS_PER_HOUR.toFloat()
-                    DaySummaryRow(
-                        day = day,
-                        progress = (day.totalMillis / goalMillis).coerceIn(0f, 1f),
-                        dateLabel = dateLabel,
-                        onClick = { onOpenDay(day.date) },
-                        transformation = SurfaceTransformation(transformationSpec),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .transformedHeight(this, transformationSpec)
-                            .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+                if (uiState.days.isNotEmpty()) {
+                    recentDaysSection(
+                        days = uiState.days,
+                        today = uiState.today,
+                        goalHours = uiState.goalHours,
+                        dateFormatter = dateFormatter,
+                        todayLabel = todayLabel,
+                        yesterdayLabel = yesterdayLabel,
+                        transformationSpec = transformationSpec,
+                        onOpenDay = onOpenDay,
                     )
                 }
-                if (uiState.hasMoreDays) {
-                    item(key = "history_show_more", contentType = "action") {
-                        HistoryShowMoreButton(
-                            onClick = onLoadMore,
-                            transformation = SurfaceTransformation(transformationSpec),
-                            modifier = Modifier
-                                .transformedHeight(this, transformationSpec)
-                                .minimumVerticalContentPadding(CompactButtonDefaults.minimumVerticalListContentPadding),
-                        )
-                    }
+                if (uiState.olderMonths.isNotEmpty() || uiState.hasOlderHistory) {
+                    olderMonthsSection(
+                        months = uiState.olderMonths,
+                        expandedMonthKey = expandedMonthKey,
+                        hasOlderHistory = uiState.hasOlderHistory,
+                        goalHours = uiState.goalHours,
+                        formatConfig = OlderMonthsFormatConfig(locale, monthFormatter, dateFormatter),
+                        transformationSpec = transformationSpec,
+                        onToggleMonth = { key -> expandedMonthKey = if (expandedMonthKey == key) null else key },
+                        onOpenDay = onOpenDay,
+                        onLoadMore = onLoadMore,
+                    )
                 }
             }
         }
+    }
+}
+
+private data class OlderMonthsFormatConfig(val locale: Locale, val monthFormatter: DateTimeFormatter, val dateFormatter: DateTimeFormatter)
+
+private fun TransformingLazyColumnScope.recentDaysSection(
+    days: ImmutableList<DaySummary>,
+    today: LocalDate,
+    goalHours: Int,
+    dateFormatter: DateTimeFormatter,
+    todayLabel: String,
+    yesterdayLabel: String,
+    transformationSpec: TransformationSpec,
+    onOpenDay: (LocalDate) -> Unit,
+) {
+    val goalMillis = goalHours.coerceAtLeast(1) * WearEngine.MILLIS_PER_HOUR.toFloat()
+    item(key = "history_recent_header", contentType = "subheader") {
+        ListHeader(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .transformedHeight(this, transformationSpec),
+            contentColor = ListHeaderDefaults.subHeaderContentColor,
+            contentPadding = ListHeaderDefaults.SubHeaderContentPadding,
+            transformation = SurfaceTransformation(transformationSpec),
+        ) {
+            Text(
+                text = stringResource(R.string.history_section_recent),
+                style = MaterialTheme.typography.titleSmall,
+            )
+        }
+    }
+    items(
+        items = days,
+        key = { it.date.toEpochDay() },
+        contentType = { "day_row" },
+    ) { day ->
+        val dateLabel = when (day.date) {
+            today -> todayLabel
+            today.minusDays(1) -> yesterdayLabel
+            else -> day.date.format(dateFormatter)
+        }
+        DaySummaryRow(
+            day = day,
+            progress = (day.totalMillis / goalMillis).coerceIn(0f, 1f),
+            dateLabel = dateLabel,
+            onClick = { onOpenDay(day.date) },
+            transformation = SurfaceTransformation(transformationSpec),
+            modifier = Modifier
+                .fillMaxWidth()
+                .transformedHeight(this, transformationSpec)
+                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+        )
+    }
+}
+
+private fun TransformingLazyColumnScope.olderMonthsSection(
+    months: ImmutableList<HistoryMonthGroup>,
+    expandedMonthKey: String?,
+    hasOlderHistory: Boolean,
+    goalHours: Int,
+    formatConfig: OlderMonthsFormatConfig,
+    transformationSpec: TransformationSpec,
+    onToggleMonth: (String) -> Unit,
+    onOpenDay: (LocalDate) -> Unit,
+    onLoadMore: () -> Unit,
+) {
+    val goalMillis = goalHours.coerceAtLeast(1) * WearEngine.MILLIS_PER_HOUR.toFloat()
+    val dateFormatter = formatConfig.dateFormatter
+    item(key = "history_months_header", contentType = "subheader") {
+        ListHeader(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .transformedHeight(this, transformationSpec),
+            contentColor = ListHeaderDefaults.subHeaderContentColor,
+            contentPadding = ListHeaderDefaults.SubHeaderContentPadding,
+            transformation = SurfaceTransformation(transformationSpec),
+        ) {
+            Text(
+                text = stringResource(R.string.history_section_months),
+                style = MaterialTheme.typography.titleSmall,
+            )
+        }
+    }
+    months.forEach { group ->
+        val monthKey = group.yearMonth.toString()
+        val isExpanded = expandedMonthKey == monthKey
+        val rawTitle = formatConfig.monthFormatter.format(group.yearMonth.atDay(1))
+        val monthTitle = rawTitle.replaceFirstChar { if (it.isLowerCase()) it.titlecase(formatConfig.locale) else it.toString() }
+        item(key = "month_$monthKey", contentType = "month_row") {
+            MonthSummaryRow(
+                monthTitle = monthTitle,
+                goalMetDays = group.goalMetDays,
+                totalDays = group.days.size,
+                isExpanded = isExpanded,
+                onClick = { onToggleMonth(monthKey) },
+                transformation = SurfaceTransformation(transformationSpec),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(HistoryTestTags.monthRow(monthKey))
+                    .transformedHeight(this, transformationSpec)
+                    .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+            )
+        }
+        if (isExpanded) {
+            items(
+                items = group.days,
+                key = { it.date.toEpochDay() },
+                contentType = { "day_row" },
+            ) { day ->
+                DaySummaryRow(
+                    day = day,
+                    progress = (day.totalMillis / goalMillis).coerceIn(0f, 1f),
+                    dateLabel = day.date.format(dateFormatter),
+                    onClick = { onOpenDay(day.date) },
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .transformedHeight(this, transformationSpec)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+                )
+            }
+        }
+    }
+    if (hasOlderHistory) {
+        item(key = "history_show_more", contentType = "action") {
+            HistoryShowMoreButton(
+                onClick = onLoadMore,
+                transformation = SurfaceTransformation(transformationSpec),
+                modifier = Modifier
+                    .testTag(HistoryTestTags.OLDER_MONTHS_BUTTON)
+                    .transformedHeight(this, transformationSpec)
+                    .minimumVerticalContentPadding(CompactButtonDefaults.minimumVerticalListContentPadding),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MonthSummaryRow(
+    monthTitle: String,
+    goalMetDays: Int,
+    totalDays: Int,
+    isExpanded: Boolean,
+    onClick: () -> Unit,
+    transformation: SurfaceTransformation,
+    modifier: Modifier = Modifier,
+) {
+    val expandedState = stringResource(if (isExpanded) R.string.a11y_month_expanded else R.string.a11y_month_collapsed)
+    FilledTonalButton(
+        onClick = onClick,
+        transformation = transformation,
+        modifier = modifier.semantics { stateDescription = expandedState },
+        icon = {
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .size(18.dp)
+                    .graphicsLayer { rotationZ = if (isExpanded) 90f else 0f },
+            )
+        },
+        secondaryLabel = {
+            Text(
+                text = stringResource(R.string.history_month_summary, goalMetDays, totalDays),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+    ) {
+        Text(
+            text = monthTitle,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -287,7 +446,7 @@ private fun HistoryShowMoreButton(onClick: () -> Unit, transformation: SurfaceTr
         onClick = onClick,
         label = {
             Text(
-                text = stringResource(R.string.history_show_more),
+                text = stringResource(R.string.history_show_older_months),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -310,7 +311,8 @@ internal fun ExistingSegmentsRow(
     onSegmentClick: (SnapshotSegmentSummary) -> Unit,
 ) {
     val shortDatePattern = stringResource(R.string.history_short_date_pattern)
-    val shortDate = remember(shortDatePattern) { DateTimeFormatter.ofPattern(shortDatePattern, java.util.Locale.getDefault()) }
+    val locale = LocalConfiguration.current.locales[0]
+    val shortDate = remember(shortDatePattern, locale) { DateTimeFormatter.ofPattern(shortDatePattern, locale) }
     val ongoingLabel = stringResource(R.string.history_segment_ongoing)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.history_existing_segments), style = MaterialTheme.typography.labelMedium, color = PreciousMobileColors.OnSurfaceMuted)
@@ -341,7 +343,7 @@ internal fun TimeSelectorPairRow(startText: String, endText: String, accent: Col
 @Composable
 private fun TimeSelectorCard(label: String, timeText: String, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
         shape = RoundedCornerShape(14.dp),
         color = PreciousMobileColors.Surface,
         border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),

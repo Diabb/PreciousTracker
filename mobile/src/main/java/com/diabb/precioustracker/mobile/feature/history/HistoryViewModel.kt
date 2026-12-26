@@ -18,18 +18,23 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 
 @Immutable
@@ -42,6 +47,9 @@ data class HistoryUiState(
     val isConnected: Boolean = false,
     val isCompanionMode: Boolean = false,
     val isBusy: Boolean = false,
+    val today: LocalDate = LocalDate.now(),
+    val nowEpochMs: Long = 0L,
+    val zoneId: ZoneId = ZoneId.systemDefault(),
 )
 
 @HiltViewModel
@@ -52,6 +60,10 @@ class HistoryViewModel @Inject constructor(
 ) : ViewModel() {
     private val windowDaysFlow = MutableStateFlow(WINDOW_7_DAYS)
     private val busyFlow = MutableStateFlow(false)
+    private val refreshTicks = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
     private val feedbackChannel = Channel<CommandStatus>(Channel.BUFFERED)
     val feedbackEvents: Flow<CommandStatus> = feedbackChannel.receiveAsFlow()
 
@@ -59,7 +71,7 @@ class HistoryViewModel @Inject constructor(
         repository.snapshotFlow,
         repository.connectionStateFlow,
         repository.isCompanionModeFlow,
-        windowDaysFlow,
+        combine(windowDaysFlow, refreshTicks.onStart { emit(Unit) }) { days, _ -> days },
         busyFlow,
     ) { snapshot, connection, isCompanionMode, windowDays, busy ->
         buildState(snapshot, connection, isCompanionMode, windowDays, busy)
@@ -68,8 +80,20 @@ class HistoryViewModel @Inject constructor(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-            initialValue = HistoryUiState(),
+            initialValue = HistoryUiState(
+                today = currentDate(),
+                nowEpochMs = clock.millis(),
+                zoneId = clock.zone,
+            ),
         )
+
+    fun refresh() {
+        refreshTicks.tryEmit(Unit)
+    }
+
+    fun currentNow(): Instant = Instant.now(clock)
+
+    fun currentDate(): LocalDate = Instant.now(clock).atZone(clock.zone).toLocalDate()
 
     fun setWindowDays(days: Int) {
         windowDaysFlow.value = if (days == WINDOW_30_DAYS) WINDOW_30_DAYS else WINDOW_7_DAYS
@@ -137,6 +161,9 @@ class HistoryViewModel @Inject constructor(
         windowDays: Int,
         busy: Boolean,
     ): HistoryUiState {
+        val now = Instant.now(clock)
+        val zone = clock.zone
+        val today = now.atZone(zone).toLocalDate()
         val isConnected = connection.isWritable
         if (snapshot == null) {
             return HistoryUiState(
@@ -145,11 +172,11 @@ class HistoryViewModel @Inject constructor(
                 isConnected = isConnected,
                 isCompanionMode = isCompanionMode,
                 isBusy = busy,
+                today = today,
+                nowEpochMs = now.toEpochMilli(),
+                zoneId = zone,
             )
         }
-        val now = Instant.now(clock)
-        val zone = clock.zone
-        val today = now.atZone(zone).toLocalDate()
         val summaries = SnapshotAnalytics.computeDailySummaries(snapshot, now, zone)
         val bars = SnapshotAnalytics.computeDayBars(summaries, snapshot.settings.goalHours, today, windowDays)
         val stats = SnapshotAnalytics.computeWindowStats(summaries, today, windowDays, snapshot.settings.goalHours)
@@ -162,6 +189,9 @@ class HistoryViewModel @Inject constructor(
             isConnected = isConnected,
             isCompanionMode = isCompanionMode,
             isBusy = busy,
+            today = today,
+            nowEpochMs = now.toEpochMilli(),
+            zoneId = zone,
         )
     }
 

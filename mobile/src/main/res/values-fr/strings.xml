@@ -210,4 +210,13 @@
     <string name="reminder_morning_body">Pensez à démarrer votre session de port.</string>
     <string name="reminder_evening_title">Rappel du soir</string>
     <string name="reminder_evening_body">Aucune session de port enregistrée aujourd\'hui.</string>
+
+    <string name="medical_conc_error">Valeur attendue entre 0 et 500</string>
+    <string name="medical_mobility_error">Entier attendu entre 0 et 100</string>
+    <string name="medical_abstinence_error">Entier attendu entre 1 et 30</string>
+    <string name="medical_form_hint_required">Renseignez au moins la concentration ou la mobilité.</string>
+
+    <string name="history_calendar_day_goal_reached">%1$s, %2$s portées, objectif atteint</string>
+    <string name="history_calendar_day_worn">%1$s, %2$s portées</string>
+    <string name="history_calendar_day_empty">%1$s, aucun port enregistré</string>
 </resources>

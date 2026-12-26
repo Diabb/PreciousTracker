@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -53,13 +54,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -68,6 +74,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
+import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
@@ -85,7 +92,8 @@ fun SettingsRoute(snackbarHostState: SnackbarHostState = remember { SnackbarHost
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resources = LocalResources.current
-    var showNotifDeniedDialog by remember { mutableStateOf(false) }
+    val latestIsCompanion by rememberUpdatedState(state.isCompanionMode)
+    var showNotifDeniedDialog by rememberSaveable { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(MIME_JSON),
@@ -101,15 +109,15 @@ fun SettingsRoute(snackbarHostState: SnackbarHostState = remember { SnackbarHost
         }
     }
 
-    LaunchedEffect(viewModel, state.isCompanionMode) {
+    LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { feedback ->
             val msgRes = when (feedback) {
-                SettingsFeedback.COMMAND_OK -> if (state.isCompanionMode) R.string.msg_command_ok else R.string.msg_command_ok_local
+                SettingsFeedback.COMMAND_OK -> if (latestIsCompanion) R.string.msg_command_ok else R.string.msg_command_ok_local
                 SettingsFeedback.COMMAND_INVALID -> R.string.msg_command_invalid_range
                 SettingsFeedback.COMMAND_FAILED -> R.string.msg_command_failed
                 SettingsFeedback.EXPORT_SUCCESS -> R.string.msg_export_success
                 SettingsFeedback.EXPORT_FAILED -> R.string.msg_export_failed
-                SettingsFeedback.IMPORT_SENT -> if (state.isCompanionMode) R.string.msg_import_sent else R.string.msg_import_ok_local
+                SettingsFeedback.IMPORT_SENT -> if (latestIsCompanion) R.string.msg_import_sent else R.string.msg_import_ok_local
                 SettingsFeedback.IMPORT_INVALID -> R.string.msg_import_invalid
                 SettingsFeedback.IMPORT_FAILED -> R.string.msg_import_failed
                 SettingsFeedback.CLEARED -> R.string.msg_cleared
@@ -191,19 +199,17 @@ fun SettingsScreen(
     onSwitchLocalConfirmed: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val is24Hour = DateFormat.is24HourFormat(context)
     val enabled = state.isConnected && !state.isBusy
-    var showExportWarning by remember { mutableStateOf(false) }
-    var showImportConfirm by remember { mutableStateOf(false) }
-    var showClearConfirm by remember { mutableStateOf(false) }
-    var showMigrateConfirm by remember { mutableStateOf(false) }
-    var showSwitchLocalConfirm by remember { mutableStateOf(false) }
-    var editingMorningTime by remember { mutableStateOf(false) }
-    var editingEveningTime by remember { mutableStateOf(false) }
+    var activeDialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .widthIn(max = MobileContentMaxWidth)
+                .fillMaxWidth()
+                .align(Alignment.TopCenter),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -235,101 +241,41 @@ fun SettingsScreen(
                     isCompanionMode = state.isCompanionMode,
                     is24Hour = is24Hour,
                     onUpdateSettings = onUpdateSettings,
-                    onEditMorning = { editingMorningTime = true },
-                    onEditEvening = { editingEveningTime = true },
+                    onEditMorning = { activeDialog = SettingsDialog.MORNING_TIME },
+                    onEditEvening = { activeDialog = SettingsDialog.EVENING_TIME },
                 )
             }
             item(key = "settings_backup", contentType = "backup") {
-                BackupSectionCard(state.hasSnapshot && !state.isBusy, enabled, { showExportWarning = true }, { showImportConfirm = true })
+                BackupSectionCard(
+                    canExport = state.hasSnapshot && !state.isBusy,
+                    canImport = enabled,
+                    onExportClick = { activeDialog = SettingsDialog.EXPORT },
+                    onImportClick = { activeDialog = SettingsDialog.IMPORT },
+                )
             }
             item(key = "settings_danger", contentType = "danger") {
-                DangerSectionCard(enabled = enabled, onClearClick = { showClearConfirm = true })
+                DangerSectionCard(enabled = enabled, onClearClick = { activeDialog = SettingsDialog.CLEAR })
             }
             item(key = "settings_about", contentType = "about") {
                 AboutSectionCard(
                     connectionState = state.connectionState,
                     canMigrate = !state.isCompanionMode && state.nearbyWatchConnected && !state.isBusy,
                     canSwitchToLocal = state.isCompanionMode && !state.isBusy,
-                    onMigrateClick = { showMigrateConfirm = true },
-                    onSwitchLocalClick = { showSwitchLocalConfirm = true },
+                    onMigrateClick = { activeDialog = SettingsDialog.MIGRATE },
+                    onSwitchLocalClick = { activeDialog = SettingsDialog.SWITCH_LOCAL },
                 )
             }
         }
     }
 
-    if (showExportWarning) {
-        SettingsConfirmDialog(
-            titleRes = R.string.settings_export_warning_title,
-            bodyRes = R.string.settings_export_warning_body,
-            onDismiss = { showExportWarning = false },
-            onConfirm = {
-                showExportWarning = false
-                onExportConfirmed()
-            },
-        )
-    }
-
-    if (showImportConfirm) {
-        SettingsConfirmDialog(
-            titleRes = R.string.settings_import_confirm_title,
-            bodyRes = R.string.settings_import_confirm_body,
-            isDestructive = true,
-            onDismiss = { showImportConfirm = false },
-            onConfirm = {
-                showImportConfirm = false
-                onImportClick()
-            },
-        )
-    }
-
-    if (showClearConfirm) {
-        val clearBodyRes = if (state.isCompanionMode) R.string.settings_clear_confirm_body else R.string.settings_clear_confirm_body_local
-        SettingsConfirmDialog(
-            titleRes = R.string.settings_clear_confirm_title,
-            bodyRes = clearBodyRes,
-            isDestructive = true,
-            onDismiss = { showClearConfirm = false },
-            onConfirm = {
-                showClearConfirm = false
-                onClearConfirmed()
-            },
-        )
-    }
-
-    if (showMigrateConfirm) {
-        SettingsConfirmDialog(
-            titleRes = R.string.settings_migrate_confirm_title,
-            bodyRes = R.string.settings_migrate_confirm_body,
-            onDismiss = { showMigrateConfirm = false },
-            onConfirm = {
-                showMigrateConfirm = false
-                onMigrateConfirmed()
-            },
-        )
-    }
-
-    if (showSwitchLocalConfirm) {
-        SettingsConfirmDialog(
-            titleRes = R.string.settings_switch_local_title,
-            bodyRes = R.string.settings_switch_local_body,
-            onDismiss = { showSwitchLocalConfirm = false },
-            onConfirm = {
-                showSwitchLocalConfirm = false
-                onSwitchLocalConfirmed()
-            },
-        )
-    }
-
-    if (editingMorningTime || editingEveningTime) {
-        val isMorning = editingMorningTime
+    val currentDialog = activeDialog
+    if (currentDialog == SettingsDialog.MORNING_TIME || currentDialog == SettingsDialog.EVENING_TIME) {
+        val isMorning = currentDialog == SettingsDialog.MORNING_TIME
         SettingsTimePickerDialog(
             initialHour = if (isMorning) state.settings.morningHour else state.settings.eveningHour,
             initialMinute = if (isMorning) state.settings.morningMinute else state.settings.eveningMinute,
             is24Hour = is24Hour,
-            onDismiss = {
-                editingMorningTime = false
-                editingEveningTime = false
-            },
+            onDismiss = { activeDialog = null },
             onConfirm = { hour, minute ->
                 val updated = if (isMorning) {
                     state.settings.copy(morningHour = hour, morningMinute = minute)
@@ -337,11 +283,55 @@ fun SettingsScreen(
                     state.settings.copy(eveningHour = hour, eveningMinute = minute)
                 }
                 onUpdateSettings(updated)
-                editingMorningTime = false
-                editingEveningTime = false
+                activeDialog = null
+            },
+        )
+    } else if (currentDialog != null) {
+        SettingsActionDialog(
+            dialog = currentDialog,
+            isCompanionMode = state.isCompanionMode,
+            onDismiss = { activeDialog = null },
+            onConfirm = {
+                activeDialog = null
+                if (currentDialog != SettingsDialog.EXPORT) {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                }
+                when (currentDialog) {
+                    SettingsDialog.EXPORT -> onExportConfirmed()
+                    SettingsDialog.IMPORT -> onImportClick()
+                    SettingsDialog.CLEAR -> onClearConfirmed()
+                    SettingsDialog.MIGRATE -> onMigrateConfirmed()
+                    SettingsDialog.SWITCH_LOCAL -> onSwitchLocalConfirmed()
+                    SettingsDialog.MORNING_TIME, SettingsDialog.EVENING_TIME -> Unit
+                }
             },
         )
     }
+}
+
+private enum class SettingsDialog { EXPORT, IMPORT, CLEAR, MIGRATE, SWITCH_LOCAL, MORNING_TIME, EVENING_TIME }
+
+@Composable
+private fun SettingsActionDialog(dialog: SettingsDialog, isCompanionMode: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    val (titleRes, bodyRes, isDestructive) = when (dialog) {
+        SettingsDialog.EXPORT -> Triple(R.string.settings_export_warning_title, R.string.settings_export_warning_body, false)
+        SettingsDialog.IMPORT -> Triple(R.string.settings_import_confirm_title, R.string.settings_import_confirm_body, true)
+        SettingsDialog.CLEAR -> Triple(
+            R.string.settings_clear_confirm_title,
+            if (isCompanionMode) R.string.settings_clear_confirm_body else R.string.settings_clear_confirm_body_local,
+            true,
+        )
+        SettingsDialog.MIGRATE -> Triple(R.string.settings_migrate_confirm_title, R.string.settings_migrate_confirm_body, false)
+        SettingsDialog.SWITCH_LOCAL -> Triple(R.string.settings_switch_local_title, R.string.settings_switch_local_body, false)
+        SettingsDialog.MORNING_TIME, SettingsDialog.EVENING_TIME -> return
+    }
+    SettingsConfirmDialog(
+        titleRes = titleRes,
+        bodyRes = bodyRes,
+        isDestructive = isDestructive,
+        onDismiss = onDismiss,
+        onConfirm = onConfirm,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -510,7 +500,7 @@ private fun ToggleRow(label: String, checked: Boolean, enabled: Boolean, timeTex
             Box(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
-                    .clickable(enabled = enabled, onClick = onTimeClick),
+                    .clickable(enabled = enabled, role = Role.Button, onClick = onTimeClick),
                 contentAlignment = Alignment.Center,
             ) {
                 Surface(

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,28 +33,39 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
+import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.SnapshotDaySummary
+import com.diabb.precioustracker.shared.domain.SnapshotSegmentSummary
 import com.diabb.precioustracker.shared.domain.SnapshotSessionSummary
 import java.time.Instant
 import java.time.LocalDate
@@ -72,17 +84,23 @@ fun DayDetailRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val summary = state.dailySummaries.firstOrNull { it.date.toEpochDay() == epochDay }
     val resources = LocalResources.current
+    val latestIsCompanion by rememberUpdatedState(state.isCompanionMode)
 
-    LaunchedEffect(viewModel, state.isCompanionMode) {
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        viewModel.refresh()
+    }
+
+    LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { status ->
-            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status, state.isCompanionMode)))
+            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status, latestIsCompanion)))
         }
     }
 
     val date = LocalDate.ofEpochDay(epochDay)
-    val zone = ZoneId.systemDefault()
-    val overlappingSegments = remember(state.dailySummaries, epochDay) {
-        segmentsOverlappingDay(state.dailySummaries, date, zone, Instant.now())
+    val zone = state.zoneId
+    val nowEpochMs = if (state.nowEpochMs > 0L) state.nowEpochMs else viewModel.currentNow().toEpochMilli()
+    val overlappingSegments = remember(state.dailySummaries, epochDay, zone, nowEpochMs) {
+        segmentsOverlappingDay(state.dailySummaries, date, zone, Instant.ofEpochMilli(nowEpochMs))
     }
 
     DayDetailScreen(
@@ -97,6 +115,8 @@ fun DayDetailRoute(
         onRemoveWearTime = { onRemoveWearTime(epochDay) },
         onDeleteSession = viewModel::deleteSession,
         timelineSegments = overlappingSegments,
+        nowEpochMs = nowEpochMs,
+        zoneId = zone,
     )
 }
 
@@ -113,19 +133,25 @@ fun DayDetailScreen(
     modifier: Modifier = Modifier,
     goalHours: Int = 15,
     isCompanionMode: Boolean = true,
-    timelineSegments: List<com.diabb.precioustracker.shared.domain.SnapshotSegmentSummary> = summary?.sessions?.flatMap { it.segments }.orEmpty(),
+    timelineSegments: List<SnapshotSegmentSummary> = summary?.sessions?.flatMap { it.segments }.orEmpty(),
+    nowEpochMs: Long = Instant.now().toEpochMilli(),
+    zoneId: ZoneId = ZoneId.systemDefault(),
 ) {
+    val locale = LocalConfiguration.current.locales[0]
     val datePattern = stringResource(R.string.history_date_pattern)
-    val dateFormatter = remember(datePattern) { DateTimeFormatter.ofPattern(datePattern, java.util.Locale.getDefault()) }
+    val dateFormatter = remember(datePattern, locale) { DateTimeFormatter.ofPattern(datePattern, locale) }
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val is24Hour = DateFormat.is24HourFormat(context)
-    val zone = ZoneId.systemDefault()
-    var pendingDeleteId by remember { mutableStateOf<Long?>(null) }
+    var pendingDeleteId by rememberSaveable { mutableStateOf<Long?>(null) }
     val sessions = summary?.sessions.orEmpty()
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .widthIn(max = MobileContentMaxWidth)
+                .fillMaxWidth()
+                .align(Alignment.TopCenter),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -159,7 +185,8 @@ fun DayDetailScreen(
                     goalHours = goalHours,
                     goalReached = summary?.goalReached ?: false,
                     segments = timelineSegments,
-                    zone = zone,
+                    zone = zoneId,
+                    nowEpochMs = nowEpochMs,
                     is24Hour = is24Hour,
                 )
             }
@@ -207,7 +234,7 @@ fun DayDetailScreen(
                 }
             } else {
                 items(sessions, key = { it.sessionId }, contentType = { "session_card" }) { session ->
-                    SessionDetailCard(session, is24Hour, zone, isConnected && !isBusy) { pendingDeleteId = session.sessionId }
+                    SessionDetailCard(session, is24Hour, zoneId, isConnected && !isBusy) { pendingDeleteId = session.sessionId }
                 }
             }
         }
@@ -224,6 +251,7 @@ fun DayDetailScreen(
                 TextButton(
                     onClick = {
                         pendingDeleteId = null
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                         onDeleteSession(deleteId)
                     },
                 ) { Text(stringResource(R.string.action_confirm), color = PreciousMobileColors.Error) }
@@ -241,12 +269,13 @@ private fun DayTimelineCard(
     totalMillis: Long,
     goalHours: Int,
     goalReached: Boolean,
-    segments: List<com.diabb.precioustracker.shared.domain.SnapshotSegmentSummary>,
+    segments: List<SnapshotSegmentSummary>,
     zone: ZoneId,
+    nowEpochMs: Long,
     is24Hour: Boolean,
 ) {
     val dayStartSec = date.atStartOfDay(zone).toEpochSecond()
-    val nowSec = Instant.now().epochSecond
+    val nowSec = Instant.ofEpochMilli(nowEpochMs).epochSecond
     val goalMillis = goalHours.coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
     val percent = ((totalMillis.toFloat() / goalMillis).coerceIn(0f, 1f) * 100).toInt()
     val accent = if (goalReached) PreciousMobileColors.Success else PreciousMobileColors.Primary
@@ -381,5 +410,40 @@ private fun SessionDetailCard(session: SnapshotSessionSummary, is24Hour: Boolean
                 }
             }
         }
+    }
+}
+
+@Preview
+@Composable
+private fun DayDetailScreenPreview() {
+    val date = LocalDate.of(2026, 12, 20)
+    val zone = ZoneId.of("UTC")
+    val start = date.atTime(8, 0).atZone(zone).toInstant()
+    val end = date.atTime(20, 30).atZone(zone).toInstant()
+    val segment = SnapshotSegmentSummary(startedAt = start, endedAt = end)
+    val session = SnapshotSessionSummary(
+        sessionId = 1L,
+        totalMillis = 12L * 3_600_000L + 30L * 60_000L,
+        isManual = false,
+        segments = listOf(segment),
+    )
+    PreciousMobileTheme {
+        DayDetailScreen(
+            date = date,
+            summary = SnapshotDaySummary(
+                date = date,
+                totalMillis = session.totalMillis,
+                goalReached = false,
+                sessions = listOf(session),
+            ),
+            isConnected = true,
+            isBusy = false,
+            onBack = {},
+            onAddSession = {},
+            onRemoveWearTime = {},
+            onDeleteSession = {},
+            nowEpochMs = end.plusSeconds(3600).toEpochMilli(),
+            zoneId = zone,
+        )
     }
 }

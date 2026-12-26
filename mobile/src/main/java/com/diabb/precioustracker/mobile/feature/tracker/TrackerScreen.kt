@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -35,29 +36,42 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.designsystem.ConnectionBanner
+import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
+import com.diabb.precioustracker.mobile.core.designsystem.MobileGoalForgedEffectOverlay
 import com.diabb.precioustracker.mobile.core.designsystem.MobileOneRingIndicator
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
+import com.diabb.precioustracker.mobile.core.designsystem.mobilePauseBreathing
+import com.diabb.precioustracker.mobile.core.designsystem.rememberMobilePauseBreathingPhase
+import com.diabb.precioustracker.mobile.core.designsystem.rememberMobileReducedMotion
 import com.diabb.precioustracker.mobile.feature.history.commandMessageRes
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.DurationFormat
@@ -78,10 +92,15 @@ fun TrackerRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val resources = LocalResources.current
+    val latestIsCompanion by rememberUpdatedState(state.connectionState != WatchConnectionState.AutonomousLocal)
 
-    LaunchedEffect(viewModel, state.connectionState) {
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        viewModel.refresh()
+    }
+
+    LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { status ->
-            val msgRes = commandMessageRes(status, state.connectionState != WatchConnectionState.AutonomousLocal)
+            val msgRes = commandMessageRes(status, latestIsCompanion)
             snackbarHostState.showSnackbar(resources.getString(msgRes))
         }
     }
@@ -109,48 +128,37 @@ fun TrackerScreen(
     onOpenMedical: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val reducedMotion = rememberMobileReducedMotion()
     val is24Hour = DateFormat.is24HourFormat(context)
     val zone = state.zoneId
     val now = if (state.nowEpochMs > 0L) Instant.ofEpochMilli(state.nowEpochMs) else Instant.now()
     val lastSyncLabel = state.lastSyncEpochMs?.let {
         DurationFormat.formatTimeOfDay(Instant.ofEpochMilli(it), zone, is24Hour)
     }
-    var showFinishConfirm by remember { mutableStateOf(false) }
+    var showFinishConfirm by rememberSaveable { mutableStateOf(false) }
+    val goalForgedTrigger = rememberGoalForgedTrigger(
+        hasSnapshot = state.hasSnapshot,
+        isGoalReached = state.isGoalReached,
+    )
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .widthIn(max = MobileContentMaxWidth)
+                .fillMaxWidth()
+                .align(Alignment.TopCenter),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item(key = "tracker_header", contentType = "header") {
-                Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_precious),
-                        contentDescription = null,
-                        tint = PreciousMobileColors.Primary,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = PreciousMobileColors.OnSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (state.connectionState is WatchConnectionState.Connected) {
-                        ConnectedHeaderStatus(
-                            isSyncing = state.isSyncing,
-                            lastSyncLabel = lastSyncLabel,
-                            onRefresh = onRefresh,
-                        )
-                    }
-                }
+                TrackerHeaderRow(
+                    isConnected = state.connectionState is WatchConnectionState.Connected,
+                    isSyncing = state.isSyncing,
+                    lastSyncLabel = lastSyncLabel,
+                    onRefresh = onRefresh,
+                )
             }
             val showBanner = state.connectionState !is WatchConnectionState.Connected &&
                 state.connectionState != WatchConnectionState.AutonomousLocal
@@ -165,10 +173,32 @@ fun TrackerScreen(
                 }
             }
             item(key = "tracker_hero", contentType = "hero") {
-                TrackerHeroSection(state = state, is24Hour = is24Hour, now = now, zone = zone)
+                TrackerHeroSection(
+                    state = state,
+                    is24Hour = is24Hour,
+                    now = now,
+                    zone = zone,
+                    goalForgedTrigger = goalForgedTrigger,
+                    reducedMotion = reducedMotion,
+                )
             }
             item(key = "tracker_controls", contentType = "controls") {
-                TrackerControlsRow(state, onStart, onPause, onResume) { showFinishConfirm = true }
+                TrackerControlsRow(
+                    state = state,
+                    onStart = {
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onStart()
+                    },
+                    onPause = {
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onPause()
+                    },
+                    onResume = {
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onResume()
+                    },
+                    onFinish = { showFinishConfirm = true },
+                )
             }
             if (state.hasSnapshot) {
                 val catchUpRemaining = state.catchUp48hRemainingMillis
@@ -220,23 +250,81 @@ fun TrackerScreen(
     }
 
     if (showFinishConfirm) {
-        AlertDialog(
-            onDismissRequest = { showFinishConfirm = false },
-            title = { Text(stringResource(R.string.tracker_finish_confirm_title)) },
-            text = { Text(stringResource(R.string.tracker_finish_confirm_desc)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showFinishConfirm = false
-                        onFinish()
-                    },
-                ) { Text(stringResource(R.string.action_confirm), color = PreciousMobileColors.Error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showFinishConfirm = false }) { Text(stringResource(R.string.action_cancel)) }
+        TrackerFinishConfirmDialog(
+            onDismiss = { showFinishConfirm = false },
+            onConfirm = {
+                showFinishConfirm = false
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                onFinish()
             },
         )
     }
+}
+
+@Composable
+private fun rememberGoalForgedTrigger(hasSnapshot: Boolean, isGoalReached: Boolean): Int {
+    val haptic = LocalHapticFeedback.current
+    var previousGoalReached by rememberSaveable { mutableStateOf(hasSnapshot && isGoalReached) }
+    var goalForgedTrigger by remember { mutableIntStateOf(0) }
+    LaunchedEffect(hasSnapshot, isGoalReached) {
+        if (!hasSnapshot) {
+            previousGoalReached = false
+        } else {
+            if (isGoalReached && !previousGoalReached) {
+                goalForgedTrigger += 1
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            }
+            previousGoalReached = isGoalReached
+        }
+    }
+    return goalForgedTrigger
+}
+
+@Composable
+private fun TrackerHeaderRow(isConnected: Boolean, isSyncing: Boolean, lastSyncLabel: String?, onRefresh: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_precious),
+            contentDescription = null,
+            tint = PreciousMobileColors.Primary,
+            modifier = Modifier.size(24.dp),
+        )
+        Text(
+            text = stringResource(R.string.app_name),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = PreciousMobileColors.OnSurface,
+            modifier = Modifier.weight(1f),
+        )
+        if (isConnected) {
+            ConnectedHeaderStatus(
+                isSyncing = isSyncing,
+                lastSyncLabel = lastSyncLabel,
+                onRefresh = onRefresh,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrackerFinishConfirmDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.tracker_finish_confirm_title)) },
+        text = { Text(stringResource(R.string.tracker_finish_confirm_desc)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.action_confirm), color = PreciousMobileColors.Error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
 }
 
 @Composable
@@ -269,7 +357,7 @@ private fun ConnectedHeaderStatus(isSyncing: Boolean, lastSyncLabel: String?, on
 }
 
 @Composable
-private fun TrackerHeroSection(state: TrackerUiState, is24Hour: Boolean, now: Instant, zone: ZoneId) {
+private fun TrackerHeroSection(state: TrackerUiState, is24Hour: Boolean, now: Instant, zone: ZoneId, goalForgedTrigger: Int, reducedMotion: Boolean) {
     val (accent, pillBg) = when {
         state.isOvertime24h -> PreciousMobileColors.Error to PreciousMobileColors.CrimsonContainer
         state.isGoalReached -> PreciousMobileColors.Success to PreciousMobileColors.SageContainer
@@ -290,49 +378,60 @@ private fun TrackerHeroSection(state: TrackerUiState, is24Hour: Boolean, now: In
         rawPercent.coerceAtLeast(0)
     }
     val remainingMillis = (goalMillis - state.wornMillis).coerceAtLeast(0L)
+    val pausePhase = rememberMobilePauseBreathingPhase(
+        isPaused = state.status == SnapshotWearStatus.PAUSED,
+        reducedMotion = reducedMotion,
+    )
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        MobileOneRingIndicator(
-            progress = state.progress,
-            status = state.status,
-            isGoalReached = state.isGoalReached,
-            isOvertime24h = state.isOvertime24h,
-            modifier = Modifier.size(268.dp),
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = accent,
-                    modifier = Modifier
-                        .background(pillBg, RoundedCornerShape(999.dp))
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                )
-                Text(
-                    text = DurationFormat.formatClock(state.wornMillis),
-                    style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
-                    fontWeight = FontWeight.SemiBold,
-                    color = PreciousMobileColors.OnSurface,
-                )
-                Text(
-                    text = stringResource(R.string.tracker_goal_label, state.goalHours),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = PreciousMobileColors.OnSurfaceMuted,
-                )
-                val progressLine = if (state.isGoalReached) {
-                    stringResource(R.string.tracker_progress_done, percent)
-                } else {
-                    stringResource(R.string.tracker_progress_remaining, percent, DurationFormat.formatCompact(remainingMillis))
+        Box(modifier = Modifier.size(268.dp), contentAlignment = Alignment.Center) {
+            MobileOneRingIndicator(
+                progress = state.progress,
+                status = state.status,
+                isGoalReached = state.isGoalReached,
+                isOvertime24h = state.isOvertime24h,
+                modifier = Modifier.fillMaxSize(),
+                ringModifier = Modifier.mobilePauseBreathing(pausePhase),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = accent,
+                        modifier = Modifier
+                            .background(pillBg, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                    Text(
+                        text = DurationFormat.formatClock(state.wornMillis),
+                        style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.SemiBold,
+                        color = PreciousMobileColors.OnSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.tracker_goal_label, state.goalHours),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = PreciousMobileColors.OnSurfaceMuted,
+                    )
+                    val progressLine = if (state.isGoalReached) {
+                        stringResource(R.string.tracker_progress_done, percent)
+                    } else {
+                        stringResource(R.string.tracker_progress_remaining, percent, DurationFormat.formatCompact(remainingMillis))
+                    }
+                    Text(
+                        text = progressLine,
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        color = if (state.isGoalReached) PreciousMobileColors.Success else PreciousMobileColors.Primary,
+                    )
                 }
-                Text(
-                    text = progressLine,
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                    color = if (state.isGoalReached) PreciousMobileColors.Success else PreciousMobileColors.Primary,
-                )
             }
+            MobileGoalForgedEffectOverlay(
+                triggerKey = goalForgedTrigger,
+                reducedMotion = reducedMotion,
+            )
         }
         TrackerStatusFootnote(state = state, is24Hour = is24Hour, now = now, zone = zone)
     }
@@ -449,7 +548,7 @@ private fun TrackerSummaryCards(state: TrackerUiState, onOpenMedical: () -> Unit
                 color = PreciousMobileColors.OnSurface,
             )
         }
-        PreciousCard(modifier = Modifier.weight(1f).fillMaxHeight().clickable(onClick = onOpenMedical)) {
+        PreciousCard(modifier = Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button, onClick = onOpenMedical)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(painterResource(R.drawable.ic_science), contentDescription = null, tint = PreciousMobileColors.Success, modifier = Modifier.size(16.dp))
                 Text(
@@ -564,6 +663,7 @@ private fun TrackerPauseMarginCard(status: SnapshotWearStatus, remainingPauseMil
 }
 
 @Preview
+@Preview(name = "Large Font", fontScale = 1.3f)
 @Composable
 private fun TrackerScreenPreview() {
     PreciousMobileTheme {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -44,22 +45,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
+import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.SnapshotDaySummary
 import com.diabb.precioustracker.shared.domain.SnapshotSegmentSummary
@@ -80,16 +90,17 @@ fun AddSessionRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val resources = LocalResources.current
+    val latestIsCompanion by rememberUpdatedState(state.isCompanionMode)
 
-    LaunchedEffect(viewModel, state.isCompanionMode) {
+    LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { status ->
-            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status, state.isCompanionMode)))
+            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status, latestIsCompanion)))
         }
     }
 
     SessionRangeEditorScreen(
         title = stringResource(R.string.history_edit_day_title),
-        initialDate = initialEpochDay?.let(LocalDate::ofEpochDay) ?: LocalDate.now(),
+        initialDate = initialEpochDay?.let(LocalDate::ofEpochDay) ?: state.today,
         isEnabled = state.isConnected && !state.isBusy,
         onBack = onBack,
         onSave = { startMs, endMs -> viewModel.addManualSession(startMs, endMs, onSaved = onBack) },
@@ -98,6 +109,9 @@ fun AddSessionRoute(
         goalHours = state.goalHours,
         hasOverlap = viewModel::hasLocalOverlap,
         onRemoveSave = { startMs, endMs, epochDay -> viewModel.removeWearTime(startMs, endMs, epochDay, onSaved = onBack) },
+        today = state.today,
+        nowEpochMs = state.nowEpochMs.takeIf { it > 0L } ?: viewModel.currentNow().toEpochMilli(),
+        zoneId = state.zoneId,
     )
 }
 
@@ -110,10 +124,11 @@ fun RemoveWearTimeRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val resources = LocalResources.current
+    val latestIsCompanion by rememberUpdatedState(state.isCompanionMode)
 
-    LaunchedEffect(viewModel, state.isCompanionMode) {
+    LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { status ->
-            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status, state.isCompanionMode)))
+            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status, latestIsCompanion)))
         }
     }
 
@@ -128,6 +143,9 @@ fun RemoveWearTimeRoute(
         goalHours = state.goalHours,
         hasOverlap = viewModel::hasLocalOverlap,
         onRemoveSave = { startMs, endMs, targetDay -> viewModel.removeWearTime(startMs, endMs, targetDay, onSaved = onBack) },
+        today = state.today,
+        nowEpochMs = state.nowEpochMs.takeIf { it > 0L } ?: viewModel.currentNow().toEpochMilli(),
+        zoneId = state.zoneId,
     )
 }
 
@@ -144,51 +162,48 @@ internal fun SessionRangeEditorScreen(
     goalHours: Int = 15,
     hasOverlap: (Long, Long) -> Boolean = { _, _ -> false },
     onRemoveSave: (Long, Long, Long) -> Unit = { startMs, endMs, _ -> onSave(startMs, endMs) },
+    today: LocalDate = LocalDate.now(),
+    nowEpochMs: Long = Instant.now().toEpochMilli(),
+    zoneId: ZoneId = ZoneId.systemDefault(),
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val is24Hour = DateFormat.is24HourFormat(context)
-    val zone = ZoneId.systemDefault()
-    val today = remember { LocalDate.now(zone) }
-    val now = remember { Instant.now() }
-    val initialRange = remember(initialDate, initialRemoval, dailySummaries) {
-        computeInitialRange(initialDate, initialRemoval, dailySummaries, today, now, zone)
+    val now = remember(nowEpochMs) { Instant.ofEpochMilli(nowEpochMs) }
+    val initialRange = remember(initialDate, initialRemoval, dailySummaries, today, now, zoneId) {
+        computeInitialRange(initialDate, initialRemoval, dailySummaries, today, now, zoneId)
     }
 
-    var isRemoval by remember { mutableStateOf(initialRemoval) }
-    var selectedDate by remember { mutableStateOf(initialDate) }
-    var startHour by remember { mutableIntStateOf(initialRange.first.hour) }
-    var startMinute by remember { mutableIntStateOf(initialRange.first.minute) }
-    var endHour by remember { mutableIntStateOf(initialRange.second.hour) }
-    var endMinute by remember { mutableIntStateOf(initialRange.second.minute) }
-    var showDatePicker by remember { mutableStateOf(false) }
-    var editingStart by remember { mutableStateOf(false) }
-    var editingEnd by remember { mutableStateOf(false) }
+    var isRemoval by rememberSaveable { mutableStateOf(initialRemoval) }
+    var selectedEpochDay by rememberSaveable { mutableLongStateOf(initialDate.toEpochDay()) }
+    val selectedDate = remember(selectedEpochDay) { LocalDate.ofEpochDay(selectedEpochDay) }
+    var startHour by rememberSaveable { mutableIntStateOf(initialRange.first.hour) }
+    var startMinute by rememberSaveable { mutableIntStateOf(initialRange.first.minute) }
+    var endHour by rememberSaveable { mutableIntStateOf(initialRange.second.hour) }
+    var endMinute by rememberSaveable { mutableIntStateOf(initialRange.second.minute) }
+    var activePicker by rememberSaveable { mutableStateOf<EditorPicker?>(null) }
 
-    val startMs = selectedDate.atTime(LocalTime.of(startHour, startMinute)).atZone(zone).toInstant().toEpochMilli()
+    val startMs = selectedDate.atTime(LocalTime.of(startHour, startMinute)).atZone(zoneId).toInstant().toEpochMilli()
     val crossesMidnight = isCrossMidnight(startHour, startMinute, endHour, endMinute)
     val endDate = if (crossesMidnight) selectedDate.plusDays(1) else selectedDate
-    val endMs = endDate.atTime(LocalTime.of(endHour, endMinute)).atZone(zone).toInstant().toEpochMilli()
-    val nowMs = Instant.now().toEpochMilli()
-    val nowAtComposition = Instant.ofEpochMilli(nowMs)
-    val segments = remember(dailySummaries, selectedDate, zone, nowMs) {
-        segmentsOverlappingDay(dailySummaries, selectedDate, zone, nowAtComposition)
+    val endMs = endDate.atTime(LocalTime.of(endHour, endMinute)).atZone(zoneId).toInstant().toEpochMilli()
+    val segments = remember(dailySummaries, selectedDate, zoneId, nowEpochMs) {
+        segmentsOverlappingDay(dailySummaries, selectedDate, zoneId, now)
     }
     val selectedDaySummary = remember(dailySummaries, selectedDate) {
         dailySummaries.firstOrNull { it.date == selectedDate }
     }
     val currentDayTotalMillis = selectedDaySummary?.totalMillis ?: 0L
-    val selectedDaySegments = remember(selectedDaySummary) {
-        selectedDaySummary?.sessions?.flatMap { it.segments }.orEmpty()
-    }
-    val overlapMillis = computeOverlapMillis(startMs, endMs, segments, nowMs)
-    val projectedDayTotalMillis = computeProjectedDayTotalMillis(currentDayTotalMillis, startMs, endMs, isRemoval, selectedDaySegments, nowMs)
+    val selectedDaySegments = remember(selectedDaySummary) { selectedDaySummary?.sessions?.flatMap { it.segments }.orEmpty() }
+    val overlapMillis = computeOverlapMillis(startMs, endMs, segments, nowEpochMs)
+    val projectedDayTotalMillis = computeProjectedDayTotalMillis(currentDayTotalMillis, startMs, endMs, isRemoval, selectedDaySegments, nowEpochMs)
     val hasConflict = !isRemoval && (hasOverlap(startMs, endMs) || overlapMillis > 0L)
-    val errorRes = resolveEditorError(endMs <= startMs, endMs > nowMs, isRemoval, hasConflict, overlapMillis)
-    val errorText = resolveErrorText(errorRes, hasConflict, startMs, endMs, segments, selectedDate, is24Hour, zone, nowMs)
-    val snapTarget = if (hasConflict) computeSnapAfterRange(startMs, endMs, segments, nowMs, zone) else null
+    val errorRes = resolveEditorError(endMs <= startMs, endMs > nowEpochMs, isRemoval, hasConflict, overlapMillis)
+    val errorText = resolveErrorText(errorRes, hasConflict, startMs, endMs, segments, selectedDate, is24Hour, zoneId, nowEpochMs)
+    val snapTarget = if (hasConflict) computeSnapAfterRange(startMs, endMs, segments, nowEpochMs, zoneId) else null
     val preview = RangePreviewState(
         selectedDate, startMs, endMs, crossesMidnight, isRemoval, segments,
-        overlapMillis, currentDayTotalMillis, projectedDayTotalMillis, goalHours, nowMs, errorText,
+        overlapMillis, currentDayTotalMillis, projectedDayTotalMillis, goalHours, nowEpochMs, errorText,
     )
     val accent = if (isRemoval) PreciousMobileColors.Error else PreciousMobileColors.Primary
     val durationPresets = remember(isRemoval, goalHours) { computeDurationPresets(isRemoval, goalHours) }
@@ -201,24 +216,35 @@ internal fun SessionRangeEditorScreen(
     val onSelectMode: (Boolean) -> Unit = { targetRemoval ->
         isRemoval = targetRemoval
         if (targetRemoval && segments.isNotEmpty() && overlapMillis == 0L) {
-            val snapped = computeInitialRange(selectedDate, true, dailySummaries, today, nowAtComposition, zone)
+            val snapped = computeInitialRange(selectedDate, true, dailySummaries, today, now, zoneId)
             applyRange(snapped.first, snapped.second)
         }
     }
     val onSegmentClick: (SnapshotSegmentSummary) -> Unit = { seg ->
-        val range = computeSegmentClickRange(seg, isRemoval, zone, nowAtComposition)
+        val range = computeSegmentClickRange(seg, isRemoval, zoneId, now)
         applyRange(range.first, range.second)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize().imePadding()) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = MobileContentMaxWidth)
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .imePadding(),
+        ) {
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 EditorHeaderRow(title = title, isRemoval = isRemoval, onBack = onBack)
                 ModeSegmentedRow(isRemoval = isRemoval, onSelectMode = onSelectMode)
-                DateQuickRow(selectedDate = selectedDate, today = today, onSelectDate = { selectedDate = it }, onOpenPicker = { showDatePicker = true })
+                DateQuickRow(
+                    selectedDate = selectedDate,
+                    today = today,
+                    onSelectDate = { selectedEpochDay = it.toEpochDay() },
+                    onOpenPicker = { activePicker = EditorPicker.DATE },
+                )
                 RangePreviewCard(
                     preview = preview,
                     is24Hour = is24Hour,
@@ -232,14 +258,14 @@ internal fun SessionRangeEditorScreen(
                     },
                 )
                 if (segments.isNotEmpty()) {
-                    ExistingSegmentsRow(selectedDate, segments, isRemoval, is24Hour, zone, onSegmentClick)
+                    ExistingSegmentsRow(selectedDate, segments, isRemoval, is24Hour, zoneId, onSegmentClick)
                 }
                 TimeSelectorPairRow(
                     startText = DurationFormat.formatLocalTime(startHour, startMinute, is24Hour),
                     endText = DurationFormat.formatLocalTime(endHour, endMinute, is24Hour),
                     accent = accent,
-                    onEditStart = { editingStart = true },
-                    onEditEnd = { editingEnd = true },
+                    onEditStart = { activePicker = EditorPicker.START_TIME },
+                    onEditEnd = { activePicker = EditorPicker.END_TIME },
                 )
                 QuickDurationRow(
                     presetsMinutes = durationPresets,
@@ -256,30 +282,25 @@ internal fun SessionRangeEditorScreen(
                 onSnapClick = snapTarget?.let { target -> { applyRange(target.first, target.second) } },
                 isRemoval = isRemoval,
                 submitEnabled = isEnabled && errorRes == null,
-                onSubmit = { if (isRemoval) onRemoveSave(startMs, endMs, selectedDate.toEpochDay()) else onSave(startMs, endMs) },
+                onSubmit = {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    if (isRemoval) onRemoveSave(startMs, endMs, selectedDate.toEpochDay()) else onSave(startMs, endMs)
+                },
             )
         }
     }
 
     EditorDialogs(
-        showDatePicker = showDatePicker,
+        activePicker = activePicker,
         selectedDate = selectedDate,
-        targetIsStart = when {
-            editingStart -> true
-            editingEnd -> false
-            else -> null
-        },
-        initialTime = if (editingStart) LocalTime.of(startHour, startMinute) else LocalTime.of(endHour, endMinute),
+        initialTime = if (activePicker == EditorPicker.START_TIME) LocalTime.of(startHour, startMinute) else LocalTime.of(endHour, endMinute),
         is24Hour = is24Hour,
-        onDismissDate = { showDatePicker = false },
+        onDismissDate = { activePicker = null },
         onConfirmDate = { date ->
-            selectedDate = date
-            showDatePicker = false
+            selectedEpochDay = date.toEpochDay()
+            activePicker = null
         },
-        onDismissTime = {
-            editingStart = false
-            editingEnd = false
-        },
+        onDismissTime = { activePicker = null },
         onConfirmTime = { isStart, time ->
             if (isStart) {
                 startHour = time.hour
@@ -288,11 +309,12 @@ internal fun SessionRangeEditorScreen(
                 endHour = time.hour
                 endMinute = time.minute
             }
-            editingStart = false
-            editingEnd = false
+            activePicker = null
         },
     )
 }
+
+private enum class EditorPicker { DATE, START_TIME, END_TIME }
 
 @Composable
 private fun EditorHeaderRow(title: String, isRemoval: Boolean, onBack: () -> Unit) {
@@ -361,7 +383,8 @@ private fun ModeSegmentedRow(isRemoval: Boolean, onSelectMode: (Boolean) -> Unit
 
 @Composable
 private fun DateQuickRow(selectedDate: LocalDate, today: LocalDate, onSelectDate: (LocalDate) -> Unit, onOpenPicker: () -> Unit) {
-    val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT) }
+    val locale = LocalConfiguration.current.locales[0]
+    val dateFormatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale) }
     val yesterday = today.minusDays(1)
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         AmberChip(label = stringResource(R.string.history_yesterday), selected = selectedDate == yesterday) { onSelectDate(yesterday) }
@@ -476,9 +499,8 @@ private fun TimeInputDialog(initialHour: Int, initialMinute: Int, is24Hour: Bool
 
 @Composable
 private fun EditorDialogs(
-    showDatePicker: Boolean,
+    activePicker: EditorPicker?,
     selectedDate: LocalDate,
-    targetIsStart: Boolean?,
     initialTime: LocalTime,
     is24Hour: Boolean,
     onDismissDate: () -> Unit,
@@ -486,16 +508,17 @@ private fun EditorDialogs(
     onDismissTime: () -> Unit,
     onConfirmTime: (Boolean, LocalTime) -> Unit,
 ) {
-    if (showDatePicker) {
+    if (activePicker == EditorPicker.DATE) {
         EditorDatePickerDialog(selectedDate = selectedDate, onDismiss = onDismissDate, onConfirm = onConfirmDate)
     }
-    if (targetIsStart != null) {
+    if (activePicker == EditorPicker.START_TIME || activePicker == EditorPicker.END_TIME) {
+        val isStart = activePicker == EditorPicker.START_TIME
         TimeInputDialog(
             initialHour = initialTime.hour,
             initialMinute = initialTime.minute,
             is24Hour = is24Hour,
             onDismiss = onDismissTime,
-            onConfirm = { hour, minute -> onConfirmTime(targetIsStart, LocalTime.of(hour, minute)) },
+            onConfirm = { hour, minute -> onConfirmTime(isStart, LocalTime.of(hour, minute)) },
         )
     }
 }
@@ -524,4 +547,24 @@ private fun resolveErrorText(
         null
     }
     return if (detail != null) stringResource(R.string.history_overlap_detail, detail) else stringResource(errorRes)
+}
+
+@Preview
+@Composable
+private fun SessionRangeEditorScreenPreview() {
+    val date = LocalDate.of(2026, 12, 20)
+    val zone = ZoneId.of("UTC")
+    val nowMs = date.atTime(18, 0).atZone(zone).toInstant().toEpochMilli()
+    PreciousMobileTheme {
+        SessionRangeEditorScreen(
+            title = stringResource(R.string.action_add_session),
+            initialDate = date,
+            isEnabled = true,
+            onBack = {},
+            onSave = { _, _ -> },
+            today = date,
+            nowEpochMs = nowMs,
+            zoneId = zone,
+        )
+    }
 }

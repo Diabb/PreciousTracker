@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
@@ -50,6 +51,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Instant
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
@@ -414,6 +416,7 @@ class MobileScreensTest {
                 )
             }
         }
+        composeRule.onNodeWithText("Concentration (M/mL)").performScrollTo().performTextInput("0.5")
         composeRule.onNodeWithText("Notes (optional, max 1000)").performScrollTo().performTextInput("Detailed observation")
         composeRule.onNodeWithText("Save").performScrollTo().performClick()
         assertEquals("Detailed observation", savedNote)
@@ -594,5 +597,72 @@ class MobileScreensTest {
         composeRule.onNodeWithContentDescription("Concentration trend: 1 result, latest 0.4 M/mL").assertIsDisplayed()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("3d", substring = true))
         composeRule.onNodeWithText("3d", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `add sperm test screen disables save on empty or invalid fields and shows inline errors`() {
+        composeRule.setContent {
+            PreciousMobileTheme {
+                AddSpermTestScreen(
+                    isEnabled = true,
+                    onBack = {},
+                    onSave = { _, _, _, _, _ -> },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Enter at least concentration or mobility to save.").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Save").performScrollTo().assertIsNotEnabled()
+
+        composeRule.onNodeWithText("Mobility (%)").performScrollTo().performTextInput("150")
+        composeRule.onNodeWithText("Enter a whole number between 0 and 100").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Save").performScrollTo().assertIsNotEnabled()
+
+        composeRule.onNodeWithText("Mobility (%)").performScrollTo().performTextReplacement("40")
+        composeRule.onNodeWithText("Enter a whole number between 0 and 100").assertDoesNotExist()
+        composeRule.onNodeWithText("Save").performScrollTo().assertIsEnabled()
+    }
+
+    @Test
+    fun `history screen calendar exposes accessible day description and uses state today`() {
+        val today = LocalDate.of(2026, 12, 20)
+        val yesterday = today.minusDays(1)
+        val formatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
+        val goalDayDescription = "${formatter.format(yesterday)}, 15h worn, goal reached"
+        val todayDescription = "${formatter.format(today)}, no wear recorded"
+        val summary = SnapshotDaySummary(
+            date = yesterday,
+            totalMillis = 15L * 3_600_000L,
+            goalReached = true,
+        )
+
+        composeRule.setContent {
+            PreciousMobileTheme {
+                HistoryScreen(
+                    state = HistoryUiState(
+                        windowDays = 7,
+                        bars = persistentListOf(
+                            SnapshotDayBarPoint(yesterday, 1f, true, false),
+                            SnapshotDayBarPoint(today, 0f, false, true),
+                        ),
+                        dailySummaries = persistentListOf(summary),
+                        stats = HistoryWindowStats(
+                            streakDays = 1,
+                            averageDailyMillis = 15L * 3_600_000L,
+                            goalMetDays = 1,
+                            totalDays = 7,
+                        ),
+                        isConnected = true,
+                        today = today,
+                    ),
+                    onSelectWindow = {},
+                    onOpenDay = {},
+                    onAddSession = {},
+                )
+            }
+        }
+
+        composeRule.onNode(hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasContentDescription(goalDayDescription))
+        composeRule.onNodeWithContentDescription(goalDayDescription).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(todayDescription).assertIsDisplayed()
     }
 }
