@@ -264,13 +264,13 @@ fun TrackerScreen(
 @Composable
 private fun rememberGoalForgedTrigger(hasSnapshot: Boolean, isGoalReached: Boolean): Int {
     val haptic = LocalHapticFeedback.current
-    var previousGoalReached by rememberSaveable { mutableStateOf(hasSnapshot && isGoalReached) }
+    var previousGoalReached by rememberSaveable { mutableStateOf<Boolean?>(if (hasSnapshot) isGoalReached else null) }
     var goalForgedTrigger by remember { mutableIntStateOf(0) }
     LaunchedEffect(hasSnapshot, isGoalReached) {
         if (!hasSnapshot) {
-            previousGoalReached = false
+            previousGoalReached = null
         } else {
-            if (isGoalReached && !previousGoalReached) {
+            if (previousGoalReached == false && isGoalReached) {
                 goalForgedTrigger += 1
                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
             }

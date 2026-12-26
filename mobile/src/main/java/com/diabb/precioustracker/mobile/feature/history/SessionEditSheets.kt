@@ -65,7 +65,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
@@ -73,6 +77,7 @@ import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.SnapshotDaySummary
 import com.diabb.precioustracker.shared.domain.SnapshotSegmentSummary
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -81,6 +86,8 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
+private const val CLOCK_BOUNDARY_BUFFER_MS = 50L
+
 @Composable
 fun AddSessionRoute(
     initialEpochDay: Long?,
@@ -88,9 +95,58 @@ fun AddSessionRoute(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
+    SessionRangeEditorRoute(
+        initialEpochDay = initialEpochDay,
+        initialRemoval = false,
+        onBack = onBack,
+        snackbarHostState = snackbarHostState,
+        viewModel = viewModel,
+    )
+}
+
+@Composable
+fun RemoveWearTimeRoute(
+    epochDay: Long,
+    onBack: () -> Unit,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    viewModel: HistoryViewModel = hiltViewModel(),
+) {
+    SessionRangeEditorRoute(
+        initialEpochDay = epochDay,
+        initialRemoval = true,
+        onBack = onBack,
+        snackbarHostState = snackbarHostState,
+        viewModel = viewModel,
+    )
+}
+
+@Composable
+private fun SessionRangeEditorRoute(
+    initialEpochDay: Long?,
+    initialRemoval: Boolean,
+    onBack: () -> Unit,
+    snackbarHostState: SnackbarHostState,
+    viewModel: HistoryViewModel,
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val resources = LocalResources.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val latestIsCompanion by rememberUpdatedState(state.isCompanionMode)
+
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        viewModel.refresh()
+    }
+
+    LaunchedEffect(viewModel, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val nowMs = viewModel.currentNow().toEpochMilli()
+                val remainder = Math.floorMod(nowMs, MILLIS_PER_MINUTE)
+                delay(MILLIS_PER_MINUTE - remainder + CLOCK_BOUNDARY_BUFFER_MS)
+                viewModel.refresh()
+            }
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { status ->
@@ -104,41 +160,7 @@ fun AddSessionRoute(
         isEnabled = state.isConnected && !state.isBusy,
         onBack = onBack,
         onSave = { startMs, endMs -> viewModel.addManualSession(startMs, endMs, onSaved = onBack) },
-        initialRemoval = false,
-        dailySummaries = state.dailySummaries,
-        goalHours = state.goalHours,
-        hasOverlap = viewModel::hasLocalOverlap,
-        onRemoveSave = { startMs, endMs, epochDay -> viewModel.removeWearTime(startMs, endMs, epochDay, onSaved = onBack) },
-        today = state.today,
-        nowEpochMs = state.nowEpochMs.takeIf { it > 0L } ?: viewModel.currentNow().toEpochMilli(),
-        zoneId = state.zoneId,
-    )
-}
-
-@Composable
-fun RemoveWearTimeRoute(
-    epochDay: Long,
-    onBack: () -> Unit,
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
-    viewModel: HistoryViewModel = hiltViewModel(),
-) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val resources = LocalResources.current
-    val latestIsCompanion by rememberUpdatedState(state.isCompanionMode)
-
-    LaunchedEffect(viewModel) {
-        viewModel.feedbackEvents.collect { status ->
-            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status, latestIsCompanion)))
-        }
-    }
-
-    SessionRangeEditorScreen(
-        title = stringResource(R.string.history_edit_day_title),
-        initialDate = LocalDate.ofEpochDay(epochDay),
-        isEnabled = state.isConnected && !state.isBusy,
-        onBack = onBack,
-        onSave = { startMs, endMs -> viewModel.addManualSession(startMs, endMs, onSaved = onBack) },
-        initialRemoval = true,
+        initialRemoval = initialRemoval,
         dailySummaries = state.dailySummaries,
         goalHours = state.goalHours,
         hasOverlap = viewModel::hasLocalOverlap,
@@ -146,6 +168,7 @@ fun RemoveWearTimeRoute(
         today = state.today,
         nowEpochMs = state.nowEpochMs.takeIf { it > 0L } ?: viewModel.currentNow().toEpochMilli(),
         zoneId = state.zoneId,
+        onRefreshClock = viewModel::refresh,
     )
 }
 
@@ -165,6 +188,7 @@ internal fun SessionRangeEditorScreen(
     today: LocalDate = LocalDate.now(),
     nowEpochMs: Long = Instant.now().toEpochMilli(),
     zoneId: ZoneId = ZoneId.systemDefault(),
+    onRefreshClock: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -182,6 +206,10 @@ internal fun SessionRangeEditorScreen(
     var endHour by rememberSaveable { mutableIntStateOf(initialRange.second.hour) }
     var endMinute by rememberSaveable { mutableIntStateOf(initialRange.second.minute) }
     var activePicker by rememberSaveable { mutableStateOf<EditorPicker?>(null) }
+    val latestOnRefreshClock by rememberUpdatedState(onRefreshClock)
+    LaunchedEffect(selectedEpochDay, startHour, startMinute, endHour, endMinute, isRemoval) {
+        latestOnRefreshClock()
+    }
 
     val startMs = selectedDate.atTime(LocalTime.of(startHour, startMinute)).atZone(zoneId).toInstant().toEpochMilli()
     val crossesMidnight = isCrossMidnight(startHour, startMinute, endHour, endMinute)
@@ -229,7 +257,7 @@ internal fun SessionRangeEditorScreen(
         Column(
             modifier = Modifier
                 .widthIn(max = MobileContentMaxWidth)
-                .fillMaxWidth()
+                .fillMaxSize()
                 .align(Alignment.TopCenter)
                 .imePadding(),
         ) {
@@ -302,13 +330,7 @@ internal fun SessionRangeEditorScreen(
         },
         onDismissTime = { activePicker = null },
         onConfirmTime = { isStart, time ->
-            if (isStart) {
-                startHour = time.hour
-                startMinute = time.minute
-            } else {
-                endHour = time.hour
-                endMinute = time.minute
-            }
+            if (isStart) applyRange(time, LocalTime.of(endHour, endMinute)) else applyRange(LocalTime.of(startHour, startMinute), time)
             activePicker = null
         },
     )
