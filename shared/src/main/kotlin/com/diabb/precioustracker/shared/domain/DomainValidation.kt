@@ -79,7 +79,7 @@ object DomainValidation {
             if (validSegments != null) {
                 val start = validSegments.minOf { it.startedAtEpochMs }
                 val end = validSegments.maxOf { it.endedAtEpochMs ?: start }
-                if (!SnapshotAnalytics.hasOverlap(start, end, acceptedSessions, nowEpochMs)) {
+                if (start !in seenStartKeys && !SnapshotAnalytics.hasOverlap(start, end, acceptedSessions, nowEpochMs)) {
                     acceptedSessions.add(
                         SnapshotSession(
                             id = nextSessionId++,
@@ -91,16 +91,17 @@ object DomainValidation {
                         ),
                     )
                     seenStartKeys.add(session.startedAtEpochMs)
+                    seenStartKeys.add(start)
                 }
             }
         }
 
         val acceptedTests = mutableListOf<SnapshotSpermTest>()
-        val seenTestKeys = hashSetOf<Pair<Long, Double?>>()
+        val seenTestKeys = hashSetOf<Triple<Long, Double?, Int?>>()
         var nextTestId = 1L
 
         for (test in payload.spermTests) {
-            val key = test.dateEpochMs to test.concentrationMillionPerMl
+            val key = Triple(test.dateEpochMs, test.concentrationMillionPerMl, test.mobilityPercent)
             if (
                 isValidSpermTest(test.dateEpochMs, test.concentrationMillionPerMl, test.mobilityPercent, test.abstinenceDays) &&
                 seenTestKeys.add(key)

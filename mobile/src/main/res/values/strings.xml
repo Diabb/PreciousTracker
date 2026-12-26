@@ -111,7 +111,6 @@
     <string name="history_switch_keyboard">Keyboard</string>
     <string name="history_timeline_title">24h timeline</string>
 
-    <string name="medical_countdown_title">90-day cycle</string>
     <string name="medical_countdown_unset">Add a result to start countdown</string>
     <string name="medical_countdown_due">Due today</string>
     <string name="medical_countdown_overdue">Overdue by %1$d d</string>

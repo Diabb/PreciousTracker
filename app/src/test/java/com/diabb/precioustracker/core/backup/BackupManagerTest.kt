@@ -509,4 +509,27 @@ class BackupManagerTest {
         assertEquals(Instant.parse("2026-11-28T16:00:00Z"), restoredSession.session.endedAt)
         assertEquals(Instant.parse("2026-11-28T16:00:00Z"), restoredSession.segments.last().endedAt)
     }
+
+    @Test
+    fun `json import differentiates sperm tests by mobilityPercent and deduplicates trimmed session start`() = runTest {
+        val baseMs = Instant.parse("2026-11-20T08:00:00Z").toEpochMilli()
+        val payload = BackupPayloadV1(
+            exportedAtEpochMs = timeSource.now().toEpochMilli(),
+            settings = BackupSettings(15, true, true, false, 8, 0),
+            sessions = listOf(
+                BackupSession(baseMs, baseMs + 10_000_000L, true, listOf(BackupSegment(baseMs + 3_600_000L, baseMs + 10_000_000L))),
+                BackupSession(baseMs + 3_600_000L, baseMs + 10_000_000L, true, listOf(BackupSegment(baseMs + 3_600_000L, baseMs + 10_000_000L))),
+            ),
+            spermTests = listOf(
+                BackupSpermTest(baseMs, 1.2, 15, 3, "first"),
+                BackupSpermTest(baseMs, 1.2, 30, 3, "second"),
+                BackupSpermTest(baseMs, 1.2, 15, 3, "duplicate"),
+            ),
+        )
+
+        val outcome = backupManager.importJsonContent(Json.encodeToString(payload))
+        assertEquals(BackupOutcome.Restored(sessionsImported = 1, spermTestsImported = 2), outcome)
+        assertEquals(1, db.sessionDao().getAllSessions().size)
+        assertEquals(2, db.spermTestDao().getAll().size)
+    }
 }

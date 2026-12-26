@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.detekt)
     alias(libs.plugins.ktlint)
+    alias(libs.plugins.kover)
 }
 
 val java21Launcher =
@@ -61,4 +62,19 @@ ktlint {
 dependencies {
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)
+}
+
+kover {
+    reports {
+        filters {
+            excludes {
+                classes("*$\$serializer")
+            }
+        }
+        verify {
+            rule("Minimal line coverage") {
+                minBound(85)
+            }
+        }
+    }
 }

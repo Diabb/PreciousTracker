@@ -72,7 +72,7 @@ import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.mobile.core.designsystem.mobilePauseBreathing
 import com.diabb.precioustracker.mobile.core.designsystem.rememberMobilePauseBreathingPhase
 import com.diabb.precioustracker.mobile.core.designsystem.rememberMobileReducedMotion
-import com.diabb.precioustracker.mobile.feature.history.commandMessageRes
+import com.diabb.precioustracker.mobile.feature.common.commandMessageRes
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.SnapshotWearStatus

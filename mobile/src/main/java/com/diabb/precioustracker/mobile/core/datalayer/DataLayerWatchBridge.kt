@@ -10,6 +10,7 @@ import com.diabb.precioustracker.shared.protocol.WearProtocol
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.wearable.CapabilityClient
+import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.Wearable
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -62,16 +63,20 @@ class DataLayerWatchBridge @Inject constructor(@ApplicationContext private val c
             .encodeToString(WatchCommand.serializer(), command)
             .encodeToByteArray()
 
-        runCatching {
+        try {
             withTimeout(WearProtocol.COMMAND_TIMEOUT_MS) {
                 val rawReply = Wearable.getMessageClient(context)
                     .sendRequest(nodeId, WearProtocol.PATH_COMMAND, payload)
                     .await()
                 WearProtocol.JsonFormat.decodeFromString(WatchResponse.serializer(), rawReply.decodeToString())
             }
-        }.onFailure { error ->
+        } catch (error: TimeoutCancellationException) {
+            Timber.w(error, "RPC command %s timed out", command::class.simpleName)
+            WatchResponse(status = CommandStatus.ERROR)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
             Timber.w(error, "RPC command %s failed", command::class.simpleName)
-        }.getOrElse {
             WatchResponse(status = CommandStatus.ERROR)
         }
     }
@@ -87,7 +92,7 @@ class DataLayerWatchBridge @Inject constructor(@ApplicationContext private val c
 
         val channelClient = Wearable.getChannelClient(context)
         try {
-            withTimeout(WearProtocol.COMMAND_TIMEOUT_MS) {
+            withTimeout(WearProtocol.CHANNEL_TIMEOUT_MS) {
                 val channel = channelClient.openChannel(nodeId, WearProtocol.PATH_BACKUP_IMPORT_CHANNEL).await()
                 try {
                     val output = channelClient.getOutputStream(channel).await()
@@ -98,7 +103,7 @@ class DataLayerWatchBridge @Inject constructor(@ApplicationContext private val c
                     true
                 } finally {
                     withContext(NonCancellable) {
-                        runCatching { channelClient.close(channel).await() }
+                        closeChannelQuietly(channelClient, channel)
                     }
                 }
             }
@@ -113,7 +118,17 @@ class DataLayerWatchBridge @Inject constructor(@ApplicationContext private val c
         }
     }
 
-    private suspend fun resolveConnectionState(): WatchConnectionState = runCatching {
+    private suspend fun closeChannelQuietly(channelClient: ChannelClient, channel: ChannelClient.Channel) {
+        try {
+            channelClient.close(channel).await()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Timber.d(error, "Ignoring channel close failure")
+        }
+    }
+
+    private suspend fun resolveConnectionState(): WatchConnectionState = try {
         val capabilityClient = Wearable.getCapabilityClient(context)
         val reachable = capabilityClient
             .getCapability(WearProtocol.CAPABILITY_WATCH, CapabilityClient.FILTER_REACHABLE)
@@ -136,9 +151,12 @@ class DataLayerWatchBridge @Inject constructor(@ApplicationContext private val c
                 }
             }
         }
-    }.onFailure { error ->
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
         Timber.w(error, "Failed to resolve watch connection state")
-    }.getOrDefault(WatchConnectionState.Disconnected)
+        WatchConnectionState.Disconnected
+    }
 
     private fun hasPlayServices(): Boolean = GoogleApiAvailability.getInstance()
         .isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS

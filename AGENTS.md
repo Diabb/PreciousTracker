@@ -15,5 +15,5 @@ Règles concises chargées à chaque session. Pour la carte d'architecture compl
 
 ## 3. Vérification obligatoire
 ```bash
-./gradlew :shared:test :app:testDebugUnitTest :mobile:testDebugUnitTest :app:koverHtmlReportDebug :app:koverVerifyDebug :mobile:koverHtmlReportDebug :mobile:koverVerifyDebug detekt ktlintCheck :app:lintDebug :mobile:lintDebug :app:compileDebugAndroidTestKotlin :mobile:compileDebugAndroidTestKotlin :app:assembleDebug :mobile:assembleDebug :app:assembleStaging :mobile:assembleStaging
+./gradlew :shared:test :shared:koverHtmlReport :shared:koverVerify :app:testDebugUnitTest :mobile:testDebugUnitTest :app:koverHtmlReportDebug :app:koverVerifyDebug :mobile:koverHtmlReportDebug :mobile:koverVerifyDebug detekt ktlintCheck :app:lintDebug :mobile:lintDebug :app:compileDebugAndroidTestKotlin :mobile:compileDebugAndroidTestKotlin :app:assembleDebug :mobile:assembleDebug :app:assembleStaging :mobile:assembleStaging
 ```

@@ -31,7 +31,7 @@ class MobileReminderScheduleTest {
         val settings = SnapshotSettings(goalNotifEnabled = true, morningNotifEnabled = true, morningHour = 8, morningMinute = 0, eveningNotifEnabled = true)
 
         val result = MobileReminderScheduler.computeReminderSchedules(progress, settings, now, zone)
-        assertEquals(goalEnd.toEpochMilli(), result[ReminderType.GOAL_REACHED])
+        assertEquals(goalEnd.toEpochMilli() + 2_000L, result[ReminderType.GOAL_REACHED])
         assertEquals(LocalDate.of(2026, 12, 21).atTime(8, 0).atZone(zone).toInstant().toEpochMilli(), result[ReminderType.MORNING])
         assertEquals(LocalDate.of(2026, 12, 21).atTime(21, 0).atZone(zone).toInstant().toEpochMilli(), result[ReminderType.EVENING])
         assertFalse(ReminderType.PROLONGED_PAUSE in result)

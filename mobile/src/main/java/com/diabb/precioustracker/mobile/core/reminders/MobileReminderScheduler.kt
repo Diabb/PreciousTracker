@@ -68,11 +68,17 @@ class MobileReminderScheduler @Inject constructor(@ApplicationContext private va
             } else {
                 cancel(type)
             }
+            if (!shouldNotify(type, snapshot, now, zone)) {
+                notificationManager?.cancel(type.requestCode)
+            }
         }
     }
 
     override fun cancelAll() {
-        ReminderType.entries.forEach(::cancel)
+        ReminderType.entries.forEach { type ->
+            cancel(type)
+            notificationManager?.cancel(type.requestCode)
+        }
     }
 
     fun shouldNotify(type: ReminderType, snapshot: CompanionSnapshot): Boolean = shouldNotify(type, snapshot, Instant.now(clock), clock.zone)
@@ -146,6 +152,7 @@ class MobileReminderScheduler @Inject constructor(@ApplicationContext private va
         const val EXTRA_REMINDER_TYPE = "reminder_type"
         internal const val DAILY_RESCHEDULE_LEAD_SECONDS = 120L
         private const val PAUSE_REMINDER_DELAY_MS = 2L * 3_600_000L
+        private const val GOAL_ALARM_BUFFER_MS = 2_000L
         private const val MAX_HOUR = 23
         private const val MAX_MINUTE = 59
 
@@ -173,7 +180,7 @@ class MobileReminderScheduler @Inject constructor(@ApplicationContext private va
             val goalEndMs = progress.estimatedGoalEnd?.toEpochMilli()
             val shouldScheduleGoal = settings.goalNotifEnabled && progress.status == SnapshotWearStatus.WEARING
             if (shouldScheduleGoal && goalEndMs != null && goalEndMs > nowMs) {
-                result[ReminderType.GOAL_REACHED] = goalEndMs
+                result[ReminderType.GOAL_REACHED] = goalEndMs + GOAL_ALARM_BUFFER_MS
             }
 
             val pausedSince = progress.pausedSince

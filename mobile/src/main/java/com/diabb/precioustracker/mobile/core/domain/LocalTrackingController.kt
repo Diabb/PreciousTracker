@@ -50,10 +50,17 @@ class LocalTrackingController @Inject constructor(private val snapshotStore: Loc
         is WatchCommand.UpdateSpermTest -> updateSpermTest(current, command, nowMs)
         is WatchCommand.DeleteSpermTest -> deleteSpermTest(current, command.id, nowMs)
         is WatchCommand.UpdateSettings -> updateSettings(current, command.settings, nowMs)
-        is WatchCommand.SetNextTestOverride -> current.copy(
-            revisionEpochMs = nowMs,
-            settings = current.settings.copy(nextTestOverrideEpochMs = command.epochMs),
-        ) to CommandStatus.OK
+        is WatchCommand.SetNextTestOverride -> {
+            val epochMs = command.epochMs
+            if (epochMs != null && epochMs <= 0L) {
+                null to CommandStatus.INVALID_RANGE
+            } else {
+                current.copy(
+                    revisionEpochMs = nowMs,
+                    settings = current.settings.copy(nextTestOverrideEpochMs = epochMs),
+                ) to CommandStatus.OK
+            }
+        }
     }
 
     private fun startSession(current: CompanionSnapshot, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> {

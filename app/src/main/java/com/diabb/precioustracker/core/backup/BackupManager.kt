@@ -136,11 +136,11 @@ class BackupManager private constructor(
             }
 
             val existingTestKeys = spermTestDao.getAll()
-                .map { it.date.toEpochMilli() to it.concentrationMillionPerMl }
+                .map { Triple(it.date.toEpochMilli(), it.concentrationMillionPerMl, it.mobilityPercent) }
                 .toHashSet()
             for (test in payload.spermTests) {
                 val entity = validateBackupSpermTest(test)
-                val key = entity?.let { test.dateEpochMs to it.concentrationMillionPerMl }
+                val key = entity?.let { Triple(test.dateEpochMs, it.concentrationMillionPerMl, it.mobilityPercent) }
                 if (entity != null && key != null && key !in existingTestKeys) {
                     spermTestDao.insert(entity)
                     existingTestKeys.add(key)
@@ -233,6 +233,7 @@ class BackupManager private constructor(
         val start = validSegments?.minOf { it.first }
         val end = validSegments?.maxOf { it.second }
         if (validSegments == null || start == null || end == null) return false
+        if (start.toEpochMilli() in existingStartKeys) return false
 
         val inserted = if (!WearEngine.hasOverlap(start, end, existingSessions, now)) {
             val sessionId = sessionDao.insertCompletedSession(
@@ -242,6 +243,7 @@ class BackupManager private constructor(
                 segments = validSegments,
             )
             existingStartKeys.add(session.startedAtEpochMs)
+            existingStartKeys.add(start.toEpochMilli())
             existingSessions.add(
                 buildSessionWithSegments(
                     sessionId = sessionId,

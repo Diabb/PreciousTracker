@@ -51,8 +51,8 @@ jobs:
           fi
           echo "Verified tag $RELEASE_TAG matches wear=$WEAR_VERSION and mobile=$MOBILE_VERSION"
 
-      - name: Tests unitaires
-        run: ./gradlew :shared:test :app:testDebugUnitTest :mobile:testDebugUnitTest -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
+      - name: Qualité, tests unitaires, couverture et lint
+        run: ./gradlew ktlintCheck detekt :shared:test :shared:koverVerify :app:testDebugUnitTest :app:koverVerifyDebug :mobile:testDebugUnitTest :mobile:koverVerifyDebug :app:lintDebug :mobile:lintDebug -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
 
       - name: Décoder le keystore de signature
         env:

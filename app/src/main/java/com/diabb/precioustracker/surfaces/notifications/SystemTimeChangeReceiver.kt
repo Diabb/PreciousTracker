@@ -6,9 +6,11 @@ import android.content.Intent
 import com.diabb.precioustracker.core.di.IoDispatcher
 import com.diabb.precioustracker.core.domain.TrackingController
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import timber.log.Timber
@@ -28,13 +30,19 @@ class SystemTimeChangeReceiver : BroadcastReceiver() {
         val action = intent.action ?: return
         if (action !in ALLOWED_ACTIONS) return
         val pending = goAsync()
-        CoroutineScope(SupervisorJob() + ioDispatcher).launch {
+        val job = SupervisorJob()
+        CoroutineScope(job + ioDispatcher).launch {
             try {
-                runCatching {
-                    withTimeout(RECEIVER_TIMEOUT_MS.milliseconds) { handleAction(action) }
-                }.onFailure { Timber.w(it, "System time change resync failed for %s", action) }
+                withTimeout(RECEIVER_TIMEOUT_MS.milliseconds) { handleAction(action) }
+            } catch (error: TimeoutCancellationException) {
+                Timber.w(error, "System time change resync timed out for %s", action)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Timber.w(error, "System time change resync failed for %s", action)
             } finally {
                 pending.finish()
+                job.cancel()
             }
         }
     }
