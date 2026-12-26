@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
@@ -36,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,12 +51,16 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
@@ -66,8 +72,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
@@ -115,10 +124,15 @@ fun HistoryRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val resources = LocalResources.current
+    val latestIsCompanion by rememberUpdatedState(state.isCompanionMode)
 
-    LaunchedEffect(viewModel, state.isCompanionMode) {
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        viewModel.refresh()
+    }
+
+    LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { status ->
-            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status, state.isCompanionMode)))
+            snackbarHostState.showSnackbar(resources.getString(commandMessageRes(status, latestIsCompanion)))
         }
     }
 
@@ -132,9 +146,10 @@ fun HistoryRoute(
 
 @Composable
 fun HistoryScreen(state: HistoryUiState, onSelectWindow: (Int) -> Unit, onOpenDay: (Long) -> Unit, onAddSession: () -> Unit, modifier: Modifier = Modifier) {
+    val locale = LocalConfiguration.current.locales[0]
     val datePattern = stringResource(R.string.history_date_pattern)
-    val dateFormatter = remember(datePattern) { DateTimeFormatter.ofPattern(datePattern, Locale.getDefault()) }
-    val today = remember { LocalDate.now() }
+    val dateFormatter = remember(datePattern, locale) { DateTimeFormatter.ofPattern(datePattern, locale) }
+    val today = state.today
     val summaryByDate = remember(state.dailySummaries) { state.dailySummaries.associateBy { it.date } }
     var selectedEpochDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
     val selectedDate = remember(selectedEpochDay) { LocalDate.ofEpochDay(selectedEpochDay) }
@@ -143,7 +158,10 @@ fun HistoryScreen(state: HistoryUiState, onSelectWindow: (Int) -> Unit, onOpenDa
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .widthIn(max = MobileContentMaxWidth)
+                .fillMaxWidth()
+                .align(Alignment.TopCenter),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -286,8 +304,8 @@ private fun HistoryBarChartCard(
     onBarClick: (Long) -> Unit,
 ) {
     val shortDatePattern = stringResource(R.string.history_short_date_pattern)
-    val shortDate = remember(shortDatePattern) { DateTimeFormatter.ofPattern(shortDatePattern, Locale.getDefault()) }
-    val locale = remember { Locale.getDefault() }
+    val locale = LocalConfiguration.current.locales[0]
+    val shortDate = remember(shortDatePattern, locale) { DateTimeFormatter.ofPattern(shortDatePattern, locale) }
     val millisByDate = remember(dailySummaries) { dailySummaries.associate { it.date to it.totalMillis } }
     val safeGoalHours = goalHours.coerceAtLeast(1).toFloat()
     val maxBarHours = remember(bars, millisByDate) {
@@ -540,7 +558,7 @@ private fun ChartXAxisRow(
 @Composable
 private fun SelectedBarBanner(date: LocalDate, wornMillis: Long, shortDate: DateTimeFormatter, onOpen: () -> Unit) {
     Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen),
         shape = RoundedCornerShape(10.dp),
         color = PreciousMobileColors.SurfaceElevated,
     ) {
@@ -648,7 +666,7 @@ private fun HistoryCalendarCard(
     onSelectDate: (LocalDate) -> Unit,
     onOpenDay: (LocalDate) -> Unit,
 ) {
-    val locale = remember { Locale.getDefault() }
+    val locale = LocalConfiguration.current.locales[0]
     val monthTitle = remember(displayedMonth, locale) {
         val raw = DateTimeFormatter.ofPattern("LLLL yyyy", locale).format(displayedMonth.atDay(1))
         raw.replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
@@ -701,6 +719,7 @@ private fun HistoryCalendarCard(
                             CalendarDayCell(
                                 date = date,
                                 summary = summaryByDate[date],
+                                dateFormatter = dateFormatter,
                                 isToday = date == today,
                                 isSelected = date == selectedDate,
                                 isFuture = date.isAfter(today),
@@ -736,7 +755,7 @@ private fun CalendarSelectedFooter(date: LocalDate, summary: SnapshotDaySummary?
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpen)
+            .clickable(role = Role.Button, onClick = onOpen)
             .heightIn(min = 48.dp)
             .padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -763,6 +782,7 @@ private fun CalendarSelectedFooter(date: LocalDate, summary: SnapshotDaySummary?
 private fun CalendarDayCell(
     date: LocalDate,
     summary: SnapshotDaySummary?,
+    dateFormatter: DateTimeFormatter,
     isToday: Boolean,
     isSelected: Boolean,
     isFuture: Boolean,
@@ -770,6 +790,20 @@ private fun CalendarDayCell(
     modifier: Modifier = Modifier,
 ) {
     val hasWear = summary != null && summary.totalMillis > 0L
+    val formattedDate = remember(date, dateFormatter) { dateFormatter.format(date) }
+    val dayDescription = when {
+        summary?.goalReached == true -> stringResource(
+            R.string.history_calendar_day_goal_reached,
+            formattedDate,
+            DurationFormat.formatCompact(summary.totalMillis),
+        )
+        hasWear -> stringResource(
+            R.string.history_calendar_day_worn,
+            formattedDate,
+            DurationFormat.formatCompact(summary.totalMillis),
+        )
+        else -> stringResource(R.string.history_calendar_day_empty, formattedDate)
+    }
     val (bgColor, textColor) = when {
         summary?.goalReached == true -> PreciousMobileColors.SageContainer to PreciousMobileColors.Success
         isToday -> PreciousMobileColors.AmberContainer to PreciousMobileColors.Primary
@@ -787,7 +821,12 @@ private fun CalendarDayCell(
         shape = RoundedCornerShape(10.dp),
         color = bgColor,
         border = borderStroke,
-        modifier = modifier.height(48.dp),
+        modifier = modifier
+            .height(48.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = dayDescription
+                selected = isSelected
+            },
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(vertical = 3.dp),
@@ -799,6 +838,7 @@ private fun CalendarDayCell(
                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                 fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
                 color = if (isFuture) PreciousMobileColors.OnSurfaceMuted.copy(alpha = 0.35f) else textColor,
+                modifier = Modifier.clearAndSetSemantics {},
             )
             if (hasWear) {
                 Text(
@@ -808,6 +848,7 @@ private fun CalendarDayCell(
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Clip,
+                    modifier = Modifier.clearAndSetSemantics {},
                 )
             }
         }

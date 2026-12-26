@@ -15,9 +15,11 @@ import com.diabb.precioustracker.shared.protocol.WatchCommand
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -72,13 +75,20 @@ class TrackerViewModel @Inject constructor(
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
     private val commandInFlight = MutableStateFlow(false)
+    private val refreshTicks = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
     private val feedbackChannel = Channel<CommandStatus>(Channel.BUFFERED)
     val feedbackEvents: Flow<CommandStatus> = feedbackChannel.receiveAsFlow()
 
-    private val ticker: Flow<Unit> = repository.snapshotFlow
-        .map { snapshot -> snapshot?.sessions?.any { it.state == SnapshotSessionState.ACTIVE } == true }
-        .distinctUntilChanged()
-        .flatMapLatest { isWearing -> if (isWearing) minuteAlignedTicks() else flowOf(Unit) }
+    private val ticker: Flow<Unit> = combine(
+        repository.snapshotFlow
+            .map { snapshot -> snapshot?.sessions?.any { it.state == SnapshotSessionState.ACTIVE } == true }
+            .distinctUntilChanged()
+            .flatMapLatest { isWearing -> if (isWearing) minuteAlignedTicks() else flowOf(Unit) },
+        refreshTicks.onStart { emit(Unit) },
+    ) { _, _ -> }
 
     val uiState: StateFlow<TrackerUiState> = combine(
         repository.snapshotFlow,
@@ -102,6 +112,10 @@ class TrackerViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
             initialValue = TrackerUiState(nowEpochMs = clock.millis(), zoneId = clock.zone),
         )
+
+    fun refresh() {
+        refreshTicks.tryEmit(Unit)
+    }
 
     fun onRefresh() {
         viewModelScope.launch {

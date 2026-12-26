@@ -36,6 +36,8 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -170,5 +172,48 @@ class HistoryViewModelTest {
         }
 
         override suspend fun sendBackupImport(nodeId: String, rawJsonBytes: ByteArray): Boolean = true
+    }
+
+    @Test
+    fun `refresh updates today and nowEpochMs after clock advances past midnight`() = runTest {
+        val initial = Instant.parse("2026-12-20T23:55:00Z")
+        val advanced = Instant.parse("2026-12-21T00:05:00Z")
+        val mutableClock = MutableClock(initial, ZoneOffset.UTC)
+        val bridge = FakeBridge(WatchConnectionState.AutonomousLocal)
+        val store = LocalSnapshotStore.forTesting(
+            File(tempFolder.root, "refresh_snapshot.json"),
+            testDispatcher,
+        )
+        val repo = CompanionRepository(
+            bridge,
+            store,
+            LocalTrackingController(store, mutableClock),
+            MobileModeStore.forTesting(false),
+            FakeReminderScheduler(),
+            testDispatcher,
+        )
+        val viewModel = HistoryViewModel(repo, mutableClock, testDispatcher)
+
+        viewModel.uiState.test {
+            val first = awaitItem()
+            assertEquals(LocalDate.of(2026, 12, 20), first.today)
+            assertEquals(initial.toEpochMilli(), first.nowEpochMs)
+
+            mutableClock.current = advanced
+            viewModel.refresh()
+
+            val updated = awaitItem()
+            assertEquals(LocalDate.of(2026, 12, 21), updated.today)
+            assertEquals(advanced.toEpochMilli(), updated.nowEpochMs)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private class MutableClock(var current: Instant, private val zone: ZoneId) : Clock() {
+        override fun getZone(): ZoneId = zone
+
+        override fun withZone(zone: ZoneId): Clock = MutableClock(current, zone)
+
+        override fun instant(): Instant = current
     }
 }

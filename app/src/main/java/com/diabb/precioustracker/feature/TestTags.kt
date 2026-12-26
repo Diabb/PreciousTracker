@@ -13,6 +13,9 @@ object HistoryTestTags {
     const val REMOVE_TIME_BUTTON = "history_remove_time_button"
     const val EMPTY_TEXT = "history_empty_text"
     const val STREAK_ROW = "history_streak_row"
+    const val OLDER_MONTHS_BUTTON = "history_older_months_button"
+
+    fun monthRow(yearMonth: String): String = "history_month_$yearMonth"
 }
 
 object DialTestTags {

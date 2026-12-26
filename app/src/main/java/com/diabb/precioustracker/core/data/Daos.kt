@@ -35,6 +35,9 @@ interface WearSessionDao {
     @Query("SELECT * FROM wear_sessions WHERE endedAt IS NULL OR endedAt > :since ORDER BY startedAt DESC")
     suspend fun getSessionsEndingAfter(since: Instant): List<SessionWithSegments>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM wear_sessions WHERE endedAt IS NOT NULL AND endedAt <= :before)")
+    fun observeHasSessionsBefore(before: Instant): Flow<Boolean>
+
     @Transaction
     @Query(
         "SELECT * FROM wear_sessions " +

@@ -207,6 +207,10 @@
     <string name="a11y_total_goal_reached">Total wear time: %1$s %2$s, goal reached</string>
     <string name="a11y_total_goal_not_reached">Total wear time: %1$s %2$s, goal not reached</string>
     <string name="history_segment_ongoing">ongoing</string>
-    <string name="history_section_days">Daily log</string>
-    <string name="history_show_more">Show more</string>
+    <string name="history_section_recent">Last 7 days</string>
+    <string name="history_section_months">By month</string>
+    <string name="history_month_summary">%1$d/%2$d days met</string>
+    <string name="history_show_older_months">Older months</string>
+    <string name="a11y_month_expanded">Expanded</string>
+    <string name="a11y_month_collapsed">Collapsed</string>
 </resources>
