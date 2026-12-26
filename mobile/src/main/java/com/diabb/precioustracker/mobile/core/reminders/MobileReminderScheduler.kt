@@ -185,12 +185,13 @@ class MobileReminderScheduler @Inject constructor(@ApplicationContext private va
             }
 
             if (settings.morningNotifEnabled) {
-                val skipToday = progress.status == SnapshotWearStatus.WEARING
+                val skipToday = progress.status != SnapshotWearStatus.IDLE || progress.isGoalReached
                 result[ReminderType.MORNING] = nextDailyTriggerMs(now, zone, settings.morningHour, settings.morningMinute, skipToday, minDailyLeadSeconds)
             }
 
-            if (settings.eveningNotifEnabled && progress.status == SnapshotWearStatus.IDLE && progress.wornMillis == 0L) {
-                result[ReminderType.EVENING] = nextDailyTriggerMs(now, zone, settings.eveningHour, settings.eveningMinute, false, minDailyLeadSeconds)
+            if (settings.eveningNotifEnabled) {
+                val skipToday = progress.status != SnapshotWearStatus.IDLE || progress.wornMillis > 0L
+                result[ReminderType.EVENING] = nextDailyTriggerMs(now, zone, settings.eveningHour, settings.eveningMinute, skipToday, minDailyLeadSeconds)
             }
 
             return result

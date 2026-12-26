@@ -15,11 +15,15 @@ import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import timber.log.Timber
 import javax.inject.Inject
@@ -81,10 +85,16 @@ class WatchWearableListenerService : WearableListenerService() {
                     backupManager.importJsonContent(rawBytes.decodeToString())
                     companionSync.pushSnapshotToNode(channel.nodeId)
                 }
+            } catch (error: TimeoutCancellationException) {
+                Timber.w(error, "Timed out processing backup import channel")
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 Timber.w(error, "Failed to process backup import channel")
             } finally {
-                runCatching { channelClient.close(channel).await() }
+                withContext(NonCancellable) {
+                    runCatching { channelClient.close(channel).await() }
+                }
             }
         }
     }

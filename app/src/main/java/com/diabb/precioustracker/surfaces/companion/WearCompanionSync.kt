@@ -12,9 +12,11 @@ import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Provider
@@ -103,10 +106,14 @@ class WearCompanionSync @Inject constructor(
                     stream.write(payload)
                     stream.flush()
                 }
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 Timber.w(error, "Failed to send snapshot payload to %s", nodeId)
             } finally {
-                runCatching { channelClient.close(channel).await() }
+                withContext(NonCancellable) {
+                    runCatching { channelClient.close(channel).await() }
+                }
             }
         }
     }

@@ -33,26 +33,49 @@ class MobileReminderScheduleTest {
         val result = MobileReminderScheduler.computeReminderSchedules(progress, settings, now, zone)
         assertEquals(goalEnd.toEpochMilli(), result[ReminderType.GOAL_REACHED])
         assertEquals(LocalDate.of(2026, 12, 21).atTime(8, 0).atZone(zone).toInstant().toEpochMilli(), result[ReminderType.MORNING])
-        assertFalse(ReminderType.EVENING in result)
+        assertEquals(LocalDate.of(2026, 12, 21).atTime(21, 0).atZone(zone).toInstant().toEpochMilli(), result[ReminderType.EVENING])
         assertFalse(ReminderType.PROLONGED_PAUSE in result)
     }
 
     @Test
-    fun `schedules prolonged pause and evening only when idle with zero wear`() {
+    fun `schedules prolonged pause and skips today evening when already worn or active`() {
         val now = LocalDate.of(2026, 12, 20).atTime(10, 0).atZone(zone).toInstant()
+        val tomorrowEvening = LocalDate.of(2026, 12, 21).atTime(21, 0).atZone(zone).toInstant().toEpochMilli()
+        val tomorrowMorning = LocalDate.of(2026, 12, 21).atTime(8, 0).atZone(zone).toInstant().toEpochMilli()
         val pausedProgress = SnapshotActiveProgress(status = SnapshotWearStatus.PAUSED, pausedSince = now.minusSeconds(1_800L))
-        val settings = SnapshotSettings(pauseNotifEnabled = true, eveningNotifEnabled = true, eveningHour = 21, eveningMinute = 0)
+        val settings = SnapshotSettings(
+            pauseNotifEnabled = true,
+            morningNotifEnabled = true,
+            morningHour = 8,
+            morningMinute = 0,
+            eveningNotifEnabled = true,
+            eveningHour = 21,
+            eveningMinute = 0,
+        )
 
         val pausedResult = MobileReminderScheduler.computeReminderSchedules(pausedProgress, settings, now, zone)
         assertEquals(now.plusSeconds(5_400L).toEpochMilli(), pausedResult[ReminderType.PROLONGED_PAUSE])
-        assertFalse(ReminderType.EVENING in pausedResult)
+        assertEquals(tomorrowMorning, pausedResult[ReminderType.MORNING])
+        assertEquals(tomorrowEvening, pausedResult[ReminderType.EVENING])
 
         val idleWithWear = SnapshotActiveProgress(status = SnapshotWearStatus.IDLE, wornMillis = 3_600_000L)
-        assertFalse(ReminderType.EVENING in MobileReminderScheduler.computeReminderSchedules(idleWithWear, settings, now, zone))
+        assertEquals(tomorrowEvening, MobileReminderScheduler.computeReminderSchedules(idleWithWear, settings, now, zone)[ReminderType.EVENING])
+
+        val idleGoalReached = SnapshotActiveProgress(status = SnapshotWearStatus.IDLE, wornMillis = 54_000_000L, isGoalReached = true)
+        assertEquals(tomorrowMorning, MobileReminderScheduler.computeReminderSchedules(idleGoalReached, settings, now, zone)[ReminderType.MORNING])
 
         val idleResult = MobileReminderScheduler.computeReminderSchedules(SnapshotActiveProgress(status = SnapshotWearStatus.IDLE), settings, now, zone)
         assertTrue(ReminderType.EVENING in idleResult)
         assertEquals(LocalDate.of(2026, 12, 20).atTime(21, 0).atZone(zone).toInstant().toEpochMilli(), idleResult[ReminderType.EVENING])
+
+        val eveningDisabled = settings.copy(eveningNotifEnabled = false)
+        val eveningDisabledResult = MobileReminderScheduler.computeReminderSchedules(
+            SnapshotActiveProgress(status = SnapshotWearStatus.IDLE),
+            eveningDisabled,
+            now,
+            zone,
+        )
+        assertFalse(ReminderType.EVENING in eveningDisabledResult)
     }
 
     @Test
