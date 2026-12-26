@@ -4,9 +4,11 @@ import com.diabb.precioustracker.PreciousTestRule
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
+import com.diabb.precioustracker.shared.protocol.WatchAppInfo
 import com.diabb.precioustracker.shared.protocol.WatchCommand
 import com.diabb.precioustracker.shared.protocol.WatchResponse
 import com.diabb.precioustracker.shared.protocol.WearProtocol
+import com.diabb.precioustracker.surfaces.update.WatchAppInfoProvider
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -22,6 +24,14 @@ class WatchCommandHandlerTest {
     @get:Rule
     val rule = PreciousTestRule(initialInstant = Instant.parse("2026-12-20T12:00:00Z"))
 
+    private val expectedWatchInfo = WatchAppInfo(
+        packageName = "com.diabb.precioustracker.debug",
+        versionName = "2.5.0",
+        versionCode = 250L,
+        signingCertSha256 = "abc123",
+        canRequestPackageInstalls = true,
+    )
+
     private lateinit var handler: WatchCommandHandler
 
     @Before
@@ -30,6 +40,9 @@ class WatchCommandHandlerTest {
             controller = rule.controller,
             companionSync = rule.companionSync,
             timeSource = rule.timeSource,
+            appInfoProvider = object : WatchAppInfoProvider {
+                override fun currentAppInfo(): WatchAppInfo = expectedWatchInfo
+            },
         )
     }
 
@@ -105,6 +118,10 @@ class WatchCommandHandlerTest {
 
         assertEquals(CommandStatus.OK, send(WatchCommand.ClearAll).status)
         assertTrue(rule.controller.buildCompanionSnapshot().sessions.isEmpty())
+
+        val infoResponse = send(WatchCommand.GetWatchInfo)
+        assertEquals(CommandStatus.OK, infoResponse.status)
+        assertEquals(expectedWatchInfo, infoResponse.watchInfo)
     }
 
     @Test

@@ -12,6 +12,7 @@ import com.diabb.precioustracker.shared.protocol.SnapshotSettings
 import com.diabb.precioustracker.shared.protocol.WatchCommand
 import com.diabb.precioustracker.shared.protocol.WatchResponse
 import com.diabb.precioustracker.shared.protocol.WearProtocol
+import com.diabb.precioustracker.surfaces.update.WatchAppInfoProvider
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -27,6 +28,7 @@ class WatchCommandHandler @Inject constructor(
     private val controller: TrackingController,
     private val companionSync: CompanionSync,
     private val timeSource: TimeSource,
+    private val appInfoProvider: WatchAppInfoProvider,
 ) {
     suspend fun handleRequest(senderNodeId: String, payload: ByteArray): ByteArray {
         val raw = payload.decodeToString()
@@ -50,6 +52,12 @@ class WatchCommandHandler @Inject constructor(
                 }
                 if (command == null) {
                     WatchResponse(status = CommandStatus.INVALID_PAYLOAD)
+                } else if (command is WatchCommand.GetWatchInfo) {
+                    WatchResponse(
+                        status = CommandStatus.OK,
+                        revisionEpochMs = timeSource.now().toEpochMilli(),
+                        watchInfo = appInfoProvider.currentAppInfo(),
+                    )
                 } else {
                     WatchResponse(
                         status = executeCommand(senderNodeId, command),
@@ -88,6 +96,7 @@ class WatchCommandHandler @Inject constructor(
             companionSync.pushSnapshotToNode(senderNodeId)
             CommandStatus.OK
         }
+        WatchCommand.GetWatchInfo -> CommandStatus.OK
         WatchCommand.ClearAll -> {
             controller.clearAll()
             CommandStatus.OK

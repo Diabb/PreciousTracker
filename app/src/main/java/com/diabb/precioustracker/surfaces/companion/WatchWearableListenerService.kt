@@ -7,6 +7,7 @@ import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.GzipCodec
 import com.diabb.precioustracker.shared.protocol.WatchResponse
 import com.diabb.precioustracker.shared.protocol.WearProtocol
+import com.diabb.precioustracker.surfaces.update.WatchUpdateManager
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.tasks.Task
@@ -38,6 +39,9 @@ class WatchWearableListenerService : WearableListenerService() {
 
     @Inject
     lateinit var companionSync: CompanionSync
+
+    @Inject
+    lateinit var watchUpdateManager: WatchUpdateManager
 
     @Inject
     @IoDispatcher
@@ -77,9 +81,14 @@ class WatchWearableListenerService : WearableListenerService() {
     }
 
     override fun onChannelOpened(channel: ChannelClient.Channel) {
-        if (channel.path != WearProtocol.PATH_BACKUP_IMPORT_CHANNEL || !hasPlayServices()) {
-            return
+        if (!hasPlayServices()) return
+        when (channel.path) {
+            WearProtocol.PATH_BACKUP_IMPORT_CHANNEL -> handleBackupChannel(channel)
+            WearProtocol.PATH_WATCH_APK_CHANNEL -> handleWatchApkChannel(channel)
         }
+    }
+
+    private fun handleBackupChannel(channel: ChannelClient.Channel) {
         serviceScope.launch {
             val channelClient = Wearable.getChannelClient(this@WatchWearableListenerService)
             try {
@@ -98,6 +107,32 @@ class WatchWearableListenerService : WearableListenerService() {
                 throw error
             } catch (error: Exception) {
                 Timber.w(error, "Failed to process backup import channel")
+            } finally {
+                withContext(NonCancellable) {
+                    closeChannelQuietly(channelClient, channel)
+                }
+            }
+        }
+    }
+
+    private fun handleWatchApkChannel(channel: ChannelClient.Channel) {
+        serviceScope.launch {
+            val channelClient = Wearable.getChannelClient(this@WatchWearableListenerService)
+            try {
+                withTimeout(WearProtocol.APK_TRANSFER_TIMEOUT_MS) {
+                    if (!isNearbyNode(channel.nodeId)) return@withTimeout
+                    val input = channelClient.getInputStream(channel).await()
+                    val result = input.use { stream ->
+                        watchUpdateManager.receiveApkStream(stream)
+                    }
+                    Timber.i("Watch APK update channel result: %s", result)
+                }
+            } catch (error: TimeoutCancellationException) {
+                Timber.w(error, "Timed out receiving watch APK channel")
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Timber.w(error, "Failed to receive watch APK channel")
             } finally {
                 withContext(NonCancellable) {
                     closeChannelQuietly(channelClient, channel)

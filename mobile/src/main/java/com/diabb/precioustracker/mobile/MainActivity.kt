@@ -1,5 +1,7 @@
 package com.diabb.precioustracker.mobile
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -16,8 +18,10 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -25,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.IntentCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -73,16 +78,30 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var repository: CompanionRepository
 
+    private var pendingSharedApkUri by mutableStateOf<Uri?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         window.isNavigationBarContrastEnforced = false
+        if (savedInstanceState == null) {
+            extractSharedApkUri(intent)?.let { pendingSharedApkUri = it }
+        }
         setContent {
             PreciousMobileTheme {
-                MobileAppRoot()
+                MobileAppRoot(
+                    sharedApkUri = pendingSharedApkUri,
+                    onSharedApkConsumed = { pendingSharedApkUri = null },
+                )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractSharedApkUri(intent)?.let { pendingSharedApkUri = it }
     }
 
     override fun onResume() {
@@ -91,11 +110,28 @@ class MainActivity : ComponentActivity() {
             repository.requestSync()
         }
     }
+
+    private fun extractSharedApkUri(intent: Intent?): Uri? {
+        if (intent?.action != Intent.ACTION_SEND) return null
+        return IntentCompat.getParcelableExtra(
+            intent,
+            Intent.EXTRA_STREAM,
+            Uri::class.java,
+        )
+    }
 }
 
 @Composable
-private fun MobileAppRoot() {
+private fun MobileAppRoot(sharedApkUri: Uri?, onSharedApkConsumed: () -> Unit) {
     var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(sharedApkUri) {
+        if (sharedApkUri != null) {
+            val settingsIndex = TopLevelTabs.indexOfFirst { it.route == SettingsTabKey }
+            if (settingsIndex >= 0) {
+                selectedTabIndex = settingsIndex
+            }
+        }
+    }
     val backStacks: Map<MobileRoute, NavBackStack<NavKey>> = TopLevelTabs.associate { tab ->
         tab.route to rememberNavBackStack(tab.route)
     }
@@ -146,7 +182,11 @@ private fun MobileAppRoot() {
             )
         }
         entry<SettingsTabKey> {
-            SettingsRoute(snackbarHostState = snackbarHostState)
+            SettingsRoute(
+                snackbarHostState = snackbarHostState,
+                sharedApkUri = sharedApkUri,
+                onSharedApkConsumed = onSharedApkConsumed,
+            )
         }
         entry<DayDetailKey> { key ->
             DayDetailRoute(

@@ -233,4 +233,24 @@
     <string name="history_profile_pauses_value">%1$s/j · %2$s</string>
     <string name="history_profile_day_a11y">%1$s, %2$d pour cent de réussite</string>
     <string name="medical_prior_90d_compliance">90j avant : %1$d %% · %2$s/j (%3$d/%4$d j)</string>
+
+    <string name="watch_update_section_title">Mise à jour montre (hors-ligne)</string>
+    <string name="watch_update_current_version">Installée sur la montre : v%1$s (%2$d)</string>
+    <string name="watch_update_version_unknown">Connectez la montre pour vérifier sa version.</string>
+    <string name="watch_update_permission_warning">La montre n\'est pas encore autorisée à installer des mises à jour. Autorisez-la ou lancez une fois le script Wi-Fi.</string>
+    <string name="watch_update_check_button">Vérifier</string>
+    <string name="watch_update_pick_apk">Choisir APK</string>
+    <string name="watch_update_transferring">Envoi vers la montre (%1$d %%)...</string>
+    <string name="watch_update_transfer_done">APK envoyé. Confirmez l\'installation sur la montre.</string>
+    <string name="watch_update_confirm_title">Envoyer la mise à jour ?</string>
+    <string name="watch_update_confirm_body">Envoyer v%2$s pour remplacer v%1$s sur la montre en Bluetooth ?</string>
+    <string name="watch_update_send_button">Envoyer</string>
+    <string name="watch_update_err_same_version">Cet APK est déjà installé sur la montre.</string>
+    <string name="watch_update_err_downgrade">Impossible d\'installer une version plus ancienne.</string>
+    <string name="watch_update_err_package">Le nom du package ne correspond pas à la montre (debug vs release).</string>
+    <string name="watch_update_err_signature">La signature de l\'APK ne correspond pas à l\'app installée.</string>
+    <string name="watch_update_err_too_large">L\'APK dépasse la limite de 32 Mo.</string>
+    <string name="watch_update_err_invalid">Fichier APK invalide ou illisible.</string>
+    <string name="watch_update_err_disconnected">Connectez d\'abord la montre à proximité.</string>
+    <string name="watch_update_err_transfer">Échec du transfert de l\'APK vers la montre.</string>
 </resources>

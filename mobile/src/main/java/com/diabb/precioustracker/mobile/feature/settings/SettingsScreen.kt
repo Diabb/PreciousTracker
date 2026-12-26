@@ -86,9 +86,15 @@ import kotlin.math.roundToInt
 private const val DEFAULT_EXPORT_NAME = "precious_backup.json"
 private const val MIME_JSON = "application/json"
 private val IMPORT_MIME_TYPES = arrayOf(MIME_JSON, "text/plain", "application/octet-stream")
+private val APK_MIME_TYPES = arrayOf("application/vnd.android.package-archive", "application/octet-stream")
 
 @Composable
-fun SettingsRoute(snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsRoute(
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    sharedApkUri: Uri? = null,
+    onSharedApkConsumed: () -> Unit = {},
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -101,6 +107,9 @@ fun SettingsRoute(snackbarHostState: SnackbarHostState = remember { SnackbarHost
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri -> if (uri != null) viewModel.importBackup(context.contentResolver, uri) }
+    val apkPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) viewModel.inspectWatchApk(context.contentResolver, uri) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -109,24 +118,16 @@ fun SettingsRoute(snackbarHostState: SnackbarHostState = remember { SnackbarHost
         }
     }
 
+    LaunchedEffect(sharedApkUri) {
+        if (sharedApkUri != null) {
+            viewModel.inspectWatchApk(context.contentResolver, sharedApkUri)
+            onSharedApkConsumed()
+        }
+    }
+
     LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { feedback ->
-            val msgRes = when (feedback) {
-                SettingsFeedback.COMMAND_OK -> if (latestIsCompanion) R.string.msg_command_ok else R.string.msg_command_ok_local
-                SettingsFeedback.COMMAND_INVALID -> R.string.msg_command_invalid_range
-                SettingsFeedback.COMMAND_FAILED -> R.string.msg_command_failed
-                SettingsFeedback.EXPORT_SUCCESS -> R.string.msg_export_success
-                SettingsFeedback.EXPORT_FAILED -> R.string.msg_export_failed
-                SettingsFeedback.IMPORT_SENT -> if (latestIsCompanion) R.string.msg_import_sent else R.string.msg_import_ok_local
-                SettingsFeedback.IMPORT_INVALID -> R.string.msg_import_invalid
-                SettingsFeedback.IMPORT_FAILED -> R.string.msg_import_failed
-                SettingsFeedback.CLEARED -> R.string.msg_cleared
-                SettingsFeedback.MIGRATION_OK -> R.string.msg_migration_ok
-                SettingsFeedback.MIGRATION_ACTIVE_SESSION -> R.string.msg_migration_active_session
-                SettingsFeedback.MIGRATION_FAILED -> R.string.msg_migration_failed
-                SettingsFeedback.SWITCHED_TO_LOCAL -> R.string.msg_switched_to_local
-            }
-            snackbarHostState.showSnackbar(resources.getString(msgRes))
+            snackbarHostState.showSnackbar(resources.getString(settingsFeedbackMessageRes(feedback, latestIsCompanion)))
         }
     }
 
@@ -149,6 +150,10 @@ fun SettingsRoute(snackbarHostState: SnackbarHostState = remember { SnackbarHost
         onClearConfirmed = viewModel::clearAll,
         onMigrateConfirmed = viewModel::migrateToWatch,
         onSwitchLocalConfirmed = viewModel::switchToAutonomousLocal,
+        onRefreshWatchInfo = viewModel::refreshWatchInfo,
+        onSelectWatchApk = { apkPickerLauncher.launch(APK_MIME_TYPES) },
+        onConfirmSendWatchApk = viewModel::confirmSendWatchApk,
+        onCancelPendingWatchApk = viewModel::cancelPendingWatchApk,
     )
 
     if (showNotifDeniedDialog) {
@@ -197,6 +202,10 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     onMigrateConfirmed: () -> Unit = {},
     onSwitchLocalConfirmed: () -> Unit = {},
+    onRefreshWatchInfo: () -> Unit = {},
+    onSelectWatchApk: () -> Unit = {},
+    onConfirmSendWatchApk: () -> Unit = {},
+    onCancelPendingWatchApk: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -253,6 +262,17 @@ fun SettingsScreen(
                     onImportClick = { activeDialog = SettingsDialog.IMPORT },
                 )
             }
+            if (state.isCompanionMode) {
+                item(key = "settings_watch_update", contentType = "watch_update") {
+                    WatchUpdateSectionCard(
+                        updateState = state.watchUpdate,
+                        nearbyWatchConnected = state.nearbyWatchConnected,
+                        isBusy = state.isBusy,
+                        onRefreshInfo = onRefreshWatchInfo,
+                        onSelectApk = onSelectWatchApk,
+                    )
+                }
+            }
             item(key = "settings_danger", contentType = "danger") {
                 DangerSectionCard(enabled = enabled, onClearClick = { activeDialog = SettingsDialog.CLEAR })
             }
@@ -266,6 +286,17 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+
+    val pendingApk = state.watchUpdate.pendingApk
+    val currentWatchInfo = state.watchUpdate.watchInfo
+    if (pendingApk != null && currentWatchInfo != null) {
+        WatchUpdateConfirmDialog(
+            currentInfo = currentWatchInfo,
+            pendingApk = pendingApk,
+            onConfirm = onConfirmSendWatchApk,
+            onDismiss = onCancelPendingWatchApk,
+        )
     }
 
     val currentDialog = activeDialog
@@ -674,6 +705,25 @@ private fun SettingsTimePickerDialog(initialHour: Int, initialMinute: Int, is24H
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
+}
+
+private fun settingsFeedbackMessageRes(feedback: SettingsFeedback, isCompanion: Boolean): Int = when (feedback) {
+    SettingsFeedback.COMMAND_OK -> if (isCompanion) R.string.msg_command_ok else R.string.msg_command_ok_local
+    SettingsFeedback.COMMAND_INVALID -> R.string.msg_command_invalid_range
+    SettingsFeedback.COMMAND_FAILED -> R.string.msg_command_failed
+    SettingsFeedback.EXPORT_SUCCESS -> R.string.msg_export_success
+    SettingsFeedback.EXPORT_FAILED -> R.string.msg_export_failed
+    SettingsFeedback.IMPORT_SENT -> if (isCompanion) R.string.msg_import_sent else R.string.msg_import_ok_local
+    SettingsFeedback.IMPORT_INVALID -> R.string.msg_import_invalid
+    SettingsFeedback.IMPORT_FAILED -> R.string.msg_import_failed
+    SettingsFeedback.CLEARED -> R.string.msg_cleared
+    SettingsFeedback.MIGRATION_OK -> R.string.msg_migration_ok
+    SettingsFeedback.MIGRATION_ACTIVE_SESSION -> R.string.msg_migration_active_session
+    SettingsFeedback.MIGRATION_FAILED -> R.string.msg_migration_failed
+    SettingsFeedback.SWITCHED_TO_LOCAL -> R.string.msg_switched_to_local
+    SettingsFeedback.UPDATE_SENT -> R.string.watch_update_transfer_done
+    SettingsFeedback.UPDATE_FAILED -> R.string.watch_update_err_transfer
+    SettingsFeedback.UPDATE_DISCONNECTED -> R.string.watch_update_err_disconnected
 }
 
 @Preview

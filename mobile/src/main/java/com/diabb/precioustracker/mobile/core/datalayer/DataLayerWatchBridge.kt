@@ -18,6 +18,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
@@ -25,8 +27,12 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import timber.log.Timber
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+
+private const val APK_STREAM_BUFFER_BYTES = 16 * 1024
+private const val PERCENT_SCALE = 100
 
 @Singleton
 class DataLayerWatchBridge @Inject constructor(@ApplicationContext private val context: Context, @IoDispatcher private val ioDispatcher: CoroutineDispatcher) :
@@ -114,6 +120,55 @@ class DataLayerWatchBridge @Inject constructor(@ApplicationContext private val c
             throw error
         } catch (error: Exception) {
             Timber.w(error, "Failed to stream backup import")
+            false
+        }
+    }
+
+    override suspend fun sendWatchApk(nodeId: String, apkFile: File, onProgress: (Float) -> Unit): Boolean = withContext(ioDispatcher) {
+        val totalBytes = apkFile.length()
+        if (!hasPlayServices() || !apkFile.exists()) return@withContext false
+        if (totalBytes <= 0L || totalBytes > WearProtocol.MAX_APK_TRANSFER_BYTES) return@withContext false
+        val channelClient = Wearable.getChannelClient(context)
+        try {
+            withTimeout(WearProtocol.APK_TRANSFER_TIMEOUT_MS) {
+                val channel = channelClient.openChannel(nodeId, WearProtocol.PATH_WATCH_APK_CHANNEL).await()
+                try {
+                    val output = channelClient.getOutputStream(channel).await()
+                    val buffer = ByteArray(APK_STREAM_BUFFER_BYTES)
+                    var sent = 0L
+                    var lastPercent = -1
+                    apkFile.inputStream().use { input ->
+                        output.use { stream ->
+                            while (true) {
+                                currentCoroutineContext().ensureActive()
+                                val read = input.read(buffer)
+                                if (read == -1) break
+                                stream.write(buffer, 0, read)
+                                sent += read
+                                val progress = (sent.toFloat() / totalBytes).coerceIn(0f, 1f)
+                                val percent = (progress * PERCENT_SCALE).toInt()
+                                if (percent != lastPercent) {
+                                    lastPercent = percent
+                                    onProgress(progress)
+                                }
+                            }
+                            stream.flush()
+                        }
+                    }
+                    true
+                } finally {
+                    withContext(NonCancellable) {
+                        closeChannelQuietly(channelClient, channel)
+                    }
+                }
+            }
+        } catch (error: TimeoutCancellationException) {
+            Timber.w(error, "Watch APK channel timed out")
+            false
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Timber.w(error, "Failed to stream watch APK")
             false
         }
     }

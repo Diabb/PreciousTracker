@@ -13,6 +13,8 @@ import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.WearSurfaceSync
 import com.diabb.precioustracker.surfaces.companion.WearCompanionSync
 import com.diabb.precioustracker.surfaces.notifications.WorkReminderCoordinator
+import com.diabb.precioustracker.surfaces.update.AndroidWatchAppInfoProvider
+import com.diabb.precioustracker.surfaces.update.WatchAppInfoProvider
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -78,4 +80,8 @@ abstract class CoreBindingsModule {
     @Binds
     @Singleton
     abstract fun bindCompanionSync(impl: WearCompanionSync): CompanionSync
+
+    @Binds
+    @Singleton
+    abstract fun bindWatchAppInfoProvider(impl: AndroidWatchAppInfoProvider): WatchAppInfoProvider
 }

@@ -14,6 +14,7 @@ import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
 import com.diabb.precioustracker.shared.protocol.SnapshotSessionState
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
+import com.diabb.precioustracker.shared.protocol.WatchAppInfo
 import com.diabb.precioustracker.shared.protocol.WatchCommand
 import com.diabb.precioustracker.shared.protocol.WatchResponse
 import com.diabb.precioustracker.shared.protocol.WearProtocol
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -134,6 +136,22 @@ class CompanionRepository @Inject constructor(
         _isSyncingFlow.value = true
         return try {
             watchBridge.sendBackupImport(connected.nodeId, rawJsonBytes)
+        } finally {
+            _isSyncingFlow.value = false
+        }
+    }
+
+    suspend fun fetchWatchInfo(): WatchAppInfo? {
+        val node = nearbyWatchFlow.value as? WatchConnectionState.Connected ?: return null
+        val response = watchBridge.sendCommand(node.nodeId, WatchCommand.GetWatchInfo)
+        return if (response.status == CommandStatus.OK) response.watchInfo else null
+    }
+
+    suspend fun sendWatchApk(apkFile: File, onProgress: (Float) -> Unit): Boolean {
+        val node = nearbyWatchFlow.value as? WatchConnectionState.Connected ?: return false
+        _isSyncingFlow.value = true
+        return try {
+            watchBridge.sendWatchApk(node.nodeId, apkFile, onProgress)
         } finally {
             _isSyncingFlow.value = false
         }

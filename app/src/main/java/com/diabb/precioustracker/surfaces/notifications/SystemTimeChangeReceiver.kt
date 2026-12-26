@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.diabb.precioustracker.core.di.IoDispatcher
 import com.diabb.precioustracker.core.domain.TrackingController
+import com.diabb.precioustracker.surfaces.update.WatchUpdateManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -21,6 +22,9 @@ import kotlin.time.Duration.Companion.milliseconds
 class SystemTimeChangeReceiver : BroadcastReceiver() {
     @Inject
     lateinit var controller: TrackingController
+
+    @Inject
+    lateinit var watchUpdateManager: WatchUpdateManager
 
     @Inject
     @IoDispatcher
@@ -49,6 +53,9 @@ class SystemTimeChangeReceiver : BroadcastReceiver() {
 
     internal suspend fun handleAction(action: String?) {
         if (action == null || action !in ALLOWED_ACTIONS) return
+        if (action == Intent.ACTION_MY_PACKAGE_REPLACED && ::watchUpdateManager.isInitialized) {
+            watchUpdateManager.clearPendingUpdate()
+        }
         controller.resyncAfterSystemChange()
     }
 

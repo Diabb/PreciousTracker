@@ -97,6 +97,13 @@ echo "Installing $(basename "$APK_PATH") on $SERIAL (replace, data kept) ..."
 
 if "$ADB" -s "$SERIAL" shell pm list packages | grep -q 'precioustracker'; then
     echo "OK: package installed."
+    for pkg in $("$ADB" -s "$SERIAL" shell pm list packages | tr -d '\r' | sed 's/^package://' | grep '^com\.diabb\.precioustracker'); do
+        if "$ADB" -s "$SERIAL" shell appops set "$pkg" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1; then
+            echo "OK: enabled REQUEST_INSTALL_PACKAGES for $pkg (offline phone-to-watch updates ready)."
+        else
+            echo "Note: could not set appops REQUEST_INSTALL_PACKAGES for $pkg (grant it on the watch if prompted)."
+        fi
+    done
 else
     echo "Warning: install returned success but package 'precioustracker' was not listed." >&2
     echo "Check manually: adb -s $SERIAL shell pm list packages" >&2

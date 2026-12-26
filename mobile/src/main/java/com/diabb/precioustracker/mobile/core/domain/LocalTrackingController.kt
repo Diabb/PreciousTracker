@@ -61,6 +61,7 @@ class LocalTrackingController @Inject constructor(private val snapshotStore: Loc
                 ) to CommandStatus.OK
             }
         }
+        WatchCommand.GetWatchInfo -> null to CommandStatus.ERROR
     }
 
     private fun startSession(current: CompanionSnapshot, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> {
