@@ -129,11 +129,6 @@ class CompanionRepository @Inject constructor(
         reminderScheduler.sync(snapshotFlow.value)
     }
 
-    fun markCompanionMode() {
-        modeStore.setCompanionMode(true)
-        reminderScheduler.sync(snapshotFlow.value)
-    }
-
     suspend fun sendBackupImport(rawJsonBytes: ByteArray): Boolean {
         val connected = connectionStateFlow.value as? WatchConnectionState.Connected ?: return false
         _isSyncingFlow.value = true

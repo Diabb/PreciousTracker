@@ -14,6 +14,7 @@ import com.google.android.gms.wearable.Wearable
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -96,7 +97,9 @@ class DataLayerWatchBridge @Inject constructor(@ApplicationContext private val c
                     }
                     true
                 } finally {
-                    runCatching { channelClient.close(channel).await() }
+                    withContext(NonCancellable) {
+                        runCatching { channelClient.close(channel).await() }
+                    }
                 }
             }
         } catch (error: TimeoutCancellationException) {

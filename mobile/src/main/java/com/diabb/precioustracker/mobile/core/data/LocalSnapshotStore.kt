@@ -30,24 +30,13 @@ class LocalSnapshotStore private constructor(private val file: File, private val
     )
 
     private val mutex = Mutex()
+    private var isLoaded = false
     private val _snapshotFlow = MutableStateFlow<CompanionSnapshot?>(null)
     val snapshotFlow: StateFlow<CompanionSnapshot?> = _snapshotFlow.asStateFlow()
 
     suspend fun load(): CompanionSnapshot? = withContext(ioDispatcher) {
         mutex.withLock {
-            val loaded = runCatching {
-                if (!file.isFile || file.length() > WearProtocol.MAX_TRANSFER_BYTES) {
-                    null
-                } else {
-                    val raw = file.readText(Charsets.UTF_8)
-                    val decoded = WearProtocol.JsonFormat.decodeFromString(CompanionSnapshot.serializer(), raw)
-                    decoded.takeIf { it.protocolVersion == WearProtocol.PROTOCOL_VERSION }
-                }
-            }.onFailure { error ->
-                Timber.w(error, "Failed to read cached companion snapshot")
-            }.getOrNull()
-            _snapshotFlow.value = loaded
-            loaded
+            loadFromDiskLocked()
         }
     }
 
@@ -60,6 +49,9 @@ class LocalSnapshotStore private constructor(private val file: File, private val
     suspend fun <R> mutate(defaultSnapshot: () -> CompanionSnapshot, transform: (CompanionSnapshot) -> Pair<CompanionSnapshot?, R>): R =
         withContext(ioDispatcher) {
             mutex.withLock {
+                if (!isLoaded) {
+                    loadFromDiskLocked()
+                }
                 val current = _snapshotFlow.value ?: defaultSnapshot()
                 val (updated, result) = transform(current)
                 if (updated != null) {
@@ -68,6 +60,23 @@ class LocalSnapshotStore private constructor(private val file: File, private val
                 result
             }
         }
+
+    private fun loadFromDiskLocked(): CompanionSnapshot? {
+        val loaded = runCatching {
+            if (!file.isFile || file.length() == 0L || file.length() > WearProtocol.MAX_TRANSFER_BYTES) {
+                null
+            } else {
+                val raw = file.readText(Charsets.UTF_8)
+                val decoded = WearProtocol.JsonFormat.decodeFromString(CompanionSnapshot.serializer(), raw)
+                decoded.takeIf { it.protocolVersion == WearProtocol.PROTOCOL_VERSION }
+            }
+        }.onFailure { error ->
+            Timber.w(error, "Failed to read cached companion snapshot")
+        }.getOrNull()
+        _snapshotFlow.value = loaded
+        isLoaded = true
+        return loaded
+    }
 
     private fun writeAtomic(snapshot: CompanionSnapshot): Boolean {
         val encoded = WearProtocol.JsonFormat.encodeToString(CompanionSnapshot.serializer(), snapshot)
@@ -91,6 +100,7 @@ class LocalSnapshotStore private constructor(private val file: File, private val
         }.getOrDefault(false)
         if (ok) {
             _snapshotFlow.value = snapshot
+            isLoaded = true
         }
         return ok
     }
@@ -103,6 +113,7 @@ class LocalSnapshotStore private constructor(private val file: File, private val
                 }
             }
             _snapshotFlow.value = null
+            isLoaded = true
         }
     }
 

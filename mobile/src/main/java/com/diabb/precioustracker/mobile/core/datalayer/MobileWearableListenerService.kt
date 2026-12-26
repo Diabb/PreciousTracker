@@ -1,6 +1,7 @@
 package com.diabb.precioustracker.mobile.core.datalayer
 
 import com.diabb.precioustracker.mobile.core.data.LocalSnapshotStore
+import com.diabb.precioustracker.mobile.core.data.MobileModeStore
 import com.diabb.precioustracker.mobile.core.di.IoDispatcher
 import com.diabb.precioustracker.mobile.core.reminders.ReminderScheduler
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
@@ -12,11 +13,15 @@ import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import timber.log.Timber
 import javax.inject.Inject
@@ -25,6 +30,9 @@ import javax.inject.Inject
 class MobileWearableListenerService : WearableListenerService() {
     @Inject
     lateinit var snapshotStore: LocalSnapshotStore
+
+    @Inject
+    lateinit var modeStore: MobileModeStore
 
     @Inject
     lateinit var reminderScheduler: ReminderScheduler
@@ -44,26 +52,28 @@ class MobileWearableListenerService : WearableListenerService() {
             val channelClient = Wearable.getChannelClient(this@MobileWearableListenerService)
             try {
                 withTimeout(CHANNEL_TIMEOUT_MS) {
-                    if (!isNearbyNode(channel.nodeId)) return@withTimeout
+                    if (!modeStore.isCompanionMode.value || !isNearbyNode(channel.nodeId)) return@withTimeout
                     val input = channelClient.getInputStream(channel).await()
                     val rawBytes = input.use { stream ->
                         GzipCodec.decompressBounded(stream, WearProtocol.MAX_TRANSFER_BYTES)
                     } ?: return@withTimeout
-                    val snapshot = WearProtocol.JsonFormat.decodeFromString(
-                        CompanionSnapshot.serializer(),
-                        rawBytes.decodeToString(),
+                    ingestSnapshotPayload(
+                        rawBytes = rawBytes,
+                        isCompanionMode = modeStore.isCompanionMode.value,
+                        snapshotStore = snapshotStore,
+                        reminderScheduler = reminderScheduler,
                     )
-                    if (snapshot.protocolVersion != WearProtocol.PROTOCOL_VERSION) {
-                        Timber.w("Ignoring snapshot with unsupported protocol version %d", snapshot.protocolVersion)
-                        return@withTimeout
-                    }
-                    snapshotStore.save(snapshot)
-                    reminderScheduler.sync(snapshot)
                 }
+            } catch (error: TimeoutCancellationException) {
+                Timber.w(error, "Timed out receiving watch snapshot")
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 Timber.w(error, "Failed to receive watch snapshot")
             } finally {
-                runCatching { channelClient.close(channel).await() }
+                withContext(NonCancellable) {
+                    runCatching { channelClient.close(channel).await() }
+                }
             }
         }
     }
@@ -82,5 +92,28 @@ class MobileWearableListenerService : WearableListenerService() {
 
     companion object {
         private const val CHANNEL_TIMEOUT_MS = 30_000L
+
+        internal suspend fun ingestSnapshotPayload(
+            rawBytes: ByteArray,
+            isCompanionMode: Boolean,
+            snapshotStore: LocalSnapshotStore,
+            reminderScheduler: ReminderScheduler,
+        ): Boolean {
+            if (!isCompanionMode) return false
+            val snapshot = WearProtocol.JsonFormat.decodeFromString(
+                CompanionSnapshot.serializer(),
+                rawBytes.decodeToString(),
+            )
+            val saved = if (snapshot.protocolVersion == WearProtocol.PROTOCOL_VERSION) {
+                snapshotStore.save(snapshot)
+            } else {
+                Timber.w("Ignoring snapshot with unsupported protocol version %d", snapshot.protocolVersion)
+                false
+            }
+            if (saved) {
+                reminderScheduler.sync(snapshot)
+            }
+            return saved
+        }
     }
 }
