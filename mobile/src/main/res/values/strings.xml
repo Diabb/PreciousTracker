@@ -214,4 +214,19 @@
     <string name="history_calendar_day_goal_reached">%1$s, %2$s worn, goal reached</string>
     <string name="history_calendar_day_worn">%1$s, %2$s worn</string>
     <string name="history_calendar_day_empty">%1$s, no wear recorded</string>
+
+    <string name="history_range_90d">90 days</string>
+    <string name="history_monthly_title">Monthly evolution</string>
+    <string name="history_monthly_avg_suffix">%1$s/d</string>
+    <string name="history_monthly_show_more">Show all %1$d months</string>
+    <string name="history_monthly_show_less">Show fewer months</string>
+    <string name="history_monthly_row_a11y">%1$s, %2$d percent success rate, %3$d of %4$d days, average %5$s per day</string>
+    <string name="history_profile_title">Wear profile</string>
+    <string name="history_profile_analyzed_days">Based on %1$d active days</string>
+    <string name="history_profile_avg_start">Avg put-on</string>
+    <string name="history_profile_avg_end">Avg take-off</string>
+    <string name="history_profile_avg_pauses">Avg pauses</string>
+    <string name="history_profile_pauses_value">%1$s/d · %2$s</string>
+    <string name="history_profile_day_a11y">%1$s, %2$d percent success rate</string>
+    <string name="medical_prior_90d_compliance">Prior 90d: %1$d%% · %2$s/d (%3$d/%4$d d)</string>
 </resources>

@@ -6,10 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.di.DefaultDispatcher
+import com.diabb.precioustracker.shared.domain.AdvancedAnalytics
+import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.HistoryWindowStats
+import com.diabb.precioustracker.shared.domain.MonthlyStatsPoint
 import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
 import com.diabb.precioustracker.shared.domain.SnapshotDayBarPoint
 import com.diabb.precioustracker.shared.domain.SnapshotDaySummary
+import com.diabb.precioustracker.shared.domain.WearProfileStats
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
 import com.diabb.precioustracker.shared.protocol.WatchCommand
@@ -43,6 +47,8 @@ data class HistoryUiState(
     val bars: ImmutableList<SnapshotDayBarPoint> = persistentListOf(),
     val dailySummaries: ImmutableList<SnapshotDaySummary> = persistentListOf(),
     val stats: HistoryWindowStats = HistoryWindowStats(0, 0L, 0, 7),
+    val monthlyComparison: ImmutableList<MonthlyStatsPoint> = persistentListOf(),
+    val wearProfile: WearProfileStats? = null,
     val goalHours: Int = 15,
     val isConnected: Boolean = false,
     val isCompanionMode: Boolean = false,
@@ -96,7 +102,11 @@ class HistoryViewModel @Inject constructor(
     fun currentDate(): LocalDate = Instant.now(clock).atZone(clock.zone).toLocalDate()
 
     fun setWindowDays(days: Int) {
-        windowDaysFlow.value = if (days == WINDOW_30_DAYS) WINDOW_30_DAYS else WINDOW_7_DAYS
+        windowDaysFlow.value = when (days) {
+            WINDOW_90_DAYS -> WINDOW_90_DAYS
+            WINDOW_30_DAYS -> WINDOW_30_DAYS
+            else -> WINDOW_7_DAYS
+        }
     }
 
     fun daySummaryFor(epochDay: Long): SnapshotDaySummary? = uiState.value.dailySummaries.firstOrNull { it.date.toEpochDay() == epochDay }
@@ -180,11 +190,15 @@ class HistoryViewModel @Inject constructor(
         val summaries = SnapshotAnalytics.computeDailySummaries(snapshot, now, zone)
         val bars = SnapshotAnalytics.computeDayBars(summaries, snapshot.settings.goalHours, today, windowDays)
         val stats = SnapshotAnalytics.computeWindowStats(summaries, today, windowDays, snapshot.settings.goalHours)
+        val monthlyComparison = AdvancedAnalytics.computeMonthlyComparison(summaries, today).toImmutableList()
+        val wearProfile = AdvancedAnalytics.computeWearProfile(summaries, today, zone, windowDays).takeIf { it.analyzedDays > 0 }
         return HistoryUiState(
             windowDays = windowDays,
             bars = bars.toImmutableList(),
             dailySummaries = summaries.toImmutableList(),
             stats = stats,
+            monthlyComparison = monthlyComparison,
+            wearProfile = wearProfile,
             goalHours = snapshot.settings.goalHours,
             isConnected = isConnected,
             isCompanionMode = isCompanionMode,
@@ -198,6 +212,7 @@ class HistoryViewModel @Inject constructor(
     companion object {
         const val WINDOW_7_DAYS = 7
         const val WINDOW_30_DAYS = 30
+        const val WINDOW_90_DAYS = DomainConstants.WINDOW_90_DAYS
         private const val STOP_TIMEOUT_MS = 5_000L
     }
 }

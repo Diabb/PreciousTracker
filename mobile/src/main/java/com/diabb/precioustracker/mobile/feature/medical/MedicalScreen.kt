@@ -76,6 +76,7 @@ import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.mobile.feature.common.commandMessageRes
 import com.diabb.precioustracker.shared.domain.ContraceptionPhase
 import com.diabb.precioustracker.shared.domain.DomainConstants
+import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.SnapshotConcentrationLevel
 import com.diabb.precioustracker.shared.protocol.SnapshotSpermTest
 import kotlinx.collections.immutable.ImmutableList
@@ -85,6 +86,8 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+
+private const val COMPLIANCE_HIGHLIGHT_PERCENT = 80
 
 @Composable
 fun MedicalRoute(
@@ -543,6 +546,28 @@ private fun SpermTestCard(item: SpermTestItem, dateLabel: String, canModify: Boo
                 MetricColumn(stringResource(R.string.medical_conc_short), concValue, concColor, Modifier.weight(1f))
                 MetricColumn(stringResource(R.string.medical_mobility_short), mobilityValue, PreciousMobileColors.OnSurface, Modifier.weight(1f))
                 MetricColumn(stringResource(R.string.medical_abstinence_column), abstinenceValue, PreciousMobileColors.OnSurface, Modifier.weight(1f))
+            }
+            val compliance = item.compliance90d
+            if (compliance != null) {
+                val complianceColor = if (compliance.successRatePercent >= COMPLIANCE_HIGHLIGHT_PERCENT) {
+                    PreciousMobileColors.Success
+                } else {
+                    PreciousMobileColors.OnSurfaceMuted
+                }
+                Text(
+                    text = stringResource(
+                        R.string.medical_prior_90d_compliance,
+                        compliance.successRatePercent,
+                        DurationFormat.formatCompact(compliance.averageDailyMillis),
+                        compliance.trackedDays,
+                        compliance.windowDays,
+                    ),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = complianceColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(end = 8.dp),
+                )
             }
             if (item.test.note.isNotBlank()) {
                 Text(

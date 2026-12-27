@@ -33,12 +33,16 @@ import com.diabb.precioustracker.mobile.feature.tracker.TrackerUiState
 import com.diabb.precioustracker.shared.domain.ContraceptionPhase
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.HistoryWindowStats
+import com.diabb.precioustracker.shared.domain.MonthlyStatsPoint
 import com.diabb.precioustracker.shared.domain.SnapshotConcentrationLevel
 import com.diabb.precioustracker.shared.domain.SnapshotDayBarPoint
 import com.diabb.precioustracker.shared.domain.SnapshotDaySummary
 import com.diabb.precioustracker.shared.domain.SnapshotSegmentSummary
 import com.diabb.precioustracker.shared.domain.SnapshotSessionSummary
 import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
+import com.diabb.precioustracker.shared.domain.SpermTestCompliance
+import com.diabb.precioustracker.shared.domain.WearProfileStats
+import com.diabb.precioustracker.shared.domain.WeekdayStatsPoint
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
 import com.diabb.precioustracker.shared.protocol.SnapshotSpermTest
 import kotlinx.collections.immutable.persistentListOf
@@ -49,8 +53,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -197,6 +203,28 @@ class MobileScreensTest {
                             averageActiveDayMillis = 15L * 3_600_000L,
                             successRatePercent = 100,
                         ),
+                        monthlyComparison = persistentListOf(
+                            MonthlyStatsPoint(
+                                yearMonth = YearMonth.of(2026, 12),
+                                trackedDays = 10,
+                                evaluatedDays = 10,
+                                goalMetDays = 9,
+                                successRatePercent = 90,
+                                totalWornMillis = 150L * 3_600_000L,
+                                averageActiveDayMillis = 15L * 3_600_000L,
+                                deltaSuccessRateVsPrevious = 5,
+                            ),
+                        ),
+                        wearProfile = WearProfileStats(
+                            weekdayStats = DayOfWeek.entries.map {
+                                WeekdayStatsPoint(it, 2, 2, 100, 15L * 3_600_000L)
+                            },
+                            averageStartMinuteOfDay = 7 * 60,
+                            averageEndMinuteOfDay = 22 * 60,
+                            averageDailyPauseMillis = 30 * 60_000L,
+                            averagePausesPerDay = 1.0,
+                            analyzedDays = 10,
+                        ),
                         isConnected = true,
                     ),
                     onSelectWindow = {},
@@ -207,10 +235,15 @@ class MobileScreensTest {
         }
         composeRule.onNodeWithText("7 days").assertIsDisplayed()
         composeRule.onNodeWithText("30 days").assertIsDisplayed()
+        composeRule.onNodeWithText("90 days").assertIsDisplayed()
         composeRule.onNodeWithText("15h · 15h/d avg").assertIsDisplayed()
         composeRule.onNodeWithText("Success rate").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Best day").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("All-time total").performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Monthly evolution"))
+        composeRule.onNodeWithText("Monthly evolution").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Wear profile"))
+        composeRule.onNodeWithText("Wear profile").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Add session").assertIsDisplayed().performClick()
         assertTrue(added)
     }
@@ -268,6 +301,7 @@ class MobileScreensTest {
                             SpermTestItem(
                                 SnapshotSpermTest(1L, 1_766_220_000_000L, 0.4, 15, 3, "Lab follow-up note"),
                                 SnapshotConcentrationLevel.CONTRACEPTIVE,
+                                SpermTestCompliance(1L, 90, 82, 74, 90, 15L * 3_600_000L),
                             ),
                         ),
                         daysUntilNextTest = 30L,
@@ -282,6 +316,8 @@ class MobileScreensTest {
         }
         composeRule.onNodeWithText("Confirmed (2/2 <1 M/mL)").assertIsDisplayed()
         composeRule.onNodeWithText("New test").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Prior 90d: 90% · 15h/d (82/90 d)"))
+        composeRule.onNodeWithText("Prior 90d: 90% · 15h/d (82/90 d)").assertIsDisplayed()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Lab follow-up note"))
         composeRule.onNodeWithText("Lab follow-up note").assertIsDisplayed()
     }
