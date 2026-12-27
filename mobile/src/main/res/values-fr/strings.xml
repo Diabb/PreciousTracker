@@ -252,4 +252,8 @@
     <string name="watch_update_err_transfer">Échec du transfert de l\'APK vers la montre.</string>
     <string name="tracker_remaining_label">Restant</string>
     <string name="tracker_remaining_done_short">Atteint</string>
+    <string name="history_tab_summary">Résumé</string>
+    <string name="history_tab_trends">Tendances</string>
+    <string name="history_tab_profile">Profil</string>
+    <string name="medical_timeline_section">Historique des analyses</string>
 </resources>

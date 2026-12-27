@@ -343,24 +343,24 @@ private fun ChartXAxisRow(
 private fun SelectedBarBanner(date: LocalDate, wornMillis: Long, shortDate: DateTimeFormatter, onOpen: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen),
-        shape = RoundedCornerShape(10.dp),
-        color = PreciousMobileColors.SurfaceElevated,
+        shape = RoundedCornerShape(14.dp),
+        color = PreciousMobileColors.SurfaceHigh,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 text = "${shortDate.format(date)} · ${DurationFormat.formatCompact(wornMillis)}",
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.labelLarge,
                 color = PreciousMobileColors.OnSurface,
             )
             Icon(
                 painter = painterResource(R.drawable.ic_chevron_right),
                 contentDescription = stringResource(R.string.history_day_detail_title),
                 tint = PreciousMobileColors.Primary,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(18.dp),
             )
         }
     }

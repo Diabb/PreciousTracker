@@ -579,12 +579,12 @@ private fun BackupSectionCard(canExport: Boolean, canImport: Boolean, onExportCl
     PreciousCard {
         Text(stringResource(R.string.settings_backup_section), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onExportClick, enabled = canExport, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f).height(48.dp)) {
+            Button(onClick = onExportClick, enabled = canExport, shape = RoundedCornerShape(999.dp), modifier = Modifier.weight(1f).height(48.dp)) {
                 Icon(painterResource(R.drawable.ic_export), contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.action_export_json))
             }
-            OutlinedButton(onClick = onImportClick, enabled = canImport, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f).height(48.dp)) {
+            OutlinedButton(onClick = onImportClick, enabled = canImport, shape = RoundedCornerShape(999.dp), modifier = Modifier.weight(1f).height(48.dp)) {
                 Icon(painterResource(R.drawable.ic_import), contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.action_import_json))
@@ -595,15 +595,15 @@ private fun BackupSectionCard(canExport: Boolean, canImport: Boolean, onExportCl
 
 @Composable
 private fun DangerSectionCard(enabled: Boolean, onClearClick: () -> Unit) {
-    PreciousCard {
+    PreciousCard(containerColor = PreciousMobileColors.SurfaceLow) {
         Text(stringResource(R.string.settings_danger_section), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.Error)
         Button(
             onClick = onClearClick,
             enabled = enabled,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(999.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = PreciousMobileColors.DestructiveContainer,
-                contentColor = PreciousMobileColors.OnDestructive,
+                containerColor = PreciousMobileColors.CrimsonContainer,
+                contentColor = PreciousMobileColors.Error,
             ),
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
@@ -656,12 +656,12 @@ private fun AboutSectionCard(
             Text(status, style = MaterialTheme.typography.bodyMedium, color = statusColor)
         }
         if (canMigrate) {
-            Button(onClick = onMigrateClick, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
+            Button(onClick = onMigrateClick, shape = RoundedCornerShape(999.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
                 Text(stringResource(R.string.settings_migrate_to_watch))
             }
         }
         if (canSwitchToLocal) {
-            OutlinedButton(onClick = onSwitchLocalClick, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
+            OutlinedButton(onClick = onSwitchLocalClick, shape = RoundedCornerShape(999.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
                 Text(stringResource(R.string.settings_switch_to_local))
             }
             Text(

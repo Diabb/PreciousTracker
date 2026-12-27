@@ -248,4 +248,8 @@
     <string name="watch_update_err_transfer">Failed to transfer APK to watch.</string>
     <string name="tracker_remaining_label">Remaining</string>
     <string name="tracker_remaining_done_short">Goal met</string>
+    <string name="history_tab_summary">Summary</string>
+    <string name="history_tab_trends">Trends</string>
+    <string name="history_tab_profile">Profile</string>
+    <string name="medical_timeline_section">Analysis history</string>
 </resources>

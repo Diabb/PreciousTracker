@@ -1,14 +1,15 @@
 package com.diabb.precioustracker.mobile.feature.medical
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,7 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -73,6 +74,7 @@ import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
+import com.diabb.precioustracker.mobile.core.designsystem.PreciousSectionLabel
 import com.diabb.precioustracker.mobile.feature.common.commandMessageRes
 import com.diabb.precioustracker.shared.domain.ContraceptionPhase
 import com.diabb.precioustracker.shared.domain.DomainConstants
@@ -185,15 +187,38 @@ fun MedicalScreen(
                     )
                 }
             } else {
-                items(state.tests, key = { it.test.id }, contentType = { "test_card" }) { item ->
-                    val dateLabel = dateFormatter.format(Instant.ofEpochMilli(item.test.dateEpochMs).atZone(zone).toLocalDate())
-                    SpermTestCard(
-                        item = item,
-                        dateLabel = dateLabel,
-                        canModify = state.isConnected && !state.isBusy,
-                        onEditClick = { onEditSpermTest(item.test.id) },
-                        onDeleteClick = { pendingDeleteId = item.test.id },
+                item(key = "medical_timeline_label", contentType = "section_label") {
+                    PreciousSectionLabel(
+                        text = stringResource(R.string.medical_timeline_section),
+                        modifier = Modifier.padding(top = 4.dp, start = 4.dp),
                     )
+                }
+                itemsIndexed(state.tests, key = { _, item -> item.test.id }, contentType = { _, _ -> "test_card" }) { index, item ->
+                    val dateLabel = dateFormatter.format(Instant.ofEpochMilli(item.test.dateEpochMs).atZone(zone).toLocalDate())
+                    val dotColor = when (item.level) {
+                        SnapshotConcentrationLevel.CONTRACEPTIVE -> PreciousMobileColors.Success
+                        SnapshotConcentrationLevel.INTERMEDIATE -> PreciousMobileColors.Primary
+                        SnapshotConcentrationLevel.NORMAL -> PreciousMobileColors.Error
+                        null -> PreciousMobileColors.OnSurfaceMuted
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        TimelineRail(
+                            dotColor = dotColor,
+                            showTopLine = index > 0,
+                            showBottomLine = index < state.tests.lastIndex,
+                        )
+                        SpermTestCard(
+                            item = item,
+                            dateLabel = dateLabel,
+                            canModify = state.isConnected && !state.isBusy,
+                            onEditClick = { onEditSpermTest(item.test.id) },
+                            onDeleteClick = { pendingDeleteId = item.test.id },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }
@@ -202,6 +227,7 @@ fun MedicalScreen(
                 onClick = onAddSpermTest,
                 containerColor = PreciousMobileColors.Primary,
                 contentColor = PreciousMobileColors.OnPrimary,
+                shape = RoundedCornerShape(999.dp),
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             ) {
                 Row(
@@ -287,9 +313,8 @@ private fun CountdownCard(state: MedicalUiState, dateFormatter: DateTimeFormatte
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(22.dp),
         color = PreciousMobileColors.Surface,
-        border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -482,7 +507,40 @@ private fun ConcentrationChartCard(tests: ImmutableList<SpermTestItem>) {
 }
 
 @Composable
-private fun SpermTestCard(item: SpermTestItem, dateLabel: String, canModify: Boolean, onEditClick: () -> Unit, onDeleteClick: () -> Unit) {
+private fun TimelineRail(dotColor: Color, showTopLine: Boolean, showBottomLine: Boolean) {
+    Column(
+        modifier = Modifier.width(16.dp).fillMaxHeight(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(2.dp)
+                .height(18.dp)
+                .background(if (showTopLine) PreciousMobileColors.HairlineBronze else Color.Transparent),
+        )
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .background(dotColor, RoundedCornerShape(5.dp)),
+        )
+        Box(
+            modifier = Modifier
+                .width(2.dp)
+                .weight(1f)
+                .background(if (showBottomLine) PreciousMobileColors.HairlineBronze else Color.Transparent),
+        )
+    }
+}
+
+@Composable
+private fun SpermTestCard(
+    item: SpermTestItem,
+    dateLabel: String,
+    canModify: Boolean,
+    onEditClick: () -> Unit,
+    onDeleteClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val badge = when (item.level) {
         SnapshotConcentrationLevel.CONTRACEPTIVE -> Triple(
             stringResource(R.string.medical_level_short_contraceptive),
@@ -509,21 +567,20 @@ private fun SpermTestCard(item: SpermTestItem, dateLabel: String, canModify: Boo
     Surface(
         onClick = onEditClick,
         enabled = canModify,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         color = PreciousMobileColors.Surface,
-        border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text = dateLabel, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = PreciousMobileColors.OnSurface)
                 if (badge != null) {
                     Text(
                         text = badge.first,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        style = MaterialTheme.typography.labelSmall,
                         color = badge.second,
                         modifier = Modifier
                             .background(badge.third, RoundedCornerShape(999.dp))
@@ -552,22 +609,38 @@ private fun SpermTestCard(item: SpermTestItem, dateLabel: String, canModify: Boo
                 val complianceColor = if (compliance.successRatePercent >= COMPLIANCE_HIGHLIGHT_PERCENT) {
                     PreciousMobileColors.Success
                 } else {
-                    PreciousMobileColors.OnSurfaceMuted
+                    PreciousMobileColors.Primary
                 }
-                Text(
-                    text = stringResource(
-                        R.string.medical_prior_90d_compliance,
-                        compliance.successRatePercent,
-                        DurationFormat.formatCompact(compliance.averageDailyMillis),
-                        compliance.trackedDays,
-                        compliance.windowDays,
-                    ),
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = complianceColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(end = 8.dp),
-                )
+                val ratio = (compliance.successRatePercent / 100f).coerceIn(0f, 1f)
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = PreciousMobileColors.SurfaceHigh,
+                    modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.medical_prior_90d_compliance,
+                                compliance.successRatePercent,
+                                DurationFormat.formatCompact(compliance.averageDailyMillis),
+                                compliance.trackedDays,
+                                compliance.windowDays,
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = PreciousMobileColors.OnSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Box(modifier = Modifier.fillMaxWidth().height(4.dp).background(PreciousMobileColors.Track, RoundedCornerShape(2.dp))) {
+                            if (ratio > 0f) {
+                                Box(modifier = Modifier.fillMaxWidth(ratio).height(4.dp).background(complianceColor, RoundedCornerShape(2.dp)))
+                            }
+                        }
+                    }
+                }
             }
             if (item.test.note.isNotBlank()) {
                 Text(

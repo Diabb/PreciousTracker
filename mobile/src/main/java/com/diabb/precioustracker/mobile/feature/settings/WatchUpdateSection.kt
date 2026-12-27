@@ -36,7 +36,7 @@ internal fun WatchUpdateSectionCard(
     val progress = updateState.transferProgress
     val watchInfo = updateState.watchInfo
 
-    PreciousCard(modifier = modifier) {
+    PreciousCard(modifier = modifier, containerColor = PreciousMobileColors.SurfaceHigh) {
         Text(
             text = stringResource(R.string.watch_update_section_title),
             style = MaterialTheme.typography.titleMedium,
