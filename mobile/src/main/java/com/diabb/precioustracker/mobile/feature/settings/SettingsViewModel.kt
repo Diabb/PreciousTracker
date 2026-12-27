@@ -247,7 +247,6 @@ class SettingsViewModel @Inject constructor(
 
     override fun onCleared() {
         clearStagedUpdate()
-        super.onCleared()
     }
 
     private fun clearStagedUpdate() {

@@ -17,6 +17,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
@@ -27,18 +28,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 
 val MobileContentMaxWidth = 600.dp
 
 object PreciousMobileColors {
-    val Background = Color(0xFF000000)
-    val Surface = Color(0xFF161412)
+    val Background = Color(0xFF0B0A09)
+    val SurfaceLowest = Color(0xFF0E0C0A)
+    val SurfaceLow = Color(0xFF151210)
+    val Surface = Color(0xFF191613)
+    val SurfaceHigh = Color(0xFF221E1A)
+    val SurfaceHighest = Color(0xFF2C2621)
     val SurfaceElevated = Color(0xFF24201B)
-    val HairlineBronze = Color(0xFF3E352B)
+    val HairlineBronze = Color(0xFF3A3128)
     val Primary = Color(0xFFE6A14A)
     val OnPrimary = Color(0xFF1A1004)
     val AmberContainer = Color(0xFF332310)
@@ -68,23 +75,41 @@ private val PreciousDarkColorScheme = darkColorScheme(
     onBackground = PreciousMobileColors.OnSurface,
     surface = PreciousMobileColors.Surface,
     onSurface = PreciousMobileColors.OnSurface,
-    surfaceVariant = PreciousMobileColors.SurfaceElevated,
+    surfaceVariant = PreciousMobileColors.SurfaceHigh,
     onSurfaceVariant = PreciousMobileColors.OnSurfaceMuted,
+    surfaceContainerLowest = PreciousMobileColors.SurfaceLowest,
+    surfaceContainerLow = PreciousMobileColors.SurfaceLow,
+    surfaceContainer = PreciousMobileColors.Surface,
+    surfaceContainerHigh = PreciousMobileColors.SurfaceHigh,
+    surfaceContainerHighest = PreciousMobileColors.SurfaceHighest,
     outline = PreciousMobileColors.HairlineBronze,
-    outlineVariant = PreciousMobileColors.SurfaceElevated,
+    outlineVariant = PreciousMobileColors.SurfaceHighest,
     error = PreciousMobileColors.Error,
     onError = PreciousMobileColors.OnError,
     errorContainer = PreciousMobileColors.CrimsonContainer,
     onErrorContainer = PreciousMobileColors.OnSurface,
 )
 
+private val PreciousShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
+
 @Composable
-fun PreciousCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun PreciousCard(
+    modifier: Modifier = Modifier,
+    containerColor: Color = PreciousMobileColors.Surface,
+    border: BorderStroke? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = PreciousMobileColors.Surface,
-        border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
+        shape = RoundedCornerShape(22.dp),
+        color = containerColor,
+        border = border,
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -94,17 +119,42 @@ fun PreciousCard(modifier: Modifier = Modifier, content: @Composable ColumnScope
     }
 }
 
+@Composable
+fun PreciousTonalTile(modifier: Modifier = Modifier, containerColor: Color = PreciousMobileColors.Surface, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(20.dp),
+        color = containerColor,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            content = content,
+        )
+    }
+}
+
+@Composable
+fun PreciousSectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = PreciousMobileColors.OnSurfaceMuted,
+        modifier = modifier,
+    )
+}
+
 private val PreciousMobileTypography = Typography().let { base ->
     base.copy(
-        displayLarge = base.displayLarge.copy(fontFeatureSettings = "tnum"),
-        displayMedium = base.displayMedium.copy(fontFeatureSettings = "tnum"),
-        headlineSmall = base.headlineSmall.copy(fontFeatureSettings = "tnum"),
-        titleLarge = base.titleLarge.copy(fontFeatureSettings = "tnum"),
-        titleMedium = base.titleMedium.copy(fontFeatureSettings = "tnum"),
-        titleSmall = base.titleSmall.copy(fontFeatureSettings = "tnum"),
-        labelLarge = base.labelLarge.copy(fontFeatureSettings = "tnum"),
-        labelMedium = base.labelMedium.copy(fontFeatureSettings = "tnum"),
-        labelSmall = base.labelSmall.copy(fontFeatureSettings = "tnum"),
+        displayLarge = base.displayLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold, letterSpacing = (-1.2).sp),
+        displayMedium = base.displayMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold, letterSpacing = (-0.8).sp),
+        headlineSmall = base.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
+        titleLarge = base.titleLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
+        titleMedium = base.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
+        titleSmall = base.titleSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
+        labelLarge = base.labelLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
+        labelMedium = base.labelMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Medium),
+        labelSmall = base.labelSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Medium, letterSpacing = 0.8.sp),
         bodyMedium = base.bodyMedium.copy(fontFeatureSettings = "tnum"),
         bodySmall = base.bodySmall.copy(fontFeatureSettings = "tnum"),
     )
@@ -115,6 +165,7 @@ fun PreciousMobileTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = PreciousDarkColorScheme,
         typography = PreciousMobileTypography,
+        shapes = PreciousShapes,
         content = content,
     )
 }
@@ -143,8 +194,7 @@ fun ConnectionBanner(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(999.dp),
-        color = PreciousMobileColors.Surface,
-        border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
+        color = PreciousMobileColors.SurfaceHigh,
     ) {
         Row(
             modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),

@@ -47,9 +47,6 @@
     <string name="tracker_next_test_label">Prochain spermogramme</string>
     <string name="tracker_next_test_none">Aucun résultat</string>
     <string name="tracker_pause_budget_label">Marge de pause (24h)</string>
-    <string name="tracker_pause_budget_hint">Temps de pause restant avant rupture</string>
-    <string name="tracker_pause_resume_before">Reprendre avant %1$s pour tenir %2$dh</string>
-    <string name="tracker_pause_budget_exhausted">Marge de pause épuisée pour l\'objectif du jour</string>
     <string name="tracker_catchup_title">Rattrapage 48h</string>
     <string name="tracker_catchup_body">%1$s / %2$s sur 48h (reste %3$s)</string>
     <string name="tracker_no_data">Ouvrez l\'app avec la montre à proximité pour synchroniser</string>
@@ -240,7 +237,7 @@
     <string name="watch_update_permission_warning">La montre n\'est pas encore autorisée à installer des mises à jour. Autorisez-la ou lancez une fois le script Wi-Fi.</string>
     <string name="watch_update_check_button">Vérifier</string>
     <string name="watch_update_pick_apk">Choisir APK</string>
-    <string name="watch_update_transferring">Envoi vers la montre (%1$d %%)...</string>
+    <string name="watch_update_transferring">Envoi vers la montre (%1$d %%)…</string>
     <string name="watch_update_transfer_done">APK envoyé. Confirmez l\'installation sur la montre.</string>
     <string name="watch_update_confirm_title">Envoyer la mise à jour ?</string>
     <string name="watch_update_confirm_body">Envoyer v%2$s pour remplacer v%1$s sur la montre en Bluetooth ?</string>
@@ -253,4 +250,6 @@
     <string name="watch_update_err_invalid">Fichier APK invalide ou illisible.</string>
     <string name="watch_update_err_disconnected">Connectez d\'abord la montre à proximité.</string>
     <string name="watch_update_err_transfer">Échec du transfert de l\'APK vers la montre.</string>
+    <string name="tracker_remaining_label">Restant</string>
+    <string name="tracker_remaining_done_short">Atteint</string>
 </resources>

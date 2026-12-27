@@ -3,7 +3,6 @@ package com.diabb.precioustracker.surfaces.update
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
-import android.os.Build
 import com.diabb.precioustracker.shared.protocol.WatchAppInfo
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.security.MessageDigest
@@ -32,15 +31,10 @@ class AndroidWatchAppInfoProvider @Inject constructor(@ApplicationContext privat
     }
 
     private fun getPackageInfo(pm: PackageManager, packageName: String): PackageInfo? = runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.getPackageInfo(
-                packageName,
-                PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()),
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            pm.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-        }
+        pm.getPackageInfo(
+            packageName,
+            PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()),
+        )
     }.getOrNull()
 
     companion object {
