@@ -1,6 +1,7 @@
 package com.diabb.precioustracker.mobile.core.designsystem
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.createBitmap
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
 import kotlin.math.PI
@@ -78,7 +80,7 @@ private data class ShaderKey(val bucket: Int, val mode: RingMode, val isFull: Bo
 
 private class FeatherSpec(val colors: IntArray, val positions: FloatArray)
 
-private class MobileOneRingRenderer {
+internal class MobileOneRingRenderer {
     private val arcPath = Path()
     private val arcRect = RectF()
     private val matrix = Matrix()
@@ -418,4 +420,29 @@ fun MobileOneRingIndicator(
         }
         content()
     }
+}
+
+internal fun renderMobileOneRingBitmap(
+    context: Context,
+    sizePx: Int,
+    progress: Float,
+    status: SnapshotWearStatus,
+    isGoalReached: Boolean,
+    isOvertime24h: Boolean,
+): Bitmap {
+    val safeSize = sizePx.coerceAtLeast(1)
+    val bitmap = createBitmap(safeSize, safeSize)
+    val canvas = AndroidCanvas(bitmap)
+    val typeface = TengwarFontCache.load(context)
+    MobileOneRingRenderer().draw(
+        canvas = canvas,
+        width = safeSize.toFloat(),
+        height = safeSize.toFloat(),
+        typeface = typeface,
+        progress = progress,
+        status = status,
+        isGoalReached = isGoalReached,
+        isOvertime24h = isOvertime24h,
+    )
+    return bitmap
 }

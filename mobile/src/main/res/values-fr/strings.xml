@@ -256,4 +256,8 @@
     <string name="history_tab_trends">Tendances</string>
     <string name="history_tab_profile">Profil</string>
     <string name="medical_timeline_section">Historique des analyses</string>
+    <string name="widget_compact_desc">Progression compacte de l\'Anneau et contrôle rapide</string>
+    <string name="widget_wide_desc">Progression du jour, série et contrôles rapides</string>
+    <string name="widget_ring_cd">Progression du jour : %1$d pour cent</string>
+    <string name="widget_wide_subtitle">Objectif %1$dh · Restant %2$s</string>
 </resources>
