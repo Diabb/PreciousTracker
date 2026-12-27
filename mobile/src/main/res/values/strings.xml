@@ -252,4 +252,8 @@
     <string name="history_tab_trends">Trends</string>
     <string name="history_tab_profile">Profile</string>
     <string name="medical_timeline_section">Analysis history</string>
+    <string name="widget_compact_desc">Compact Ring progress and quick control</string>
+    <string name="widget_wide_desc">Daily progress, streak, and quick controls</string>
+    <string name="widget_ring_cd">Daily wear progress: %1$d percent</string>
+    <string name="widget_wide_subtitle">Goal %1$dh · %2$s left</string>
 </resources>

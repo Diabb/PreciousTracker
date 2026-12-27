@@ -1,12 +1,15 @@
 package com.diabb.precioustracker.mobile
 
 import android.app.Application
+import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.designsystem.TengwarFontCache
 import com.diabb.precioustracker.mobile.core.di.IoDispatcher
+import com.diabb.precioustracker.mobile.feature.widget.updatePreciousWidgets
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
@@ -17,6 +20,9 @@ class PreciousMobileApp : Application() {
     @IoDispatcher
     lateinit var ioDispatcher: CoroutineDispatcher
 
+    @Inject
+    lateinit var companionRepository: CompanionRepository
+
     private val appScope by lazy { CoroutineScope(SupervisorJob() + ioDispatcher) }
 
     override fun onCreate() {
@@ -26,6 +32,13 @@ class PreciousMobileApp : Application() {
         }
         appScope.launch {
             TengwarFontCache.load(this@PreciousMobileApp)
+        }
+        appScope.launch {
+            companionRepository.snapshotFlow
+                .drop(1)
+                .collect {
+                    updatePreciousWidgets(this@PreciousMobileApp)
+                }
         }
     }
 }

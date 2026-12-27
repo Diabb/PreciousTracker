@@ -140,6 +140,8 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.navigation3)
     implementation(libs.core.splashscreen)
     implementation(libs.profileinstaller)
+    implementation(libs.glance.appwidget)
+    implementation(libs.glance.material3)
     implementation(libs.ui.tooling.preview)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.collections.immutable)
