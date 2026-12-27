@@ -11,7 +11,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 class ProjectInvariantsTest {
     private val repoRoot: File by lazy {
         val current = File(".").canonicalFile
-        if (File(current, "app/src/main/AndroidManifest.xml").exists()) {
+        if (File(current, "wear/src/main/AndroidManifest.xml").exists()) {
             current
         } else {
             current.parentFile ?: current
@@ -20,8 +20,8 @@ class ProjectInvariantsTest {
 
     @Test
     fun manifestsEnforceOfflinePrivacyAndStandaloneInvariants() {
-        val wearManifest = File(repoRoot, "app/src/main/AndroidManifest.xml")
-        val mobileManifest = File(repoRoot, "mobile/src/main/AndroidManifest.xml")
+        val wearManifest = File(repoRoot, "wear/src/main/AndroidManifest.xml")
+        val mobileManifest = File(repoRoot, "phone/src/main/AndroidManifest.xml")
         assertTrue("Wear manifest missing at $wearManifest", wearManifest.exists())
         assertTrue("Mobile manifest missing at $mobileManifest", mobileManifest.exists())
 
@@ -47,12 +47,12 @@ class ProjectInvariantsTest {
 
     @Test
     fun wearStringsHaveStrictEnFrParityAndZeroEmojis() {
-        assertStringParityAndNoEmojis("app/src/main/res")
+        assertStringParityAndNoEmojis("wear/src/main/res")
     }
 
     @Test
     fun mobileStringsHaveStrictEnFrParityAndZeroEmojis() {
-        assertStringParityAndNoEmojis("mobile/src/main/res")
+        assertStringParityAndNoEmojis("phone/src/main/res")
     }
 
     private fun assertStringParityAndNoEmojis(resRelativePath: String) {

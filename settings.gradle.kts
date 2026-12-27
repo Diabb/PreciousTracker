@@ -23,5 +23,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "PreciousTracker"
-include(":shared", ":app", ":mobile")
+include(":shared", ":wear", ":phone")
  

@@ -43,8 +43,8 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           TAG_VERSION="${RELEASE_TAG#v}"
-          WEAR_VERSION="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
-          MOBILE_VERSION="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' mobile/build.gradle.kts | head -n 1)"
+          WEAR_VERSION="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' wear/build.gradle.kts | head -n 1)"
+          MOBILE_VERSION="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' phone/build.gradle.kts | head -n 1)"
           if [ "$TAG_VERSION" != "$WEAR_VERSION" ] || [ "$TAG_VERSION" != "$MOBILE_VERSION" ]; then
             echo "::error::Tag ($RELEASE_TAG -> $TAG_VERSION) does not match app ($WEAR_VERSION) and mobile ($MOBILE_VERSION) versionName."
             exit 1
@@ -52,7 +52,7 @@ jobs:
           echo "Verified tag $RELEASE_TAG matches wear=$WEAR_VERSION and mobile=$MOBILE_VERSION"
 
       - name: Qualité, tests unitaires, couverture et lint
-        run: ./gradlew ktlintCheck detekt :shared:test :shared:koverVerify :app:testDebugUnitTest :app:koverVerifyDebug :mobile:testDebugUnitTest :mobile:koverVerifyDebug :app:lintDebug :mobile:lintDebug -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
+        run: ./gradlew ktlintCheck detekt :shared:test :shared:koverVerify :wear:testDebugUnitTest :wear:koverVerifyDebug :phone:testDebugUnitTest :phone:koverVerifyDebug :wear:lintDebug :phone:lintDebug -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
 
       - name: Décoder le keystore de signature
         env:
@@ -70,13 +70,13 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease :mobile:assembleRelease -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
+        run: ./gradlew :wear:assembleRelease :phone:assembleRelease -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
 
       - name: Archiver le mapping R8 (wear)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: r8-mapping-wear-${{ inputs.tag || github.ref_name }}
-          path: app/build/outputs/mapping/release/mapping.txt
+          path: wear/build/outputs/mapping/release/mapping.txt
           if-no-files-found: warn
           retention-days: 90
 
@@ -84,7 +84,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: r8-mapping-mobile-${{ inputs.tag || github.ref_name }}
-          path: mobile/build/outputs/mapping/release/mapping.txt
+          path: phone/build/outputs/mapping/release/mapping.txt
           if-no-files-found: warn
           retention-days: 90
 
@@ -95,8 +95,8 @@ jobs:
           VERSION="${RELEASE_TAG#v}"
           WEAR_APK="PreciousTracker-wear-v${VERSION}.apk"
           MOBILE_APK="PreciousTracker-mobile-v${VERSION}.apk"
-          mv app/build/outputs/apk/release/app-release.apk "$WEAR_APK"
-          mv mobile/build/outputs/apk/release/mobile-release.apk "$MOBILE_APK"
+          mv wear/build/outputs/apk/release/wear-release.apk "$WEAR_APK"
+          mv phone/build/outputs/apk/release/phone-release.apk "$MOBILE_APK"
           sha256sum "$WEAR_APK" > "${WEAR_APK}.sha256"
           sha256sum "$MOBILE_APK" > "${MOBILE_APK}.sha256"
 

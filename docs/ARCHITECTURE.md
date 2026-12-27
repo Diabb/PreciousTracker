@@ -10,24 +10,24 @@ Document d'architecture **pérenne** destiné à toute personne (développeur hu
 
 Pour se forger une carte mentale exacte du projet en quelques minutes :
 
-1. **Contrat & configuration :** [AGENTS.md](../AGENTS.md), [`app/build.gradle.kts`](../app/build.gradle.kts), [`gradle/libs.versions.toml`](../gradle/libs.versions.toml).
-2. **Points d'entrée système :** [`AndroidManifest.xml`](../app/src/main/AndroidManifest.xml) et [`MainActivity.kt`](../app/src/main/java/com/diabb/precioustracker/MainActivity.kt).
-3. **Cœur métier & persistance :** [`WearEngine.kt`](../app/src/main/java/com/diabb/precioustracker/core/domain/WearEngine.kt), [`TrackingController.kt`](../app/src/main/java/com/diabb/precioustracker/core/domain/TrackingController.kt), [`PreciousDatabase.kt`](../app/src/main/java/com/diabb/precioustracker/core/data/PreciousDatabase.kt), [`PreferencesStore.kt`](../app/src/main/java/com/diabb/precioustracker/core/data/PreferencesStore.kt).
-4. **Navigation :** [`Routes.kt`](../app/src/main/java/com/diabb/precioustracker/navigation/Routes.kt) (clés typées Navigation 3).
-5. **Surfaces OS :** [`PreciousTileService.kt`](../app/src/main/java/com/diabb/precioustracker/surfaces/tile/PreciousTileService.kt), [`PreciousComplicationService.kt`](../app/src/main/java/com/diabb/precioustracker/surfaces/complication/PreciousComplicationService.kt), [`WorkReminderCoordinator.kt`](../app/src/main/java/com/diabb/precioustracker/surfaces/notifications/WorkReminderCoordinator.kt).
-6. **Qualité & CI :** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) et [`PreciousTestRule.kt`](../app/src/test/java/com/diabb/precioustracker/PreciousTestRule.kt).
+1. **Contrat & configuration :** [AGENTS.md](../AGENTS.md), [`wear/build.gradle.kts`](../wear/build.gradle.kts), [`gradle/libs.versions.toml`](../gradle/libs.versions.toml).
+2. **Points d'entrée système :** [`AndroidManifest.xml`](../wear/src/main/AndroidManifest.xml) et [`MainActivity.kt`](../wear/src/main/java/com/diabb/precioustracker/MainActivity.kt).
+3. **Cœur métier & persistance :** [`WearEngine.kt`](../wear/src/main/java/com/diabb/precioustracker/core/domain/WearEngine.kt), [`TrackingController.kt`](../wear/src/main/java/com/diabb/precioustracker/core/domain/TrackingController.kt), [`PreciousDatabase.kt`](../wear/src/main/java/com/diabb/precioustracker/core/data/PreciousDatabase.kt), [`PreferencesStore.kt`](../wear/src/main/java/com/diabb/precioustracker/core/data/PreferencesStore.kt).
+4. **Navigation :** [`Routes.kt`](../wear/src/main/java/com/diabb/precioustracker/navigation/Routes.kt) (clés typées Navigation 3).
+5. **Surfaces OS :** [`PreciousTileService.kt`](../wear/src/main/java/com/diabb/precioustracker/surfaces/tile/PreciousTileService.kt), [`PreciousComplicationService.kt`](../wear/src/main/java/com/diabb/precioustracker/surfaces/complication/PreciousComplicationService.kt), [`WorkReminderCoordinator.kt`](../wear/src/main/java/com/diabb/precioustracker/surfaces/notifications/WorkReminderCoordinator.kt).
+6. **Qualité & CI :** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) et [`PreciousTestRule.kt`](../wear/src/test/java/com/diabb/precioustracker/PreciousTestRule.kt).
 
 ---
 
 ## 1. Produit, Form Factor & Contraintes Dures
 
-- **Produit :** Application **Wear OS autonome** (`com.google.android.wearable.standalone = true`) de suivi quotidien du port de l'anneau de contraception thermique et des résultats de spermogrammes, avec **application compagnon Android optionnelle** (`:mobile`).
+- **Produit :** Application **Wear OS autonome** (`com.google.android.wearable.standalone = true`) de suivi quotidien du port de l'anneau de contraception thermique et des résultats de spermogrammes, avec **application compagnon Android optionnelle** (`:phone`).
 - **Plateforme :** Mono-repo Gradle 3 modules :
   - `:shared` — Kotlin JVM pur (contrats filaires `@Serializable`, `BackupPayloadV1`, `GzipCodec`, constantes et analytique pure `SnapshotAnalytics`).
-  - `:app` — Wear OS autonome (`minSdk = 34`, `targetSdk = 36`, `compileSdk = 37.1`, Wear Compose Material 3, Hilt, Room, DataStore, WorkManager, ProtoLayout / Tiles, Watch Face Complications, Jetpack Navigation 3).
-  - `:mobile` — Compagnon Android optionnel (`minSdk = 29`, `targetSdk = 36`, `compileSdk = 37.1`, Material 3, Hilt, Navigation 3, stockage JSON atomique `filesDir/companion_state_v1.json`, sans Room ; mode autonome téléphone seul ou cache companion synchronisé — voir **ADR-08**).
+  - `:wear` — Wear OS autonome (`minSdk = 34`, `targetSdk = 36`, `compileSdk = 37.1`, Wear Compose Material 3, Hilt, Room, DataStore, WorkManager, ProtoLayout / Tiles, Watch Face Complications, Jetpack Navigation 3).
+  - `:phone` — Compagnon Android optionnel (`minSdk = 29`, `targetSdk = 36`, `compileSdk = 37.1`, Material 3, Hilt, Navigation 3, stockage JSON atomique `filesDir/companion_state_v1.json`, sans Room ; mode autonome téléphone seul ou cache companion synchronisé — voir **ADR-08**).
 - **Confidentialité non négociable :**
-  - **Zéro permission `INTERNET`** sur `:app` et `:mobile`, et zéro dépendance réseau, analytics ou crash reporting cloud (`DataClient` cloud exclu — voir **ADR-07**).
+  - **Zéro permission `INTERNET`** sur `:wear` et `:phone`, et zéro dépendance réseau, analytics ou crash reporting cloud (`DataClient` cloud exclu — voir **ADR-07**).
   - `android:allowBackup="false"` et règles `data_extraction_rules.xml` restrictives.
   - Notifications ponctuelles uniquement, en `VISIBILITY_PRIVATE` (pas de texte sensible sur écran verrouillé, pas de notification permanente).
 - **Internationalisation :** Anglais (`values/strings.xml`) et Français (`values-fr/strings.xml`) filtrés via `localeFilters += listOf("en", "fr")`. Parité stricte entre les deux langues et **zéro emoji** dans les chaînes UI et notifications.
@@ -36,7 +36,7 @@ Pour se forger une carte mentale exacte du projet en quelques minutes :
 
 ## 2. Topologie des Couches & Packages
 
-Tous les sources résident sous `app/src/main/java/com/diabb/precioustracker/`.
+Tous les sources résident sous `wear/src/main/java/com/diabb/precioustracker/`.
 
 ```mermaid
 flowchart TD
@@ -69,7 +69,7 @@ flowchart TD
         SharedProto["WearProtocol, BackupPayloadV1, GzipCodec"]
     end
 
-    subgraph Mobile["Application :mobile (Compagnon / Autonome)"]
+    subgraph Mobile["Application :phone (Compagnon / Autonome)"]
         MobileUI["MainActivity (Nav 3 multi-backstack) + feature/*"]
         MobileRepo["CompanionRepository + DataLayerWatchBridge + LocalTrackingController"]
         MobileStore["LocalSnapshotStore (JSON atomique) + MobileModeStore"]
@@ -112,15 +112,15 @@ flowchart TD
 | Package | Rôle | Dépendances notables |
 |---|---|---|
 | `:shared` (`shared/domain`, `shared/protocol`, `shared/backup`) | Contrats filaires `@Serializable`, `BackupPayloadV1`, `GzipCodec`, `DomainConstants`, `DomainValidation`, `DurationFormat`, `SnapshotAnalytics`, `WearTimeRemoval`. | Kotlin stdlib, `kotlinx.serialization`, `java.time` |
-| `core/data/` (`:app`) | Source de vérité locale montre : Room (`PreciousDatabase` v2 → `precious_v2.db`, entités `WearSessionEntity`, `WearSegmentEntity`, `SpermTestEntity`, `Daos`, `Converters`) et DataStore (`PreferencesStore` → `precious_v2_prefs`). | Room, DataStore |
-| `core/domain/` (`:app`) | Adaptation et orchestration : `WearEngine` (délègue les calculs à `SnapshotAnalytics` / `WearTimeRemoval` de `:shared`), `TrackingController` (façade unique de lecture/écriture), `Models`, `Clock` (`TimeSource`), interfaces `ReminderCoordinator` et `SurfaceSync`. | `:shared`, `core/data` |
-| `core/backup/` (`:app`) | Export/import JSON transactionnel (`BackupManager`) et persistance fichiers (`BackupFileStore` : `MediaStore IS_PENDING` + copie privée `exports/`, rotation 5 fichiers, lecture bornée `2 Mio`). | `:shared`, `core/data`, `core/domain` |
-| `core/designsystem/` (`:app`) | Système visuel OLED (`PreciousTheme`, `PreciousColors`, `PreciousTypography`, `PreciousMotion`, `TrackerEffects`), composants partagés (`OneRingProgressIndicator` / `OneRingRenderer`, `OneRingRangeRenderer`, `PreciousDialogButtons`, `PreciousPickerScaffold`). | Wear Compose M3 |
-| `core/di/` (`:app`) | Câblage Hilt (`CoreModule`) reliant base Room, `TimeSource`, `WorkReminderCoordinator` et `WearSurfaceSync`. | Hilt |
-| `navigation/` (`:app`) | Clés typées `@Serializable` (`NavKey`) pour Navigation 3 (`HomeRoute`, `DayDetailNavKey`, `AddSessionNavKey`, `RemoveWearTimeNavKey`, `MedicalNavKey`, `AddSpermTestNavKey`, `SettingsNavKey`). | Navigation 3 |
-| `feature/*` (`:app`) | Écrans découpés en `XxxRoute` (stateful Hilt + `collectAsStateWithLifecycle`) et `XxxScreen` (stateless `@Immutable` + `@WearPreviewDevices`) : `tracker`, `history` (dont le cadran 24h `WearRangeDial` pour `AddSessionScreen` / `RemoveWearTimeScreen`), `hub`, `medical`, `settings`. | `core/domain`, `core/designsystem`, `core/backup` |
-| `surfaces/*` (`:app`) | Intégrations système Wear OS : Tuile (`tile/`), Complication (`complication/`), Notifications & Receivers (`notifications/`), Workers périodiques/ponctuels (`worker/`), Data Layer compagnon (`companion/` : `WatchCommandHandler`, `WatchWearableListenerService`). | ProtoLayout, Wear Tiles, WatchFace Complications, WorkManager, Wearable Data Layer |
-| `:mobile` (`core/*`, `feature/*`, `navigation/`) | Compagnon / autonome téléphone : `LocalSnapshotStore` (JSON atomique sans Room), `LocalTrackingController`, `CompanionRepository`, `DataLayerWatchBridge` (`isNearby`), `MobileReminderScheduler` / `MobileReminderReceiver`, `MainActivity` (Navigation 3 multi-backstack + `core-splashscreen`), `feature/*` (`tracker`, `history` avec graphique 7j/30j, grille de 6 stats et calendrier mensuel interactif, `medical`, `settings`). | Material 3, Hilt, Navigation 3, Wearable Data Layer, `:shared` |
+| `core/data/` (`:wear`) | Source de vérité locale montre : Room (`PreciousDatabase` v2 → `precious_v2.db`, entités `WearSessionEntity`, `WearSegmentEntity`, `SpermTestEntity`, `Daos`, `Converters`) et DataStore (`PreferencesStore` → `precious_v2_prefs`). | Room, DataStore |
+| `core/domain/` (`:wear`) | Adaptation et orchestration : `WearEngine` (délègue les calculs à `SnapshotAnalytics` / `WearTimeRemoval` de `:shared`), `TrackingController` (façade unique de lecture/écriture), `Models`, `Clock` (`TimeSource`), interfaces `ReminderCoordinator` et `SurfaceSync`. | `:shared`, `core/data` |
+| `core/backup/` (`:wear`) | Export/import JSON transactionnel (`BackupManager`) et persistance fichiers (`BackupFileStore` : `MediaStore IS_PENDING` + copie privée `exports/`, rotation 5 fichiers, lecture bornée `2 Mio`). | `:shared`, `core/data`, `core/domain` |
+| `core/designsystem/` (`:wear`) | Système visuel OLED (`PreciousTheme`, `PreciousColors`, `PreciousTypography`, `PreciousMotion`, `TrackerEffects`), composants partagés (`OneRingProgressIndicator` / `OneRingRenderer`, `OneRingRangeRenderer`, `PreciousDialogButtons`, `PreciousPickerScaffold`). | Wear Compose M3 |
+| `core/di/` (`:wear`) | Câblage Hilt (`CoreModule`) reliant base Room, `TimeSource`, `WorkReminderCoordinator` et `WearSurfaceSync`. | Hilt |
+| `navigation/` (`:wear`) | Clés typées `@Serializable` (`NavKey`) pour Navigation 3 (`HomeRoute`, `DayDetailNavKey`, `AddSessionNavKey`, `RemoveWearTimeNavKey`, `MedicalNavKey`, `AddSpermTestNavKey`, `SettingsNavKey`). | Navigation 3 |
+| `feature/*` (`:wear`) | Écrans découpés en `XxxRoute` (stateful Hilt + `collectAsStateWithLifecycle`) et `XxxScreen` (stateless `@Immutable` + `@WearPreviewDevices`) : `tracker`, `history` (dont le cadran 24h `WearRangeDial` pour `AddSessionScreen` / `RemoveWearTimeScreen`), `hub`, `medical`, `settings`. | `core/domain`, `core/designsystem`, `core/backup` |
+| `surfaces/*` (`:wear`) | Intégrations système Wear OS : Tuile (`tile/`), Complication (`complication/`), Notifications & Receivers (`notifications/`), Workers périodiques/ponctuels (`worker/`), Data Layer compagnon (`companion/` : `WatchCommandHandler`, `WatchWearableListenerService`). | ProtoLayout, Wear Tiles, WatchFace Complications, WorkManager, Wearable Data Layer |
+| `:phone` (`core/*`, `feature/*`, `navigation/`) | Compagnon / autonome téléphone : `LocalSnapshotStore` (JSON atomique sans Room), `LocalTrackingController`, `CompanionRepository`, `DataLayerWatchBridge` (`isNearby`), `MobileReminderScheduler` / `MobileReminderReceiver`, `MainActivity` (Navigation 3 multi-backstack + `core-splashscreen`), `feature/*` (`tracker`, `history` avec graphique 7j/30j, grille de 6 stats et calendrier mensuel interactif, `medical`, `settings`). | Material 3, Hilt, Navigation 3, Wearable Data Layer, `:shared` |
 
 ---
 
@@ -191,22 +191,22 @@ Cette distinction évite de casser des contrats critiques tout en laissant toute
 - **ADR-02 — Façade unique `TrackingController` :** centralise les écritures et garantit que chaque mutation déclenche la resynchronisation exacte nécessaire (`syncAfterMutation` vs `syncRemindersOnly`) sans duplication entre UI, Tuile et Receivers.
 - **ADR-03 — Jetpack Navigation 3 avec clés `@Serializable` :** pile de navigation explicite (`NavDisplay` + `rememberSwipeDismissableSceneStrategy` + décorateurs `SaveableStateHolder` / `ViewModelStore`), avec `NonCancellable` sur les mutations de fermeture pour résister au geste retour natif Wear OS.
 - **ADR-04 — Tuile ProtoLayout `Timeline` + Complication `DynamicFloat` :** limite la consommation batterie en déléguant l'avancement temporel au système Wear OS (timeline multi-minutes + image WebP opaque pour la Tuile ; expressions dynamiques et `TimeDifferenceComplicationText` pour la Complication).
-- **ADR-05 — Variante `staging` profilable en `.debug` :** permet de valider R8 (`optimization { enable = true }`) et le Baseline Profile (`app/src/main/baseline-prof.txt` + `profileinstaller`) directement sur la montre personnelle sans toucher aux données `release`.
+- **ADR-05 — Variante `staging` profilable en `.debug` :** permet de valider R8 (`optimization { enable = true }`) et le Baseline Profile (`wear/src/main/baseline-prof.txt` + `profileinstaller`) directement sur la montre personnelle sans toucher aux données `release`.
 - **ADR-06 — Suite Robolectric 100 % hors-ligne :** `syncRobolectricSdk` prépare localement le JAR SDK 34 (`robolectricSdk34` dans `libs.versions.toml`) et active `-Drobolectric.offline=true` afin que les tests unitaires et Compose UI soient reproductibles sans accès réseau en local comme en CI.
 - **ADR-07 — Application Compagnon Android optionnelle via Data Layer local-only :**
-  - **Topologie 3 modules :** `:shared` (Kotlin JVM pur) porte les contrats `@Serializable`, `BackupPayloadV1`, `GzipCodec` et `SnapshotAnalytics` ; `:app` (Wear OS) reste la source de vérité en mode compagnon (`standalone = true`, Room + DataStore) ; `:mobile` fonctionne hors-ligne depuis un cache atomique (`filesDir/companion_state_v1.json`, sans base Room — étendu en mode autonome téléphone seul par **ADR-08**).
+  - **Topologie 3 modules :** `:shared` (Kotlin JVM pur) porte les contrats `@Serializable`, `BackupPayloadV1`, `GzipCodec` et `SnapshotAnalytics` ; `:wear` (Wear OS) reste la source de vérité en mode compagnon (`standalone = true`, Room + DataStore) ; `:phone` fonctionne hors-ligne depuis un cache atomique (`filesDir/companion_state_v1.json`, sans base Room — étendu en mode autonome téléphone seul par **ADR-08**).
   - **Transport local uniquement :** `CapabilityClient` (`precious_watch` / `precious_companion`), `MessageClient.sendRequest()` (`/precious/cmd/v1`, timeout `8_000 ms`, `serviceScope` non bloquant sans `runBlocking`) et `ChannelClient` (`/precious/snapshot/v1`, `/precious/backup/import/v1`, gzippé et borné à `2 Mio`, debounce montre `400 ms`), avec filtrage strict `node.isNearby == true` et contrôle préalable `GoogleApiAvailability`.
-  - **Exclusion de `DataClient` cloud :** `DataClient` est explicitement proscrit car il sauvegarde automatiquement les `DataItem` et `Asset` sur le cloud Google. `:app` et `:mobile` conservent zéro permission `INTERNET` et `android:allowBackup="false"`.
-  - **Protection R8 :** `res/raw/keep.xml` (`tools:keep="@array/android_wear_capabilities"`) dans `:app` et `:mobile` évite la suppression des capacités en `staging`/`release`.
+  - **Exclusion de `DataClient` cloud :** `DataClient` est explicitement proscrit car il sauvegarde automatiquement les `DataItem` et `Asset` sur le cloud Google. `:wear` et `:phone` conservent zéro permission `INTERNET` et `android:allowBackup="false"`.
+  - **Protection R8 :** `res/raw/keep.xml` (`tools:keep="@array/android_wear_capabilities"`) dans `:wear` et `:phone` évite la suppression des capacités en `staging`/`release`.
 - **ADR-08 — Mode autonome téléphone (maître conditionnel sticky, sans Room) :**
-  - **Réutilisation sans nouvelle dépendance :** `:mobile` réutilise `LocalSnapshotStore` (`companion_state_v1.json`, écriture atomique `.tmp` + `fd.sync()` + `renameTo` sous `Mutex`) et un flag sticky (`MobileModeStore` via `SharedPreferences`) au lieu d'ajouter Room/DataStore.
+  - **Réutilisation sans nouvelle dépendance :** `:phone` réutilise `LocalSnapshotStore` (`companion_state_v1.json`, écriture atomique `.tmp` + `fd.sync()` + `renameTo` sous `Mutex`) et un flag sticky (`MobileModeStore` via `SharedPreferences`) au lieu d'ajouter Room/DataStore.
   - **Un seul maître à tout instant :** tant que `isCompanionMode == false`, `CompanionRepository` route les commandes vers `LocalTrackingController` (moteur local utilisant `SnapshotAnalytics` et `WearTimeRemoval` de `:shared`, avec `withContext(NonCancellable)`). Les rappels locaux via `MobileReminderScheduler` (`AlarmManager.setAndAllowWhileIdle`, `VISIBILITY_PRIVATE`, marge Doze `DAILY_RESCHEDULE_LEAD_SECONDS`) restent actifs en mode autonome **et** en mode compagnon afin d'alerter même si la montre est retirée ou en silencieux.
-  - **Cycle de vie complet & perf :** migration unique téléphone → montre via `/precious/backup/import/v1` (refusée si session en cours), changement de montre via export/import JSON, et action explicite *« Passer en mode téléphone seul »* (zone danger) conservant le dernier snapshot local. `:mobile` embarque également `mobile/src/main/baseline-prof.txt` + `profileinstaller`.
+  - **Cycle de vie complet & perf :** migration unique téléphone → montre via `/precious/backup/import/v1` (refusée si session en cours), changement de montre via export/import JSON, et action explicite *« Passer en mode téléphone seul »* (zone danger) conservant le dernier snapshot local. `:phone` embarque également `phone/src/main/baseline-prof.txt` + `profileinstaller`.
 - **ADR-09 — Mise à jour montre 100 % hors-ligne depuis le téléphone (`ChannelClient` + `PackageInstaller`) :**
-  - **Confidentialité préservée :** zéro permission `INTERNET` sur `:app` et `:mobile`, zéro `DataClient` cloud. Le transfert d'APK s'effectue exclusivement en local via `ChannelClient` sur `/precious/update/apk/v1` (nœud `isNearby == true`, streaming par blocs de `16 Kio`, taille bornée à `32 Mio`, timeout `120 s`).
+  - **Confidentialité préservée :** zéro permission `INTERNET` sur `:wear` et `:phone`, zéro `DataClient` cloud. Le transfert d'APK s'effectue exclusivement en local via `ChannelClient` sur `/precious/update/apk/v1` (nœud `isNearby == true`, streaming par blocs de `16 Kio`, taille bornée à `32 Mio`, timeout `120 s`).
   - **Double vérification intégrité & version (`WatchUpdateValidation`) :** avant transfert (téléphone) puis avant notification (montre), comparaison du `packageName` (empêche le mélange `.debug` / `release`), de l'empreinte **SHA-256** du certificat de signature (`GET_SIGNING_CERTIFICATES`), de la taille et de la montée de version (`versionCode > current`).
   - **Installation utilisateur & cleanup :** la montre stocke l'APK de façon atomique (`cacheDir/updates/pending.apk.tmp` → `pending.apk`), émet une notification `VISIBILITY_PRIVATE`, puis `WatchUpdateActivity` déclenche `PackageInstaller.Session.commit()` avec un `PendingIntent` explicite vers `WatchUpdateResultReceiver`. Le cache est nettoyé automatiquement sur `STATUS_SUCCESS`, `ACTION_MY_PACKAGE_REPLACED` ou refus utilisateur.
-  - **Permission `REQUEST_INSTALL_PACKAGES` (sideload) :** déclarée uniquement sur `:app`. Sur One UI Watch où l'interrupteur système peut être masqué, les scripts `install-watch-wifi.sh` / `.ps1` exécutent `appops set <pkg> REQUEST_INSTALL_PACKAGES allow` en best-effort dès la première installation ADB. *Note Play Store :* si une publication Google Play est envisagée ultérieurement, isoler cette permission et l'activité d'installation dans un flavor `sideload` dédié.
+  - **Permission `REQUEST_INSTALL_PACKAGES` (sideload) :** déclarée uniquement sur `:wear`. Sur One UI Watch où l'interrupteur système peut être masqué, les scripts `install-watch-wifi.sh` / `.ps1` exécutent `appops set <pkg> REQUEST_INSTALL_PACKAGES allow` en best-effort dès la première installation ADB. *Note Play Store :* si une publication Google Play est envisagée ultérieurement, isoler cette permission et l'activité d'installation dans un flavor `sideload` dédié.
 
 ---
 
@@ -222,20 +222,20 @@ Cette distinction évite de casser des contrats critiques tout en laissant toute
 
 ### Tests & vérifications locales
 
-- **Conventions Gradle mutualisées :** `buildSrc/` (`PreciousBuildSupport.kt`) centralise la configuration Robolectric hors-ligne et les garde-fous `checkReleaseSigning` / `staging` pour `:app` et `:mobile`.
-- **Harness de test :** [`PreciousTestRule.kt`](../app/src/test/java/com/diabb/precioustracker/PreciousTestRule.kt) fournit un environnement isolé (base Room in-memory, `FakeTimeSource`, `PreferencesStore` isolé, stubs de rappels/surfaces) couvrant moteur, DAO/migrations, backup, ViewModels, Workers, Receivers, Tuile, Complication et écrans Compose.
+- **Conventions Gradle mutualisées :** `buildSrc/` (`PreciousBuildSupport.kt`) centralise la configuration Robolectric hors-ligne et les garde-fous `checkReleaseSigning` / `staging` pour `:wear` et `:phone`.
+- **Harness de test :** [`PreciousTestRule.kt`](../wear/src/test/java/com/diabb/precioustracker/PreciousTestRule.kt) fournit un environnement isolé (base Room in-memory, `FakeTimeSource`, `PreferencesStore` isolé, stubs de rappels/surfaces) couvrant moteur, DAO/migrations, backup, ViewModels, Workers, Receivers, Tuile, Complication et écrans Compose.
 - **Commande complète de vérification avant PR :**
   voir [`CONTRIBUTING.md`](../CONTRIBUTING.md#-validation-avant-pull-request).
 
-- **Seuil de couverture :** minimum 58 % de lignes sur la variante `debug` (`:app` et `:mobile`) ; rapports HTML dans `app/build/reports/kover/htmlDebug/` et `mobile/build/reports/kover/htmlDebug/`.
+- **Seuil de couverture :** minimum 58 % de lignes sur la variante `debug` (`:wear` et `:phone`) ; rapports HTML dans `wear/build/reports/kover/htmlDebug/` et `phone/build/reports/kover/htmlDebug/`.
 
-- **Audit R8 :** `./gradlew :app:analyzeStagingR8Config` (privilégier les règles consommateurs des bibliothèques ; éviter les `-keep` redondants dans `app/proguard-rules.pro`).
+- **Audit R8 :** `./gradlew :wear:analyzeStagingR8Config` (privilégier les règles consommateurs des bibliothèques ; éviter les `-keep` redondants dans `wear/proguard-rules.pro`).
 
 ### CI GitHub Actions
 
 - **`.github/workflows/ci.yml`** exécute 4 jobs en parallèle sur push/PR (hors changements purement Markdown/`docs/**`) :
-  1. `Quality & Unit Tests` (`ktlintCheck`, `detekt`, `:shared:test`, `:app:koverHtmlReportDebug`, `:app:koverVerifyDebug`, `:mobile:koverHtmlReportDebug`, `:mobile:koverVerifyDebug`)
-  2. `Lint & Debug APK` (`:app:lintDebug`, `:mobile:lintDebug`, `:app:compileDebugAndroidTestKotlin`, `:mobile:compileDebugAndroidTestKotlin`, `:app:assembleDebug`, `:mobile:assembleDebug`)
-  3. `Staging R8 Check` (`:app:assembleStaging`, `:mobile:assembleStaging` sur PR et `main`)
-  4. `Instrumented Tests (Wear OS Emulator)` (`:app:connectedDebugAndroidTest` sur émulateur Wear OS API 34 sur PR et `main`)
-- **`.github/workflows/release.yml`** compile, signe et publie les APKs `release` (`:app` et `:mobile`) sur tag de version.
+  1. `Quality & Unit Tests` (`ktlintCheck`, `detekt`, `:shared:test`, `:wear:koverHtmlReportDebug`, `:wear:koverVerifyDebug`, `:phone:koverHtmlReportDebug`, `:phone:koverVerifyDebug`)
+  2. `Lint & Debug APK` (`:wear:lintDebug`, `:phone:lintDebug`, `:wear:compileDebugAndroidTestKotlin`, `:phone:compileDebugAndroidTestKotlin`, `:wear:assembleDebug`, `:phone:assembleDebug`)
+  3. `Staging R8 Check` (`:wear:assembleStaging`, `:phone:assembleStaging` sur PR et `main`)
+  4. `Instrumented Tests (Wear OS Emulator)` (`:wear:connectedDebugAndroidTest` sur émulateur Wear OS API 34 sur PR et `main`)
+- **`.github/workflows/release.yml`** compile, signe et publie les APKs `release` (`:wear` et `:phone`) sur tag de version.
