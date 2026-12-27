@@ -87,6 +87,12 @@ class CompanionRepository @Inject constructor(
         }
     }
 
+    suspend fun ensureSnapshotLoaded() {
+        if (snapshotFlow.value == null) {
+            snapshotStore.load()
+        }
+    }
+
     suspend fun requestSync(): Boolean {
         if (!modeStore.isCompanionMode.value) {
             if (snapshotFlow.value == null) {

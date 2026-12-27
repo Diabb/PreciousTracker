@@ -100,17 +100,23 @@ private fun CompactWidgetContent(context: Context, state: WidgetUiState, ringBit
                 )
                 Box(
                     modifier = GlanceModifier
-                        .size(28.dp)
-                        .cornerRadius(14.dp)
-                        .background(ColorProvider(PreciousMobileColors.SurfaceHigh))
+                        .size(48.dp)
                         .clickable(actionRunCallback<WidgetToggleAction>()),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Image(
-                        provider = ImageProvider(actionIcon),
-                        contentDescription = statusLabel,
-                        modifier = GlanceModifier.size(14.dp),
-                    )
+                    Box(
+                        modifier = GlanceModifier
+                            .size(28.dp)
+                            .cornerRadius(14.dp)
+                            .background(ColorProvider(PreciousMobileColors.SurfaceHigh)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            provider = ImageProvider(actionIcon),
+                            contentDescription = statusLabel,
+                            modifier = GlanceModifier.size(14.dp),
+                        )
+                    }
                 }
             }
             Box(

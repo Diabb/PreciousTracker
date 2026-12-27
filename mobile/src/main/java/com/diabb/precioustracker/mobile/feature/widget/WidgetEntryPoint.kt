@@ -26,9 +26,11 @@ internal fun resolveWidgetEntryPoint(context: Context): WidgetEntryPoint = Entry
     WidgetEntryPoint::class.java,
 )
 
-internal fun loadWidgetUiState(context: Context): WidgetUiState {
+internal suspend fun loadWidgetUiState(context: Context): WidgetUiState {
     val entryPoint = resolveWidgetEntryPoint(context)
-    val snapshot = entryPoint.companionRepository().snapshotFlow.value
+    val repository = entryPoint.companionRepository()
+    repository.ensureSnapshotLoaded()
+    val snapshot = repository.snapshotFlow.value
     val clock = entryPoint.clock()
     val now = Instant.now(clock)
     val is24Hour = DateFormat.is24HourFormat(context)
