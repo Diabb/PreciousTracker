@@ -339,16 +339,16 @@ private fun ConnectedHeaderStatus(isSyncing: Boolean, lastSyncLabel: String?, on
                 )
             }
             if (isSyncing) {
-                Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = PreciousMobileColors.Primary)
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = PreciousMobileColors.Primary)
                 }
             } else {
-                IconButton(onClick = onRefresh, modifier = Modifier.size(40.dp)) {
+                IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
                     Icon(
                         painter = painterResource(R.drawable.ic_refresh),
                         contentDescription = stringResource(R.string.action_refresh),
                         tint = PreciousMobileColors.Primary,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -544,8 +544,9 @@ private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instan
     val goalMillis = state.goalHours.coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
     val remainingMillis = (goalMillis - state.wornMillis).coerceAtLeast(0L)
     val maxPauseMillis = (FULL_DAY_HOURS - state.goalHours).coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
-    val pauseRatio = (state.remainingPauseMillis.toFloat() / maxPauseMillis).coerceIn(0f, 1f)
+    val pauseRatio = if (state.hasSnapshot) (state.remainingPauseMillis.toFloat() / maxPauseMillis).coerceIn(0f, 1f) else 0f
     val pauseColor = when {
+        !state.hasSnapshot -> PreciousMobileColors.OnSurfaceMuted
         state.remainingPauseMillis == 0L || pauseRatio < LOW_PAUSE_THRESHOLD -> PreciousMobileColors.Error
         state.status == SnapshotWearStatus.PAUSED -> PreciousMobileColors.Primary
         else -> PreciousMobileColors.Success
@@ -557,15 +558,23 @@ private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instan
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             PreciousTonalTile(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                KpiTileHeader(iconRes = R.drawable.ic_clock, tint = PreciousMobileColors.Primary, label = stringResource(R.string.tracker_remaining_label))
+                KpiTileHeader(
+                    iconRes = R.drawable.ic_clock,
+                    tint = if (state.hasSnapshot) PreciousMobileColors.Primary else PreciousMobileColors.OnSurfaceMuted,
+                    label = stringResource(R.string.tracker_remaining_label),
+                )
                 Text(
-                    text = if (state.isGoalReached) {
-                        stringResource(R.string.tracker_remaining_done_short)
-                    } else {
-                        DurationFormat.formatCompact(remainingMillis)
+                    text = when {
+                        !state.hasSnapshot -> "-"
+                        state.isGoalReached -> stringResource(R.string.tracker_remaining_done_short)
+                        else -> DurationFormat.formatCompact(remainingMillis)
                     },
                     style = MaterialTheme.typography.titleLarge,
-                    color = if (state.isGoalReached) PreciousMobileColors.Success else PreciousMobileColors.OnSurface,
+                    color = when {
+                        !state.hasSnapshot -> PreciousMobileColors.OnSurfaceMuted
+                        state.isGoalReached -> PreciousMobileColors.Success
+                        else -> PreciousMobileColors.OnSurface
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -573,18 +582,22 @@ private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instan
             PreciousTonalTile(modifier = Modifier.weight(1f).fillMaxHeight()) {
                 KpiTileHeader(iconRes = R.drawable.ic_pause, tint = pauseColor, label = stringResource(R.string.tracker_pause_budget_label))
                 Text(
-                    text = DurationFormat.formatCompact(state.remainingPauseMillis),
+                    text = if (state.hasSnapshot) DurationFormat.formatCompact(state.remainingPauseMillis) else "-",
                     style = MaterialTheme.typography.titleLarge,
-                    color = if (state.remainingPauseMillis == 0L) PreciousMobileColors.Error else PreciousMobileColors.OnSurface,
+                    color = when {
+                        !state.hasSnapshot -> PreciousMobileColors.OnSurfaceMuted
+                        state.remainingPauseMillis == 0L -> PreciousMobileColors.Error
+                        else -> PreciousMobileColors.OnSurface
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Box(modifier = Modifier.fillMaxWidth().height(4.dp).background(PreciousMobileColors.Track, RoundedCornerShape(2.dp))) {
-                    if (pauseRatio > 0f) {
+                    if (state.hasSnapshot && pauseRatio > 0f) {
                         Box(modifier = Modifier.fillMaxWidth(pauseRatio).height(4.dp).background(pauseColor, RoundedCornerShape(2.dp)))
                     }
                 }
-                if (state.status == SnapshotWearStatus.PAUSED && state.remainingPauseMillis > 0L) {
+                if (state.hasSnapshot && state.status == SnapshotWearStatus.PAUSED && state.remainingPauseMillis > 0L) {
                     val deadline = now.plusMillis(state.remainingPauseMillis)
                     Text(
                         text = DurationFormat.formatTimeOfDay(deadline, zone, is24Hour),
