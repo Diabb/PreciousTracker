@@ -53,7 +53,7 @@ import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
-import com.diabb.precioustracker.mobile.feature.history.commandMessageRes
+import com.diabb.precioustracker.mobile.feature.common.commandMessageRes
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.protocol.SnapshotSpermTest
 import java.time.Instant

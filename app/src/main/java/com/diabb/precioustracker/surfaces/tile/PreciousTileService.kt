@@ -126,15 +126,14 @@ class PreciousTileService : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> =
         CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
-                runCatching { buildTile(requestParams) }
-                    .onSuccess(completer::set)
-                    .onFailure { error ->
-                        if (error is CancellationException) {
-                            completer.setCancelled()
-                        } else {
-                            completer.setException(error)
-                        }
-                    }
+                try {
+                    completer.set(buildTile(requestParams))
+                } catch (error: CancellationException) {
+                    completer.setCancelled()
+                    throw error
+                } catch (error: Exception) {
+                    completer.setException(error)
+                }
             }
             "PreciousTileRequest"
         }
@@ -183,15 +182,14 @@ class PreciousTileService : TileService() {
     override fun onTileResourcesRequest(requestParams: RequestBuilders.ResourcesRequest): ListenableFuture<ResourceBuilders.Resources> =
         CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
-                runCatching { buildResources(requestParams) }
-                    .onSuccess(completer::set)
-                    .onFailure { error ->
-                        if (error is CancellationException) {
-                            completer.setCancelled()
-                        } else {
-                            completer.setException(error)
-                        }
-                    }
+                try {
+                    completer.set(buildResources(requestParams))
+                } catch (error: CancellationException) {
+                    completer.setCancelled()
+                    throw error
+                } catch (error: Exception) {
+                    completer.setException(error)
+                }
             }
             "PreciousTileResources"
         }
@@ -449,7 +447,7 @@ class PreciousTileService : TileService() {
         }
     }
 
-    private fun resolveTileSubtitle(progress: ActiveWearProgress, at: Instant): String = when {
+    internal fun resolveTileSubtitle(progress: ActiveWearProgress, at: Instant): String = when {
         progress.isOvertime24h -> getString(R.string.tracker_overtime_alert)
         progress.isGoalReached -> getString(R.string.tracker_goal_reached_subtitle)
         progress.status == WearStatus.PAUSED -> getString(R.string.tracker_paused_subtitle)
@@ -459,7 +457,7 @@ class PreciousTileService : TileService() {
                 now = at,
                 zoneId = timeSource.zoneId(),
                 is24Hour = DateFormat.is24HourFormat(this),
-                locale = Locale.getDefault(),
+                locale = resources.configuration.locales[0] ?: Locale.getDefault(),
             )
             if (estimatedEnd.isNextDay) {
                 getString(R.string.tracker_estimated_end_tomorrow, estimatedEnd.formattedTime)

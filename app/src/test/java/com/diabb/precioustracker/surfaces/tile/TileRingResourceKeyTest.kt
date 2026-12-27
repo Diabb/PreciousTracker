@@ -1,6 +1,8 @@
 package com.diabb.precioustracker.surfaces.tile
 
 import android.content.Context
+import android.content.res.Configuration
+import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import androidx.wear.protolayout.DeviceParametersBuilders
 import androidx.wear.tiles.RequestBuilders
@@ -9,6 +11,7 @@ import com.diabb.precioustracker.core.designsystem.OneRingArcSpec
 import com.diabb.precioustracker.core.designsystem.OneRingRenderer
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.WearStatus
+import com.diabb.precioustracker.shared.domain.DurationFormat
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -21,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import java.time.Instant
+import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 class TileRingResourceKeyTest {
@@ -255,5 +259,51 @@ class TileRingResourceKeyTest {
         assertNotNull(firstRing)
         assertNotNull(secondRing)
         assertArrayEquals(firstRing, secondRing)
+    }
+
+    @Test
+    fun tileService_resolveTileSubtitleUsesConfigurationLocale() {
+        val previousDefault = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.US)
+            val service = Robolectric.buildService(PreciousTileService::class.java).create().get().apply {
+                controller = harness.controller
+                timeSource = harness.timeSource
+                ioDispatcher = harness.dispatcher
+            }
+
+            @Suppress("DEPRECATION")
+            val config = Configuration(service.resources.configuration).apply {
+                setLocale(Locale.FRANCE)
+            }
+
+            @Suppress("DEPRECATION")
+            service.resources.updateConfiguration(config, service.resources.displayMetrics)
+            Settings.System.putString(
+                service.contentResolver,
+                Settings.System.TIME_12_24,
+                "12",
+            )
+            val now = Instant.parse("2026-12-20T06:00:00Z")
+            val goalEnd = Instant.parse("2026-12-20T21:00:00Z")
+            val progress = ActiveWearProgress(
+                status = WearStatus.WEARING,
+                wornMillis = 0L,
+                goalHours = 15,
+                progress = 0f,
+                estimatedGoalEnd = goalEnd,
+            )
+            val subtitle = service.resolveTileSubtitle(progress, now)
+            val expectedFrenchTime = DurationFormat.formatEstimatedEnd(
+                estimatedGoalEnd = goalEnd,
+                now = now,
+                zoneId = harness.timeSource.zoneId(),
+                is24Hour = false,
+                locale = Locale.FRANCE,
+            ).formattedTime
+            assertTrue("Expected subtitle '$subtitle' to contain '$expectedFrenchTime'", subtitle.contains(expectedFrenchTime))
+        } finally {
+            Locale.setDefault(previousDefault)
+        }
     }
 }

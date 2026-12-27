@@ -6,9 +6,11 @@ import android.content.Intent
 import com.diabb.precioustracker.core.di.IoDispatcher
 import com.diabb.precioustracker.core.domain.TrackingController
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import timber.log.Timber
@@ -30,13 +32,19 @@ class NotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
         val pending = goAsync()
-        CoroutineScope(SupervisorJob() + ioDispatcher).launch {
+        val job = SupervisorJob()
+        CoroutineScope(job + ioDispatcher).launch {
             try {
-                runCatching {
-                    withTimeout(RECEIVER_TIMEOUT_MS.milliseconds) { handleAction(action) }
-                }.onFailure { Timber.w(it, "Notification action %s failed", action) }
+                withTimeout(RECEIVER_TIMEOUT_MS.milliseconds) { handleAction(action) }
+            } catch (error: TimeoutCancellationException) {
+                Timber.w(error, "Notification action %s timed out", action)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Timber.w(error, "Notification action %s failed", action)
             } finally {
                 pending.finish()
+                job.cancel()
             }
         }
     }

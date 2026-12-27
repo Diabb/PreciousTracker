@@ -173,4 +173,29 @@ class ProtocolAndCodecTest {
         assertEquals(1, sanitized.spermTests.size)
         assertEquals(DomainConstants.MAX_NOTE_LENGTH, sanitized.spermTests.single().note.length)
     }
+
+    @Test
+    fun `backup sanitization deduplicates sperm tests with mobility and trimmed sessions by effective start`() {
+        val exportedAt = 100_000L
+        val payload = BackupPayloadV1(
+            exportedAtEpochMs = exportedAt,
+            settings = BackupSettings(15, true, true, false, 8, 0),
+            sessions = listOf(
+                // First session has declared start 10_000L, effective segment start 20_000L (simulates trimmed start)
+                BackupSession(10_000L, 40_000L, true, listOf(BackupSegment(20_000L, 40_000L))),
+                // Second session uses the effective start 20_000L directly -> must be deduplicated
+                BackupSession(20_000L, 40_000L, true, listOf(BackupSegment(20_000L, 40_000L))),
+            ),
+            spermTests = listOf(
+                BackupSpermTest(5_000L, 1.0, 20, 3, "a"),
+                BackupSpermTest(5_000L, 1.0, 35, 3, "b"),
+                BackupSpermTest(5_000L, 1.0, 20, 3, "dup"),
+            ),
+        )
+
+        val sanitized = DomainValidation.sanitizeBackupPayloadToSnapshot(payload)
+        assertEquals(1, sanitized.sessions.size)
+        assertEquals(20_000L, sanitized.sessions.single().startedAtEpochMs)
+        assertEquals(2, sanitized.spermTests.size)
+    }
 }

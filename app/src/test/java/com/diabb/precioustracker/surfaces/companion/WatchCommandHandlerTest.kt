@@ -86,9 +86,17 @@ class WatchCommandHandlerTest {
         assertEquals(CommandStatus.OK, send(WatchCommand.UpdateSettings(SnapshotSettings(goalHours = 16, morningNotifEnabled = true))).status)
         assertEquals(16, rule.controller.buildCompanionSnapshot().settings.goalHours)
 
+        assertEquals(CommandStatus.INVALID_RANGE, send(WatchCommand.SetNextTestOverride(0L)).status)
+        assertEquals(CommandStatus.INVALID_RANGE, send(WatchCommand.SetNextTestOverride(-1_000L)).status)
+        assertEquals(null, rule.controller.buildCompanionSnapshot().settings.nextTestOverrideEpochMs)
+
         assertEquals(CommandStatus.OK, send(WatchCommand.SetNextTestOverride(nowMs + 86_400_000L)).status)
         assertEquals(nowMs + 86_400_000L, rule.controller.buildCompanionSnapshot().settings.nextTestOverrideEpochMs)
 
+        assertEquals(CommandStatus.OK, send(WatchCommand.SetNextTestOverride(null)).status)
+        assertEquals(null, rule.controller.buildCompanionSnapshot().settings.nextTestOverrideEpochMs)
+
+        assertEquals(CommandStatus.OK, send(WatchCommand.SetNextTestOverride(nowMs + 86_400_000L)).status)
         assertEquals(CommandStatus.OK, send(WatchCommand.AddSpermTest(nowMs + 1_000L, 0.4, 20, 3, "clears override")).status)
         assertEquals(null, rule.controller.buildCompanionSnapshot().settings.nextTestOverrideEpochMs)
 

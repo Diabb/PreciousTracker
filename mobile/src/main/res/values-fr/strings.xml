@@ -114,7 +114,6 @@
     <string name="history_switch_keyboard">Clavier</string>
     <string name="history_timeline_title">Frise 24h</string>
 
-    <string name="medical_countdown_title">Cycle 90 jours</string>
     <string name="medical_countdown_unset">Ajoutez un résultat pour lancer le décompte</string>
     <string name="medical_countdown_due">À faire aujourd\'hui</string>
     <string name="medical_countdown_overdue">En retard de %1$d j</string>

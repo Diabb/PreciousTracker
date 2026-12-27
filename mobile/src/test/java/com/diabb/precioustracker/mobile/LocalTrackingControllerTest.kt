@@ -86,6 +86,12 @@ class LocalTrackingControllerTest {
         assertEquals(CommandStatus.OK, controller.execute(WatchCommand.RemoveWearTime(start + h, start + 2 * h)).status)
         assertEquals(2, store.snapshotFlow.value?.sessions?.first { it.startedAtEpochMs == start }?.segments?.size)
 
+        assertEquals(CommandStatus.INVALID_RANGE, controller.execute(WatchCommand.SetNextTestOverride(0L)).status)
+        assertEquals(CommandStatus.INVALID_RANGE, controller.execute(WatchCommand.SetNextTestOverride(-1_000L)).status)
+        assertNull(store.snapshotFlow.value?.settings?.nextTestOverrideEpochMs)
+        assertEquals(CommandStatus.OK, controller.execute(WatchCommand.SetNextTestOverride(base.toEpochMilli() + 86_400_000L)).status)
+        assertEquals(CommandStatus.OK, controller.execute(WatchCommand.SetNextTestOverride(null)).status)
+        assertNull(store.snapshotFlow.value?.settings?.nextTestOverrideEpochMs)
         assertEquals(CommandStatus.OK, controller.execute(WatchCommand.SetNextTestOverride(base.toEpochMilli() + 86_400_000L)).status)
         assertEquals(CommandStatus.OK, controller.execute(WatchCommand.AddSpermTest(start, 0.4, 20, 3, "Note")).status)
         assertNull(store.snapshotFlow.value?.settings?.nextTestOverrideEpochMs)

@@ -53,7 +53,7 @@ class WatchWearableListenerService : WearableListenerService() {
             return tcs.task
         }
         serviceScope.launch {
-            val result = runCatching {
+            val result = try {
                 withTimeout(WearProtocol.COMMAND_TIMEOUT_MS) {
                     if (!isNearbyNode(nodeId)) {
                         encodeErrorResponse()
@@ -61,9 +61,16 @@ class WatchWearableListenerService : WearableListenerService() {
                         commandHandler.handleRequest(nodeId, data)
                     }
                 }
-            }.onFailure { error ->
+            } catch (error: TimeoutCancellationException) {
+                Timber.w(error, "Timed out handling companion request on %s", path)
+                encodeErrorResponse()
+            } catch (error: CancellationException) {
+                tcs.trySetException(error)
+                throw error
+            } catch (error: Exception) {
                 Timber.w(error, "Failed to handle companion request on %s", path)
-            }.getOrDefault(encodeErrorResponse())
+                encodeErrorResponse()
+            }
             tcs.trySetResult(result)
         }
         return tcs.task
@@ -76,7 +83,7 @@ class WatchWearableListenerService : WearableListenerService() {
         serviceScope.launch {
             val channelClient = Wearable.getChannelClient(this@WatchWearableListenerService)
             try {
-                withTimeout(CHANNEL_TIMEOUT_MS) {
+                withTimeout(WearProtocol.CHANNEL_TIMEOUT_MS) {
                     if (!isNearbyNode(channel.nodeId)) return@withTimeout
                     val input = channelClient.getInputStream(channel).await()
                     val rawBytes = input.use { stream ->
@@ -93,7 +100,7 @@ class WatchWearableListenerService : WearableListenerService() {
                 Timber.w(error, "Failed to process backup import channel")
             } finally {
                 withContext(NonCancellable) {
-                    runCatching { channelClient.close(channel).await() }
+                    closeChannelQuietly(channelClient, channel)
                 }
             }
         }
@@ -104,9 +111,24 @@ class WatchWearableListenerService : WearableListenerService() {
         super.onDestroy()
     }
 
-    private suspend fun isNearbyNode(nodeId: String): Boolean = runCatching {
+    private suspend fun closeChannelQuietly(channelClient: ChannelClient, channel: ChannelClient.Channel) {
+        try {
+            channelClient.close(channel).await()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Timber.d(error, "Ignoring channel close failure")
+        }
+    }
+
+    private suspend fun isNearbyNode(nodeId: String): Boolean = try {
         Wearable.getNodeClient(this).connectedNodes.await().any { it.id == nodeId && it.isNearby }
-    }.getOrDefault(false)
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Timber.w(error, "Failed to verify nearby node")
+        false
+    }
 
     private fun hasPlayServices(): Boolean = GoogleApiAvailability.getInstance()
         .isGooglePlayServicesAvailable(this) == ConnectionResult.SUCCESS
@@ -114,8 +136,4 @@ class WatchWearableListenerService : WearableListenerService() {
     private fun encodeErrorResponse(): ByteArray = WearProtocol.JsonFormat
         .encodeToString(WatchResponse.serializer(), WatchResponse(status = CommandStatus.ERROR))
         .encodeToByteArray()
-
-    companion object {
-        private const val CHANNEL_TIMEOUT_MS = 30_000L
-    }
 }

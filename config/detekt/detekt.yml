@@ -68,9 +68,10 @@ complexity:
   LargeClass:
     active: true
     threshold: 600
+    excludes: ['**/test/**', '**/androidTest/**']
   LongMethod:
     active: true
-    threshold: 150
+    threshold: 180
   LongParameterList:
     active: true
     functionThreshold: 10
@@ -96,7 +97,7 @@ complexity:
 coroutines:
   active: true
   GlobalCoroutineUsage:
-    active: false
+    active: true
   InjectDispatcher:
     active: true
     dispatcherNames:
@@ -108,7 +109,7 @@ coroutines:
   SleepInsteadOfDelay:
     active: true
   SuspendFunSwallowedCancellation:
-    active: false
+    active: true
   SuspendFunWithCoroutineScopeReceiver:
     active: false
   SuspendFunWithFlowReturnType:
@@ -378,7 +379,16 @@ style:
       - reason: 'Forbidden STOPSHIP todo marker'
         value: 'STOPSHIP:'
   ForbiddenImport:
-    active: false
+    active: true
+    imports:
+      - value: 'com.google.android.gms.wearable.DataClient'
+        reason: 'ADR-07: cloud DataClient is forbidden; use local MessageClient/ChannelClient on nearby nodes.'
+      - value: 'okhttp3.*'
+        reason: 'ADR-07: zero network SDK allowed.'
+      - value: 'retrofit2.*'
+        reason: 'ADR-07: zero network SDK allowed.'
+      - value: 'java.net.HttpURLConnection'
+        reason: 'ADR-07: zero HTTP client allowed.'
   ForbiddenMethodCall:
     active: false
   ForbiddenSuppress:

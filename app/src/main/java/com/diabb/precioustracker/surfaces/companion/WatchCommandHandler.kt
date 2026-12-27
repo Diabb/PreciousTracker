@@ -117,8 +117,13 @@ class WatchCommandHandler @Inject constructor(
         }
         is WatchCommand.UpdateSettings -> handleUpdateSettings(command.settings)
         is WatchCommand.SetNextTestOverride -> {
-            controller.setNextTestOverride(command.epochMs?.let(Instant::ofEpochMilli))
-            CommandStatus.OK
+            val epochMs = command.epochMs
+            if (epochMs != null && epochMs <= 0L) {
+                CommandStatus.INVALID_RANGE
+            } else {
+                controller.setNextTestOverride(epochMs?.let(Instant::ofEpochMilli))
+                CommandStatus.OK
+            }
         }
     }
 

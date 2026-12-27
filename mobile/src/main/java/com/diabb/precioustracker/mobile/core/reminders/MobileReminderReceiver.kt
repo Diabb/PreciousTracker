@@ -6,9 +6,11 @@ import android.content.Intent
 import com.diabb.precioustracker.mobile.core.data.LocalSnapshotStore
 import com.diabb.precioustracker.mobile.core.di.IoDispatcher
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import timber.log.Timber
@@ -29,28 +31,32 @@ class MobileReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val pendingResult = goAsync()
-        CoroutineScope(SupervisorJob() + ioDispatcher).launch {
+        val job = SupervisorJob()
+        CoroutineScope(job + ioDispatcher).launch {
             try {
-                runCatching {
-                    withTimeout(RECEIVER_TIMEOUT_MS.milliseconds) {
-                        val snapshot = snapshotStore.load()
-                        var triggeredDaily = false
-                        if (intent.action == MobileReminderScheduler.ACTION_TRIGGER_REMINDER) {
-                            val typeName = intent.getStringExtra(MobileReminderScheduler.EXTRA_REMINDER_TYPE)
-                            val type = typeName?.let { name -> ReminderType.entries.firstOrNull { it.name == name } }
-                            triggeredDaily = type == ReminderType.MORNING || type == ReminderType.EVENING
-                            if (type != null && snapshot != null && reminderScheduler.shouldNotify(type, snapshot)) {
-                                reminderScheduler.showNotification(type)
-                            }
+                withTimeout(RECEIVER_TIMEOUT_MS.milliseconds) {
+                    val snapshot = snapshotStore.load()
+                    var triggeredDaily = false
+                    if (intent.action == MobileReminderScheduler.ACTION_TRIGGER_REMINDER) {
+                        val typeName = intent.getStringExtra(MobileReminderScheduler.EXTRA_REMINDER_TYPE)
+                        val type = typeName?.let { name -> ReminderType.entries.firstOrNull { it.name == name } }
+                        triggeredDaily = type == ReminderType.MORNING || type == ReminderType.EVENING
+                        if (type != null && snapshot != null && reminderScheduler.shouldNotify(type, snapshot)) {
+                            reminderScheduler.showNotification(type)
                         }
-                        val leadSeconds = if (triggeredDaily) MobileReminderScheduler.DAILY_RESCHEDULE_LEAD_SECONDS else 0L
-                        reminderScheduler.sync(snapshot, minDailyLeadSeconds = leadSeconds)
                     }
-                }.onFailure { error ->
-                    Timber.w(error, "Mobile reminder receiver failed for %s", intent.action)
+                    val leadSeconds = if (triggeredDaily) MobileReminderScheduler.DAILY_RESCHEDULE_LEAD_SECONDS else 0L
+                    reminderScheduler.sync(snapshot, minDailyLeadSeconds = leadSeconds)
                 }
+            } catch (error: TimeoutCancellationException) {
+                Timber.w(error, "Mobile reminder receiver timed out for %s", intent.action)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Timber.w(error, "Mobile reminder receiver failed for %s", intent.action)
             } finally {
                 pendingResult.finish()
+                job.cancel()
             }
         }
     }
