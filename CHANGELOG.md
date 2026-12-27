@@ -7,6 +7,21 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [2.6.0] - 2026-12-27
+
+### Nouveautés & Design
+- **Widgets Android hors-ligne** : ajout des widgets Jetpack Glance **2×2** et **4×2** avec fondu Tengwar, action de démarrage/pause directe, cible tactile `48.dp` et chargement fiable à froid (`ensureSnapshotLoaded()`) (#74).
+- **Refonte Material 3 Expressive (`:phone` & `:wear`)** : dock flottant, refonte de l'écran *Tracker* (tuiles KPI neutres avant premier snapshot, cible d'actualisation `48.dp`), fondu Tengwar adouci sur montre et téléphone, Historique segmenté avec barres cliquables, frise Médical et Réglages M3E (#72, #73).
+- **Statistiques avancées (90j / mensuel / profil)** : statistiques OMS sur **90 jours**, évolution mensuelle et profil de port dans `:shared` et `:phone` (#70).
+- **Historique mensuel Wear OS & finitions téléphone** : accordéons mensuels sur la montre, validation/effets/accessibilité sur le téléphone, célébration d'objectif à froid et horloge live dans l'éditeur de session (#68).
+- **Mise à jour montre hors-ligne** : transfert d'APK téléphone → montre en local via `ChannelClient` (`/precious/update/apk/v1`) et installation via `PackageInstaller` (#71).
+
+### Fiabilité & Refactoring
+- **Renommage des modules Gradle** : `:app` → `:wear` et `:mobile` → `:phone` (les packages Kotlin, `namespace` et `applicationId` restent inchangés) (#75).
+- **Durcissement autonomie & audit** : isolation du snapshot autonome, mutations à froid, rappels du soir J+1, gestion de l'annulation des coroutines, découpage de `HistoryScreen`, ajout de `ProjectInvariantsTest` et relèvement des seuils Kover (`:shared` ≥ 85 %, `:wear`/`:phone` ≥ 64 %) (#67, #69).
+
+---
+
 ## [2.5.0] - 2026-12-25
 
 ### Nouveautés & Design
