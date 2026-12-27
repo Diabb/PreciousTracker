@@ -3,9 +3,7 @@ package com.diabb.precioustracker
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
-import com.diabb.precioustracker.core.designsystem.OneRingRenderer
 import com.diabb.precioustracker.core.di.DefaultDispatcher
-import com.diabb.precioustracker.core.di.IoDispatcher
 import com.diabb.precioustracker.surfaces.notifications.NotificationDispatcher
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineDispatcher
@@ -29,10 +27,6 @@ class PreciousApp :
     @DefaultDispatcher
     lateinit var defaultDispatcher: CoroutineDispatcher
 
-    @Inject
-    @IoDispatcher
-    lateinit var ioDispatcher: CoroutineDispatcher
-
     private val appScope by lazy { CoroutineScope(SupervisorJob() + defaultDispatcher) }
 
     override val workManagerConfiguration: Configuration
@@ -47,9 +41,6 @@ class PreciousApp :
         }
         appScope.launch {
             notificationDispatcher.ensureChannels()
-        }
-        appScope.launch(ioDispatcher) {
-            OneRingRenderer.loadTengwarTypeface(this@PreciousApp)
         }
     }
 }

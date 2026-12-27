@@ -6,9 +6,7 @@ import android.graphics.BlurMaskFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
 import android.graphics.SweepGradient
-import android.graphics.Typeface
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
@@ -25,25 +23,17 @@ import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
-import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.createBitmap
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
-import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.domain.WearStatus
+import com.diabb.precioustracker.shared.design.TengwarVectorInscriptions
 import java.io.ByteArrayOutputStream
-import kotlin.math.PI
 import kotlin.math.roundToInt
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Color as AndroidColor
-
-// Original motto encoded for Tengwar Annatar Italic (tngani.ttf, Dan Smith layout):
-// "PreciousTracker · One Ring to keep them warm, and in the daily routine bind them"
-private const val ONE_RING_INSCRIPTION =
-    "q7AR`N8 17zE6R= y5^ 7b% 1`M z~Vq 4t\$ y6Et= 5#2 5% 4`V 2lDj`B 7.J1~B5 w5%2 4t\$"
 
 private const val TRACKER_ARC_START_ANGLE = 130f
 private const val TRACKER_ARC_SWEEP_ANGLE = 280f
@@ -150,13 +140,12 @@ internal class FeatheredGradientSpec(val startAngle: Float, val colors: IntArray
 /**
  * Reusable cached renderer for the One Ring Tengwar inscription.
  *
- * Shares the exact same Tengwar Annatar typography, 96% arc-fitting algorithm, copper-bronze
- * engraved base, and layered thermal incandescence (embers + flame halo + white-hot gold core)
- * across both the Compose tracker screen and the Wear OS Tile bitmap renderer.
+ * Shares the exact same pre-vectorized Alcarin Tengwar (OFL-1.1) inscription, 96% arc-fitting
+ * algorithm, copper-bronze engraved base, and layered thermal incandescence (embers + flame halo
+ * + white-hot gold core) across both the Compose tracker screen and the Wear OS Tile bitmap renderer.
  */
 class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerOpenBottom) {
-    private val arcPath = Path()
-    private val arcRect = RectF()
+    private val inscriptionPath = Path()
     private val shaderMatrix = Matrix()
     private val emberBlurFilter = BlurMaskFilter(EMBER_BLUR_RADIUS_PX, BlurMaskFilter.Blur.NORMAL)
     private val glowBlurFilter = BlurMaskFilter(GLOW_BLUR_RADIUS_PX, BlurMaskFilter.Blur.NORMAL)
@@ -182,19 +171,15 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
 
     private var cachedWidth: Float = -1f
     private var cachedHeight: Float = -1f
-    private var cachedTypeface: Typeface? = null
     private var cachedShaderKey: ShaderCacheKey? = null
     private var cachedCoreShader: SweepGradient? = null
     private var cachedGlowShader: SweepGradient? = null
     private var cachedEmberShader: SweepGradient? = null
-    private var hOffset: Float = 0f
-    private var vOffset: Float = 0f
 
     fun draw(
         canvas: AndroidCanvas,
         width: Float,
         height: Float,
-        typeface: Typeface?,
         progress: Float,
         status: WearStatus,
         isGoalReached: Boolean,
@@ -202,7 +187,7 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
         isAmbient: Boolean = false,
     ) {
         if (width <= 0f || height <= 0f) return
-        updateGeometryIfNeeded(width, height, typeface)
+        updateGeometryIfNeeded(width, height)
 
         val clampedProgress = progress.coerceIn(0f, 1f)
         val effectiveProgress = when {
@@ -215,13 +200,7 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
 
         // 1. Engraved dark copper-bronze base (hidden in Ambient mode for AMOLED battery savings)
         if (!isAmbient) {
-            canvas.drawTextOnPath(
-                ONE_RING_INSCRIPTION,
-                arcPath,
-                hOffset,
-                vOffset,
-                inactivePaint,
-            )
+            canvas.drawPath(inscriptionPath, inactivePaint)
         }
 
         // 2. Incandescent active progress with organic alpha-feathered thermal leading edge
@@ -246,10 +225,10 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
 
     private fun drawActiveLayers(canvas: AndroidCanvas, hasGlow: Boolean) {
         if (hasGlow) {
-            canvas.drawTextOnPath(ONE_RING_INSCRIPTION, arcPath, hOffset, vOffset, emberPaint)
-            canvas.drawTextOnPath(ONE_RING_INSCRIPTION, arcPath, hOffset, vOffset, glowPaint)
+            canvas.drawPath(inscriptionPath, emberPaint)
+            canvas.drawPath(inscriptionPath, glowPaint)
         }
-        canvas.drawTextOnPath(ONE_RING_INSCRIPTION, arcPath, hOffset, vOffset, corePaint)
+        canvas.drawPath(inscriptionPath, corePaint)
     }
 
     private fun configurePaints(cx: Float, cy: Float, effectiveProgress: Float, mode: RingVisualMode, isFullRing: Boolean) {
@@ -432,11 +411,10 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
         )
     }
 
-    private fun updateGeometryIfNeeded(width: Float, height: Float, typeface: Typeface?) {
-        if (cachedWidth == width && cachedHeight == height && cachedTypeface == typeface) return
+    private fun updateGeometryIfNeeded(width: Float, height: Float) {
+        if (cachedWidth == width && cachedHeight == height) return
         cachedWidth = width
         cachedHeight = height
-        cachedTypeface = typeface
         cachedShaderKey = null
         cachedCoreShader = null
         cachedGlowShader = null
@@ -447,58 +425,33 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
         val cy = height / 2f
         val textSize = (minDim * spec.textSizeRatio).coerceAtLeast(MIN_TEXT_SIZE_PX)
         val arcRadius = ((minDim / 2f) - (minDim * spec.ringInsetRatio)).coerceAtLeast(1f)
+        val vOffset = textSize * spec.vOffsetRatio
 
-        arcRect.set(cx - arcRadius, cy - arcRadius, cx + arcRadius, cy + arcRadius)
-        arcPath.rewind()
-        arcPath.addArc(arcRect, spec.startAngle, spec.sweepAngle)
-
-        val resolvedTypeface: Typeface = typeface ?: Typeface.SERIF
-        inactivePaint.typeface = resolvedTypeface
-        inactivePaint.textSize = textSize
-        inactivePaint.textScaleX = 1f
-
-        val arcLength = (2.0 * PI * arcRadius * (spec.sweepAngle / FULL_CIRCLE_DEG)).toFloat()
-        val targetWidth = arcLength * spec.arcFillRatio
-        val measuredWidth = inactivePaint.measureText(ONE_RING_INSCRIPTION)
-        val fittedScaleX = if (measuredWidth > 0f) targetWidth / measuredWidth else 1f
-
-        inactivePaint.textScaleX = fittedScaleX
-        emberPaint.typeface = resolvedTypeface
-        emberPaint.textSize = textSize
-        emberPaint.textScaleX = fittedScaleX
-        glowPaint.typeface = resolvedTypeface
-        glowPaint.textSize = textSize
-        glowPaint.textScaleX = fittedScaleX
-        corePaint.typeface = resolvedTypeface
-        corePaint.textSize = textSize
-        corePaint.textScaleX = fittedScaleX
-
-        hOffset = (arcLength - targetWidth) / 2f
-        vOffset = textSize * spec.vOffsetRatio
+        TengwarArcPathBuilder.buildArcPath(
+            inscription = TengwarVectorInscriptions.ONE_RING,
+            cx = cx,
+            cy = cy,
+            radius = arcRadius,
+            startAngleDeg = spec.startAngle,
+            sweepAngleDeg = spec.sweepAngle,
+            arcFillRatio = spec.arcFillRatio,
+            textSize = textSize,
+            vOffset = vOffset,
+            outPath = inscriptionPath,
+        )
     }
 
     companion object {
-        @Volatile
-        private var cachedTypeface: Typeface? = null
         private val tileRendererLock = Any()
         private val tileRenderer = OneRingRenderer(OneRingArcSpec.TileFullCircle)
-
-        fun loadTengwarTypeface(context: Context): Typeface? {
-            cachedTypeface?.let { return it }
-            val loaded = runCatching { ResourcesCompat.getFont(context, R.font.tngani) }.getOrNull()
-            if (loaded != null) {
-                cachedTypeface = loaded
-            }
-            return loaded
-        }
 
         /**
          * Renders the One Ring progress indicator over opaque black to compressed WebP bytes
          * for Wear OS Tiles (minimizing Binder IPC payload size).
          */
+        @Suppress("UNUSED_PARAMETER")
         fun renderTileWebpBytes(context: Context, sizePx: Int, progress: Float, status: WearStatus, isGoalReached: Boolean, isOvertime24h: Boolean): ByteArray {
             val safeSize = sizePx.coerceAtLeast(1)
-            val typeface = loadTengwarTypeface(context)
             val bitmap = createBitmap(safeSize, safeSize, Bitmap.Config.ARGB_8888)
             try {
                 val canvas = AndroidCanvas(bitmap)
@@ -508,7 +461,6 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
                         canvas = canvas,
                         width = safeSize.toFloat(),
                         height = safeSize.toFloat(),
-                        typeface = typeface,
                         progress = progress,
                         status = status,
                         isGoalReached = isGoalReached,
@@ -534,7 +486,6 @@ private data class RingLayerKey(
     val isGoalReached: Boolean,
     val isOvertime24h: Boolean,
     val isAmbient: Boolean,
-    val hasTypeface: Boolean,
 )
 
 private class RingLayerCache {
@@ -544,9 +495,9 @@ private class RingLayerCache {
 /**
  * Indicateur de progression circulaire « Anneau Unique » pour Wear OS.
  *
- * Dessine une inscription calligraphique originale en police Tengwar Annatar ([R.font.tngani])
+ * Dessine une inscription calligraphique originale pré-vectorisée (Alcarin Tengwar, OFL-1.1)
  * le long d'un arc ouvert en bas (`130°` sur `280°`), avec ajustement automatique
- * de `textScaleX` à 96 % de la longueur de l'arc, couche bronze/cuivre inactif,
+ * à 96 % de la longueur de l'arc, couche bronze/cuivre inactif,
  * et progression thermique incandescente (braises `#D84300`, halo `#FF6D00`, cœur or
  * chauffé à blanc `#FFD54F` → `#FFF5CC`) fondue progressivement par `SweepGradient` alpha.
  *
@@ -562,10 +513,6 @@ fun OneRingProgressIndicator(
     isGoalReached: Boolean = false,
     isOvertime24h: Boolean = false,
 ) {
-    val context = LocalContext.current
-    val typeface: Typeface? = remember(context) {
-        OneRingRenderer.loadTengwarTypeface(context)
-    }
     val renderer = remember { OneRingRenderer(OneRingArcSpec.TrackerOpenBottom) }
     val ringLayer = rememberGraphicsLayer().apply {
         compositingStrategy = CompositingStrategy.Offscreen
@@ -592,7 +539,6 @@ fun OneRingProgressIndicator(
             isGoalReached = isGoalReached,
             isOvertime24h = isOvertime24h,
             isAmbient = isAmbient,
-            hasTypeface = typeface != null,
         )
         if (layerCache.lastKey != key) {
             ringLayer.record(size = IntSize(widthPx, heightPx)) {
@@ -601,7 +547,6 @@ fun OneRingProgressIndicator(
                         canvas = canvas.nativeCanvas,
                         width = size.width,
                         height = size.height,
-                        typeface = typeface,
                         progress = currentProgress,
                         status = status,
                         isGoalReached = isGoalReached,

@@ -12,21 +12,12 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.SweepGradient
-import android.graphics.Typeface
 import androidx.compose.runtime.Immutable
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withClip
-import kotlin.math.PI
+import com.diabb.precioustracker.shared.design.TengwarVectorInscriptions
 import kotlin.math.cos
 import kotlin.math.sin
-
-// Original range-dial motto encoded for Tengwar Annatar Italic (tngani.ttf, Dan Smith layout):
-// "Neither too long nor too brief, the Ring keeps its appointed hour."
-// Repeated twice around the full 360-degree ring so textScaleX stays near 1.0 (preserving true
-// Tengwar italic calligraphic proportions without horizontal stretching).
-private const val RANGE_DIAL_MOTTO =
-    "5lF46R 1~M jb^ 56Y 1~M w7~Be= 4`V 7b% z~Vq8 1T8 qElH512\$ 9.H6="
-private const val RANGE_DIAL_INSCRIPTION = "$RANGE_DIAL_MOTTO  $RANGE_DIAL_MOTTO"
 
 private const val FULL_CIRCLE_DEG = 360.0
 private const val FULL_CIRCLE_DEG_F = 360f
@@ -132,7 +123,7 @@ data class OneRingRangeDrawSpec(
 /**
  * Reusable cached Android Canvas renderer for the 24h One Ring range selector.
  *
- * Preserves authentic, undistorted Tengwar Annatar Italic calligraphy (`textScaleX ~ 1.0`) around
+ * Preserves crisp, pre-vectorized Alcarin Tengwar (OFL-1.1) calligraphy around
  * the full 360-degree forged-bronze ring, keeping backgrounds deep and dark for crisp AMOLED
  * legibility and drawing glowing runes in a single clean pass per selected range.
  */
@@ -216,14 +207,11 @@ class OneRingRangeRenderer {
 
     private var cachedWidth = -1f
     private var cachedHeight = -1f
-    private var cachedTypeface: Typeface? = null
     private var minDim = 0f
     private var cx = 0f
     private var cy = 0f
     private var ringRadius = 0f
     private var bandWidth = 0f
-    private var hOffset = 0f
-    private var vOffset = 0f
 
     private var baseBronzeShader: RadialGradient? = null
     private var goldBandShader: RadialGradient? = null
@@ -232,9 +220,9 @@ class OneRingRangeRenderer {
     private val outerRimShaderCache = FeatheredRimShaderCache()
     private val innerRimShaderCache = FeatheredRimShaderCache()
 
-    fun draw(canvas: Canvas, width: Float, height: Float, typeface: Typeface?, spec: OneRingRangeDrawSpec) {
+    fun draw(canvas: Canvas, width: Float, height: Float, spec: OneRingRangeDrawSpec) {
         if (width <= 0f || height <= 0f) return
-        updateGeometryIfNeeded(width, height, typeface)
+        updateGeometryIfNeeded(width, height)
 
         drawBaseRing(canvas)
         if (spec.overlapArcs.isEmpty()) {
@@ -270,7 +258,7 @@ class OneRingRangeRenderer {
         canvas.drawArc(innerRimRect, 0f, FULL_CIRCLE_DEG_F, false, rimPaint)
 
         runeBasePaint.color = RUNE_ENGRAVED_GOLD
-        canvas.drawTextOnPath(RANGE_DIAL_INSCRIPTION, runePath, hOffset, vOffset, runeBasePaint)
+        canvas.drawPath(runePath, runeBasePaint)
     }
 
     private fun drawExistingArcs(canvas: Canvas, arcs: List<OneRingRangeArc>) {
@@ -288,7 +276,7 @@ class OneRingRangeRenderer {
             canvas.drawArc(bandRect, arc.startDegrees, arc.sweepDegrees, false, bandPaint)
             canvas.drawArc(outerRimRect, arc.startDegrees, arc.sweepDegrees, false, rimPaint)
             withSectorClip(canvas, arc) {
-                canvas.drawTextOnPath(RANGE_DIAL_INSCRIPTION, runePath, hOffset, vOffset, runeBasePaint)
+                canvas.drawPath(runePath, runeBasePaint)
             }
         }
     }
@@ -338,9 +326,9 @@ class OneRingRangeRenderer {
             runeCorePaint.shader = null
         }
         withSectorClip(canvas, arc) {
-            canvas.drawTextOnPath(RANGE_DIAL_INSCRIPTION, runePath, hOffset, vOffset, runeEmberPaint)
-            canvas.drawTextOnPath(RANGE_DIAL_INSCRIPTION, runePath, hOffset, vOffset, runeGlowPaint)
-            canvas.drawTextOnPath(RANGE_DIAL_INSCRIPTION, runePath, hOffset, vOffset, runeCorePaint)
+            canvas.drawPath(runePath, runeEmberPaint)
+            canvas.drawPath(runePath, runeGlowPaint)
+            canvas.drawPath(runePath, runeCorePaint)
         }
         runeCorePaint.shader = null
     }
@@ -505,11 +493,10 @@ class OneRingRangeRenderer {
         }
     }
 
-    private fun updateGeometryIfNeeded(width: Float, height: Float, typeface: Typeface?) {
-        if (cachedWidth == width && cachedHeight == height && cachedTypeface == typeface) return
+    private fun updateGeometryIfNeeded(width: Float, height: Float) {
+        if (cachedWidth == width && cachedHeight == height) return
         cachedWidth = width
         cachedHeight = height
-        cachedTypeface = typeface
 
         minDim = minOf(width, height)
         cx = width / 2f
@@ -563,27 +550,20 @@ class OneRingRangeRenderer {
             Shader.TileMode.CLAMP,
         )
 
-        runePath.rewind()
-        runePath.addArc(bandRect, RING_START_TOP_DEG, RING_FULL_SWEEP_DEG)
-
         val textSize = (minDim * RUNE_TEXT_SIZE_RATIO).coerceAtLeast(MIN_RUNE_TEXT_SIZE_PX)
-        val resolvedTypeface = typeface ?: Typeface.SERIF
-        runeBasePaint.typeface = resolvedTypeface
-        runeBasePaint.textSize = textSize
-        runeBasePaint.textScaleX = 1f
-
-        val arcLength = (2.0 * PI * ringRadius * (RING_FULL_SWEEP_DEG / FULL_CIRCLE_DEG)).toFloat()
-        val targetWidth = arcLength * RING_ARC_FILL_RATIO
-        val measuredWidth = runeBasePaint.measureText(RANGE_DIAL_INSCRIPTION)
-        val fittedScaleX = if (measuredWidth > 0f) targetWidth / measuredWidth else 1f
-
-        listOf(runeBasePaint, runeEmberPaint, runeGlowPaint, runeCorePaint).forEach { paint ->
-            paint.typeface = resolvedTypeface
-            paint.textSize = textSize
-            paint.textScaleX = fittedScaleX
-        }
-        hOffset = (arcLength - targetWidth) / 2f
-        vOffset = textSize * RUNE_V_OFFSET_RATIO
+        val vOffset = textSize * RUNE_V_OFFSET_RATIO
+        TengwarArcPathBuilder.buildArcPath(
+            inscription = TengwarVectorInscriptions.RANGE_DIAL_DOUBLED,
+            cx = cx,
+            cy = cy,
+            radius = ringRadius,
+            startAngleDeg = RING_START_TOP_DEG,
+            sweepAngleDeg = RING_FULL_SWEEP_DEG,
+            arcFillRatio = RING_ARC_FILL_RATIO,
+            textSize = textSize,
+            vOffset = vOffset,
+            outPath = runePath,
+        )
     }
 
     private fun createDiagonalStripeShader(): BitmapShader {

@@ -2,7 +2,6 @@ package com.diabb.precioustracker.feature.history
 
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -86,7 +85,6 @@ import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.designsystem.OneRingRangeArc
 import com.diabb.precioustracker.core.designsystem.OneRingRangeDrawSpec
 import com.diabb.precioustracker.core.designsystem.OneRingRangeRenderer
-import com.diabb.precioustracker.core.designsystem.OneRingRenderer
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.designsystem.PreciousTokens
 import com.diabb.precioustracker.core.domain.SegmentSummary
@@ -218,7 +216,7 @@ internal fun dialSizingFor(diameterDp: Float): DialSizing {
 @Immutable
 private data class DialTimeChipStyle(val isSelected: Boolean, val isInConflict: Boolean, val is24Hour: Boolean, val sizing: DialSizing)
 
-private data class RangeLayerCacheKey(val widthPx: Int, val heightPx: Int, val spec: OneRingRangeDrawSpec, val hasTypeface: Boolean)
+private data class RangeLayerCacheKey(val widthPx: Int, val heightPx: Int, val spec: OneRingRangeDrawSpec)
 
 internal val LocalDateSaver: Saver<LocalDate, Long> = Saver(
     save = { it.toEpochDay() },
@@ -439,10 +437,6 @@ private fun OneRingRangeCanvas(
     onDragTime: (DialHandle, LocalTime) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val typeface: Typeface? = remember(context) {
-        OneRingRenderer.loadTengwarTypeface(context)
-    }
     val renderer = remember { OneRingRangeRenderer() }
     val ringLayer = rememberGraphicsLayer().apply {
         compositingStrategy = CompositingStrategy.Offscreen
@@ -515,7 +509,6 @@ private fun OneRingRangeCanvas(
             widthPx = widthPx,
             heightPx = heightPx,
             spec = drawSpec,
-            hasTypeface = typeface != null,
         )
         if (layerCache.lastKey != key) {
             ringLayer.record(size = IntSize(widthPx, heightPx)) {
@@ -524,7 +517,6 @@ private fun OneRingRangeCanvas(
                         canvas = canvas.nativeCanvas,
                         width = size.width,
                         height = size.height,
-                        typeface = typeface,
                         spec = drawSpec,
                     )
                 }

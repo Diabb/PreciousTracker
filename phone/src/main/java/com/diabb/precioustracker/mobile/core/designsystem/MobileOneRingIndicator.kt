@@ -6,9 +6,7 @@ import android.graphics.BlurMaskFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
 import android.graphics.SweepGradient
-import android.graphics.Typeface
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
@@ -22,19 +20,13 @@ import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
-import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.createBitmap
-import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.shared.design.TengwarVectorInscriptions
 import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
-import kotlin.math.PI
 import kotlin.math.roundToInt
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Color as AndroidColor
-
-private const val ONE_RING_INSCRIPTION =
-    "q7AR`N8 17zE6R= y5^ 7b% 1`M z~Vq 4t\$ y6Et= 5#2 5% 4`V 2lDj`B 7.J1~B5 w5%2 4t\$"
 
 private const val ARC_START_ANGLE = 90f
 private const val ARC_SWEEP_ANGLE = 359.5f
@@ -81,8 +73,7 @@ private data class ShaderKey(val bucket: Int, val mode: RingMode, val isFull: Bo
 private class FeatherSpec(val colors: IntArray, val positions: FloatArray)
 
 internal class MobileOneRingRenderer {
-    private val arcPath = Path()
-    private val arcRect = RectF()
+    private val inscriptionPath = Path()
     private val matrix = Matrix()
     private val emberBlur = BlurMaskFilter(EMBER_BLUR_PX, BlurMaskFilter.Blur.NORMAL)
     private val glowBlur = BlurMaskFilter(GLOW_BLUR_PX, BlurMaskFilter.Blur.NORMAL)
@@ -108,26 +99,22 @@ internal class MobileOneRingRenderer {
 
     private var cachedW = -1f
     private var cachedH = -1f
-    private var cachedTypeface: Typeface? = null
     private var cachedKey: ShaderKey? = null
     private var coreShader: SweepGradient? = null
     private var glowShader: SweepGradient? = null
     private var emberShader: SweepGradient? = null
-    private var hOffset = 0f
-    private var vOffset = 0f
 
     fun draw(
         canvas: AndroidCanvas,
         width: Float,
         height: Float,
-        typeface: Typeface?,
         progress: Float,
         status: SnapshotWearStatus,
         isGoalReached: Boolean,
         isOvertime24h: Boolean,
     ) {
         if (width <= 0f || height <= 0f) return
-        updateGeometry(width, height, typeface)
+        updateGeometry(width, height)
 
         val clamped = progress.coerceIn(0f, 1f)
         val effective = if (status == SnapshotWearStatus.WEARING && clamped < MIN_ACTIVE_IGNITION) {
@@ -142,14 +129,14 @@ internal class MobileOneRingRenderer {
         }
         val isFull = isGoalReached || effective >= PROGRESS_FULL
 
-        canvas.drawTextOnPath(ONE_RING_INSCRIPTION, arcPath, hOffset, vOffset, inactivePaint)
+        canvas.drawPath(inscriptionPath, inactivePaint)
         if (effective > PROGRESS_EPSILON) {
             applyPaints(width / 2f, height / 2f, effective, mode, isFull)
             if (mode != RingMode.PAUSED) {
-                canvas.drawTextOnPath(ONE_RING_INSCRIPTION, arcPath, hOffset, vOffset, emberPaint)
-                canvas.drawTextOnPath(ONE_RING_INSCRIPTION, arcPath, hOffset, vOffset, glowPaint)
+                canvas.drawPath(inscriptionPath, emberPaint)
+                canvas.drawPath(inscriptionPath, glowPaint)
             }
-            canvas.drawTextOnPath(ONE_RING_INSCRIPTION, arcPath, hOffset, vOffset, corePaint)
+            canvas.drawPath(inscriptionPath, corePaint)
         }
     }
 
@@ -293,11 +280,10 @@ internal class MobileOneRingRenderer {
         AndroidColor.blue(color),
     )
 
-    private fun updateGeometry(width: Float, height: Float, typeface: Typeface?) {
-        if (cachedW == width && cachedH == height && cachedTypeface == typeface) return
+    private fun updateGeometry(width: Float, height: Float) {
+        if (cachedW == width && cachedH == height) return
         cachedW = width
         cachedH = height
-        cachedTypeface = typeface
         cachedKey = null
 
         val minDim = minOf(width, height)
@@ -305,42 +291,20 @@ internal class MobileOneRingRenderer {
         val cy = height / 2f
         val textSize = (minDim * TEXT_SIZE_RATIO).coerceAtLeast(MIN_TEXT_SIZE_PX)
         val radius = ((minDim / 2f) - (minDim * RING_INSET_RATIO)).coerceAtLeast(1f)
+        val vOffset = textSize * V_OFFSET_RATIO
 
-        arcRect.set(cx - radius, cy - radius, cx + radius, cy + radius)
-        arcPath.rewind()
-        arcPath.addArc(arcRect, ARC_START_ANGLE, ARC_SWEEP_ANGLE)
-
-        val resolved = typeface ?: Typeface.SERIF
-        inactivePaint.typeface = resolved
-        inactivePaint.textSize = textSize
-        inactivePaint.textScaleX = 1f
-
-        val arcLength = (2.0 * PI * radius * (ARC_SWEEP_ANGLE / FULL_CIRCLE_DEG)).toFloat()
-        val targetWidth = arcLength * ARC_FILL_RATIO
-        val measured = inactivePaint.measureText(ONE_RING_INSCRIPTION)
-        val scaleX = if (measured > 0f) targetWidth / measured else 1f
-
-        listOf(inactivePaint, emberPaint, glowPaint, corePaint).forEach { paint ->
-            paint.typeface = resolved
-            paint.textSize = textSize
-            paint.textScaleX = scaleX
-        }
-        hOffset = (arcLength - targetWidth) / 2f
-        vOffset = textSize * V_OFFSET_RATIO
-    }
-}
-
-internal object TengwarFontCache {
-    @Volatile
-    private var typeface: Typeface? = null
-
-    fun load(context: Context): Typeface? {
-        typeface?.let { return it }
-        val loaded = runCatching { ResourcesCompat.getFont(context, R.font.tngani) }.getOrNull()
-        if (loaded != null) {
-            typeface = loaded
-        }
-        return loaded
+        TengwarArcPathBuilder.buildArcPath(
+            inscription = TengwarVectorInscriptions.ONE_RING,
+            cx = cx,
+            cy = cy,
+            radius = radius,
+            startAngleDeg = ARC_START_ANGLE,
+            sweepAngleDeg = ARC_SWEEP_ANGLE,
+            arcFillRatio = ARC_FILL_RATIO,
+            textSize = textSize,
+            vOffset = vOffset,
+            outPath = inscriptionPath,
+        )
     }
 }
 
@@ -351,7 +315,6 @@ private data class MobileRingLayerKey(
     val status: SnapshotWearStatus,
     val isGoalReached: Boolean,
     val isOvertime24h: Boolean,
-    val hasTypeface: Boolean,
 )
 
 private class MobileRingLayerCache {
@@ -370,8 +333,6 @@ fun MobileOneRingIndicator(
     ringModifier: Modifier = Modifier,
     content: @Composable () -> Unit = {},
 ) {
-    val context = LocalContext.current
-    val typeface = remember(context) { TengwarFontCache.load(context) }
     val renderer = remember { MobileOneRingRenderer() }
     val ringLayer = rememberGraphicsLayer().apply {
         compositingStrategy = CompositingStrategy.Offscreen
@@ -397,7 +358,6 @@ fun MobileOneRingIndicator(
                 status = status,
                 isGoalReached = isGoalReached,
                 isOvertime24h = isOvertime24h,
-                hasTypeface = typeface != null,
             )
             if (layerCache.lastKey != key) {
                 ringLayer.record(size = IntSize(widthPx, heightPx)) {
@@ -406,7 +366,6 @@ fun MobileOneRingIndicator(
                             canvas = canvas.nativeCanvas,
                             width = size.width,
                             height = size.height,
-                            typeface = typeface,
                             progress = currentProgress,
                             status = status,
                             isGoalReached = isGoalReached,
@@ -422,6 +381,7 @@ fun MobileOneRingIndicator(
     }
 }
 
+@Suppress("UNUSED_PARAMETER")
 internal fun renderMobileOneRingBitmap(
     context: Context,
     sizePx: Int,
@@ -433,12 +393,10 @@ internal fun renderMobileOneRingBitmap(
     val safeSize = sizePx.coerceAtLeast(1)
     val bitmap = createBitmap(safeSize, safeSize)
     val canvas = AndroidCanvas(bitmap)
-    val typeface = TengwarFontCache.load(context)
     MobileOneRingRenderer().draw(
         canvas = canvas,
         width = safeSize.toFloat(),
         height = safeSize.toFloat(),
-        typeface = typeface,
         progress = progress,
         status = status,
         isGoalReached = isGoalReached,

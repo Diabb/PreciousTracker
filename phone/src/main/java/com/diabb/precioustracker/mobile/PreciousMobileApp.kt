@@ -2,7 +2,6 @@ package com.diabb.precioustracker.mobile
 
 import android.app.Application
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
-import com.diabb.precioustracker.mobile.core.designsystem.TengwarFontCache
 import com.diabb.precioustracker.mobile.core.di.IoDispatcher
 import com.diabb.precioustracker.mobile.feature.widget.updatePreciousWidgets
 import dagger.hilt.android.HiltAndroidApp
@@ -29,9 +28,6 @@ class PreciousMobileApp : Application() {
         super.onCreate()
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
-        }
-        appScope.launch {
-            TengwarFontCache.load(this@PreciousMobileApp)
         }
         appScope.launch {
             companionRepository.snapshotFlow
