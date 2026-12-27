@@ -123,9 +123,18 @@ Write-Host "Installing $(Split-Path $ApkPath -Leaf) on $serial (replace, data ke
 & $adb -s $serial install -r $ApkPath
 if ($LASTEXITCODE -ne 0) { throw "adb install failed (exit $LASTEXITCODE)." }
 
-$installed = & $adb -s $serial shell pm list packages | Select-String -Pattern 'precioustracker'
-if ($installed) {
-    Write-Host "OK: $($installed.Line)" -ForegroundColor Green
+$installed = @(& $adb -s $serial shell pm list packages | Select-String -Pattern 'precioustracker')
+if ($installed.Count -gt 0) {
+    foreach ($entry in $installed) {
+        $pkg = ($entry.Line -replace '^package:', '').Trim()
+        Write-Host "OK: $pkg" -ForegroundColor Green
+        & $adb -s $serial shell appops set $pkg REQUEST_INSTALL_PACKAGES allow 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "OK: enabled REQUEST_INSTALL_PACKAGES for $pkg (offline phone-to-watch updates ready)." -ForegroundColor Green
+        } else {
+            Write-Warning "Could not set appops REQUEST_INSTALL_PACKAGES for $pkg (grant it on the watch if prompted)."
+        }
+    }
 } else {
     Write-Warning "Install returned success but package 'precioustracker' was not listed. Check manually: adb -s $serial shell pm list packages"
 }

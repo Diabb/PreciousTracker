@@ -87,6 +87,7 @@ class ProtocolAndCodecTest {
             WatchCommand.DeleteSpermTest(3L),
             WatchCommand.UpdateSettings(SnapshotSettings(goalHours = 16)),
             WatchCommand.SetNextTestOverride(1_720_000_000_000L),
+            WatchCommand.GetWatchInfo,
         )
 
         commands.forEach { cmd ->
@@ -101,6 +102,13 @@ class ProtocolAndCodecTest {
             importedSessions = 4,
             importedTests = 1,
             settingsApplied = true,
+            watchInfo = com.diabb.precioustracker.shared.protocol.WatchAppInfo(
+                packageName = "com.diabb.precioustracker.debug",
+                versionName = "2.5.0",
+                versionCode = 250L,
+                signingCertSha256 = "abcdef",
+                canRequestPackageInstalls = true,
+            ),
         )
         val encodedResponse = WearProtocol.JsonFormat.encodeToString(WatchResponse.serializer(), response)
         val decodedResponse = WearProtocol.JsonFormat.decodeFromString(WatchResponse.serializer(), encodedResponse)

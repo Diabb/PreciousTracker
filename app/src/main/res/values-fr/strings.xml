@@ -220,4 +220,16 @@
     <string name="history_show_older_months">Mois précédents</string>
     <string name="a11y_month_expanded">Déplié</string>
     <string name="a11y_month_collapsed">Replié</string>
+
+    <string name="watch_update_channel_name">Mises à jour</string>
+    <string name="watch_update_notif_title">Mise à jour prête</string>
+    <string name="watch_update_notif_body">La version %1$s est prête à être installée.</string>
+    <string name="watch_update_title">Mise à jour</string>
+    <string name="watch_update_none">Aucune mise à jour en attente.</string>
+    <string name="watch_update_versions">v%1$s -> v%2$s</string>
+    <string name="watch_update_permission_hint">Autorisez l\'installation depuis cette app. Si masqué sur One UI Watch, lancez une fois le script Wi-Fi.</string>
+    <string name="watch_update_authorize">Autoriser</string>
+    <string name="watch_update_install">Installer</string>
+    <string name="watch_update_dismiss">Supprimer</string>
+    <string name="watch_update_failed">Impossible de lancer l\'installation.</string>
 </resources>

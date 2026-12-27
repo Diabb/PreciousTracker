@@ -213,4 +213,16 @@
     <string name="history_show_older_months">Older months</string>
     <string name="a11y_month_expanded">Expanded</string>
     <string name="a11y_month_collapsed">Collapsed</string>
+
+    <string name="watch_update_channel_name">App updates</string>
+    <string name="watch_update_notif_title">Update ready</string>
+    <string name="watch_update_notif_body">Version %1$s is ready to install.</string>
+    <string name="watch_update_title">App update</string>
+    <string name="watch_update_none">No pending update.</string>
+    <string name="watch_update_versions">v%1$s -> v%2$s</string>
+    <string name="watch_update_permission_hint">Allow installs from this app. If hidden on One UI Watch, run the Wi-Fi install script once.</string>
+    <string name="watch_update_authorize">Allow installs</string>
+    <string name="watch_update_install">Install update</string>
+    <string name="watch_update_dismiss">Remove file</string>
+    <string name="watch_update_failed">Unable to start installation.</string>
 </resources>

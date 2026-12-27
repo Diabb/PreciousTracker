@@ -93,3 +93,14 @@ Sur la montre, **accepter la popup d'autorisation** « Always allow from this co
 - Les builds `debug`/`staging` portent le suffixe `.debug` (`com.diabb.precioustracker.debug`) : ils **cohabitent** avec la version release sans écraser ses données. Pratique pour tester une nouvelle version avant de migrer.
 - **Ne jamais installer un build `staging` en distribution publique** (signé avec la clé debug — voir `CONTRIBUTING.md`).
 - À terme, la publication sur le Play Store (même `applicationId` pour les APK téléphone et montre) permettrait l'installation **automatique** de l'app montre sur la montre appairée, sans ADB — piste produit à part entière.
+
+## 8. Mises à jour suivantes sans PC (téléphone → montre, hors-ligne)
+
+Une fois la première installation effectuée avec `install-watch-wifi.sh` ou `install-watch-wifi.ps1`, les scripts tentent d'autoriser automatiquement `REQUEST_INSTALL_PACKAGES` via `adb shell appops set <package> REQUEST_INSTALL_PACKAGES allow` (utile notamment sur Samsung One UI Watch où le réglage graphique peut être masqué).
+
+Pour mettre à jour la montre ensuite **sans PC et sans Wi-Fi ADB** :
+1. Téléchargez le nouvel APK Wear (`PreciousTracker-wear-vX.Y.Z.apk`) sur le téléphone.
+2. Ouvrez *Réglages → Mise à jour montre (hors-ligne)* sur l'application téléphone (ou partagez l'APK directement vers PreciousTracker depuis Fichiers / Téléchargements via `ACTION_SEND`).
+3. L'application vérifie en local le nom de package, la signature SHA-256 et le `versionCode` par rapport à la montre connectée en Bluetooth (`isNearby == true`), puis transfère l'APK par flux borné (`<= 32 Mo`).
+4. Sur la montre, ouvrez la notification *« Mise à jour prête »* et confirmez l'installation (`PackageInstaller`). Le fichier temporaire est nettoyé automatiquement après la mise à jour.
+

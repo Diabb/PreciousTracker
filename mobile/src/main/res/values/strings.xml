@@ -229,4 +229,24 @@
     <string name="history_profile_pauses_value">%1$s/d · %2$s</string>
     <string name="history_profile_day_a11y">%1$s, %2$d percent success rate</string>
     <string name="medical_prior_90d_compliance">Prior 90d: %1$d%% · %2$s/d (%3$d/%4$d d)</string>
+
+    <string name="watch_update_section_title">Watch update (offline)</string>
+    <string name="watch_update_current_version">Installed on watch: v%1$s (%2$d)</string>
+    <string name="watch_update_version_unknown">Connect the watch to check its version.</string>
+    <string name="watch_update_permission_warning">Watch is not yet allowed to install updates. Authorize on the watch or run the Wi-Fi script once.</string>
+    <string name="watch_update_check_button">Check version</string>
+    <string name="watch_update_pick_apk">Select APK</string>
+    <string name="watch_update_transferring">Sending to watch (%1$d%%)...</string>
+    <string name="watch_update_transfer_done">APK sent. Confirm installation on the watch.</string>
+    <string name="watch_update_confirm_title">Send watch update?</string>
+    <string name="watch_update_confirm_body">Send v%2$s to replace v%1$s on the watch over Bluetooth?</string>
+    <string name="watch_update_send_button">Send</string>
+    <string name="watch_update_err_same_version">This APK is already installed on the watch.</string>
+    <string name="watch_update_err_downgrade">Older APK version cannot replace a newer one.</string>
+    <string name="watch_update_err_package">Package name does not match the watch app (debug vs release).</string>
+    <string name="watch_update_err_signature">APK signature does not match the installed watch app.</string>
+    <string name="watch_update_err_too_large">APK exceeds the 32 MB transfer limit.</string>
+    <string name="watch_update_err_invalid">Invalid or unreadable APK file.</string>
+    <string name="watch_update_err_disconnected">Connect the nearby watch first.</string>
+    <string name="watch_update_err_transfer">Failed to transfer APK to watch.</string>
 </resources>

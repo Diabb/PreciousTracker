@@ -111,7 +111,19 @@ sealed interface WatchCommand {
 
     @Serializable
     data class SetNextTestOverride(val epochMs: Long?) : WatchCommand
+
+    @Serializable
+    data object GetWatchInfo : WatchCommand
 }
+
+@Serializable
+data class WatchAppInfo(
+    val packageName: String,
+    val versionName: String,
+    val versionCode: Long,
+    val signingCertSha256: String,
+    val canRequestPackageInstalls: Boolean,
+)
 
 @Serializable
 enum class CommandStatus {
@@ -133,4 +145,5 @@ data class WatchResponse(
     val importedSessions: Int = 0,
     val importedTests: Int = 0,
     val settingsApplied: Boolean = false,
+    val watchInfo: WatchAppInfo? = null,
 )

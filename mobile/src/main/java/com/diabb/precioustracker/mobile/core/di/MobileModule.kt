@@ -4,6 +4,8 @@ import com.diabb.precioustracker.mobile.core.datalayer.DataLayerWatchBridge
 import com.diabb.precioustracker.mobile.core.datalayer.WatchBridge
 import com.diabb.precioustracker.mobile.core.reminders.MobileReminderScheduler
 import com.diabb.precioustracker.mobile.core.reminders.ReminderScheduler
+import com.diabb.precioustracker.mobile.core.update.AndroidApkInspector
+import com.diabb.precioustracker.mobile.core.update.WatchApkInspector
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -51,4 +53,8 @@ abstract class MobileBindingsModule {
     @Binds
     @Singleton
     abstract fun bindReminderScheduler(impl: MobileReminderScheduler): ReminderScheduler
+
+    @Binds
+    @Singleton
+    abstract fun bindWatchApkInspector(impl: AndroidApkInspector): WatchApkInspector
 }

@@ -9,9 +9,16 @@ import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.datalayer.ImportBackupResult
 import com.diabb.precioustracker.mobile.core.datalayer.MigrationResult
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
+import com.diabb.precioustracker.mobile.core.update.ApkInspectionResult
+import com.diabb.precioustracker.mobile.core.update.StagedWatchApk
+import com.diabb.precioustracker.mobile.core.update.WatchApkInspector
 import com.diabb.precioustracker.shared.domain.DomainValidation
+import com.diabb.precioustracker.shared.domain.StagedApkInfo
+import com.diabb.precioustracker.shared.domain.WatchUpdateCheckResult
+import com.diabb.precioustracker.shared.domain.WatchUpdateValidation
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
+import com.diabb.precioustracker.shared.protocol.WatchAppInfo
 import com.diabb.precioustracker.shared.protocol.WatchCommand
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -22,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
 import javax.inject.Inject
@@ -40,7 +48,19 @@ enum class SettingsFeedback {
     MIGRATION_ACTIVE_SESSION,
     MIGRATION_FAILED,
     SWITCHED_TO_LOCAL,
+    UPDATE_SENT,
+    UPDATE_FAILED,
+    UPDATE_DISCONNECTED,
 }
+
+@Immutable
+data class WatchUpdateUiState(
+    val watchInfo: WatchAppInfo? = null,
+    val pendingApk: StagedApkInfo? = null,
+    val validationError: WatchUpdateCheckResult? = null,
+    val transferProgress: Float? = null,
+    val transferCompleted: Boolean = false,
+)
 
 @Immutable
 data class SettingsUiState(
@@ -50,18 +70,25 @@ data class SettingsUiState(
     val isCompanionMode: Boolean = false,
     val nearbyWatchConnected: Boolean = false,
     val isBusy: Boolean = false,
+    val watchUpdate: WatchUpdateUiState = WatchUpdateUiState(),
 ) {
     val isConnected: Boolean
         get() = connectionState.isWritable
 }
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(private val repository: CompanionRepository, private val clock: Clock) : ViewModel() {
+class SettingsViewModel @Inject constructor(
+    private val repository: CompanionRepository,
+    private val clock: Clock,
+    private val apkInspector: WatchApkInspector,
+) : ViewModel() {
     private val busyFlow = MutableStateFlow(false)
+    private val watchUpdateFlow = MutableStateFlow(WatchUpdateUiState())
+    private var stagedApk: StagedWatchApk? = null
     private val feedbackChannel = Channel<SettingsFeedback>(Channel.BUFFERED)
     val feedbackEvents: Flow<SettingsFeedback> = feedbackChannel.receiveAsFlow()
 
-    val uiState: StateFlow<SettingsUiState> = combine(
+    private val baseStateFlow = combine(
         repository.snapshotFlow,
         repository.connectionStateFlow,
         repository.isCompanionModeFlow,
@@ -76,6 +103,10 @@ class SettingsViewModel @Inject constructor(private val repository: CompanionRep
             nearbyWatchConnected = nearbyWatch is WatchConnectionState.Connected,
             isBusy = busy,
         )
+    }
+
+    val uiState: StateFlow<SettingsUiState> = combine(baseStateFlow, watchUpdateFlow) { base, update ->
+        base.copy(watchUpdate = update)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
@@ -148,6 +179,80 @@ class SettingsViewModel @Inject constructor(private val repository: CompanionRep
     fun switchToAutonomousLocal() {
         repository.switchToAutonomousLocal()
         viewModelScope.launch { feedbackChannel.send(SettingsFeedback.SWITCHED_TO_LOCAL) }
+    }
+
+    fun refreshWatchInfo() {
+        runBusy {
+            val info = repository.fetchWatchInfo()
+            if (info == null) {
+                feedbackChannel.send(SettingsFeedback.UPDATE_DISCONNECTED)
+            } else {
+                watchUpdateFlow.update { it.copy(watchInfo = info, validationError = null) }
+            }
+        }
+    }
+
+    fun inspectWatchApk(contentResolver: ContentResolver, uri: Uri) {
+        runBusy {
+            val watchInfo = repository.fetchWatchInfo() ?: watchUpdateFlow.value.watchInfo
+            if (watchInfo == null) {
+                feedbackChannel.send(SettingsFeedback.UPDATE_DISCONNECTED)
+                return@runBusy
+            }
+            watchUpdateFlow.update { it.copy(watchInfo = watchInfo, validationError = null, transferCompleted = false) }
+            when (val inspection = apkInspector.stageAndInspect(contentResolver, uri)) {
+                ApkInspectionResult.TooLarge -> {
+                    clearStagedUpdate()
+                    watchUpdateFlow.update { it.copy(validationError = WatchUpdateCheckResult.TooLarge, pendingApk = null) }
+                }
+                ApkInspectionResult.Invalid -> {
+                    clearStagedUpdate()
+                    watchUpdateFlow.update { it.copy(validationError = WatchUpdateCheckResult.InvalidApk, pendingApk = null) }
+                }
+                is ApkInspectionResult.Valid -> {
+                    val check = WatchUpdateValidation.validate(inspection.staged.info, watchInfo)
+                    if (check == WatchUpdateCheckResult.Ready) {
+                        stagedApk = inspection.staged
+                        watchUpdateFlow.update { it.copy(pendingApk = inspection.staged.info, validationError = null) }
+                    } else {
+                        clearStagedUpdate()
+                        watchUpdateFlow.update { it.copy(pendingApk = null, validationError = check) }
+                    }
+                }
+            }
+        }
+    }
+
+    fun confirmSendWatchApk() {
+        val staged = stagedApk ?: return
+        runBusy {
+            watchUpdateFlow.update { it.copy(pendingApk = null, transferProgress = 0f, transferCompleted = false, validationError = null) }
+            try {
+                val sent = repository.sendWatchApk(staged.file) { progress ->
+                    watchUpdateFlow.update { it.copy(transferProgress = progress) }
+                }
+                watchUpdateFlow.update { it.copy(transferProgress = null, transferCompleted = sent) }
+                feedbackChannel.send(if (sent) SettingsFeedback.UPDATE_SENT else SettingsFeedback.UPDATE_FAILED)
+            } finally {
+                clearStagedUpdate()
+                watchUpdateFlow.update { it.copy(transferProgress = null) }
+            }
+        }
+    }
+
+    fun cancelPendingWatchApk() {
+        clearStagedUpdate()
+        watchUpdateFlow.update { it.copy(pendingApk = null) }
+    }
+
+    override fun onCleared() {
+        clearStagedUpdate()
+        super.onCleared()
+    }
+
+    private fun clearStagedUpdate() {
+        stagedApk = null
+        apkInspector.clearStaged()
     }
 
     private fun runBusy(block: suspend () -> Unit) {

@@ -85,7 +85,12 @@ class SettingsViewModelTest {
             FakeReminderScheduler(),
             testDispatcher,
         )
-        val viewModel = SettingsViewModel(repo, fixedClock)
+        val noopInspector = object : com.diabb.precioustracker.mobile.core.update.WatchApkInspector {
+            override suspend fun stageAndInspect(contentResolver: ContentResolver, uri: Uri) =
+                com.diabb.precioustracker.mobile.core.update.ApkInspectionResult.Invalid
+            override fun clearStaged() = Unit
+        }
+        val viewModel = SettingsViewModel(repo, fixedClock, noopInspector)
 
         val outStream = ByteArrayOutputStream()
         val uri = mockk<Uri>()
@@ -128,15 +133,104 @@ class SettingsViewModelTest {
         }
     }
 
-    private class FakeBridge(state: WatchConnectionState) : WatchBridge {
+    @Test
+    fun `watch apk update validates signature and version then streams and clears staged apk`() = runTest {
+        val watchInfo = com.diabb.precioustracker.shared.protocol.WatchAppInfo(
+            packageName = "com.diabb.precioustracker.debug",
+            versionName = "2.5.0",
+            versionCode = 250L,
+            signingCertSha256 = "abc123",
+            canRequestPackageInstalls = true,
+        )
+        val bridge = FakeBridge(WatchConnectionState.Connected("w1", "Pixel Watch"), watchInfo = watchInfo)
+        val store = LocalSnapshotStore.forTesting(File(tempFolder.root, "upd_snapshot.json"), testDispatcher)
+        val fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC)
+        val repo = CompanionRepository(
+            bridge,
+            store,
+            LocalTrackingController(store, fixedClock),
+            MobileModeStore.forTesting(true),
+            FakeReminderScheduler(),
+            testDispatcher,
+        )
+        val apkFile = tempFolder.newFile("update.apk").apply { writeBytes(ByteArray(128)) }
+        var clearCalls = 0
+        var nextInspection: com.diabb.precioustracker.mobile.core.update.ApkInspectionResult =
+            com.diabb.precioustracker.mobile.core.update.ApkInspectionResult.Valid(
+                com.diabb.precioustracker.mobile.core.update.StagedWatchApk(
+                    file = apkFile,
+                    info = com.diabb.precioustracker.shared.domain.StagedApkInfo(
+                        packageName = watchInfo.packageName,
+                        versionName = "2.6.0",
+                        versionCode = 260L,
+                        signingCertSha256 = "bad",
+                        sizeBytes = 128L,
+                    ),
+                ),
+            )
+        val inspector = object : com.diabb.precioustracker.mobile.core.update.WatchApkInspector {
+            override suspend fun stageAndInspect(contentResolver: ContentResolver, uri: Uri) = nextInspection
+            override fun clearStaged() {
+                clearCalls++
+            }
+        }
+        val viewModel = SettingsViewModel(repo, fixedClock, inspector)
+        val resolver = mockk<ContentResolver>()
+        val uri = mockk<Uri>()
+
+        viewModel.uiState.test {
+            awaitItem()
+            viewModel.inspectWatchApk(resolver, uri)
+            val rejected = awaitItem()
+            assertEquals(
+                com.diabb.precioustracker.shared.domain.WatchUpdateCheckResult.SignatureMismatch,
+                rejected.watchUpdate.validationError,
+            )
+            assertTrue(clearCalls > 0)
+
+            nextInspection = com.diabb.precioustracker.mobile.core.update.ApkInspectionResult.Valid(
+                com.diabb.precioustracker.mobile.core.update.StagedWatchApk(
+                    file = apkFile,
+                    info = com.diabb.precioustracker.shared.domain.StagedApkInfo(
+                        packageName = watchInfo.packageName,
+                        versionName = "2.6.0",
+                        versionCode = 260L,
+                        signingCertSha256 = "ABC123",
+                        sizeBytes = 128L,
+                    ),
+                ),
+            )
+            viewModel.inspectWatchApk(resolver, uri)
+            val ready = awaitItem()
+            assertEquals("2.6.0", ready.watchUpdate.pendingApk?.versionName)
+
+            viewModel.confirmSendWatchApk()
+            assertTrue(bridge.apkTransfers == 1)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private class FakeBridge(state: WatchConnectionState, private val watchInfo: com.diabb.precioustracker.shared.protocol.WatchAppInfo? = null) :
+        WatchBridge {
         val stateFlow = MutableStateFlow(state)
+        var apkTransfers = 0
 
         override val connectionState: Flow<WatchConnectionState> = stateFlow
 
         override suspend fun refreshConnectionState(): WatchConnectionState = stateFlow.value
 
-        override suspend fun sendCommand(nodeId: String, command: WatchCommand): WatchResponse = WatchResponse(status = CommandStatus.OK)
+        override suspend fun sendCommand(nodeId: String, command: WatchCommand): WatchResponse = if (command is WatchCommand.GetWatchInfo) {
+            WatchResponse(status = CommandStatus.OK, watchInfo = watchInfo)
+        } else {
+            WatchResponse(status = CommandStatus.OK)
+        }
 
         override suspend fun sendBackupImport(nodeId: String, rawJsonBytes: ByteArray): Boolean = true
+
+        override suspend fun sendWatchApk(nodeId: String, apkFile: File, onProgress: (Float) -> Unit): Boolean {
+            apkTransfers++
+            onProgress(1f)
+            return true
+        }
     }
 }

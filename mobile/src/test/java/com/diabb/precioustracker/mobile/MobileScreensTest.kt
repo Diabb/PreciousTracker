@@ -701,4 +701,80 @@ class MobileScreensTest {
         composeRule.onNodeWithContentDescription(goalDayDescription).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(todayDescription).assertIsDisplayed()
     }
+
+    @Test
+    fun `settings companion mode renders offline watch update card and confirmation dialog`() {
+        var confirmed = false
+        val watchInfo = com.diabb.precioustracker.shared.protocol.WatchAppInfo(
+            packageName = "com.diabb.precioustracker.debug",
+            versionName = "2.5.0",
+            versionCode = 250L,
+            signingCertSha256 = "abc123",
+            canRequestPackageInstalls = true,
+        )
+        composeRule.setContent {
+            PreciousMobileTheme {
+                SettingsScreen(
+                    state = SettingsUiState(
+                        isCompanionMode = true,
+                        nearbyWatchConnected = true,
+                        connectionState = WatchConnectionState.Connected("w1", "Pixel Watch"),
+                        watchUpdate = com.diabb.precioustracker.mobile.feature.settings.WatchUpdateUiState(
+                            watchInfo = watchInfo,
+                        ),
+                    ),
+                    onUpdateSettings = {},
+                    onExportConfirmed = {},
+                    onImportClick = {},
+                    onClearConfirmed = {},
+                    onConfirmSendWatchApk = { confirmed = true },
+                )
+            }
+        }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Watch update (offline)"))
+        composeRule.onNodeWithText("Installed on watch: v2.5.0 (250)").assertIsDisplayed()
+        assertEquals(false, confirmed)
+    }
+
+    @Test
+    fun `settings watch update confirmation dialog sends apk`() {
+        var confirmed = false
+        val watchInfo = com.diabb.precioustracker.shared.protocol.WatchAppInfo(
+            packageName = "com.diabb.precioustracker.debug",
+            versionName = "2.5.0",
+            versionCode = 250L,
+            signingCertSha256 = "abc123",
+            canRequestPackageInstalls = true,
+        )
+        val pendingApk = com.diabb.precioustracker.shared.domain.StagedApkInfo(
+            packageName = watchInfo.packageName,
+            versionName = "2.6.0",
+            versionCode = 260L,
+            signingCertSha256 = "abc123",
+            sizeBytes = 10_000_000L,
+        )
+        composeRule.setContent {
+            PreciousMobileTheme {
+                SettingsScreen(
+                    state = SettingsUiState(
+                        isCompanionMode = true,
+                        nearbyWatchConnected = true,
+                        connectionState = WatchConnectionState.Connected("w1", "Pixel Watch"),
+                        watchUpdate = com.diabb.precioustracker.mobile.feature.settings.WatchUpdateUiState(
+                            watchInfo = watchInfo,
+                            pendingApk = pendingApk,
+                        ),
+                    ),
+                    onUpdateSettings = {},
+                    onExportConfirmed = {},
+                    onImportClick = {},
+                    onClearConfirmed = {},
+                    onConfirmSendWatchApk = { confirmed = true },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Send watch update?").assertIsDisplayed()
+        composeRule.onNodeWithText("Send").performClick()
+        assertTrue(confirmed)
+    }
 }
