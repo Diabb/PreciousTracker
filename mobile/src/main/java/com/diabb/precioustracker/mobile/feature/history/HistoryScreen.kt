@@ -125,7 +125,7 @@ fun HistoryScreen(state: HistoryUiState, onSelectWindow: (Int) -> Unit, onOpenDa
             item(key = "history_header", contentType = "header") {
                 HistoryHeaderRow(
                     windowDays = state.windowDays,
-                    showWindowChips = selectedSection == HistorySection.SUMMARY,
+                    showWindowChips = selectedSection != HistorySection.TRENDS,
                     onSelectWindow = onSelectWindow,
                 )
             }
@@ -258,6 +258,7 @@ private fun HistorySectionTabs(selected: HistorySection, onSelect: (HistorySecti
                 Box(
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .background(bgColor)
                         .selectable(
@@ -265,7 +266,7 @@ private fun HistorySectionTabs(selected: HistorySection, onSelect: (HistorySecti
                             onClick = { onSelect(section) },
                             role = Role.Tab,
                         )
-                        .padding(vertical = 9.dp, horizontal = 6.dp),
+                        .padding(vertical = 8.dp, horizontal = 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
