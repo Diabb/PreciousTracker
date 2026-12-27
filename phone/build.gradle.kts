@@ -23,8 +23,8 @@ android {
         applicationId = "com.diabb.precioustracker"
         minSdk = 29
         targetSdk = 36
-        versionCode = 100015
-        versionName = "2.6.0"
+        versionCode = 100016
+        versionName = "2.6.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -142,6 +142,7 @@ dependencies {
     implementation(libs.profileinstaller)
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
+    implementation(libs.work.runtime.ktx)
     implementation(libs.ui.tooling.preview)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.collections.immutable)

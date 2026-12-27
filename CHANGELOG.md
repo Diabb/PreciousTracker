@@ -7,6 +7,13 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [2.6.1] - 2026-12-27
+
+### Corrections
+- **Crash au démarrage sur téléphone (`:phone` release)** : alignement explicite de `work-runtime-ktx` (`2.12.0`) sur `:phone` afin d'éviter qu'une version transitive plus ancienne tirée par `glance-appwidget` ne perde le constructeur `androidx.work.impl.WorkDatabase_Impl.<init>()` lors de l'optimisation R8 (`InitializationProvider`).
+
+---
+
 ## [2.6.0] - 2026-12-27
 
 ### Nouveautés & Design
