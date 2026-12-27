@@ -63,7 +63,7 @@ class TileRingResourceKeyTest {
 
         listOf(0.015f, 0.25f, 0.58f, 0.95f, 0.995f).forEach { progress ->
             val core = renderer.computeThermalCoreFeather(progress)
-            val glow = renderer.computeSingleColorFeather(0xFFFF6D00.toInt(), progress, 26f)
+            val glow = renderer.computeSingleColorFeather(0xFFFF6D00.toInt(), progress, 42f)
 
             assertEquals(90f, core.startAngle, 0.01f)
             assertEquals(core.colors.size, core.positions.size)
@@ -91,7 +91,7 @@ class TileRingResourceKeyTest {
         val activeFrac = spec.positions[2]
         val fadeEnd = spec.positions[5]
         val featherDegrees = (fadeEnd - activeFrac) * 360f
-        assertEquals(21f, featherDegrees, 0.5f)
+        assertEquals(34f, featherDegrees, 0.5f)
     }
 
     @Test

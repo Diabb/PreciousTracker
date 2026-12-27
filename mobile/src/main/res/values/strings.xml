@@ -47,9 +47,6 @@
     <string name="tracker_next_test_label">Next spermogram</string>
     <string name="tracker_next_test_none">No results</string>
     <string name="tracker_pause_budget_label">Pause margin (24h)</string>
-    <string name="tracker_pause_budget_hint">Remaining pause time before breaking target</string>
-    <string name="tracker_pause_resume_before">Resume before %1$s to reach %2$dh</string>
-    <string name="tracker_pause_budget_exhausted">Pause budget exhausted for today\'s goal</string>
     <string name="tracker_catchup_title">48h catch-up</string>
     <string name="tracker_catchup_body">%1$s / %2$s over 48h (%3$s left)</string>
     <string name="tracker_no_data">Open the app while your watch is nearby to sync data</string>
@@ -236,7 +233,7 @@
     <string name="watch_update_permission_warning">Watch is not yet allowed to install updates. Authorize on the watch or run the Wi-Fi script once.</string>
     <string name="watch_update_check_button">Check version</string>
     <string name="watch_update_pick_apk">Select APK</string>
-    <string name="watch_update_transferring">Sending to watch (%1$d%%)...</string>
+    <string name="watch_update_transferring">Sending to watch (%1$d%%)…</string>
     <string name="watch_update_transfer_done">APK sent. Confirm installation on the watch.</string>
     <string name="watch_update_confirm_title">Send watch update?</string>
     <string name="watch_update_confirm_body">Send v%2$s to replace v%1$s on the watch over Bluetooth?</string>
@@ -249,4 +246,6 @@
     <string name="watch_update_err_invalid">Invalid or unreadable APK file.</string>
     <string name="watch_update_err_disconnected">Connect the nearby watch first.</string>
     <string name="watch_update_err_transfer">Failed to transfer APK to watch.</string>
+    <string name="tracker_remaining_label">Remaining</string>
+    <string name="tracker_remaining_done_short">Goal met</string>
 </resources>

@@ -85,8 +85,7 @@ class MobileScreensTest {
             }
         }
         composeRule.onNodeWithText("Offline (read-only)").assertIsDisplayed()
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Start"))
-        composeRule.onNodeWithText("Start").assertIsNotEnabled()
+        composeRule.onNodeWithText("Start").assertIsDisplayed().assertIsNotEnabled()
     }
 
     @Test
@@ -119,9 +118,8 @@ class MobileScreensTest {
         }
         composeRule.onNodeWithText("10:00").assertIsDisplayed()
         composeRule.onNodeWithText("67% · 5h left").assertIsDisplayed()
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Pause"))
-        composeRule.onNodeWithText("Pause").assertIsEnabled()
-        composeRule.onNodeWithText("Finish").assertIsEnabled()
+        composeRule.onNodeWithText("Pause").assertIsDisplayed().assertIsEnabled()
+        composeRule.onNodeWithText("Finish").assertIsDisplayed().assertIsEnabled()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("48h catch-up"))
         composeRule.onNodeWithText("48h catch-up").assertIsDisplayed()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("No results"))

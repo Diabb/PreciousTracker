@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.diabb.precioustracker.R
@@ -120,15 +119,10 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
 
     private fun inspectApkFile(file: File): StagedApkInfo? = runCatching {
         val pm = context.packageManager
-        val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.getPackageArchiveInfo(
-                file.absolutePath,
-                PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()),
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            pm.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
-        } ?: return null
+        val archiveInfo = pm.getPackageArchiveInfo(
+            file.absolutePath,
+            PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()),
+        ) ?: return null
         StagedApkInfo(
             packageName = archiveInfo.packageName.orEmpty(),
             versionName = archiveInfo.versionName.orEmpty(),
@@ -158,10 +152,8 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
     }.getOrDefault(-1L)
 
     private fun postUpdateReadyNotification(versionName: String) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-            if (!granted) return
-        }
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (!granted) return
         val manager = notificationManager ?: return
         val channel = NotificationChannel(
             CHANNEL_ID,
@@ -172,9 +164,7 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
         }
         manager.createNotificationChannel(channel)
 
-        val launchIntent = Intent(context, WatchUpdateActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
+        val launchIntent = Intent(context, WatchUpdateActivity::class.java)
         val contentIntent = PendingIntent.getActivity(
             context,
             NOTIFICATION_ID,
