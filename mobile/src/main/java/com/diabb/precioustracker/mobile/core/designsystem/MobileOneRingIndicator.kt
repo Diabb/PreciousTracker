@@ -8,7 +8,6 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.SweepGradient
 import android.graphics.Typeface
-import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
@@ -366,6 +365,7 @@ fun MobileOneRingIndicator(
     isGoalReached: Boolean,
     isOvertime24h: Boolean,
     modifier: Modifier = Modifier,
+    ringModifier: Modifier = Modifier,
     content: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -375,11 +375,7 @@ fun MobileOneRingIndicator(
         compositingStrategy = CompositingStrategy.Offscreen
     }
     val layerCache = remember { MobileRingLayerCache() }
-    val reducedMotion = remember(context) {
-        runCatching {
-            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-        }.getOrDefault(false)
-    }
+    val reducedMotion = rememberMobileReducedMotion()
     val animatedProgressState = animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
         animationSpec = if (reducedMotion) snap() else androidx.compose.animation.core.spring(),
@@ -387,7 +383,7 @@ fun MobileOneRingIndicator(
     )
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.matchParentSize()) {
+        Canvas(modifier = Modifier.matchParentSize().then(ringModifier)) {
             val widthPx = size.width.roundToInt()
             val heightPx = size.height.roundToInt()
             if (widthPx <= 0 || heightPx <= 0) return@Canvas

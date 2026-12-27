@@ -10,6 +10,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -17,6 +18,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.Instant
 import java.time.LocalTime
+import java.time.YearMonth
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -354,6 +356,70 @@ class HistoryViewModelTest {
                 ),
             )
             assertEquals(RemoveWearTimeEvent.Error(RemoveWearTimeResult.FutureEnd), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `groups days older than 7 into olderMonths and hides older flag when none precede window`() = runTest {
+        val zone = harness.timeSource.zoneId()
+        val today = harness.timeSource.now().atZone(zone).toLocalDate()
+        val dayHours = listOf(
+            today to 15L,
+            today.minusDays(6) to 15L,
+            today.minusDays(7) to 10L,
+            today.minusDays(15) to 15L,
+            today.minusDays(35) to 15L,
+        )
+        dayHours.forEach { (date, hours) ->
+            val start = date.atTime(2, 0).atZone(zone).toInstant()
+            harness.db.sessionDao().insertCompletedSession(
+                startedAt = start,
+                endedAt = start.plusSeconds(hours * 3_600L),
+                isManual = false,
+            )
+        }
+
+        viewModel.uiState.test {
+            val state = awaitUntil { it.olderMonths.size == 2 }
+            assertEquals(listOf(today, today.minusDays(6)), state.days.map { it.date })
+            assertEquals(YearMonth.of(2026, 11), state.olderMonths[0].yearMonth)
+            assertEquals(2, state.olderMonths[0].days.size)
+            assertEquals(1, state.olderMonths[0].goalMetDays)
+            assertEquals(YearMonth.of(2026, 10), state.olderMonths[1].yearMonth)
+            assertEquals(1, state.olderMonths[1].days.size)
+            assertEquals(1, state.olderMonths[1].goalMetDays)
+            assertFalse(state.hasOlderHistory)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `loadMore widens window to include sessions older than 60 days and clears hasOlderHistory`() = runTest {
+        val zone = harness.timeSource.zoneId()
+        val today = harness.timeSource.now().atZone(zone).toLocalDate()
+        val oldDate = today.minusDays(90)
+
+        harness.db.sessionDao().insertCompletedSession(
+            startedAt = oldDate.atTime(8, 0).atZone(zone).toInstant(),
+            endedAt = oldDate.atTime(20, 0).atZone(zone).toInstant(),
+            isManual = false,
+        )
+        harness.db.sessionDao().insertCompletedSession(
+            startedAt = today.atTime(2, 0).atZone(zone).toInstant(),
+            endedAt = today.atTime(17, 0).atZone(zone).toInstant(),
+            isManual = false,
+        )
+
+        viewModel.uiState.test {
+            val initial = awaitUntil { it.hasOlderHistory && it.days.any { day -> day.date == today } }
+            assertTrue(initial.olderMonths.isEmpty())
+
+            viewModel.onAction(HistoryAction.LoadMore)
+            val expanded = awaitUntil { it.olderMonths.any { group -> group.days.any { day -> day.date == oldDate } } }
+            assertFalse(expanded.hasOlderHistory)
+            assertEquals(YearMonth.from(oldDate), expanded.olderMonths.single().yearMonth)
+            assertEquals(0, expanded.olderMonths.single().goalMetDays)
             cancelAndIgnoreRemainingEvents()
         }
     }

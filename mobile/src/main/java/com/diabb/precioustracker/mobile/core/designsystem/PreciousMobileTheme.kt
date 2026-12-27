@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 
+val MobileContentMaxWidth = 600.dp
+
 object PreciousMobileColors {
     val Background = Color(0xFF000000)
     val Surface = Color(0xFF161412)

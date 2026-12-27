@@ -214,6 +214,10 @@
     <string name="a11y_total_goal_reached">Temps de port total : %1$s %2$s, objectif atteint</string>
     <string name="a11y_total_goal_not_reached">Temps de port total : %1$s %2$s, objectif non atteint</string>
     <string name="history_segment_ongoing">en cours</string>
-    <string name="history_section_days">Journal quotidien</string>
-    <string name="history_show_more">Voir plus</string>
+    <string name="history_section_recent">7 derniers jours</string>
+    <string name="history_section_months">Par mois</string>
+    <string name="history_month_summary">%1$d/%2$d j atteints</string>
+    <string name="history_show_older_months">Mois précédents</string>
+    <string name="a11y_month_expanded">Déplié</string>
+    <string name="a11y_month_collapsed">Replié</string>
 </resources>

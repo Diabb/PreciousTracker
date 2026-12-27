@@ -19,13 +19,16 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -55,6 +58,10 @@ class MedicalViewModel @Inject constructor(
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
     private val busyFlow = MutableStateFlow(false)
+    private val refreshTicks = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
     private val feedbackChannel = Channel<CommandStatus>(Channel.BUFFERED)
     val feedbackEvents: Flow<CommandStatus> = feedbackChannel.receiveAsFlow()
 
@@ -63,7 +70,8 @@ class MedicalViewModel @Inject constructor(
         repository.connectionStateFlow,
         repository.isCompanionModeFlow,
         busyFlow,
-    ) { snapshot, connection, isCompanionMode, busy ->
+        refreshTicks.onStart { emit(Unit) },
+    ) { snapshot, connection, isCompanionMode, busy, _ ->
         buildState(snapshot, connection, isCompanionMode, busy)
     }
         .flowOn(defaultDispatcher)
@@ -72,6 +80,10 @@ class MedicalViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
             initialValue = MedicalUiState(),
         )
+
+    fun refresh() {
+        refreshTicks.tryEmit(Unit)
+    }
 
     fun testById(id: Long): SnapshotSpermTest? = uiState.value.tests.firstOrNull { it.test.id == id }?.test
 
