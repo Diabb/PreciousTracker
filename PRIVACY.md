@@ -4,7 +4,7 @@
 
 ## 1. Principe fondamental : 100 % hors-ligne
 **PreciousTracker** fonctionne exclusivement en local sur votre montre Wear OS (100 % autonome) et, si vous choisissez de l'installer, avec son application compagnon Android optionnelle.
-Les applications montre (`:app`) et téléphone (`:mobile`) ne demandent **aucune permission d'accès à Internet** (`android.permission.INTERNET` est absente des deux manifestes) et n'intègrent aucun service tiers d'analyse, de publicité, de télémétrie ou de rapport de crash distant.
+Les applications montre (`:wear`) et téléphone (`:phone`) ne demandent **aucune permission d'accès à Internet** (`android.permission.INTERNET` est absente des deux manifestes) et n'intègrent aucun service tiers d'analyse, de publicité, de télémétrie ou de rapport de crash distant.
 
 ## 2. Données enregistrées localement
 Toutes les données saisies (horaires et durées de port, objectifs, préférences de rappels et résultats de spermogrammes dont jours d'abstinence et notes) sont stockées uniquement sur la mémoire interne protégée de votre montre :
@@ -13,7 +13,7 @@ Toutes les données saisies (horaires et durées de port, objectifs, préférenc
 - Les notifications de rappel utilisent la visibilité privée (`VISIBILITY_PRIVATE`) afin de masquer leur contenu détaillé lorsque l'écran de la montre est verrouillé.
 
 ## 3. Application compagnon Android optionnelle
-- **Strictement optionnelle :** L'application téléphone (`:mobile`) n'est pas requise ; la montre reste 100 % autonome sans elle.
+- **Strictement optionnelle :** L'application téléphone (`:phone`) n'est pas requise ; la montre reste 100 % autonome sans elle.
 - **Synchronisation locale uniquement :** Les échanges entre la montre et le téléphone appairé reposent sur **Wear OS Data Layer** (`com.google.android.gms:play-services-wearable`) en liaison directe de proximité (`node.isNearby == true`, Bluetooth / Wi-Fi local entre appareils appairés via le compte Google).
 - **Zéro cloud applicatif / zéro `DataClient` :** L'API `DataClient` (qui sauvegarde automatiquement les données dans le cloud Google) est explicitement exclue, et les deux applications n'ont aucune permission `INTERNET`.
 - **Mode téléphone seul optionnel, rappels locaux & cache protégé :** Que l'application téléphone soit utilisée seule (sans montre) ou en mode compagnon, les données (`companion_state_v1.json`) et préférences de mode restent exclusivement dans son stockage interne protégé, avec sauvegarde cloud OS désactivée (`android:allowBackup="false"`, `android:fullBackupContent="@xml/backup_rules"` et `data_extraction_rules.xml`). Des rappels locaux ponctuels (`AlarmManager`, `VISIBILITY_PRIVATE`) peuvent être activés avec la permission `POST_NOTIFICATIONS` en mode autonome **et** en mode compagnon.

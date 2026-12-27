@@ -36,7 +36,7 @@ jobs:
         uses: ./.github/actions/setup-android
 
       - name: Run Ktlint, Detekt, Unit Tests & Coverage
-        run: ./gradlew ktlintCheck detekt :shared:test :shared:koverHtmlReport :shared:koverVerify :app:koverHtmlReportDebug :app:koverVerifyDebug :mobile:koverHtmlReportDebug :mobile:koverVerifyDebug -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
+        run: ./gradlew ktlintCheck detekt :shared:test :shared:koverHtmlReport :shared:koverVerify :wear:koverHtmlReportDebug :wear:koverVerifyDebug :phone:koverHtmlReportDebug :phone:koverVerifyDebug -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
 
       - name: Upload coverage report (shared)
         if: always()
@@ -52,7 +52,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kover-coverage-report-wear
-          path: app/build/reports/kover/htmlDebug/
+          path: wear/build/reports/kover/htmlDebug/
           if-no-files-found: warn
           retention-days: 30
 
@@ -61,7 +61,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kover-coverage-report-mobile
-          path: mobile/build/reports/kover/htmlDebug/
+          path: phone/build/reports/kover/htmlDebug/
           if-no-files-found: warn
           retention-days: 30
 
@@ -77,7 +77,7 @@ jobs:
         uses: ./.github/actions/setup-android
 
       - name: Run Lint, AndroidTest Compilation & Assemble Debug APKs
-        run: ./gradlew :app:lintDebug :mobile:lintDebug :app:compileDebugAndroidTestKotlin :mobile:compileDebugAndroidTestKotlin :app:assembleDebug :mobile:assembleDebug -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
+        run: ./gradlew :wear:lintDebug :phone:lintDebug :wear:compileDebugAndroidTestKotlin :phone:compileDebugAndroidTestKotlin :wear:assembleDebug :phone:assembleDebug -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
 
   build-r8:
     name: Staging R8 Check
@@ -92,7 +92,7 @@ jobs:
         uses: ./.github/actions/setup-android
 
       - name: Assemble Staging APKs (R8 check)
-        run: ./gradlew :app:assembleStaging :mobile:assembleStaging -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
+        run: ./gradlew :wear:assembleStaging :phone:assembleStaging -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
 
   instrumented-tests:
     name: Instrumented Tests (Wear OS Emulator)
@@ -123,4 +123,4 @@ jobs:
           disk-size: 2G
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save
-          script: ./gradlew :app:connectedDebugAndroidTest -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
+          script: ./gradlew :wear:connectedDebugAndroidTest -Dorg.gradle.jvmargs="$GRADLE_JVM_ARGS"
