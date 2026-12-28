@@ -8,7 +8,8 @@
 #   First time (pairing):
 #     ./install-watch-wifi.sh -a ./PreciousTracker-wear-vX.Y.Z.apk --pair
 #   Already paired:
-#     ./install-watch-wifi.sh -a ./app.apk -i 192.168.1.42 -p 35817
+#     ./install-watch-wifi.sh -a ./PreciousTracker-wear-vX.Y.Z.apk -i 192.168.1.42 -p 35817
+#     ./install-watch-wifi.sh -a ./PreciousTracker-wear-vX.Y.Z.apk -i 192.168.1.42:35817
 #
 # The watch and the computer must be on the same WiFi network.
 # See docs/SIDELOAD_WATCH_WIFI.md for the full guide and troubleshooting.
@@ -17,7 +18,7 @@ set -euo pipefail
 
 APK_PATH=""
 WATCH_IP=""
-PORT="5555"
+PORT=""
 DO_PAIR="false"
 PAIR_PORT=""
 PAIR_CODE=""
@@ -65,7 +66,11 @@ read_required() {
 ADB="$(find_adb)"
 echo "Using adb: $ADB"
 
-[[ -z "$WATCH_IP" ]] && WATCH_IP="$(read_required 'Watch IP address (e.g. 192.168.1.42): ')"
+[[ -z "$WATCH_IP" ]] && WATCH_IP="$(read_required 'Watch IP address (e.g. 192.168.1.42 or 192.168.1.42:35817): ')"
+if [[ "$WATCH_IP" =~ ^([^:]+):([0-9]+)$ ]]; then
+    WATCH_IP="${BASH_REMATCH[1]}"
+    [[ -z "$PORT" ]] && PORT="${BASH_REMATCH[2]}"
+fi
 
 if [[ "$DO_PAIR" == "true" ]]; then
     [[ -z "$PAIR_PORT" ]] && PAIR_PORT="$(read_required 'Pairing port (shown in the watch pairing dialog): ')"
@@ -74,30 +79,38 @@ if [[ "$DO_PAIR" == "true" ]]; then
     echo "Pairing with ${WATCH_IP}:${PAIR_PORT} ..."
     "$ADB" pair "${WATCH_IP}:${PAIR_PORT}" "$PAIR_CODE" \
         || { echo "Error: adb pair failed. Check IP, port and code, then retry." >&2; exit 1; }
-
-    if [[ "$PORT" == "5555" ]]; then
-        read -r -p 'Connection port now shown under "Wireless debugging" on the watch (empty for 5555): ' input_port
-        [[ -n "${input_port// /}" ]] && PORT="${input_port//[[:space:]]/}"
-    fi
 fi
+
+[[ -z "$PORT" ]] && PORT="$(read_required 'Connection port shown under "Wireless debugging" on the watch: ')"
 
 SERIAL="${WATCH_IP}:${PORT}"
 echo "Connecting to $SERIAL ..."
 "$ADB" connect "$SERIAL" || { echo "Error: adb connect failed." >&2; exit 1; }
 
-if ! "$ADB" devices | grep -qE "^${SERIAL//./\\.}[[:space:]]+device$"; then
+if ! "$ADB" devices | tr -d '\r' | grep -qE "^${SERIAL//./\\.}[[:space:]]+device$"; then
     echo "Error: $SERIAL not listed as 'device' in adb devices." >&2
     echo "Check the watch screen for an authorization prompt, verify the port" >&2
     echo "(it changes after a reboot), and retry." >&2
     exit 1
 fi
 
-echo "Installing $(basename "$APK_PATH") on $SERIAL (replace, data kept) ..."
+APK_NAME="$(basename "$APK_PATH")"
+echo "Installing $APK_NAME on $SERIAL (replace, data kept) ..."
 "$ADB" -s "$SERIAL" install -r "$APK_PATH" || { echo "Error: adb install failed." >&2; exit 1; }
 
-if "$ADB" -s "$SERIAL" shell pm list packages | grep -q 'precioustracker'; then
-    echo "OK: package installed."
-    for pkg in $("$ADB" -s "$SERIAL" shell pm list packages | tr -d '\r' | sed 's/^package://' | grep '^com\.diabb\.precioustracker'); do
+INSTALLED_PKGS="$("$ADB" -s "$SERIAL" shell pm list packages | tr -d '\r' | sed 's/^package://' | grep -E '^com\.diabb\.precioustracker(\.debug)?$' || true)"
+if [[ -n "$INSTALLED_PKGS" ]]; then
+    EXPECTED_PKG="com.diabb.precioustracker"
+    if [[ "$APK_NAME" =~ (debug|staging) ]]; then
+        EXPECTED_PKG="com.diabb.precioustracker.debug"
+    fi
+    if printf '%s\n' "$INSTALLED_PKGS" | grep -qxF "$EXPECTED_PKG"; then
+        TARGET_PKGS="$EXPECTED_PKG"
+    else
+        TARGET_PKGS="$INSTALLED_PKGS"
+    fi
+    for pkg in $TARGET_PKGS; do
+        echo "OK: $pkg"
         if "$ADB" -s "$SERIAL" shell appops set "$pkg" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1; then
             echo "OK: enabled REQUEST_INSTALL_PACKAGES for $pkg (offline phone-to-watch updates ready)."
         else
@@ -105,7 +118,7 @@ if "$ADB" -s "$SERIAL" shell pm list packages | grep -q 'precioustracker'; then
         fi
     done
 else
-    echo "Warning: install returned success but package 'precioustracker' was not listed." >&2
+    echo "Warning: install returned success but package 'com.diabb.precioustracker' was not listed." >&2
     echo "Check manually: adb -s $SERIAL shell pm list packages" >&2
 fi
 
