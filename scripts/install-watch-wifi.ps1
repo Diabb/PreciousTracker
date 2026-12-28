@@ -13,7 +13,8 @@
        then for the connection IP:port shown on the Wireless debugging screen.
 
     2) Already paired (watch shows a connection port):
-        .\install-watch-wifi.ps1 -ApkPath .\app.apk -WatchIp 192.168.1.42 -Port 35817
+        .\install-watch-wifi.ps1 -ApkPath .\PreciousTracker-wear-vX.Y.Z.apk -WatchIp 192.168.1.42 -Port 35817
+        .\install-watch-wifi.ps1 -ApkPath .\PreciousTracker-wear-vX.Y.Z.apk -WatchIp 192.168.1.42:35817
 
     The watch and the PC must be on the same WiFi network.
     See docs/SIDELOAD_WATCH_WIFI.md for the full guide and troubleshooting.
@@ -22,11 +23,11 @@
     Path to the Wear OS APK to install (e.g. the *-wear-* asset of a GitHub release).
 
 .PARAMETER WatchIp
-    IP address of the watch on the LAN.
+    IP address of the watch on the LAN (also accepts IP:port).
 
 .PARAMETER Port
     Connection port shown on the watch under "Wireless debugging" (ephemeral,
-    changes after a reboot). Default: 5555.
+    changes after a reboot). Prompted if omitted.
 
 .PARAMETER Pair
     Run the pairing flow first (adb pair). Prompts for PairPort and PairCode
@@ -39,10 +40,10 @@
     6-digit pairing code shown in the watch's "Pair new device" dialog.
 
 .EXAMPLE
-    .\install-watch-wifi.ps1 -ApkPath .\PreciousTracker-wear-v2.3.0.apk -Pair
+    .\install-watch-wifi.ps1 -ApkPath .\PreciousTracker-wear-v2.6.1.apk -Pair
 
 .EXAMPLE
-    .\install-watch-wifi.ps1 -ApkPath .\PreciousTracker-wear-v2.3.0.apk -WatchIp 192.168.1.42 -Port 35817
+    .\install-watch-wifi.ps1 -ApkPath .\PreciousTracker-wear-v2.6.1.apk -WatchIp 192.168.1.42 -Port 35817
 #>
 [CmdletBinding()]
 param(
@@ -51,7 +52,7 @@ param(
 
     [string]$WatchIp,
 
-    [int]$Port = 5555,
+    [int]$Port = 0,
 
     [switch]$Pair,
 
@@ -91,7 +92,12 @@ if (-not (Test-Path $ApkPath)) { throw "APK not found: $ApkPath" }
 $ApkPath = (Resolve-Path $ApkPath).Path
 
 if ([string]::IsNullOrWhiteSpace($WatchIp)) {
-    $WatchIp = Read-RequiredHost 'Watch IP address (e.g. 192.168.1.42)'
+    $WatchIp = Read-RequiredHost 'Watch IP address (e.g. 192.168.1.42 or 192.168.1.42:35817)'
+}
+$WatchIp = $WatchIp.Trim()
+if ($WatchIp -match '^([^:]+):(\d+)$') {
+    $WatchIp = $Matches[1]
+    if ($Port -le 0) { $Port = [int]$Matches[2] }
 }
 
 if ($Pair) {
@@ -101,11 +107,10 @@ if ($Pair) {
     Write-Host "Pairing with ${WatchIp}:${PairPort} ..."
     & $adb pair "${WatchIp}:${PairPort}" $PairCode
     if ($LASTEXITCODE -ne 0) { throw "adb pair failed (exit $LASTEXITCODE). Check the IP, port and code, then retry." }
+}
 
-    if ($Port -eq 5555) {
-        $inputPort = Read-Host 'Connection port now shown under "Wireless debugging" on the watch (leave empty for 5555)'
-        if (-not [string]::IsNullOrWhiteSpace($inputPort)) { $Port = [int]$inputPort.Trim() }
-    }
+if ($Port -le 0) {
+    $Port = [int](Read-RequiredHost 'Connection port shown under "Wireless debugging" on the watch')
 }
 
 $serial = "${WatchIp}:${Port}"
@@ -114,29 +119,42 @@ Write-Host "Connecting to $serial ..."
 if ($LASTEXITCODE -ne 0) { throw "adb connect failed (exit $LASTEXITCODE)." }
 
 $devices = & $adb devices
-$line = $devices | Select-String -Pattern "^$([regex]::Escape($serial))\s+device$"
+$line = $devices | Select-String -Pattern "^$([regex]::Escape($serial))\s+device\s*$"
 if (-not $line) {
     throw "Device $serial not in 'adb devices' as 'device'. Check the watch screen for an authorization prompt, verify the port (it changes after a reboot), and retry."
 }
 
-Write-Host "Installing $(Split-Path $ApkPath -Leaf) on $serial (replace, data kept) ..."
+$apkName = Split-Path $ApkPath -Leaf
+Write-Host "Installing $apkName on $serial (replace, data kept) ..."
 & $adb -s $serial install -r $ApkPath
 if ($LASTEXITCODE -ne 0) { throw "adb install failed (exit $LASTEXITCODE)." }
 
-$installed = @(& $adb -s $serial shell pm list packages | Select-String -Pattern 'precioustracker')
+$installed = @(
+    & $adb -s $serial shell pm list packages |
+        ForEach-Object { ($_ -replace '^package:', '').Trim() } |
+        Where-Object { $_ -match '^com\.diabb\.precioustracker(\.debug)?$' }
+)
 if ($installed.Count -gt 0) {
-    foreach ($entry in $installed) {
-        $pkg = ($entry.Line -replace '^package:', '').Trim()
+    $expectedPkg = if ($apkName -match '(debug|staging)') { 'com.diabb.precioustracker.debug' } else { 'com.diabb.precioustracker' }
+    $targets = if ($installed -contains $expectedPkg) { @($expectedPkg) } else { $installed }
+    foreach ($pkg in $targets) {
         Write-Host "OK: $pkg" -ForegroundColor Green
-        & $adb -s $serial shell appops set $pkg REQUEST_INSTALL_PACKAGES allow 2>$null
-        if ($LASTEXITCODE -eq 0) {
+        $prevEap = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            & $adb -s $serial shell appops set $pkg REQUEST_INSTALL_PACKAGES allow 2>$null
+            $appopsExit = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $prevEap
+        }
+        if ($appopsExit -eq 0) {
             Write-Host "OK: enabled REQUEST_INSTALL_PACKAGES for $pkg (offline phone-to-watch updates ready)." -ForegroundColor Green
         } else {
             Write-Warning "Could not set appops REQUEST_INSTALL_PACKAGES for $pkg (grant it on the watch if prompted)."
         }
     }
 } else {
-    Write-Warning "Install returned success but package 'precioustracker' was not listed. Check manually: adb -s $serial shell pm list packages"
+    Write-Warning "Install returned success but package 'com.diabb.precioustracker' was not listed. Check manually: adb -s $serial shell pm list packages"
 }
 
 Write-Host ""
