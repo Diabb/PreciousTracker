@@ -44,7 +44,6 @@ class PreciousWideWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val state = loadWidgetUiState(context)
         val ringBitmap = renderMobileOneRingBitmap(
-            context = context,
             sizePx = WIDE_RING_SIZE_PX,
             progress = state.progress,
             status = state.status,

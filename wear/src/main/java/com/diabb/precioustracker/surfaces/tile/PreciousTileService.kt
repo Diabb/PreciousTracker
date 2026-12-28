@@ -60,7 +60,7 @@ internal data class TileRingResourceKey(
     fun encode(): String = "$VERSION_PREFIX:$sizePx:$progressPercent:${status.name}:${if (isGoalReached) 1 else 0}:${if (isOvertime24h) 1 else 0}"
 
     companion object {
-        private const val VERSION_PREFIX = "v6"
+        private const val VERSION_PREFIX = "v7"
         private const val EXPECTED_PARTS = 6
         private const val IDX_SIZE = 1
         private const val IDX_PROGRESS = 2
@@ -208,7 +208,6 @@ class PreciousTileService : TileService() {
             cached.second
         } else {
             OneRingRenderer.renderTileWebpBytes(
-                context = this@PreciousTileService,
                 sizePx = key.sizePx,
                 progress = key.progressPercent / PERCENT_SCALE,
                 status = key.status,

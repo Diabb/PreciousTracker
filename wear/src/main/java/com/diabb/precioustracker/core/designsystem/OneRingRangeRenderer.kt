@@ -554,14 +554,16 @@ class OneRingRangeRenderer {
         val vOffset = textSize * RUNE_V_OFFSET_RATIO
         TengwarArcPathBuilder.buildArcPath(
             inscription = TengwarVectorInscriptions.RANGE_DIAL_DOUBLED,
-            cx = cx,
-            cy = cy,
-            radius = ringRadius,
-            startAngleDeg = RING_START_TOP_DEG,
-            sweepAngleDeg = RING_FULL_SWEEP_DEG,
-            arcFillRatio = RING_ARC_FILL_RATIO,
-            textSize = textSize,
-            vOffset = vOffset,
+            layout = TengwarArcLayout(
+                cx = cx,
+                cy = cy,
+                radius = ringRadius,
+                startAngleDeg = RING_START_TOP_DEG,
+                sweepAngleDeg = RING_FULL_SWEEP_DEG,
+                arcFillRatio = RING_ARC_FILL_RATIO,
+                textSize = textSize,
+                vOffset = vOffset,
+            ),
             outPath = runePath,
         )
     }

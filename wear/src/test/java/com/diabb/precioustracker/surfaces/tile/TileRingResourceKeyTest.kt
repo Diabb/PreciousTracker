@@ -1,16 +1,18 @@
 package com.diabb.precioustracker.surfaces.tile
 
-import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Path
 import android.provider.Settings
-import androidx.test.core.app.ApplicationProvider
 import androidx.wear.protolayout.DeviceParametersBuilders
 import androidx.wear.tiles.RequestBuilders
 import com.diabb.precioustracker.PreciousTestRule
 import com.diabb.precioustracker.core.designsystem.OneRingArcSpec
 import com.diabb.precioustracker.core.designsystem.OneRingRenderer
+import com.diabb.precioustracker.core.designsystem.TengwarArcLayout
+import com.diabb.precioustracker.core.designsystem.TengwarArcPathBuilder
 import com.diabb.precioustracker.core.domain.ActiveWearProgress
 import com.diabb.precioustracker.core.domain.WearStatus
+import com.diabb.precioustracker.shared.design.TengwarVectorInscriptions
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
@@ -52,8 +54,8 @@ class TileRingResourceKeyTest {
     @Test
     fun decodeOrNull_rejectsMalformedOrOutdatedVersion() {
         assertNull(TileRingResourceKey.decodeOrNull("v2_1"))
-        assertNull(TileRingResourceKey.decodeOrNull("v5:454:50:WEARING:0:0"))
-        assertNull(TileRingResourceKey.decodeOrNull("v6:454:50:UNKNOWN:0:0"))
+        assertNull(TileRingResourceKey.decodeOrNull("v6:454:50:WEARING:0:0"))
+        assertNull(TileRingResourceKey.decodeOrNull("v7:454:50:UNKNOWN:0:0"))
         assertNull(TileRingResourceKey.decodeOrNull(""))
     }
 
@@ -192,9 +194,7 @@ class TileRingResourceKeyTest {
 
     @Test
     fun renderTileWebpBytes_producesCompactDecodableImageOverOpaqueBlack() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
         val bytes = OneRingRenderer.renderTileWebpBytes(
-            context = context,
             sizePx = 454,
             progress = 0.65f,
             status = WearStatus.WEARING,
@@ -245,7 +245,7 @@ class TileRingResourceKeyTest {
 
         assertEquals(PreciousTileService.MAX_TIMELINE_ENTRIES, tile.tileTimeline?.timelineEntries?.size)
         assertTrue(tile.freshnessIntervalMillis >= PreciousTileService.MIN_ACTIVE_FRESHNESS_MS)
-        assertTrue(tile.resourcesVersion.startsWith("v6:454:0:WEARING:"))
+        assertTrue(tile.resourcesVersion.startsWith("v7:454:0:WEARING:"))
 
         val resourcesRequest = RequestBuilders.ResourcesRequest.Builder()
             .setDeviceConfiguration(deviceParams)
@@ -304,6 +304,28 @@ class TileRingResourceKeyTest {
             assertTrue("Expected subtitle '$subtitle' to contain '$expectedFrenchTime'", subtitle.contains(expectedFrenchTime))
         } finally {
             Locale.setDefault(previousDefault)
+        }
+    }
+
+    @Test
+    fun tengwarArcPathBuilder_parsesAllGlyphPathsAndBuildsNonEmptyPaths() {
+        val layout = TengwarArcLayout(
+            cx = 200f,
+            cy = 200f,
+            radius = 170f,
+            startAngleDeg = 90f,
+            sweepAngleDeg = 359.5f,
+            arcFillRatio = 0.96f,
+            textSize = 24f,
+            vOffset = 5f,
+        )
+        listOf(
+            TengwarVectorInscriptions.ONE_RING,
+            TengwarVectorInscriptions.RANGE_DIAL_DOUBLED,
+        ).forEach { inscription ->
+            val path = Path()
+            TengwarArcPathBuilder.buildArcPath(inscription, layout, path)
+            assertTrue("Expected non-empty Tengwar arc path", !path.isEmpty)
         }
     }
 }

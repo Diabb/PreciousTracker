@@ -1,7 +1,5 @@
 package com.diabb.precioustracker.mobile.feature.widget
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
 import com.diabb.precioustracker.mobile.core.designsystem.renderMobileOneRingBitmap
 import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
@@ -92,9 +90,7 @@ class WidgetUiStateTest {
 
     @Test
     fun `renderMobileOneRingBitmap produces valid bitmap with requested dimensions`() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
         val bitmap = renderMobileOneRingBitmap(
-            context = context,
             sizePx = 180,
             progress = 0.72f,
             status = SnapshotWearStatus.WEARING,

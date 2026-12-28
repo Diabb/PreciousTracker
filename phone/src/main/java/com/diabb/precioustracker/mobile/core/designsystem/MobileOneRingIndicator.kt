@@ -1,6 +1,5 @@
 package com.diabb.precioustracker.mobile.core.designsystem
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Matrix
@@ -34,7 +33,6 @@ private const val ARC_FILL_RATIO = 0.96f
 private const val RING_INSET_RATIO = 0.080f
 private const val TEXT_SIZE_RATIO = 0.056f
 private const val V_OFFSET_RATIO = 0.20f
-private const val FULL_CIRCLE_DEG = 360.0
 private const val FULL_CIRCLE_DEG_F = 360f
 private const val EMBER_BLUR_PX = 16f
 private const val GLOW_BLUR_PX = 12f
@@ -104,15 +102,7 @@ internal class MobileOneRingRenderer {
     private var glowShader: SweepGradient? = null
     private var emberShader: SweepGradient? = null
 
-    fun draw(
-        canvas: AndroidCanvas,
-        width: Float,
-        height: Float,
-        progress: Float,
-        status: SnapshotWearStatus,
-        isGoalReached: Boolean,
-        isOvertime24h: Boolean,
-    ) {
+    fun draw(canvas: AndroidCanvas, width: Float, height: Float, progress: Float, status: SnapshotWearStatus, isGoalReached: Boolean, isOvertime24h: Boolean) {
         if (width <= 0f || height <= 0f) return
         updateGeometry(width, height)
 
@@ -295,14 +285,16 @@ internal class MobileOneRingRenderer {
 
         TengwarArcPathBuilder.buildArcPath(
             inscription = TengwarVectorInscriptions.ONE_RING,
-            cx = cx,
-            cy = cy,
-            radius = radius,
-            startAngleDeg = ARC_START_ANGLE,
-            sweepAngleDeg = ARC_SWEEP_ANGLE,
-            arcFillRatio = ARC_FILL_RATIO,
-            textSize = textSize,
-            vOffset = vOffset,
+            layout = TengwarArcLayout(
+                cx = cx,
+                cy = cy,
+                radius = radius,
+                startAngleDeg = ARC_START_ANGLE,
+                sweepAngleDeg = ARC_SWEEP_ANGLE,
+                arcFillRatio = ARC_FILL_RATIO,
+                textSize = textSize,
+                vOffset = vOffset,
+            ),
             outPath = inscriptionPath,
         )
     }
@@ -381,15 +373,7 @@ fun MobileOneRingIndicator(
     }
 }
 
-@Suppress("UNUSED_PARAMETER")
-internal fun renderMobileOneRingBitmap(
-    context: Context,
-    sizePx: Int,
-    progress: Float,
-    status: SnapshotWearStatus,
-    isGoalReached: Boolean,
-    isOvertime24h: Boolean,
-): Bitmap {
+internal fun renderMobileOneRingBitmap(sizePx: Int, progress: Float, status: SnapshotWearStatus, isGoalReached: Boolean, isOvertime24h: Boolean): Bitmap {
     val safeSize = sizePx.coerceAtLeast(1)
     val bitmap = createBitmap(safeSize, safeSize)
     val canvas = AndroidCanvas(bitmap)

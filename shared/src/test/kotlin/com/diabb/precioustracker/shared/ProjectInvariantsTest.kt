@@ -1,5 +1,6 @@
 package com.diabb.precioustracker.shared
 
+import com.diabb.precioustracker.shared.design.TengwarVectorInscriptions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -53,6 +54,34 @@ class ProjectInvariantsTest {
     @Test
     fun mobileStringsHaveStrictEnFrParityAndZeroEmojis() {
         assertStringParityAndNoEmojis("phone/src/main/res")
+    }
+
+    @Test
+    fun tengwarVectorInscriptionsHaveValidGlyphIndicesAndSvgPaths() {
+        val glyphs = TengwarVectorInscriptions.GLYPH_PATHS
+        assertTrue("Expected non-empty glyph table", glyphs.isNotEmpty())
+        assertTrue(TengwarVectorInscriptions.UPEM > 0f)
+        glyphs.forEachIndexed { index, path ->
+            assertTrue("Glyph $index must be non-blank SVG path", path.isNotBlank() && path.startsWith("M"))
+        }
+
+        listOf(
+            TengwarVectorInscriptions.ONE_RING,
+            TengwarVectorInscriptions.RANGE_DIAL_DOUBLED,
+        ).forEach { inscription ->
+            assertTrue("Inscription totalWidth must be positive", inscription.totalWidth > 0)
+            assertTrue("Inscription clusters must not be empty", inscription.clusters.isNotEmpty())
+            assertEquals(inscription.totalWidth, inscription.clusters.sumOf { it.advance })
+            inscription.clusters.forEach { cluster ->
+                assertTrue("Cluster advance must be positive", cluster.advance > 0)
+                cluster.glyphs.forEach { placement ->
+                    assertTrue(
+                        "Glyph index ${placement.glyphIndex} out of bounds (size=${glyphs.size})",
+                        placement.glyphIndex in glyphs.indices,
+                    )
+                }
+            }
+        }
     }
 
     private fun assertStringParityAndNoEmojis(resRelativePath: String) {

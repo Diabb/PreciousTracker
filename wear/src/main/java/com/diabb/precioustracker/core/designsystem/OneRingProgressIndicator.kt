@@ -1,6 +1,5 @@
 package com.diabb.precioustracker.core.designsystem
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Matrix
@@ -70,7 +69,6 @@ private const val SINGLE_FEATHER_STEP_2_RATIO = 0.72f
 private const val SINGLE_FEATHER_ALPHA_1 = 0.48f
 private const val SINGLE_FEATHER_ALPHA_2 = 0.16f
 private const val MIN_TEXT_SIZE_PX = 16f
-private const val FULL_CIRCLE_DEG = 360.0
 private const val FULL_CIRCLE_DEG_F = 360f
 private const val PROGRESS_EPSILON = 0.001f
 private const val PROGRESS_FULL = 0.999f
@@ -429,14 +427,16 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
 
         TengwarArcPathBuilder.buildArcPath(
             inscription = TengwarVectorInscriptions.ONE_RING,
-            cx = cx,
-            cy = cy,
-            radius = arcRadius,
-            startAngleDeg = spec.startAngle,
-            sweepAngleDeg = spec.sweepAngle,
-            arcFillRatio = spec.arcFillRatio,
-            textSize = textSize,
-            vOffset = vOffset,
+            layout = TengwarArcLayout(
+                cx = cx,
+                cy = cy,
+                radius = arcRadius,
+                startAngleDeg = spec.startAngle,
+                sweepAngleDeg = spec.sweepAngle,
+                arcFillRatio = spec.arcFillRatio,
+                textSize = textSize,
+                vOffset = vOffset,
+            ),
             outPath = inscriptionPath,
         )
     }
@@ -449,8 +449,7 @@ class OneRingRenderer(private val spec: OneRingArcSpec = OneRingArcSpec.TrackerO
          * Renders the One Ring progress indicator over opaque black to compressed WebP bytes
          * for Wear OS Tiles (minimizing Binder IPC payload size).
          */
-        @Suppress("UNUSED_PARAMETER")
-        fun renderTileWebpBytes(context: Context, sizePx: Int, progress: Float, status: WearStatus, isGoalReached: Boolean, isOvertime24h: Boolean): ByteArray {
+        fun renderTileWebpBytes(sizePx: Int, progress: Float, status: WearStatus, isGoalReached: Boolean, isOvertime24h: Boolean): ByteArray {
             val safeSize = sizePx.coerceAtLeast(1)
             val bitmap = createBitmap(safeSize, safeSize, Bitmap.Config.ARGB_8888)
             try {

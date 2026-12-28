@@ -44,7 +44,6 @@ class PreciousCompactWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val state = loadWidgetUiState(context)
         val ringBitmap = renderMobileOneRingBitmap(
-            context = context,
             sizePx = COMPACT_RING_SIZE_PX,
             progress = state.progress,
             status = state.status,
