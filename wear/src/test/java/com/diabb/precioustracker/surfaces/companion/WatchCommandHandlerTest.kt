@@ -57,6 +57,25 @@ class WatchCommandHandlerTest {
     }
 
     @Test
+    fun `resumeAt extends paused session atomically and rejects when not paused`() = runTest {
+        val now = rule.timeSource.now()
+        assertEquals(CommandStatus.INVALID_RANGE, send(WatchCommand.ResumeAt(now.minusSeconds(900L).toEpochMilli())).status)
+
+        assertEquals(CommandStatus.OK, send(WatchCommand.Start).status)
+        rule.timeSource.advanceHours(1)
+        val pausedAt = rule.timeSource.now()
+        assertEquals(CommandStatus.OK, send(WatchCommand.Pause).status)
+
+        rule.timeSource.advanceMinutes(15)
+        val requestedStart = rule.timeSource.now().minusSeconds(3_600L).toEpochMilli()
+        assertEquals(CommandStatus.OK, send(WatchCommand.ResumeAt(requestedStart)).status)
+        val snapshot = rule.controller.buildCompanionSnapshot()
+        assertEquals(1, snapshot.sessions.size)
+        assertEquals(2, snapshot.sessions.single().segments.size)
+        assertEquals(pausedAt.toEpochMilli(), snapshot.sessions.single().segments.last().startedAtEpochMs)
+    }
+
+    @Test
     fun `manual session and remove wear time map validation results`() = runTest {
         val now = rule.timeSource.now()
         val start = now.minusSeconds(7_200L)

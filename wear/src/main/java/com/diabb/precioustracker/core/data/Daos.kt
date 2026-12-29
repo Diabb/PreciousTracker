@@ -114,17 +114,19 @@ interface WearSessionDao {
     }
 
     @Transaction
-    suspend fun resumePausedSession(now: Instant): Boolean {
+    suspend fun resumePausedSession(now: Instant, requestedStart: Instant = now): Boolean {
         val current = getActiveSession() ?: return false
         if (current.session.state != SessionState.PAUSED) return false
         val latestTimestamp = current.segments
             .fold(current.session.startedAt) { acc, seg ->
                 acc.coerceAtLeast(seg.endedAt ?: seg.startedAt)
             }
+        val upperBound = maxOf(latestTimestamp, now)
+        val effectiveStart = requestedStart.coerceIn(latestTimestamp, upperBound)
         insertSegment(
             WearSegmentEntity(
                 sessionId = current.session.id,
-                startedAt = now.coerceAtLeast(latestTimestamp),
+                startedAt = effectiveStart,
             ),
         )
         updateSession(current.session.copy(state = SessionState.ACTIVE))

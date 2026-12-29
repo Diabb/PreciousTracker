@@ -60,6 +60,39 @@ class LocalTrackingControllerTest {
     }
 
     @Test
+    fun `resumeAt extends paused session, clamps bounds, and rejects when not paused`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val file = tempFolder.newFile("resume_at.json")
+        val store = LocalSnapshotStore.forTesting(file, dispatcher)
+        var now = Instant.parse("2026-12-20T12:00:00Z")
+        val clock = object : Clock() {
+            override fun getZone() = ZoneOffset.UTC
+            override fun withZone(zone: java.time.ZoneId) = this
+            override fun instant() = now
+        }
+        val controller = LocalTrackingController(store, clock)
+
+        // Rejected when no paused session exists.
+        assertEquals(CommandStatus.INVALID_RANGE, controller.execute(WatchCommand.ResumeAt(now.toEpochMilli() - 60_000L)).status)
+
+        assertEquals(CommandStatus.OK, controller.execute(WatchCommand.Start).status)
+        val pausedAt = now.plusSeconds(3_600L)
+        now = pausedAt
+        assertEquals(CommandStatus.OK, controller.execute(WatchCommand.Pause).status)
+
+        // Requested start before pausedAt (1h ago when pause is only 15m) clamps to pausedAt without overlap.
+        now = pausedAt.plusSeconds(900L)
+        val oneHourAgoMs = now.minusSeconds(3_600L).toEpochMilli()
+        assertEquals(CommandStatus.OK, controller.execute(WatchCommand.ResumeAt(oneHourAgoMs)).status)
+        val session = store.snapshotFlow.value?.sessions?.single()
+        assertEquals(1, store.snapshotFlow.value?.sessions?.size)
+        assertEquals(SnapshotSessionState.ACTIVE, session?.state)
+        assertEquals(false, session?.isManual)
+        assertEquals(2, session?.segments?.size)
+        assertEquals(pausedAt.toEpochMilli(), session?.segments?.last()?.startedAtEpochMs)
+    }
+
+    @Test
     fun `manual session, target-day removal, sperm test, settings validation and clear all work locally`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val file = tempFolder.newFile("state2.json")
