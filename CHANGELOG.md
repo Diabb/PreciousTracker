@@ -7,6 +7,21 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [2.7.0] - 2026-12-30
+
+### Nouveautés & Améliorations
+- **Mise à jour montre hors-ligne fiabilisée** : transfert téléphone → montre renforcé (accusé de réception `/precious/update/status/v1`, annulation, comparaison sémantique de version, inspection APK avant envoi, bouton vers les releases GitHub sans permission `INTERNET`) (#85).
+- **Refonte UI & thème Alabaster (`:phone` & `:wear`)** : onglet *Stats* dans l'Historique, widget `1×1` compact et optimisations batterie (#81).
+- **Reprise rétroactive atomique** : commande `WatchCommand.ResumeAt` pour reprendre une session à une heure passée sans désynchronisation (#83).
+- **Permissions de notifications téléphone** : demande `POST_NOTIFICATIONS` dès le premier lancement sur `:phone` (#78).
+
+### Build, Outillage & Documentation
+- **Signature release Android Studio** : `checkReleaseSigning` accepte désormais les propriétés `android.injected.signing.*` en repli des variables d'environnement `KEYSTORE_*` (#84).
+- **Scripts ADB Wi-Fi** : invite interactive du port sans fil, gestion propre de `stderr` sous PowerShell et ciblage de la variante installée (#77).
+- **Documentation & captures** : captures téléphone Android ajoutées, captures montre actualisées et fonctionnalités clés réorganisées par module (#79, #80).
+
+---
+
 ## [2.6.1] - 2026-12-27
 
 ### Corrections
