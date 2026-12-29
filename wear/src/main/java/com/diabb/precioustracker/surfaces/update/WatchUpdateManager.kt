@@ -15,17 +15,43 @@ import com.diabb.precioustracker.feature.update.WatchUpdateActivity
 import com.diabb.precioustracker.shared.domain.StagedApkInfo
 import com.diabb.precioustracker.shared.domain.WatchUpdateCheckResult
 import com.diabb.precioustracker.shared.domain.WatchUpdateValidation
+import com.diabb.precioustracker.shared.protocol.WatchUpdateStatusPayload
 import com.diabb.precioustracker.shared.protocol.WearProtocol
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import timber.log.Timber
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
+data class ReceiveApkOutcome(val result: WatchUpdateCheckResult, val stagedInfo: StagedApkInfo? = null)
+
+sealed interface WatchInstallFeedback {
+    data object Success : WatchInstallFeedback
+
+    data object Cancelled : WatchInstallFeedback
+
+    data object StorageFull : WatchInstallFeedback
+
+    data object Incompatible : WatchInstallFeedback
+
+    data object Blocked : WatchInstallFeedback
+
+    data class Failed(val detail: String? = null) : WatchInstallFeedback
+}
+
 @Singleton
 class WatchUpdateManager @Inject constructor(@ApplicationContext private val context: Context, private val appInfoProvider: WatchAppInfoProvider) {
+    private val isReceiving = AtomicBoolean(false)
+    private val _installFeedback = MutableStateFlow<WatchInstallFeedback?>(null)
+    val installFeedback: StateFlow<WatchInstallFeedback?> = _installFeedback.asStateFlow()
+
     private val updatesDir: File
         get() = File(context.cacheDir, UPDATES_DIR).apply { mkdirs() }
 
@@ -38,37 +64,49 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
     private val notificationManager: NotificationManager?
         get() = context.getSystemService(NotificationManager::class.java)
 
-    fun receiveApkStream(input: InputStream): WatchUpdateCheckResult {
+    fun receiveApkStream(input: InputStream): WatchUpdateCheckResult = receiveApkStreamDetailed(input).result
+
+    fun receiveApkStreamDetailed(input: InputStream, expectedSha256: String? = null): ReceiveApkOutcome {
+        if (!isReceiving.compareAndSet(false, true)) {
+            return ReceiveApkOutcome(WatchUpdateCheckResult.InvalidApk)
+        }
         val tmp = tempApkFile
-        val copiedBytes = copyBounded(input, tmp, WearProtocol.MAX_APK_TRANSFER_BYTES.toLong())
-        val stagedInfo = if (copiedBytes > 0L) inspectApkFile(tmp) else null
-        val outcome = when {
-            copiedBytes == COPY_TOO_LARGE -> WatchUpdateCheckResult.TooLarge
-            stagedInfo == null -> WatchUpdateCheckResult.InvalidApk
-            else -> WatchUpdateValidation.validate(stagedInfo, appInfoProvider.currentAppInfo())
-        }
-        val finalResult = if (outcome == WatchUpdateCheckResult.Ready && stagedInfo != null) {
-            val target = stagedApkFile
-            if (target.exists()) target.delete()
-            if (tmp.renameTo(target)) {
-                postUpdateReadyNotification(stagedInfo.versionName)
-                WatchUpdateCheckResult.Ready
-            } else {
-                WatchUpdateCheckResult.InvalidApk
+        return try {
+            val copyResult = copyBoundedWithSha256(input, tmp, WearProtocol.MAX_APK_TRANSFER_BYTES.toLong())
+            val stagedInfo = if (copyResult.bytesCopied > 0L) inspectApkFile(tmp, copyResult.sha256) else null
+            val outcome = when {
+                copyResult.bytesCopied == COPY_TOO_LARGE -> WatchUpdateCheckResult.TooLarge
+                stagedInfo == null -> WatchUpdateCheckResult.InvalidApk
+                !WatchUpdateValidation.matchesExpectedHash(copyResult.sha256, expectedSha256) ->
+                    WatchUpdateCheckResult.ChecksumMismatch
+                else -> WatchUpdateValidation.validate(stagedInfo, appInfoProvider.currentAppInfo())
             }
-        } else {
-            outcome
+            val finalResult = if (outcome == WatchUpdateCheckResult.Ready && stagedInfo != null) {
+                val target = stagedApkFile
+                if (target.exists()) target.delete()
+                if (tmp.renameTo(target)) {
+                    _installFeedback.value = null
+                    postUpdateReadyNotification(stagedInfo.versionName)
+                    ReceiveApkOutcome(WatchUpdateCheckResult.Ready, stagedInfo)
+                } else {
+                    ReceiveApkOutcome(WatchUpdateCheckResult.InvalidApk)
+                }
+            } else {
+                ReceiveApkOutcome(outcome, stagedInfo)
+            }
+            if (finalResult.result != WatchUpdateCheckResult.Ready) {
+                tmp.delete()
+            }
+            finalResult
+        } finally {
+            isReceiving.set(false)
         }
-        if (finalResult != WatchUpdateCheckResult.Ready) {
-            tmp.delete()
-        }
-        return finalResult
     }
 
     fun inspectPendingApk(): StagedApkInfo? {
         val file = stagedApkFile
         if (!file.exists()) return null
-        val info = inspectApkFile(file)
+        val info = inspectApkFile(file, fileSha256 = "")
         if (info == null || WatchUpdateValidation.validate(info, appInfoProvider.currentAppInfo()) != WatchUpdateCheckResult.Ready) {
             clearPendingUpdate()
             return null
@@ -80,9 +118,21 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
 
     fun canRequestPackageInstalls(): Boolean = context.packageManager.canRequestPackageInstalls()
 
+    fun canPostNotifications(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    fun recordInstallFeedback(feedback: WatchInstallFeedback) {
+        _installFeedback.value = feedback
+    }
+
+    fun consumeInstallFeedback() {
+        _installFeedback.value = null
+    }
+
     fun launchPackageInstaller(): Boolean {
         val apk = pendingApkFile() ?: return false
         if (!canRequestPackageInstalls()) return false
+        _installFeedback.value = null
         val installer = context.packageManager.packageInstaller
         var sessionId = -1
         var committed = false
@@ -117,7 +167,32 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
         notificationManager?.cancel(NOTIFICATION_ID)
     }
 
-    private fun inspectApkFile(file: File): StagedApkInfo? = runCatching {
+    fun postInstallFailedNotification(bodyText: String) {
+        if (!canPostNotifications()) return
+        val manager = notificationManager ?: return
+        ensureChannel(manager)
+        val launchIntent = Intent(context, WatchUpdateActivity::class.java)
+        val contentIntent = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_ID,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_precious)
+            .setContentTitle(context.getString(R.string.watch_update_notif_failed_title))
+            .setContentText(bodyText)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setContentIntent(contentIntent)
+            .build()
+        manager.notify(NOTIFICATION_ID, notification)
+    }
+
+    fun encodeStatusPayload(payload: WatchUpdateStatusPayload): ByteArray =
+        WearProtocol.JsonFormat.encodeToString(WatchUpdateStatusPayload.serializer(), payload).encodeToByteArray()
+
+    private fun inspectApkFile(file: File, fileSha256: String): StagedApkInfo? = runCatching {
         val pm = context.packageManager
         val archiveInfo = pm.getPackageArchiveInfo(
             file.absolutePath,
@@ -129,11 +204,15 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
             versionCode = archiveInfo.longVersionCode,
             signingCertSha256 = AndroidWatchAppInfoProvider.extractPrimaryCertSha256(archiveInfo),
             sizeBytes = file.length(),
+            fileSha256 = fileSha256,
         )
     }.getOrNull()
 
-    private fun copyBounded(input: InputStream, target: File, maxBytes: Long): Long = runCatching {
+    private data class CopyResult(val bytesCopied: Long, val sha256: String)
+
+    private fun copyBoundedWithSha256(input: InputStream, target: File, maxBytes: Long): CopyResult = runCatching {
         target.parentFile?.mkdirs()
+        val digest = MessageDigest.getInstance("SHA-256")
         var total = 0L
         val buffer = ByteArray(COPY_BUFFER_BYTES)
         FileOutputStream(target).use { output ->
@@ -142,19 +221,18 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
                 if (read == -1) break
                 total += read
                 if (total > maxBytes) {
-                    return COPY_TOO_LARGE
+                    return CopyResult(COPY_TOO_LARGE, "")
                 }
+                digest.update(buffer, 0, read)
                 output.write(buffer, 0, read)
             }
             output.flush()
         }
-        total
-    }.getOrDefault(-1L)
+        val hex = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
+        CopyResult(total, hex)
+    }.getOrDefault(CopyResult(-1L, ""))
 
-    private fun postUpdateReadyNotification(versionName: String) {
-        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        if (!granted) return
-        val manager = notificationManager ?: return
+    private fun ensureChannel(manager: NotificationManager) {
         val channel = NotificationChannel(
             CHANNEL_ID,
             context.getString(R.string.watch_update_channel_name),
@@ -163,6 +241,12 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
             lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
         }
         manager.createNotificationChannel(channel)
+    }
+
+    private fun postUpdateReadyNotification(versionName: String) {
+        if (!canPostNotifications()) return
+        val manager = notificationManager ?: return
+        ensureChannel(manager)
 
         val launchIntent = Intent(context, WatchUpdateActivity::class.java)
         val contentIntent = PendingIntent.getActivity(

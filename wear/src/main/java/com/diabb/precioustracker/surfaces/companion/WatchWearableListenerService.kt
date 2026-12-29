@@ -122,10 +122,32 @@ class WatchWearableListenerService : WearableListenerService() {
                 withTimeout(WearProtocol.APK_TRANSFER_TIMEOUT_MS) {
                     if (!isNearbyNode(channel.nodeId)) return@withTimeout
                     val input = channelClient.getInputStream(channel).await()
-                    val result = input.use { stream ->
-                        watchUpdateManager.receiveApkStream(stream)
+                    val outcome = input.use { stream ->
+                        watchUpdateManager.receiveApkStreamDetailed(stream)
                     }
-                    Timber.i("Watch APK update channel result: %s", result)
+                    Timber.i("Watch APK update channel result: %s", outcome.result)
+                    val stage = if (outcome.result == com.diabb.precioustracker.shared.domain.WatchUpdateCheckResult.Ready) {
+                        com.diabb.precioustracker.shared.protocol.WatchUpdateStage.RECEIVED_READY
+                    } else {
+                        com.diabb.precioustracker.shared.protocol.WatchUpdateStage.VALIDATION_FAILED
+                    }
+                    val payload = com.diabb.precioustracker.shared.protocol.WatchUpdateStatusPayload(
+                        stage = stage,
+                        detail = outcome.result::class.simpleName,
+                        versionName = outcome.stagedInfo?.versionName,
+                        versionCode = outcome.stagedInfo?.versionCode,
+                    )
+                    runCatching {
+                        Wearable.getMessageClient(this@WatchWearableListenerService)
+                            .sendMessage(
+                                channel.nodeId,
+                                WearProtocol.PATH_WATCH_UPDATE_STATUS,
+                                watchUpdateManager.encodeStatusPayload(payload),
+                            )
+                            .await()
+                    }.onFailure { error ->
+                        Timber.d(error, "Failed to send APK receipt ack to node %s", channel.nodeId)
+                    }
                 }
             } catch (error: TimeoutCancellationException) {
                 Timber.w(error, "Timed out receiving watch APK channel")

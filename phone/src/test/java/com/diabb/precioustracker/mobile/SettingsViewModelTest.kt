@@ -10,6 +10,7 @@ import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.update.ApkInspectionResult
 import com.diabb.precioustracker.mobile.core.update.StagedWatchApk
 import com.diabb.precioustracker.mobile.core.update.WatchApkInspector
+import com.diabb.precioustracker.mobile.core.update.WatchUpdateStatusHub
 import com.diabb.precioustracker.mobile.feature.settings.SettingsFeedback
 import com.diabb.precioustracker.mobile.feature.settings.SettingsViewModel
 import com.diabb.precioustracker.shared.backup.BackupPayloadV1
@@ -51,6 +52,7 @@ class SettingsViewModelTest {
 
     private val noopInspector = object : WatchApkInspector {
         override suspend fun stageAndInspect(contentResolver: ContentResolver, uri: Uri) = ApkInspectionResult.Invalid
+        override suspend fun inspectFile(file: File, fileSha256: String) = ApkInspectionResult.Invalid
         override fun clearStaged() = Unit
     }
 
@@ -68,7 +70,7 @@ class SettingsViewModelTest {
 
         val fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC)
         val repo = testCompanionRepository(bridge, store, fixedClock, MobileModeStore.forTesting(true), testDispatcher)
-        val viewModel = SettingsViewModel(repo, MobileModeStore.forTesting(false), fixedClock, noopInspector)
+        val viewModel = SettingsViewModel(repo, MobileModeStore.forTesting(false), fixedClock, noopInspector, WatchUpdateStatusHub())
 
         val outStream = ByteArrayOutputStream()
         val uri = mockk<Uri>()
@@ -140,11 +142,12 @@ class SettingsViewModelTest {
         )
         val inspector = object : WatchApkInspector {
             override suspend fun stageAndInspect(contentResolver: ContentResolver, uri: Uri) = nextInspection
+            override suspend fun inspectFile(file: File, fileSha256: String) = nextInspection
             override fun clearStaged() {
                 clearCalls++
             }
         }
-        val viewModel = SettingsViewModel(repo, MobileModeStore.forTesting(false), fixedClock, inspector)
+        val viewModel = SettingsViewModel(repo, MobileModeStore.forTesting(false), fixedClock, inspector, WatchUpdateStatusHub())
         val resolver = mockk<ContentResolver>()
         val uri = mockk<Uri>()
 
@@ -184,7 +187,7 @@ class SettingsViewModelTest {
         val fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC)
         val modeStore = MobileModeStore.forTesting(false)
         val repo = testCompanionRepository(bridge, store, fixedClock, modeStore, testDispatcher)
-        val viewModel = SettingsViewModel(repo, modeStore, fixedClock, noopInspector)
+        val viewModel = SettingsViewModel(repo, modeStore, fixedClock, noopInspector, WatchUpdateStatusHub())
 
         viewModel.uiState.test {
             val initial = awaitItem()

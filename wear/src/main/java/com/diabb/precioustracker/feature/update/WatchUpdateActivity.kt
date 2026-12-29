@@ -16,7 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.ButtonDefaults
@@ -33,7 +35,9 @@ import androidx.wear.compose.material3.lazy.transformedHeight
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.shared.domain.StagedApkInfo
+import com.diabb.precioustracker.shared.domain.WatchUpdateValidation
 import com.diabb.precioustracker.surfaces.update.WatchAppInfoProvider
+import com.diabb.precioustracker.surfaces.update.WatchInstallFeedback
 import com.diabb.precioustracker.surfaces.update.WatchUpdateManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
@@ -49,22 +53,43 @@ class WatchUpdateActivity : ComponentActivity() {
     @Inject
     lateinit var appInfoProvider: WatchAppInfoProvider
 
+    private var currentVersion by mutableStateOf("")
     private var pendingApk by mutableStateOf<StagedApkInfo?>(null)
     private var canInstall by mutableStateOf(false)
-    private var installFailed by mutableStateOf(false)
+    private var canPostNotif by mutableStateOf(true)
+    private var installErrorRes by mutableStateOf<Int?>(null)
     private var isInstalling by mutableStateOf(false)
+    private var isLoading by mutableStateOf(true)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                watchUpdateManager.installFeedback.collect { feedback ->
+                    if (feedback != null) {
+                        isInstalling = false
+                        installErrorRes = mapFeedbackErrorRes(feedback)
+                        if (feedback is WatchInstallFeedback.Success) {
+                            pendingApk = null
+                        }
+                        watchUpdateManager.consumeInstallFeedback()
+                    }
+                }
+            }
+        }
         refreshState()
         setContent {
             PreciousTheme {
                 WatchUpdateScreen(
-                    currentVersion = appInfoProvider.currentAppInfo().versionName,
-                    pendingApk = pendingApk,
-                    canInstall = canInstall,
-                    isInstalling = isInstalling,
-                    installFailed = installFailed,
+                    state = WatchUpdateScreenState(
+                        currentVersion = currentVersion,
+                        pendingApk = pendingApk,
+                        canInstall = canInstall,
+                        canPostNotif = canPostNotif,
+                        isLoading = isLoading,
+                        isInstalling = isInstalling,
+                        installErrorRes = installErrorRes,
+                    ),
                     onAuthorizeClick = ::openUnknownSourcesSettings,
                     onInstallClick = ::startInstall,
                     onDismissClick = {
@@ -85,13 +110,13 @@ class WatchUpdateActivity : ComponentActivity() {
     private fun startInstall() {
         if (isInstalling) return
         isInstalling = true
-        installFailed = false
+        installErrorRes = null
         lifecycleScope.launch {
             val started = withContext(Dispatchers.IO) {
                 watchUpdateManager.launchPackageInstaller()
             }
             if (!started) {
-                installFailed = true
+                installErrorRes = R.string.watch_update_failed
                 isInstalling = false
             }
             // Keep Activity alive so Android 12+ BAL rules allow WatchUpdateResultReceiver
@@ -100,8 +125,22 @@ class WatchUpdateActivity : ComponentActivity() {
     }
 
     private fun refreshState() {
-        pendingApk = watchUpdateManager.inspectPendingApk()
-        canInstall = watchUpdateManager.canRequestPackageInstalls()
+        lifecycleScope.launch {
+            val (version, apk, installAllowed, notifAllowed) = withContext(Dispatchers.IO) {
+                val info = appInfoProvider.currentAppInfo()
+                UpdateSnapshot(
+                    currentVersion = info.versionName,
+                    pendingApk = watchUpdateManager.inspectPendingApk(),
+                    canInstall = watchUpdateManager.canRequestPackageInstalls(),
+                    canPostNotif = watchUpdateManager.canPostNotifications(),
+                )
+            }
+            currentVersion = version
+            pendingApk = apk
+            canInstall = installAllowed
+            canPostNotif = notifAllowed
+            isLoading = false
+        }
     }
 
     private fun openUnknownSourcesSettings() {
@@ -112,22 +151,41 @@ class WatchUpdateActivity : ComponentActivity() {
             )
             startActivity(intent)
         }.onFailure {
-            installFailed = true
+            installErrorRes = R.string.watch_update_failed
         }
     }
+
+    private fun mapFeedbackErrorRes(feedback: WatchInstallFeedback): Int? = when (feedback) {
+        WatchInstallFeedback.Success -> null
+        WatchInstallFeedback.Cancelled -> R.string.watch_update_err_cancelled
+        WatchInstallFeedback.StorageFull -> R.string.watch_update_err_storage
+        WatchInstallFeedback.Incompatible -> R.string.watch_update_err_incompatible
+        WatchInstallFeedback.Blocked -> R.string.watch_update_err_blocked
+        is WatchInstallFeedback.Failed -> R.string.watch_update_failed
+    }
+
+    private data class UpdateSnapshot(val currentVersion: String, val pendingApk: StagedApkInfo?, val canInstall: Boolean, val canPostNotif: Boolean)
 }
 
+internal data class WatchUpdateScreenState(
+    val currentVersion: String,
+    val pendingApk: StagedApkInfo?,
+    val canInstall: Boolean,
+    val canPostNotif: Boolean,
+    val isLoading: Boolean,
+    val isInstalling: Boolean,
+    val installErrorRes: Int?,
+)
+
 @Composable
-internal fun WatchUpdateScreen(
-    currentVersion: String,
-    pendingApk: StagedApkInfo?,
-    canInstall: Boolean,
-    isInstalling: Boolean,
-    installFailed: Boolean,
-    onAuthorizeClick: () -> Unit,
-    onInstallClick: () -> Unit,
-    onDismissClick: () -> Unit,
-) {
+internal fun WatchUpdateScreen(state: WatchUpdateScreenState, onAuthorizeClick: () -> Unit, onInstallClick: () -> Unit, onDismissClick: () -> Unit) {
+    val currentVersion = state.currentVersion
+    val pendingApk = state.pendingApk
+    val canInstall = state.canInstall
+    val canPostNotif = state.canPostNotif
+    val isLoading = state.isLoading
+    val isInstalling = state.isInstalling
+    val installErrorRes = state.installErrorRes
     val columnState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
 
@@ -153,7 +211,16 @@ internal fun WatchUpdateScreen(
                     )
                 }
             }
-            if (pendingApk == null) {
+            if (isLoading) {
+                item(key = "update_loading", contentType = "text") {
+                    Text(
+                        text = stringResource(R.string.watch_update_checking),
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    )
+                }
+            } else if (pendingApk == null) {
                 item(key = "update_empty", contentType = "text") {
                     Text(
                         text = stringResource(R.string.watch_update_none),
@@ -170,6 +237,30 @@ internal fun WatchUpdateScreen(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     )
+                }
+                item(key = "update_meta", contentType = "text") {
+                    Text(
+                        text = stringResource(
+                            R.string.watch_update_meta,
+                            pendingApk.versionCode,
+                            WatchUpdateValidation.sizeInMiB(pendingApk.sizeBytes),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    )
+                }
+                if (!canPostNotif) {
+                    item(key = "update_notif_hint", contentType = "text") {
+                        Text(
+                            text = stringResource(R.string.watch_update_notif_disabled_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                        )
+                    }
                 }
                 if (!canInstall) {
                     item(key = "update_permission_hint", contentType = "text") {
@@ -208,10 +299,10 @@ internal fun WatchUpdateScreen(
                         }
                     }
                 }
-                if (installFailed) {
+                if (installErrorRes != null) {
                     item(key = "update_failed", contentType = "text") {
                         Text(
-                            text = stringResource(R.string.watch_update_failed),
+                            text = stringResource(installErrorRes),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                             textAlign = TextAlign.Center,

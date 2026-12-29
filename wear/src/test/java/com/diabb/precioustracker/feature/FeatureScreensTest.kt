@@ -36,6 +36,9 @@ import com.diabb.precioustracker.feature.hub.MoreScreen
 import com.diabb.precioustracker.feature.settings.SettingsAction
 import com.diabb.precioustracker.feature.settings.SettingsScreen
 import com.diabb.precioustracker.feature.settings.SettingsUiState
+import com.diabb.precioustracker.feature.update.WatchUpdateScreen
+import com.diabb.precioustracker.feature.update.WatchUpdateScreenState
+import com.diabb.precioustracker.shared.domain.StagedApkInfo
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -466,5 +469,46 @@ class FeatureScreensTest {
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag(HistoryTestTags.OLDER_MONTHS_BUTTON))
         composeRule.onNodeWithTag(HistoryTestTags.OLDER_MONTHS_BUTTON).performClick()
         assertTrue(loadMoreClicked)
+    }
+
+    @Test
+    fun watchUpdateScreen_displaysPendingApkMetaPermissionAndActions() {
+        var installClicked = false
+        var dismissClicked = false
+        composeRule.setContent {
+            PreciousTheme {
+                WatchUpdateScreen(
+                    state = WatchUpdateScreenState(
+                        currentVersion = "2.6.1",
+                        pendingApk = StagedApkInfo(
+                            packageName = "com.diabb.precioustracker",
+                            versionName = "2.6.2",
+                            versionCode = 17L,
+                            signingCertSha256 = "abc123",
+                            sizeBytes = 4_300_000L,
+                        ),
+                        canInstall = true,
+                        canPostNotif = false,
+                        isLoading = false,
+                        isInstalling = false,
+                        installErrorRes = com.diabb.precioustracker.R.string.watch_update_err_storage,
+                    ),
+                    onAuthorizeClick = {},
+                    onInstallClick = { installClicked = true },
+                    onDismissClick = { dismissClicked = true },
+                )
+            }
+        }
+
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        composeRule.onNodeWithText(ctx.getString(com.diabb.precioustracker.R.string.watch_update_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(ctx.getString(com.diabb.precioustracker.R.string.watch_update_versions, "2.6.1", "2.6.2")).assertIsDisplayed()
+        composeRule.onNodeWithText(ctx.getString(com.diabb.precioustracker.R.string.watch_update_install)).performClick()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(
+            androidx.compose.ui.test.hasText(ctx.getString(com.diabb.precioustracker.R.string.watch_update_dismiss)),
+        )
+        composeRule.onNodeWithText(ctx.getString(com.diabb.precioustracker.R.string.watch_update_dismiss)).performClick()
+        assertTrue(installClicked)
+        assertTrue(dismissClicked)
     }
 }

@@ -246,6 +246,17 @@
     <string name="watch_update_err_invalid">Invalid or unreadable APK file.</string>
     <string name="watch_update_err_disconnected">Connect the nearby watch first.</string>
     <string name="watch_update_err_transfer">Failed to transfer APK to watch.</string>
+    <string name="watch_update_err_checksum">APK integrity check failed (SHA-256 mismatch).</string>
+    <string name="watch_update_transferring_detail">Sending to watch (%1$d%% — %2$.1f / %3$.1f MB)…</string>
+    <string name="watch_update_transfer_cancelled">Transfer cancelled.</string>
+    <string name="watch_update_confirm_body_detail">Send v%3$s (%4$d) to replace v%1$s (%2$d) on the watch over Bluetooth?</string>
+    <string name="watch_update_confirm_meta">Size: %1$.1f MB — SHA-256: %2$s</string>
+    <string name="watch_update_ack_ready">Confirmed on watch: ready to install.</string>
+    <string name="watch_update_ack_installed">Update installed on the watch.</string>
+    <string name="watch_update_ack_cancelled">Installation cancelled on the watch.</string>
+    <string name="watch_update_ack_validation_failed">Watch rejected the APK during verification.</string>
+    <string name="watch_update_ack_failed">Installation failed on the watch.</string>
+    <string name="watch_update_release_check_button">GitHub releases</string>
     <string name="tracker_remaining_label">Remaining</string>
     <string name="tracker_remaining_done_short">Goal met</string>
     <string name="history_tab_summary">Summary</string>

@@ -250,6 +250,17 @@
     <string name="watch_update_err_invalid">Fichier APK invalide ou illisible.</string>
     <string name="watch_update_err_disconnected">Connectez d\'abord la montre à proximité.</string>
     <string name="watch_update_err_transfer">Échec du transfert de l\'APK vers la montre.</string>
+    <string name="watch_update_err_checksum">Échec de la vérification d\'intégrité de l\'APK (SHA-256).</string>
+    <string name="watch_update_transferring_detail">Envoi vers la montre (%1$d %% — %2$.1f / %3$.1f Mo)…</string>
+    <string name="watch_update_transfer_cancelled">Transfert annulé.</string>
+    <string name="watch_update_confirm_body_detail">Envoyer v%3$s (%4$d) pour remplacer v%1$s (%2$d) sur la montre en Bluetooth ?</string>
+    <string name="watch_update_confirm_meta">Taille : %1$.1f Mo — SHA-256 : %2$s</string>
+    <string name="watch_update_ack_ready">Confirmé sur la montre : prêt à installer.</string>
+    <string name="watch_update_ack_installed">Mise à jour installée sur la montre.</string>
+    <string name="watch_update_ack_cancelled">Installation annulée sur la montre.</string>
+    <string name="watch_update_ack_validation_failed">La montre a rejeté l\'APK lors de la vérification.</string>
+    <string name="watch_update_ack_failed">Échec de l\'installation sur la montre.</string>
+    <string name="watch_update_release_check_button">Releases GitHub</string>
     <string name="tracker_remaining_label">Restant</string>
     <string name="tracker_remaining_done_short">Atteint</string>
     <string name="history_tab_summary">Résumé</string>

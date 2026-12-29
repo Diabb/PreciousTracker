@@ -51,4 +51,22 @@ class WatchUpdateValidationTest {
         assertEquals(WatchUpdateCheckResult.InvalidApk, WatchUpdateValidation.validate(validApk.copy(signingCertSha256 = ""), watch))
         assertEquals(WatchUpdateCheckResult.InvalidApk, WatchUpdateValidation.validate(validApk.copy(versionCode = 0L), watch))
     }
+
+    @Test
+    fun `matchesExpectedHash, sizeInMiB, shortFingerprint, and compareVersionNames work as expected`() {
+        assertEquals(true, WatchUpdateValidation.matchesExpectedHash("abcdef", null))
+        assertEquals(true, WatchUpdateValidation.matchesExpectedHash("abcdef", ""))
+        assertEquals(true, WatchUpdateValidation.matchesExpectedHash("abcdef", "ABCDEF"))
+        assertEquals(false, WatchUpdateValidation.matchesExpectedHash("abcdef", "123456"))
+
+        assertEquals(1.0, WatchUpdateValidation.sizeInMiB(1024L * 1024L), 0.0001)
+        assertEquals(0.0, WatchUpdateValidation.sizeInMiB(-5L), 0.0001)
+
+        assertEquals("ABCDEF123456", WatchUpdateValidation.shortFingerprint("abcdef1234567890"))
+
+        assertEquals(true, WatchUpdateValidation.compareVersionNames("v2.7.0", "2.6.1-debug") > 0)
+        assertEquals(true, WatchUpdateValidation.compareVersionNames("2.6.1", "v2.6.1-staging") == 0)
+        assertEquals(true, WatchUpdateValidation.compareVersionNames("v2.5.9", "2.6.0") < 0)
+        assertEquals(true, WatchUpdateValidation.compareVersionNames("2.7", "2.6.9") > 0)
+    }
 }

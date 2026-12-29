@@ -155,6 +155,7 @@ fun SettingsRoute(
         onSelectWatchApk = { apkPickerLauncher.launch(APK_MIME_TYPES) },
         onConfirmSendWatchApk = viewModel::confirmSendWatchApk,
         onCancelPendingWatchApk = viewModel::cancelPendingWatchApk,
+        onCancelWatchApkTransfer = viewModel::cancelWatchApkTransfer,
         onSelectThemeMode = viewModel::setThemeMode,
         onToggleGeekStats = viewModel::setGeekStatsEnabled,
     )
@@ -209,6 +210,7 @@ fun SettingsScreen(
     onSelectWatchApk: () -> Unit = {},
     onConfirmSendWatchApk: () -> Unit = {},
     onCancelPendingWatchApk: () -> Unit = {},
+    onCancelWatchApkTransfer: () -> Unit = {},
     onSelectThemeMode: (MobileThemeMode) -> Unit = {},
     onToggleGeekStats: (Boolean) -> Unit = {},
 ) {
@@ -283,6 +285,7 @@ fun SettingsScreen(
                         isBusy = state.isBusy,
                         onRefreshInfo = onRefreshWatchInfo,
                         onSelectApk = onSelectWatchApk,
+                        onCancelTransfer = onCancelWatchApkTransfer,
                     )
                 }
             }
@@ -765,6 +768,7 @@ private fun settingsFeedbackMessageRes(feedback: SettingsFeedback, isCompanion: 
     SettingsFeedback.SWITCHED_TO_LOCAL -> R.string.msg_switched_to_local
     SettingsFeedback.UPDATE_SENT -> R.string.watch_update_transfer_done
     SettingsFeedback.UPDATE_FAILED -> R.string.watch_update_err_transfer
+    SettingsFeedback.UPDATE_CANCELLED -> R.string.watch_update_transfer_cancelled
     SettingsFeedback.UPDATE_DISCONNECTED -> R.string.watch_update_err_disconnected
 }
 

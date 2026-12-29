@@ -10,6 +10,7 @@ object WearProtocol {
     const val PATH_SNAPSHOT_CHANNEL = "/precious/snapshot/v1"
     const val PATH_BACKUP_IMPORT_CHANNEL = "/precious/backup/import/v1"
     const val PATH_WATCH_APK_CHANNEL = "/precious/update/apk/v1"
+    const val PATH_WATCH_UPDATE_STATUS = "/precious/update/status/v1"
     const val MAX_TRANSFER_BYTES = 2 * 1024 * 1024
     const val MAX_APK_TRANSFER_BYTES = 32 * 1024 * 1024
     const val COMMAND_TIMEOUT_MS = 8_000L
