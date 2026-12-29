@@ -77,6 +77,7 @@ class ProtocolAndCodecTest {
             WatchCommand.Start,
             WatchCommand.Pause,
             WatchCommand.Resume,
+            WatchCommand.ResumeAt(1_700_000_000_000L),
             WatchCommand.Finish,
             WatchCommand.RequestSnapshot,
             WatchCommand.ClearAll,

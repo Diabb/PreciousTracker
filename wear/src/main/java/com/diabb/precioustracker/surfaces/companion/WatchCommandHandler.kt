@@ -88,6 +88,13 @@ class WatchCommandHandler @Inject constructor(
             controller.resume()
             CommandStatus.OK
         }
+        is WatchCommand.ResumeAt -> {
+            if (controller.resumeAt(Instant.ofEpochMilli(command.startEpochMs))) {
+                CommandStatus.OK
+            } else {
+                CommandStatus.INVALID_RANGE
+            }
+        }
         WatchCommand.Finish -> {
             controller.finish()
             CommandStatus.OK
