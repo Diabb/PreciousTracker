@@ -67,6 +67,9 @@ sealed interface WatchCommand {
     data object Resume : WatchCommand
 
     @Serializable
+    data class ResumeAt(val startEpochMs: Long) : WatchCommand
+
+    @Serializable
     data object Finish : WatchCommand
 
     @Serializable

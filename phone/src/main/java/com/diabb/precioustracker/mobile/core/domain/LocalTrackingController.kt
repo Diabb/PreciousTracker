@@ -36,6 +36,7 @@ class LocalTrackingController @Inject constructor(private val snapshotStore: Loc
         WatchCommand.Start -> startSession(current, nowMs)
         WatchCommand.Pause -> pauseSession(current, nowMs)
         WatchCommand.Resume -> resumeSession(current, nowMs)
+        is WatchCommand.ResumeAt -> resumeSession(current, nowMs, requestedStartMs = command.startEpochMs, requirePaused = true)
         WatchCommand.Finish -> finishSession(current, nowMs)
         WatchCommand.ClearAll -> current.copy(
             revisionEpochMs = nowMs,
@@ -93,7 +94,15 @@ class LocalTrackingController @Inject constructor(private val snapshotStore: Loc
         return current.copy(revisionEpochMs = nowMs, sessions = updated) to CommandStatus.OK
     }
 
-    private fun resumeSession(current: CompanionSnapshot, nowMs: Long): Pair<CompanionSnapshot?, CommandStatus> {
+    private fun resumeSession(
+        current: CompanionSnapshot,
+        nowMs: Long,
+        requestedStartMs: Long = nowMs,
+        requirePaused: Boolean = false,
+    ): Pair<CompanionSnapshot?, CommandStatus> {
+        if (requirePaused && current.sessions.none { it.state == SnapshotSessionState.PAUSED }) {
+            return null to CommandStatus.INVALID_RANGE
+        }
         val updated = current.sessions.map { session ->
             if (session.state != SnapshotSessionState.PAUSED) {
                 session
@@ -101,7 +110,9 @@ class LocalTrackingController @Inject constructor(private val snapshotStore: Loc
                 val latestTimestamp = session.segments.fold(session.startedAtEpochMs) { acc, seg ->
                     maxOf(acc, seg.endedAtEpochMs ?: seg.startedAtEpochMs)
                 }
-                val newSeg = SnapshotSegment(startedAtEpochMs = nowMs.coerceAtLeast(latestTimestamp), endedAtEpochMs = null)
+                val upperBound = maxOf(latestTimestamp, nowMs)
+                val effectiveStart = requestedStartMs.coerceIn(latestTimestamp, upperBound)
+                val newSeg = SnapshotSegment(startedAtEpochMs = effectiveStart, endedAtEpochMs = null)
                 session.copy(state = SnapshotSessionState.ACTIVE, segments = session.segments + newSeg)
             }
         }

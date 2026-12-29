@@ -75,6 +75,14 @@ class TrackingController @Inject constructor(
         }
     }
 
+    suspend fun resumeAt(start: Instant): Boolean = withContext(NonCancellable) {
+        val resumed = sessionDao.resumePausedSession(now = timeSource.now(), requestedStart = start)
+        if (resumed) {
+            syncAfterMutation()
+        }
+        resumed
+    }
+
     suspend fun finish() = withContext(NonCancellable) {
         if (sessionDao.completeActiveSession(timeSource.now())) {
             reminders.dismissActiveAlerts()

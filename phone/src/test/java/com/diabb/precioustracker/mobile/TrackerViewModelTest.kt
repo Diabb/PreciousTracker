@@ -94,13 +94,7 @@ class TrackerViewModelTest {
             viewModel.onRetroactiveResume(30)
             assertEquals(CommandStatus.OK, awaitItem())
             val expectedStart = fixedNow.minusSeconds(30 * 60L).toEpochMilli()
-            assertEquals(
-                listOf(
-                    WatchCommand.AddManualSession(expectedStart, fixedNow.toEpochMilli()),
-                    WatchCommand.Resume,
-                ),
-                bridge.commands,
-            )
+            assertEquals(listOf(WatchCommand.ResumeAt(expectedStart)), bridge.commands)
             cancelAndIgnoreRemainingEvents()
         }
     }
