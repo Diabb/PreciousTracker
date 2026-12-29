@@ -142,6 +142,7 @@ dependencies {
     implementation(libs.profileinstaller)
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
+    implementation(libs.work.runtime.ktx)
     implementation(libs.ui.tooling.preview)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.collections.immutable)
