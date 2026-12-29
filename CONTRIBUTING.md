@@ -40,10 +40,10 @@ git config user.email "<id>+<login>@users.noreply.github.com"
 Assurez-vous que l'ensemble des vérifications suivantes passe localement :
 
 ```bash
-./gradlew :shared:test :wear:testDebugUnitTest :phone:testDebugUnitTest :wear:koverHtmlReportDebug :wear:koverVerifyDebug :phone:koverHtmlReportDebug :phone:koverVerifyDebug detekt ktlintCheck :wear:lintDebug :phone:lintDebug :wear:compileDebugAndroidTestKotlin :phone:compileDebugAndroidTestKotlin :wear:assembleDebug :phone:assembleDebug :wear:assembleStaging :phone:assembleStaging
+./gradlew :shared:test :shared:koverHtmlReport :shared:koverVerify :wear:testDebugUnitTest :phone:testDebugUnitTest :wear:koverHtmlReportDebug :wear:koverVerifyDebug :phone:koverHtmlReportDebug :phone:koverVerifyDebug detekt ktlintCheck :wear:lintDebug :phone:lintDebug :wear:compileDebugAndroidTestKotlin :phone:compileDebugAndroidTestKotlin :wear:assembleDebug :phone:assembleDebug :wear:assembleStaging :phone:assembleStaging
 ```
 
-La couverture minimale est fixée à **58 %** sur `:wear` et `:phone` (`wear/build.gradle.kts` et `phone/build.gradle.kts`). Les rapports HTML se trouvent dans `wear/build/reports/kover/htmlDebug/` et `phone/build/reports/kover/htmlDebug/`.
+La couverture minimale est fixée à **85 %** sur `:shared` (`shared/build.gradle.kts`) et **64 %** sur `:wear` et `:phone` (`wear/build.gradle.kts` et `phone/build.gradle.kts`). Les rapports HTML se trouvent dans `shared/build/reports/kover/html/`, `wear/build/reports/kover/htmlDebug/` et `phone/build/reports/kover/htmlDebug/`.
 
 ---
 
