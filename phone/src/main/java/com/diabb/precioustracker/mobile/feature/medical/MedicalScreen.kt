@@ -214,60 +214,15 @@ fun MedicalScreen(
                 itemsIndexed(state.tests, key = { _, item -> item.test.id }, contentType = { _, _ -> "test_card" }) { index, item ->
                     val dateLabel = dateFormatter.format(Instant.ofEpochMilli(item.test.dateEpochMs).atZone(zone).toLocalDate())
                     val canModify = state.isConnected && !state.isBusy
-                    val dotColor = when (item.level) {
-                        SnapshotConcentrationLevel.CONTRACEPTIVE -> LocalPreciousMobilePalette.current.success
-                        SnapshotConcentrationLevel.INTERMEDIATE -> LocalPreciousMobilePalette.current.primary
-                        SnapshotConcentrationLevel.NORMAL -> LocalPreciousMobilePalette.current.error
-                        null -> LocalPreciousMobilePalette.current.onSurfaceMuted
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        TimelineRail(
-                            dotColor = dotColor,
-                            showTopLine = index > 0,
-                            showBottomLine = index < state.tests.lastIndex,
-                        )
-                        val dismissState = rememberSwipeToDismissBoxState(
-                            confirmValueChange = { value ->
-                                if (value == SwipeToDismissBoxValue.EndToStart && canModify) {
-                                    pendingDeleteId = item.test.id
-                                }
-                                false
-                            },
-                        )
-                        SwipeToDismissBox(
-                            state = dismissState,
-                            enableDismissFromStartToEnd = false,
-                            enableDismissFromEndToStart = canModify,
-                            backgroundContent = {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(LocalPreciousMobilePalette.current.errorContainer)
-                                        .padding(end = 20.dp),
-                                    contentAlignment = Alignment.CenterEnd,
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_delete),
-                                        contentDescription = stringResource(R.string.action_delete),
-                                        tint = LocalPreciousMobilePalette.current.error,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            SpermTestCard(
-                                item = item,
-                                dateLabel = dateLabel,
-                                canModify = canModify,
-                                onEditClick = { onEditSpermTest(item.test.id) },
-                            )
-                        }
-                    }
+                    SwipeableSpermTestRow(
+                        item = item,
+                        dateLabel = dateLabel,
+                        canModify = canModify,
+                        showTopLine = index > 0,
+                        showBottomLine = index < state.tests.lastIndex,
+                        onEditClick = { onEditSpermTest(item.test.id) },
+                        onRequestDelete = { pendingDeleteId = item.test.id },
+                    )
                 }
             }
         }
@@ -314,49 +269,16 @@ fun MedicalScreen(
     }
 
     if (showExportDialog) {
-        val latest = state.tests.firstOrNull()
-        val summaryText = buildString {
-            appendLine(stringResource(R.string.medical_export_header))
-            if (latest != null) {
-                val dateStr = dateFormatter.format(Instant.ofEpochMilli(latest.test.dateEpochMs).atZone(zone).toLocalDate())
-                val conc = latest.test.concentrationMillionPerMl?.let { "$it M/mL" } ?: "-"
-                val mob = latest.test.mobilityPercent?.let { "$it%" } ?: "-"
-                val abst = latest.test.abstinenceDays?.let { "${it}d" } ?: "-"
-                appendLine("$dateStr · $conc · $mob · $abst")
-                latest.compliance90d?.let { c ->
-                    appendLine("90d: ${c.successRatePercent}% (${c.goalMetDays}/${c.trackedDays})")
-                }
-            }
-            state.nextTestDateEpochMs?.let { nextMs ->
-                val nextDate = dateFormatter.format(Instant.ofEpochMilli(nextMs).atZone(zone).toLocalDate())
-                append(stringResource(R.string.medical_export_next_line, nextDate))
-            }
-        }
-        AlertDialog(
-            onDismissRequest = { showExportDialog = false },
-            title = { Text(stringResource(R.string.medical_export_dialog_title)) },
-            text = {
-                Surface(shape = RoundedCornerShape(12.dp), color = LocalPreciousMobilePalette.current.surfaceHigh) {
-                    Text(
-                        text = summaryText,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                        color = LocalPreciousMobilePalette.current.onSurface,
-                        modifier = Modifier.padding(12.dp),
-                    )
-                }
+        MedicalExportSummaryDialog(
+            state = state,
+            dateFormatter = dateFormatter,
+            zone = zone,
+            onCopy = { summaryText ->
+                clipboard.setText(AnnotatedString(summaryText))
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                showExportDialog = false
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        clipboard.setText(AnnotatedString(summaryText))
-                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                        showExportDialog = false
-                    },
-                ) { Text(stringResource(R.string.medical_export_copy_action)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExportDialog = false }) { Text(stringResource(R.string.action_cancel)) }
-            },
+            onDismiss = { showExportDialog = false },
         )
     }
 
@@ -382,6 +304,125 @@ fun MedicalScreen(
             DatePicker(state = pickerState)
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeableSpermTestRow(
+    item: SpermTestItem,
+    dateLabel: String,
+    canModify: Boolean,
+    showTopLine: Boolean,
+    showBottomLine: Boolean,
+    onEditClick: () -> Unit,
+    onRequestDelete: () -> Unit,
+) {
+    val palette = LocalPreciousMobilePalette.current
+    val dotColor = when (item.level) {
+        SnapshotConcentrationLevel.CONTRACEPTIVE -> palette.success
+        SnapshotConcentrationLevel.INTERMEDIATE -> palette.primary
+        SnapshotConcentrationLevel.NORMAL -> palette.error
+        null -> palette.onSurfaceMuted
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        TimelineRail(
+            dotColor = dotColor,
+            showTopLine = showTopLine,
+            showBottomLine = showBottomLine,
+        )
+        val dismissState = rememberSwipeToDismissBoxState(
+            confirmValueChange = { value ->
+                if (value == SwipeToDismissBoxValue.EndToStart && canModify) {
+                    onRequestDelete()
+                }
+                false
+            },
+        )
+        SwipeToDismissBox(
+            state = dismissState,
+            enableDismissFromStartToEnd = false,
+            enableDismissFromEndToStart = canModify,
+            backgroundContent = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(palette.errorContainer)
+                        .padding(end = 20.dp),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_delete),
+                        contentDescription = stringResource(R.string.action_delete),
+                        tint = palette.error,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            },
+            modifier = Modifier.weight(1f),
+        ) {
+            SpermTestCard(
+                item = item,
+                dateLabel = dateLabel,
+                canModify = canModify,
+                onEditClick = onEditClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MedicalExportSummaryDialog(
+    state: MedicalUiState,
+    dateFormatter: DateTimeFormatter,
+    zone: ZoneId,
+    onCopy: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val palette = LocalPreciousMobilePalette.current
+    val latest = state.tests.firstOrNull()
+    val summaryText = buildString {
+        appendLine(stringResource(R.string.medical_export_header))
+        if (latest != null) {
+            val dateStr = dateFormatter.format(Instant.ofEpochMilli(latest.test.dateEpochMs).atZone(zone).toLocalDate())
+            val conc = latest.test.concentrationMillionPerMl?.let { "$it M/mL" } ?: "-"
+            val mob = latest.test.mobilityPercent?.let { "$it%" } ?: "-"
+            val abst = latest.test.abstinenceDays?.let { "${it}d" } ?: "-"
+            appendLine("$dateStr · $conc · $mob · $abst")
+            latest.compliance90d?.let { c ->
+                appendLine("90d: ${c.successRatePercent}% (${c.goalMetDays}/${c.trackedDays})")
+            }
+        }
+        state.nextTestDateEpochMs?.let { nextMs ->
+            val nextDate = dateFormatter.format(Instant.ofEpochMilli(nextMs).atZone(zone).toLocalDate())
+            append(stringResource(R.string.medical_export_next_line, nextDate))
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.medical_export_dialog_title)) },
+        text = {
+            Surface(shape = RoundedCornerShape(12.dp), color = palette.surfaceHigh) {
+                Text(
+                    text = summaryText,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    color = palette.onSurface,
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onCopy(summaryText) }) {
+                Text(stringResource(R.string.medical_export_copy_action))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
 }
 
 @Composable
@@ -430,7 +471,11 @@ private fun CountdownCard(state: MedicalUiState, dateFormatter: DateTimeFormatte
                             text = countdownLabel,
                             style = if (state.daysUntilNextTest == null) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (state.daysUntilNextTest == null) LocalPreciousMobilePalette.current.onSurface else LocalPreciousMobilePalette.current.primary,
+                            color = if (state.daysUntilNextTest == null) {
+                                LocalPreciousMobilePalette.current.onSurface
+                            } else {
+                                LocalPreciousMobilePalette.current.primary
+                            },
                             maxLines = 2,
                         )
                         if (targetDateLabel != null) {
@@ -447,7 +492,11 @@ private fun CountdownCard(state: MedicalUiState, dateFormatter: DateTimeFormatte
                     Icon(
                         painter = painterResource(R.drawable.ic_clock),
                         contentDescription = stringResource(R.string.medical_override_date),
-                        tint = if (state.isConnected && !state.isBusy) LocalPreciousMobilePalette.current.primary else LocalPreciousMobilePalette.current.onSurfaceMuted,
+                        tint = if (state.isConnected && !state.isBusy) {
+                            LocalPreciousMobilePalette.current.primary
+                        } else {
+                            LocalPreciousMobilePalette.current.onSurfaceMuted
+                        },
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -679,7 +728,12 @@ private fun SpermTestCard(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text = dateLabel, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = LocalPreciousMobilePalette.current.onSurface)
+                Text(
+                    text = dateLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = LocalPreciousMobilePalette.current.onSurface,
+                )
                 if (badge != null) {
                     Text(
                         text = badge.first,
@@ -694,7 +748,12 @@ private fun SpermTestCard(
             Row(modifier = Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MetricColumn(stringResource(R.string.medical_conc_short), concValue, concColor, Modifier.weight(1f))
                 MetricColumn(stringResource(R.string.medical_mobility_short), mobilityValue, LocalPreciousMobilePalette.current.onSurface, Modifier.weight(1f))
-                MetricColumn(stringResource(R.string.medical_abstinence_column), abstinenceValue, LocalPreciousMobilePalette.current.onSurface, Modifier.weight(1f))
+                MetricColumn(
+                    stringResource(R.string.medical_abstinence_column),
+                    abstinenceValue,
+                    LocalPreciousMobilePalette.current.onSurface,
+                    Modifier.weight(1f),
+                )
             }
             val compliance = item.compliance90d
             if (compliance != null) {

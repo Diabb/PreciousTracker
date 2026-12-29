@@ -282,7 +282,11 @@ private fun DayTimelineCard(
     val accent = if (goalReached) LocalPreciousMobilePalette.current.success else LocalPreciousMobilePalette.current.primary
     PreciousCard {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.history_timeline_title), style = MaterialTheme.typography.labelMedium, color = LocalPreciousMobilePalette.current.onSurfaceMuted)
+            Text(
+                stringResource(R.string.history_timeline_title),
+                style = MaterialTheme.typography.labelMedium,
+                color = LocalPreciousMobilePalette.current.onSurfaceMuted,
+            )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "$percent%",
@@ -368,7 +372,12 @@ private fun SessionDetailCard(session: SnapshotSessionSummary, is24Hour: Boolean
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(painterResource(R.drawable.ic_clock), contentDescription = null, tint = LocalPreciousMobilePalette.current.primary, modifier = Modifier.size(16.dp))
+                    Icon(
+                        painterResource(R.drawable.ic_clock),
+                        contentDescription = null,
+                        tint = LocalPreciousMobilePalette.current.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
                     Text(
                         text = DurationFormat.formatCompact(session.totalMillis),
                         style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),

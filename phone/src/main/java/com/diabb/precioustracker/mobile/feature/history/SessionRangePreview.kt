@@ -100,7 +100,11 @@ internal fun RangePreviewCard(preview: RangePreviewState, is24Hour: Boolean, onS
     val zone = ZoneId.systemDefault()
     val dayStart = preview.selectedDate.atStartOfDay(zone).toInstant()
     val existingColor = LocalPreciousMobilePalette.current.primary.copy(alpha = if (preview.isRemoval) 0.9f else 0.35f)
-    val selectionColor = if (preview.isRemoval || preview.errorText != null) LocalPreciousMobilePalette.current.error else LocalPreciousMobilePalette.current.success
+    val selectionColor = if (preview.isRemoval || preview.errorText != null) {
+        LocalPreciousMobilePalette.current.error
+    } else {
+        LocalPreciousMobilePalette.current.success
+    }
     val accent = if (preview.isRemoval || preview.errorText != null) LocalPreciousMobilePalette.current.error else LocalPreciousMobilePalette.current.primary
     val labelText = if (preview.isRemoval) {
         stringResource(R.string.history_removed_duration_label, DurationFormat.formatCompact(preview.overlapMillis))
@@ -114,7 +118,11 @@ internal fun RangePreviewCard(preview: RangePreviewState, is24Hour: Boolean, onS
 
     PreciousCard {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(text = labelText, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), color = LocalPreciousMobilePalette.current.onSurface)
+            Text(
+                text = labelText,
+                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                color = LocalPreciousMobilePalette.current.onSurface,
+            )
             if (preview.crossesMidnight) {
                 Text(
                     text = stringResource(R.string.history_next_day_tag),
@@ -181,8 +189,10 @@ private fun ProjectedDayTotalText(currentMillis: Long, projectedMillis: Long, go
 @Composable
 private fun RangeTimelineCanvas(preview: RangePreviewState, dayStart: Instant, existingColor: Color, selectionColor: Color) {
     val now = Instant.ofEpochMilli(preview.nowMs)
+    val trackColor = LocalPreciousMobilePalette.current.track
+    val errorColor = LocalPreciousMobilePalette.current.error
     Canvas(modifier = Modifier.fillMaxWidth().height(22.dp)) {
-        drawRoundRect(color = LocalPreciousMobilePalette.current.track, size = size, cornerRadius = CornerRadius(11f, 11f))
+        drawRoundRect(color = trackColor, size = size, cornerRadius = CornerRadius(11f, 11f))
         preview.segments.forEach { seg ->
             val segEnd = seg.endedAt ?: now
             val startFrac = (Duration.between(dayStart, seg.startedAt).seconds / SECONDS_PER_DAY).coerceIn(0f, 1f)
@@ -213,6 +223,7 @@ private fun RangeTimelineCanvas(preview: RangePreviewState, dayStart: Instant, e
                 selStartInst = Instant.ofEpochMilli(preview.startMs),
                 selEndInst = Instant.ofEpochMilli(preview.endMs),
                 now = now,
+                overlapColor = errorColor,
             )
         }
     }
@@ -283,6 +294,7 @@ private fun DrawScope.drawOverlapHighlights(
     selStartInst: Instant,
     selEndInst: Instant,
     now: Instant,
+    overlapColor: Color,
 ) {
     segments.forEach { seg ->
         val segEnd = seg.endedAt ?: now
@@ -292,7 +304,7 @@ private fun DrawScope.drawOverlapHighlights(
             val ovStartFrac = (Duration.between(dayStart, ovStart).seconds / SECONDS_PER_DAY).coerceIn(0f, 1f)
             val ovEndFrac = (Duration.between(dayStart, ovEnd).seconds / SECONDS_PER_DAY).coerceIn(ovStartFrac, 1f)
             drawRoundRect(
-                color = LocalPreciousMobilePalette.current.error,
+                color = overlapColor,
                 topLeft = Offset(ovStartFrac * size.width, 0f),
                 size = Size(((ovEndFrac - ovStartFrac) * size.width).coerceAtLeast(OVERLAP_MIN_WIDTH_PX), size.height),
                 cornerRadius = CornerRadius(SEGMENT_CORNER_RADIUS_PX, SEGMENT_CORNER_RADIUS_PX),
@@ -315,7 +327,11 @@ internal fun ExistingSegmentsRow(
     val shortDate = remember(shortDatePattern, locale) { DateTimeFormatter.ofPattern(shortDatePattern, locale) }
     val ongoingLabel = stringResource(R.string.history_segment_ongoing)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.history_existing_segments), style = MaterialTheme.typography.labelMedium, color = LocalPreciousMobilePalette.current.onSurfaceMuted)
+        Text(
+            stringResource(R.string.history_existing_segments),
+            style = MaterialTheme.typography.labelMedium,
+            color = LocalPreciousMobilePalette.current.onSurfaceMuted,
+        )
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             segments.forEach { seg ->
                 val segStartDate = seg.startedAt.atZone(zone).toLocalDate()
@@ -353,7 +369,12 @@ private fun TimeSelectorCard(label: String, timeText: String, accent: Color, mod
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(text = label, style = MaterialTheme.typography.labelSmall, color = LocalPreciousMobilePalette.current.onSurfaceMuted, textAlign = TextAlign.Center)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = LocalPreciousMobilePalette.current.onSurfaceMuted,
+                textAlign = TextAlign.Center,
+            )
             Text(
                 text = timeText,
                 style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
@@ -367,7 +388,11 @@ private fun TimeSelectorCard(label: String, timeText: String, accent: Color, mod
 @Composable
 internal fun QuickDurationRow(presetsMinutes: List<Int>, selectedMinutes: Int, onSelectPreset: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.history_quick_duration), style = MaterialTheme.typography.labelMedium, color = LocalPreciousMobilePalette.current.onSurfaceMuted)
+        Text(
+            stringResource(R.string.history_quick_duration),
+            style = MaterialTheme.typography.labelMedium,
+            color = LocalPreciousMobilePalette.current.onSurfaceMuted,
+        )
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             presetsMinutes.forEach { minutes ->
                 AmberChip(label = formatPresetLabel(minutes), selected = selectedMinutes == minutes, onClick = { onSelectPreset(minutes) })

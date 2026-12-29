@@ -408,8 +408,17 @@ private fun GoalSectionCard(settings: SnapshotSettings, enabled: Boolean, onUpda
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(painterResource(R.drawable.ic_clock), contentDescription = null, tint = LocalPreciousMobilePalette.current.primary, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.settings_goal_section), style = MaterialTheme.typography.titleMedium, color = LocalPreciousMobilePalette.current.onSurface)
+                Icon(
+                    painterResource(R.drawable.ic_clock),
+                    contentDescription = null,
+                    tint = LocalPreciousMobilePalette.current.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    stringResource(R.string.settings_goal_section),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = LocalPreciousMobilePalette.current.onSurface,
+                )
             }
             Text(
                 text = "${displayedHours}h",
@@ -463,8 +472,16 @@ private fun GoalSectionCard(settings: SnapshotSettings, enabled: Boolean, onUpda
                     ),
                 )
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("${DomainConstants.MIN_GOAL_HOURS}h", style = MaterialTheme.typography.labelSmall, color = LocalPreciousMobilePalette.current.onSurfaceMuted)
-                    Text("${DomainConstants.MAX_GOAL_HOURS}h", style = MaterialTheme.typography.labelSmall, color = LocalPreciousMobilePalette.current.onSurfaceMuted)
+                    Text(
+                        "${DomainConstants.MIN_GOAL_HOURS}h",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LocalPreciousMobilePalette.current.onSurfaceMuted,
+                    )
+                    Text(
+                        "${DomainConstants.MAX_GOAL_HOURS}h",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LocalPreciousMobilePalette.current.onSurfaceMuted,
+                    )
                 }
             }
             FilledTonalIconButton(
@@ -590,7 +607,11 @@ private fun ToggleRow(label: String, checked: Boolean, enabled: Boolean, timeTex
 @Composable
 private fun BackupSectionCard(canExport: Boolean, canImport: Boolean, onExportClick: () -> Unit, onImportClick: () -> Unit) {
     PreciousCard {
-        Text(stringResource(R.string.settings_backup_section), style = MaterialTheme.typography.titleMedium, color = LocalPreciousMobilePalette.current.onSurface)
+        Text(
+            stringResource(R.string.settings_backup_section),
+            style = MaterialTheme.typography.titleMedium,
+            color = LocalPreciousMobilePalette.current.onSurface,
+        )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onExportClick, enabled = canExport, shape = RoundedCornerShape(999.dp), modifier = Modifier.weight(1f).height(48.dp)) {
                 Icon(painterResource(R.drawable.ic_export), contentDescription = null, modifier = Modifier.size(16.dp))
@@ -636,7 +657,11 @@ private fun AboutSectionCard(
     onSwitchLocalClick: () -> Unit,
 ) {
     PreciousCard {
-        Text(stringResource(R.string.settings_about_section), style = MaterialTheme.typography.titleMedium, color = LocalPreciousMobilePalette.current.onSurface)
+        Text(
+            stringResource(R.string.settings_about_section),
+            style = MaterialTheme.typography.titleMedium,
+            color = LocalPreciousMobilePalette.current.onSurface,
+        )
         val (dotColor, statusColor, status) = when (connectionState) {
             is WatchConnectionState.Connected -> Triple(
                 LocalPreciousMobilePalette.current.success,
@@ -683,7 +708,11 @@ private fun AboutSectionCard(
                 color = LocalPreciousMobilePalette.current.onSurfaceMuted,
             )
         }
-        Text(stringResource(R.string.settings_standalone_note), style = MaterialTheme.typography.bodySmall, color = LocalPreciousMobilePalette.current.onSurfaceMuted)
+        Text(
+            stringResource(R.string.settings_standalone_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalPreciousMobilePalette.current.onSurfaceMuted,
+        )
     }
 }
 

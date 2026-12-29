@@ -1,5 +1,10 @@
-package com.diabb.precioustracker.shared.domain
+package com.diabb.precioustracker.shared
 
+import com.diabb.precioustracker.shared.domain.DomainConstants
+import com.diabb.precioustracker.shared.domain.HistoryTelemetryAnalytics
+import com.diabb.precioustracker.shared.domain.SnapshotDaySummary
+import com.diabb.precioustracker.shared.domain.SnapshotSegmentSummary
+import com.diabb.precioustracker.shared.domain.SnapshotSessionSummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull

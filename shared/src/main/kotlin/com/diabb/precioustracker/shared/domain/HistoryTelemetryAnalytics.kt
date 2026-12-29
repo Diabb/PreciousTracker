@@ -58,6 +58,7 @@ object HistoryTelemetryAnalytics {
     private const val MINUTES_PER_HOUR = 60
     private const val HOURS_PER_DAY = 24
     private const val TWO_PI = 2.0 * PI
+    private const val CIRCULAR_VARIANCE_FACTOR = -2.0
     private const val CIRCULAR_EPSILON = 1e-6
     private const val PERCENT_SCALE = 100.0
     private const val EWMA_WINDOW = 7
@@ -246,7 +247,7 @@ object HistoryTelemetryAnalytics {
         val r = hypot(sinSum, cosSum) / minutes.size
         if (r < CIRCULAR_EPSILON) return null
         val clampedR = r.coerceIn(CIRCULAR_EPSILON, 1.0)
-        val stdRadians = sqrt(-2.0 * ln(clampedR))
+        val stdRadians = sqrt(CIRCULAR_VARIANCE_FACTOR * ln(clampedR))
         val stdMinutes = (stdRadians / TWO_PI) * MINUTES_PER_DAY
         return stdMinutes.roundToInt()
     }
@@ -258,9 +259,10 @@ object HistoryTelemetryAnalytics {
             val covered = BooleanArray(HOURS_PER_DAY)
             val segments = day.sessions.flatMap { it.segments }
             for (segment in segments) {
-                val end = segment.endedAt ?: continue
-                if (!end.isAfter(segment.startedAt)) continue
-                markCoveredHours(segment.startedAt, end, zone, covered)
+                val end = segment.endedAt
+                if (end != null && end.isAfter(segment.startedAt)) {
+                    markCoveredHours(segment.startedAt, end, zone, covered)
+                }
             }
             for (h in 0 until HOURS_PER_DAY) {
                 if (covered[h]) counts[h]++

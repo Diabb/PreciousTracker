@@ -108,6 +108,42 @@ class TrackerViewModelTest {
         }
     }
 
+    @Test
+    fun `onRetroactiveResume adds session segment and resumes when minutes positive`() = runTest {
+        val bridge = FakeBridge(WatchConnectionState.Connected("w1", "Pixel Watch"))
+        val store = LocalSnapshotStore.forTesting(
+            File(tempFolder.root, "retro_snapshot.json"),
+            testDispatcher,
+        )
+        val fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC)
+        val repo = CompanionRepository(
+            bridge,
+            store,
+            LocalTrackingController(store, fixedClock),
+            MobileModeStore.forTesting(true),
+            FakeReminderScheduler(),
+            testDispatcher,
+        )
+        val viewModel = TrackerViewModel(repo, fixedClock, testDispatcher)
+
+        viewModel.feedbackEvents.test {
+            viewModel.onRetroactiveResume(0)
+            assertTrue(bridge.commands.isEmpty())
+
+            viewModel.onRetroactiveResume(30)
+            assertEquals(CommandStatus.OK, awaitItem())
+            val expectedStart = fixedNow.minusSeconds(30 * 60L).toEpochMilli()
+            assertEquals(
+                listOf(
+                    WatchCommand.AddManualSession(expectedStart, fixedNow.toEpochMilli()),
+                    WatchCommand.Resume,
+                ),
+                bridge.commands,
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private class FakeBridge(state: WatchConnectionState) : WatchBridge {
         val stateFlow = MutableStateFlow(state)
         val commands = mutableListOf<WatchCommand>()

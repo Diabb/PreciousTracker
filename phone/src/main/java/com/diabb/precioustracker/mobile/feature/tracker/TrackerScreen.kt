@@ -689,7 +689,11 @@ private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instan
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             PreciousTonalTile(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                KpiTileHeader(iconRes = R.drawable.ic_flame, tint = LocalPreciousMobilePalette.current.primary, label = stringResource(R.string.tracker_streak_label))
+                KpiTileHeader(
+                    iconRes = R.drawable.ic_flame,
+                    tint = LocalPreciousMobilePalette.current.primary,
+                    label = stringResource(R.string.tracker_streak_label),
+                )
                 Text(
                     text = pluralStringResource(R.plurals.days_count, state.streakDays, state.streakDays),
                     style = MaterialTheme.typography.titleLarge,
@@ -743,7 +747,11 @@ private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instan
                 Text(
                     text = nextLabel,
                     style = MaterialTheme.typography.titleMedium,
-                    color = if (state.daysUntilNextTest == null) LocalPreciousMobilePalette.current.onSurfaceMuted else LocalPreciousMobilePalette.current.onSurface,
+                    color = if (state.daysUntilNextTest == null) {
+                        LocalPreciousMobilePalette.current.onSurfaceMuted
+                    } else {
+                        LocalPreciousMobilePalette.current.onSurface
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -770,8 +778,17 @@ private fun KpiTileHeader(iconRes: Int, tint: Color, label: String) {
 private fun TrackerCatchUpCard(combinedMillis: Long, targetMillis: Long, remainingMillis: Long) {
     PreciousCard(containerColor = LocalPreciousMobilePalette.current.surfaceHigh) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(painterResource(R.drawable.ic_clock), contentDescription = null, tint = LocalPreciousMobilePalette.current.primary, modifier = Modifier.size(16.dp))
-            Text(stringResource(R.string.tracker_catchup_title), style = MaterialTheme.typography.labelLarge, color = LocalPreciousMobilePalette.current.primary)
+            Icon(
+                painterResource(R.drawable.ic_clock),
+                contentDescription = null,
+                tint = LocalPreciousMobilePalette.current.primary,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                stringResource(R.string.tracker_catchup_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = LocalPreciousMobilePalette.current.primary,
+            )
         }
         Text(
             text = stringResource(

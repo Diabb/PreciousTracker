@@ -5,6 +5,7 @@ import android.net.Uri
 import app.cash.turbine.test
 import com.diabb.precioustracker.mobile.core.data.LocalSnapshotStore
 import com.diabb.precioustracker.mobile.core.data.MobileModeStore
+import com.diabb.precioustracker.mobile.core.data.MobileThemeMode
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.datalayer.WatchBridge
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
@@ -206,6 +207,41 @@ class SettingsViewModelTest {
 
             viewModel.confirmSendWatchApk()
             assertTrue(bridge.apkTransfers == 1)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `display preferences update theme mode and geek stats toggle`() = runTest {
+        val bridge = FakeBridge(WatchConnectionState.AutonomousLocal)
+        val store = LocalSnapshotStore.forTesting(File(tempFolder.root, "display_snapshot.json"), testDispatcher)
+        val fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC)
+        val modeStore = MobileModeStore.forTesting(false)
+        val repo = CompanionRepository(
+            bridge,
+            store,
+            LocalTrackingController(store, fixedClock),
+            modeStore,
+            FakeReminderScheduler(),
+            testDispatcher,
+        )
+        val noopInspector = object : com.diabb.precioustracker.mobile.core.update.WatchApkInspector {
+            override suspend fun stageAndInspect(contentResolver: ContentResolver, uri: Uri) =
+                com.diabb.precioustracker.mobile.core.update.ApkInspectionResult.Invalid
+            override fun clearStaged() = Unit
+        }
+        val viewModel = SettingsViewModel(repo, modeStore, fixedClock, noopInspector)
+
+        viewModel.uiState.test {
+            val initial = awaitItem()
+            assertEquals(MobileThemeMode.SYSTEM, initial.themeMode)
+            assertEquals(false, initial.geekStatsEnabled)
+
+            viewModel.setThemeMode(MobileThemeMode.ALABASTER)
+            assertEquals(MobileThemeMode.ALABASTER, awaitItem().themeMode)
+
+            viewModel.setGeekStatsEnabled(true)
+            assertTrue(awaitItem().geekStatsEnabled)
             cancelAndIgnoreRemainingEvents()
         }
     }

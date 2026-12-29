@@ -28,6 +28,9 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -210,6 +213,58 @@ class HistoryViewModelTest {
             val updated = awaitItem()
             assertEquals(LocalDate.of(2026, 12, 21), updated.today)
             assertEquals(advanced.toEpochMilli(), updated.nowEpochMs)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `geekStatsEnabled lazily computes telemetry only when enabled`() = runTest {
+        val bridge = FakeBridge(WatchConnectionState.AutonomousLocal)
+        val store = LocalSnapshotStore.forTesting(
+            File(tempFolder.root, "geek_snapshot.json"),
+            testDispatcher,
+        )
+        val segStart = fixedNow.minusSeconds(6 * 3_600L).toEpochMilli()
+        val segEnd = fixedNow.minusSeconds(2 * 3_600L).toEpochMilli()
+        store.save(
+            CompanionSnapshot(
+                revisionEpochMs = fixedNow.toEpochMilli(),
+                settings = SnapshotSettings(goalHours = 15),
+                sessions = listOf(
+                    SnapshotSession(
+                        id = 1L,
+                        startedAtEpochMs = segStart,
+                        endedAtEpochMs = segEnd,
+                        state = SnapshotSessionState.COMPLETED,
+                        isManual = true,
+                        segments = listOf(SnapshotSegment(segStart, segEnd)),
+                    ),
+                ),
+                spermTests = emptyList(),
+            ),
+        )
+        val fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC)
+        val modeStore = MobileModeStore.forTesting(false)
+        val repo = CompanionRepository(
+            bridge,
+            store,
+            LocalTrackingController(store, fixedClock),
+            modeStore,
+            FakeReminderScheduler(),
+            testDispatcher,
+        )
+        val viewModel = HistoryViewModel(repo, modeStore, fixedClock, testDispatcher)
+
+        viewModel.uiState.test {
+            val clean = awaitItem()
+            assertFalse(clean.geekStatsEnabled)
+            assertNull(clean.telemetry)
+
+            modeStore.setGeekStatsEnabled(true)
+            val geek = awaitItem()
+            assertTrue(geek.geekStatsEnabled)
+            assertNotNull(geek.telemetry)
+            assertEquals(1, geek.telemetry?.analyzedDays)
             cancelAndIgnoreRemainingEvents()
         }
     }
