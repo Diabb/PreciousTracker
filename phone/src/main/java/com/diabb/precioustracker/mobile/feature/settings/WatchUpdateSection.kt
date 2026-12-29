@@ -1,5 +1,7 @@
 package com.diabb.precioustracker.mobile.feature.settings
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,19 +16,21 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
-import com.diabb.precioustracker.mobile.core.update.GitHubReleaseInfo
 import com.diabb.precioustracker.shared.domain.StagedApkInfo
 import com.diabb.precioustracker.shared.domain.WatchUpdateCheckResult
 import com.diabb.precioustracker.shared.domain.WatchUpdateValidation
 import com.diabb.precioustracker.shared.protocol.WatchAppInfo
 import com.diabb.precioustracker.shared.protocol.WatchUpdateStage
 import com.diabb.precioustracker.shared.protocol.WatchUpdateStatusPayload
+
+private const val GITHUB_RELEASES_URL = "https://github.com/Diabb/PreciousTracker/releases/latest"
 
 @Composable
 internal fun WatchUpdateSectionCard(
@@ -36,17 +40,13 @@ internal fun WatchUpdateSectionCard(
     onRefreshInfo: () -> Unit,
     onSelectApk: () -> Unit,
     onCancelTransfer: () -> Unit,
-    onCheckLatestRelease: () -> Unit,
-    onDownloadRelease: () -> Unit,
-    onCancelReleaseDownload: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val progress = updateState.transferProgress
-    val downloadProgress = updateState.releaseDownloadProgress
     val watchInfo = updateState.watchInfo
     val isTransferring = progress != null
-    val isDownloadingRelease = downloadProgress != null
-    val actionsEnabled = nearbyWatchConnected && !isBusy && !isTransferring && !isDownloadingRelease
+    val actionsEnabled = nearbyWatchConnected && !isBusy && !isTransferring
 
     PreciousCard(modifier = modifier, containerColor = LocalPreciousMobilePalette.current.surfaceHigh) {
         Text(
@@ -140,14 +140,16 @@ internal fun WatchUpdateSectionCard(
                 Text(text = stringResource(R.string.watch_update_pick_apk), maxLines = 1)
             }
         }
-        GitHubReleaseSubSection(
-            updateState = updateState,
-            nearbyWatchConnected = nearbyWatchConnected,
-            isBusy = isBusy || isTransferring,
-            onCheckLatestRelease = onCheckLatestRelease,
-            onDownloadRelease = onDownloadRelease,
-            onCancelReleaseDownload = onCancelReleaseDownload,
-        )
+        OutlinedButton(
+            onClick = {
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_RELEASES_URL)))
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(text = stringResource(R.string.watch_update_release_check_button), maxLines = 1)
+        }
     }
 }
 
@@ -165,113 +167,6 @@ private fun WatchAckStatusText(ack: WatchUpdateStatusPayload) {
         style = MaterialTheme.typography.bodySmall,
         color = if (isError) LocalPreciousMobilePalette.current.error else LocalPreciousMobilePalette.current.success,
     )
-}
-
-@Composable
-private fun GitHubReleaseSubSection(
-    updateState: WatchUpdateUiState,
-    nearbyWatchConnected: Boolean,
-    isBusy: Boolean,
-    onCheckLatestRelease: () -> Unit,
-    onDownloadRelease: () -> Unit,
-    onCancelReleaseDownload: () -> Unit,
-) {
-    val release = updateState.latestRelease
-    val downloadProgress = updateState.releaseDownloadProgress
-    val watchInfo = updateState.watchInfo
-
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val releaseError = updateState.releaseCheckError
-        if (releaseError != null) {
-            Text(
-                text = stringResource(releaseErrorMessageRes(releaseError)),
-                style = MaterialTheme.typography.bodySmall,
-                color = LocalPreciousMobilePalette.current.error,
-            )
-        }
-        if (release != null) {
-            ReleaseSummaryLine(release = release, watchInfo = watchInfo)
-        }
-        if (downloadProgress != null) {
-            Text(
-                text = stringResource(R.string.watch_update_release_downloading, (downloadProgress * 100f).toInt()),
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                color = LocalPreciousMobilePalette.current.primary,
-            )
-            LinearProgressIndicator(
-                progress = { downloadProgress.coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth(),
-                color = LocalPreciousMobilePalette.current.primary,
-                trackColor = LocalPreciousMobilePalette.current.track.copy(alpha = 0.35f),
-            )
-            OutlinedButton(
-                onClick = onCancelReleaseDownload,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(text = stringResource(R.string.action_cancel), maxLines = 1)
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedButton(
-                    onClick = onCheckLatestRelease,
-                    enabled = !isBusy && !updateState.isCheckingRelease,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (updateState.isCheckingRelease) {
-                                R.string.watch_update_release_checking
-                            } else {
-                                R.string.watch_update_release_check_button
-                            },
-                        ),
-                        maxLines = 1,
-                    )
-                }
-                if (release?.asset != null && isReleaseNewer(release, watchInfo)) {
-                    Button(
-                        onClick = onDownloadRelease,
-                        enabled = nearbyWatchConnected && !isBusy && !updateState.isCheckingRelease,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(text = stringResource(R.string.watch_update_release_download_button), maxLines = 1)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReleaseSummaryLine(release: GitHubReleaseInfo, watchInfo: WatchAppInfo?) {
-    val isNewer = isReleaseNewer(release, watchInfo)
-    val text = when {
-        release.asset == null -> stringResource(R.string.watch_update_release_no_apk, release.tagName)
-        watchInfo != null && !isNewer -> stringResource(R.string.watch_update_release_up_to_date, release.tagName)
-        else -> stringResource(
-            R.string.watch_update_release_available,
-            release.tagName,
-            WatchUpdateValidation.sizeInMiB(release.asset.sizeBytes),
-        )
-    }
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodySmall,
-        color = if (isNewer && release.asset != null) {
-            LocalPreciousMobilePalette.current.success
-        } else {
-            LocalPreciousMobilePalette.current.onSurfaceMuted
-        },
-    )
-}
-
-private fun isReleaseNewer(release: GitHubReleaseInfo, watchInfo: WatchAppInfo?): Boolean {
-    if (watchInfo == null) return true
-    return WatchUpdateValidation.compareVersionNames(release.tagName, watchInfo.versionName) > 0
 }
 
 @Composable
@@ -331,12 +226,4 @@ private fun validationErrorMessageRes(result: WatchUpdateCheckResult): Int = whe
     WatchUpdateCheckResult.InvalidApk,
     WatchUpdateCheckResult.Ready,
     -> R.string.watch_update_err_invalid
-}
-
-private fun releaseErrorMessageRes(error: ReleaseCheckError): Int = when (error) {
-    ReleaseCheckError.NETWORK -> R.string.watch_update_release_err_network
-    ReleaseCheckError.NOT_FOUND -> R.string.watch_update_release_err_none
-    ReleaseCheckError.NO_ASSET -> R.string.watch_update_release_err_none
-    ReleaseCheckError.DOWNLOAD_FAILED -> R.string.watch_update_release_err_download
-    ReleaseCheckError.TOO_LARGE -> R.string.watch_update_err_too_large
 }

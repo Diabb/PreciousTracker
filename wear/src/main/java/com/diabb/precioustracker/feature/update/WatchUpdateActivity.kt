@@ -81,13 +81,15 @@ class WatchUpdateActivity : ComponentActivity() {
         setContent {
             PreciousTheme {
                 WatchUpdateScreen(
-                    currentVersion = currentVersion,
-                    pendingApk = pendingApk,
-                    canInstall = canInstall,
-                    canPostNotif = canPostNotif,
-                    isLoading = isLoading,
-                    isInstalling = isInstalling,
-                    installErrorRes = installErrorRes,
+                    state = WatchUpdateScreenState(
+                        currentVersion = currentVersion,
+                        pendingApk = pendingApk,
+                        canInstall = canInstall,
+                        canPostNotif = canPostNotif,
+                        isLoading = isLoading,
+                        isInstalling = isInstalling,
+                        installErrorRes = installErrorRes,
+                    ),
                     onAuthorizeClick = ::openUnknownSourcesSettings,
                     onInstallClick = ::startInstall,
                     onDismissClick = {
@@ -170,19 +172,30 @@ class WatchUpdateActivity : ComponentActivity() {
     )
 }
 
+internal data class WatchUpdateScreenState(
+    val currentVersion: String,
+    val pendingApk: StagedApkInfo?,
+    val canInstall: Boolean,
+    val canPostNotif: Boolean,
+    val isLoading: Boolean,
+    val isInstalling: Boolean,
+    val installErrorRes: Int?,
+)
+
 @Composable
 internal fun WatchUpdateScreen(
-    currentVersion: String,
-    pendingApk: StagedApkInfo?,
-    canInstall: Boolean,
-    canPostNotif: Boolean,
-    isLoading: Boolean,
-    isInstalling: Boolean,
-    installErrorRes: Int?,
+    state: WatchUpdateScreenState,
     onAuthorizeClick: () -> Unit,
     onInstallClick: () -> Unit,
     onDismissClick: () -> Unit,
 ) {
+    val currentVersion = state.currentVersion
+    val pendingApk = state.pendingApk
+    val canInstall = state.canInstall
+    val canPostNotif = state.canPostNotif
+    val isLoading = state.isLoading
+    val isInstalling = state.isInstalling
+    val installErrorRes = state.installErrorRes
     val columnState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
 

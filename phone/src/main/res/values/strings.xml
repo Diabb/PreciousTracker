@@ -257,15 +257,6 @@
     <string name="watch_update_ack_validation_failed">Watch rejected the APK during verification.</string>
     <string name="watch_update_ack_failed">Installation failed on the watch.</string>
     <string name="watch_update_release_check_button">GitHub releases</string>
-    <string name="watch_update_release_checking">Checking…</string>
-    <string name="watch_update_release_download_button">Download APK</string>
-    <string name="watch_update_release_downloading">Downloading release (%1$d%%)…</string>
-    <string name="watch_update_release_available">Release %1$s available (%2$.1f MB).</string>
-    <string name="watch_update_release_up_to_date">Already on latest release (%1$s).</string>
-    <string name="watch_update_release_no_apk">Release %1$s has no downloadable APK asset.</string>
-    <string name="watch_update_release_err_network">Unable to reach GitHub releases.</string>
-    <string name="watch_update_release_err_none">No compatible release APK found.</string>
-    <string name="watch_update_release_err_download">Failed to download release APK.</string>
     <string name="tracker_remaining_label">Remaining</string>
     <string name="tracker_remaining_done_short">Goal met</string>
     <string name="history_tab_summary">Summary</string>

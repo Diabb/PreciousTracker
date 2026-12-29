@@ -5,8 +5,6 @@ import com.diabb.precioustracker.mobile.core.datalayer.WatchBridge
 import com.diabb.precioustracker.mobile.core.reminders.MobileReminderScheduler
 import com.diabb.precioustracker.mobile.core.reminders.ReminderScheduler
 import com.diabb.precioustracker.mobile.core.update.AndroidApkInspector
-import com.diabb.precioustracker.mobile.core.update.GitHubReleaseClient
-import com.diabb.precioustracker.mobile.core.update.ReleaseUpdateClient
 import com.diabb.precioustracker.mobile.core.update.WatchApkInspector
 import dagger.Binds
 import dagger.Module
@@ -59,8 +57,4 @@ abstract class MobileBindingsModule {
     @Binds
     @Singleton
     abstract fun bindWatchApkInspector(impl: AndroidApkInspector): WatchApkInspector
-
-    @Binds
-    @Singleton
-    abstract fun bindReleaseUpdateClient(impl: GitHubReleaseClient): ReleaseUpdateClient
 }

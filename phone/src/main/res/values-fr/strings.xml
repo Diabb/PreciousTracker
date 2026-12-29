@@ -261,15 +261,6 @@
     <string name="watch_update_ack_validation_failed">La montre a rejeté l\'APK lors de la vérification.</string>
     <string name="watch_update_ack_failed">Échec de l\'installation sur la montre.</string>
     <string name="watch_update_release_check_button">Releases GitHub</string>
-    <string name="watch_update_release_checking">Vérification…</string>
-    <string name="watch_update_release_download_button">Télécharger</string>
-    <string name="watch_update_release_downloading">Téléchargement (%1$d %%)…</string>
-    <string name="watch_update_release_available">Version %1$s disponible (%2$.1f Mo).</string>
-    <string name="watch_update_release_up_to_date">Déjà sur la dernière version (%1$s).</string>
-    <string name="watch_update_release_no_apk">La release %1$s ne contient aucun APK téléchargeable.</string>
-    <string name="watch_update_release_err_network">Impossible de contacter les releases GitHub.</string>
-    <string name="watch_update_release_err_none">Aucun APK de release compatible trouvé.</string>
-    <string name="watch_update_release_err_download">Échec du téléchargement de l\'APK.</string>
     <string name="tracker_remaining_label">Restant</string>
     <string name="tracker_remaining_done_short">Atteint</string>
     <string name="history_tab_summary">Résumé</string>

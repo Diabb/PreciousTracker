@@ -156,9 +156,6 @@ fun SettingsRoute(
         onConfirmSendWatchApk = viewModel::confirmSendWatchApk,
         onCancelPendingWatchApk = viewModel::cancelPendingWatchApk,
         onCancelWatchApkTransfer = viewModel::cancelWatchApkTransfer,
-        onCheckLatestRelease = viewModel::checkLatestRelease,
-        onDownloadRelease = viewModel::downloadLatestReleaseApk,
-        onCancelReleaseDownload = viewModel::cancelReleaseDownload,
         onSelectThemeMode = viewModel::setThemeMode,
         onToggleGeekStats = viewModel::setGeekStatsEnabled,
     )
@@ -214,9 +211,6 @@ fun SettingsScreen(
     onConfirmSendWatchApk: () -> Unit = {},
     onCancelPendingWatchApk: () -> Unit = {},
     onCancelWatchApkTransfer: () -> Unit = {},
-    onCheckLatestRelease: () -> Unit = {},
-    onDownloadRelease: () -> Unit = {},
-    onCancelReleaseDownload: () -> Unit = {},
     onSelectThemeMode: (MobileThemeMode) -> Unit = {},
     onToggleGeekStats: (Boolean) -> Unit = {},
 ) {
@@ -292,9 +286,6 @@ fun SettingsScreen(
                         onRefreshInfo = onRefreshWatchInfo,
                         onSelectApk = onSelectWatchApk,
                         onCancelTransfer = onCancelWatchApkTransfer,
-                        onCheckLatestRelease = onCheckLatestRelease,
-                        onDownloadRelease = onDownloadRelease,
-                        onCancelReleaseDownload = onCancelReleaseDownload,
                     )
                 }
             }
@@ -779,10 +770,6 @@ private fun settingsFeedbackMessageRes(feedback: SettingsFeedback, isCompanion: 
     SettingsFeedback.UPDATE_FAILED -> R.string.watch_update_err_transfer
     SettingsFeedback.UPDATE_CANCELLED -> R.string.watch_update_transfer_cancelled
     SettingsFeedback.UPDATE_DISCONNECTED -> R.string.watch_update_err_disconnected
-    SettingsFeedback.RELEASE_CHECK_FAILED -> R.string.watch_update_release_err_network
-    SettingsFeedback.RELEASE_NONE -> R.string.watch_update_release_err_none
-    SettingsFeedback.RELEASE_DOWNLOAD_FAILED -> R.string.watch_update_release_err_download
-    SettingsFeedback.RELEASE_DOWNLOAD_TOO_LARGE -> R.string.watch_update_err_too_large
 }
 
 @Composable

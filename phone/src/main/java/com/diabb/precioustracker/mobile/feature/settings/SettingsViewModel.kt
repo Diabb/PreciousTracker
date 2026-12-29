@@ -12,10 +12,6 @@ import com.diabb.precioustracker.mobile.core.datalayer.ImportBackupResult
 import com.diabb.precioustracker.mobile.core.datalayer.MigrationResult
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.update.ApkInspectionResult
-import com.diabb.precioustracker.mobile.core.update.GitHubReleaseInfo
-import com.diabb.precioustracker.mobile.core.update.ReleaseCheckResult
-import com.diabb.precioustracker.mobile.core.update.ReleaseDownloadResult
-import com.diabb.precioustracker.mobile.core.update.ReleaseUpdateClient
 import com.diabb.precioustracker.mobile.core.update.StagedWatchApk
 import com.diabb.precioustracker.mobile.core.update.WatchApkInspector
 import com.diabb.precioustracker.mobile.core.update.WatchUpdateStatusHub
@@ -63,18 +59,6 @@ enum class SettingsFeedback {
     UPDATE_FAILED,
     UPDATE_CANCELLED,
     UPDATE_DISCONNECTED,
-    RELEASE_CHECK_FAILED,
-    RELEASE_NONE,
-    RELEASE_DOWNLOAD_FAILED,
-    RELEASE_DOWNLOAD_TOO_LARGE,
-}
-
-enum class ReleaseCheckError {
-    NETWORK,
-    NOT_FOUND,
-    NO_ASSET,
-    DOWNLOAD_FAILED,
-    TOO_LARGE,
 }
 
 @Immutable
@@ -87,10 +71,6 @@ data class WatchUpdateUiState(
     val transferTotalBytes: Long = 0L,
     val transferCompleted: Boolean = false,
     val watchAckStatus: WatchUpdateStatusPayload? = null,
-    val isCheckingRelease: Boolean = false,
-    val latestRelease: GitHubReleaseInfo? = null,
-    val releaseCheckError: ReleaseCheckError? = null,
-    val releaseDownloadProgress: Float? = null,
 )
 
 @Immutable
@@ -116,13 +96,11 @@ class SettingsViewModel @Inject constructor(
     private val clock: Clock,
     private val apkInspector: WatchApkInspector,
     private val statusHub: WatchUpdateStatusHub,
-    private val releaseClient: ReleaseUpdateClient,
 ) : ViewModel() {
     private val busyFlow = MutableStateFlow(false)
     private val watchUpdateFlow = MutableStateFlow(WatchUpdateUiState())
     private var stagedApk: StagedWatchApk? = null
     private var transferJob: Job? = null
-    private var releaseDownloadJob: Job? = null
     private val feedbackChannel = Channel<SettingsFeedback>(Channel.BUFFERED)
     val feedbackEvents: Flow<SettingsFeedback> = feedbackChannel.receiveAsFlow()
 
@@ -356,83 +334,6 @@ class SettingsViewModel @Inject constructor(
         transferJob?.cancel()
     }
 
-    fun checkLatestRelease() {
-        if (watchUpdateFlow.value.isCheckingRelease || busyFlow.value) return
-        viewModelScope.launch {
-            watchUpdateFlow.update { it.copy(isCheckingRelease = true, releaseCheckError = null) }
-            try {
-                when (val result = releaseClient.fetchLatestRelease()) {
-                    is ReleaseCheckResult.Available -> {
-                        watchUpdateFlow.update {
-                            it.copy(
-                                isCheckingRelease = false,
-                                latestRelease = result.release,
-                                releaseCheckError = if (result.release.asset == null) ReleaseCheckError.NO_ASSET else null,
-                            )
-                        }
-                    }
-                    ReleaseCheckResult.NoReleaseFound -> {
-                        watchUpdateFlow.update {
-                            it.copy(isCheckingRelease = false, latestRelease = null, releaseCheckError = ReleaseCheckError.NOT_FOUND)
-                        }
-                        feedbackChannel.send(SettingsFeedback.RELEASE_NONE)
-                    }
-                    ReleaseCheckResult.NetworkError -> {
-                        watchUpdateFlow.update {
-                            it.copy(isCheckingRelease = false, releaseCheckError = ReleaseCheckError.NETWORK)
-                        }
-                        feedbackChannel.send(SettingsFeedback.RELEASE_CHECK_FAILED)
-                    }
-                }
-            } finally {
-                watchUpdateFlow.update { it.copy(isCheckingRelease = false) }
-            }
-        }
-    }
-
-    fun downloadLatestReleaseApk() {
-        val asset = watchUpdateFlow.value.latestRelease?.asset ?: return
-        if (busyFlow.value || releaseDownloadJob != null) return
-        releaseDownloadJob = viewModelScope.launch {
-            busyFlow.value = true
-            watchUpdateFlow.update {
-                it.copy(releaseDownloadProgress = 0f, releaseCheckError = null, validationError = null, transferCompleted = false)
-            }
-            try {
-                val watchInfo = repository.fetchWatchInfo() ?: watchUpdateFlow.value.watchInfo
-                if (watchInfo == null) {
-                    feedbackChannel.send(SettingsFeedback.UPDATE_DISCONNECTED)
-                    return@launch
-                }
-                watchUpdateFlow.update { it.copy(watchInfo = watchInfo) }
-                when (val dl = releaseClient.downloadAsset(asset) { p -> watchUpdateFlow.update { it.copy(releaseDownloadProgress = p) } }) {
-                    is ReleaseDownloadResult.Downloaded -> {
-                        handleInspectionResult(apkInspector.inspectFile(dl.file, dl.fileSha256), watchInfo)
-                    }
-                    ReleaseDownloadResult.TooLarge -> {
-                        watchUpdateFlow.update { it.copy(releaseCheckError = ReleaseCheckError.TOO_LARGE) }
-                        feedbackChannel.send(SettingsFeedback.RELEASE_DOWNLOAD_TOO_LARGE)
-                    }
-                    ReleaseDownloadResult.Failed -> {
-                        watchUpdateFlow.update { it.copy(releaseCheckError = ReleaseCheckError.DOWNLOAD_FAILED) }
-                        feedbackChannel.send(SettingsFeedback.RELEASE_DOWNLOAD_FAILED)
-                    }
-                }
-            } catch (error: CancellationException) {
-                clearStagedUpdate()
-                throw error
-            } finally {
-                watchUpdateFlow.update { it.copy(releaseDownloadProgress = null) }
-                busyFlow.value = false
-                releaseDownloadJob = null
-            }
-        }
-    }
-
-    fun cancelReleaseDownload() {
-        releaseDownloadJob?.cancel()
-    }
-
     fun cancelPendingWatchApk() {
         clearStagedUpdate()
         watchUpdateFlow.update { it.copy(pendingApk = null) }
@@ -440,7 +341,6 @@ class SettingsViewModel @Inject constructor(
 
     override fun onCleared() {
         transferJob?.cancel()
-        releaseDownloadJob?.cancel()
         clearStagedUpdate()
     }
 
