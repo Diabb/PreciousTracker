@@ -13,20 +13,17 @@ import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
-import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
-import androidx.glance.layout.size
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -69,7 +66,6 @@ private fun CompactWidgetContent(context: Context, state: WidgetUiState, ringBit
     } else {
         statusLabel
     }
-    val actionIcon = if (state.status == SnapshotWearStatus.WEARING) R.drawable.ic_pause else R.drawable.ic_play
 
     Box(
         modifier = GlanceModifier
@@ -84,41 +80,16 @@ private fun CompactWidgetContent(context: Context, state: WidgetUiState, ringBit
             modifier = GlanceModifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(
-                modifier = GlanceModifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = context.getString(R.string.app_name),
-                    style = TextStyle(
-                        color = ColorProvider(PreciousMobileColors.OnSurfaceMuted),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    maxLines = 1,
-                    modifier = GlanceModifier.defaultWeight(),
-                )
-                Box(
-                    modifier = GlanceModifier
-                        .size(48.dp)
-                        .clickable(actionRunCallback<WidgetToggleAction>()),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = GlanceModifier
-                            .size(28.dp)
-                            .cornerRadius(14.dp)
-                            .background(ColorProvider(PreciousMobileColors.SurfaceHigh)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Image(
-                            provider = ImageProvider(actionIcon),
-                            contentDescription = statusLabel,
-                            modifier = GlanceModifier.size(14.dp),
-                        )
-                    }
-                }
-            }
+            Text(
+                text = context.getString(R.string.app_name),
+                style = TextStyle(
+                    color = ColorProvider(PreciousMobileColors.OnSurfaceMuted),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                maxLines = 1,
+            )
+            Spacer(modifier = GlanceModifier.height(4.dp))
             Box(
                 modifier = GlanceModifier.defaultWeight().fillMaxWidth(),
                 contentAlignment = Alignment.Center,

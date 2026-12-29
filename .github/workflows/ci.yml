@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ "main", "master", "feat/*", "feature/*" ]
+    branches: [ "main", "master" ]
     paths-ignore:
       - '**.md'
       - 'docs/**'

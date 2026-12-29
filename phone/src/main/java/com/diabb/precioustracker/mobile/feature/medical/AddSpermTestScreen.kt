@@ -50,8 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
-import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.mobile.feature.common.commandMessageRes
 import com.diabb.precioustracker.shared.domain.DomainConstants
@@ -193,7 +193,7 @@ fun AddSpermTestScreen(
                 Text(
                     text = stringResource(R.string.medical_form_hint_required),
                     style = MaterialTheme.typography.bodySmall,
-                    color = PreciousMobileColors.OnSurfaceMuted,
+                    color = LocalPreciousMobilePalette.current.onSurfaceMuted,
                 )
             }
 
@@ -283,14 +283,14 @@ private fun AddSpermTestHeader(isEdit: Boolean, onBack: () -> Unit) {
             Icon(
                 painter = painterResource(R.drawable.ic_arrow_back),
                 contentDescription = stringResource(R.string.action_back),
-                tint = PreciousMobileColors.OnSurface,
+                tint = LocalPreciousMobilePalette.current.onSurface,
             )
         }
         Text(
             text = stringResource(if (isEdit) R.string.medical_edit_title else R.string.medical_add_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            color = PreciousMobileColors.OnSurface,
+            color = LocalPreciousMobilePalette.current.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.Center),

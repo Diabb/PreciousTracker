@@ -479,7 +479,7 @@ class PreciousTileService : TileService() {
 
     companion object {
         internal const val MIN_ACTIVE_FRESHNESS_MS = 60_000L
-        internal const val MAX_TIMELINE_ENTRIES = 9
+        internal const val MAX_TIMELINE_ENTRIES = 20
         internal const val MAX_ACTIVE_FRESHNESS_MS = MAX_TIMELINE_ENTRIES * MIN_ACTIVE_FRESHNESS_MS
         internal const val IDLE_FRESHNESS_MS = 0L
 

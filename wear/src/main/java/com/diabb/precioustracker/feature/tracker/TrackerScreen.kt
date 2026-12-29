@@ -553,7 +553,28 @@ private fun TrackerPrimaryEdgeButton(status: WearStatus, onToggle: () -> Unit) {
 private fun resolveTrackerSubtitle(progress: ActiveWearProgress, now: Instant, zoneId: ZoneId): String = when {
     progress.isOvertime24h -> stringResource(R.string.tracker_overtime_alert)
     progress.isGoalReached -> stringResource(R.string.tracker_goal_reached_subtitle)
-    progress.status == WearStatus.PAUSED -> stringResource(R.string.tracker_paused_subtitle)
+    progress.status == WearStatus.PAUSED -> {
+        val goalMillis = progress.goalHours.coerceAtLeast(1) * 3_600_000L
+        val remainingMillis = (goalMillis - progress.wornMillis).coerceAtLeast(0L)
+        if (remainingMillis > 0L) {
+            val context = LocalContext.current
+            val locale = LocalConfiguration.current.locales[0]
+            val estimatedEnd = DurationFormat.formatEstimatedEnd(
+                estimatedGoalEnd = now.plusMillis(remainingMillis),
+                now = now,
+                zoneId = zoneId,
+                is24Hour = DateFormat.is24HourFormat(context),
+                locale = locale,
+            )
+            if (estimatedEnd.isNextDay) {
+                stringResource(R.string.tracker_theoretical_end_short_tomorrow, estimatedEnd.formattedTime)
+            } else {
+                stringResource(R.string.tracker_theoretical_end_short, estimatedEnd.formattedTime)
+            }
+        } else {
+            stringResource(R.string.tracker_paused_subtitle)
+        }
+    }
     progress.status == WearStatus.WEARING && progress.estimatedGoalEnd != null -> {
         val context = LocalContext.current
         val locale = LocalConfiguration.current.locales[0]

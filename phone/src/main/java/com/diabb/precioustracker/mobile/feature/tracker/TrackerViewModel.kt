@@ -134,6 +134,26 @@ class TrackerViewModel @Inject constructor(
 
     fun onFinish() = dispatchCommand(WatchCommand.Finish)
 
+    fun onRetroactiveResume(minutes: Int) {
+        if (minutes <= 0) return
+        viewModelScope.launch {
+            commandInFlight.value = true
+            try {
+                val nowMs = clock.millis()
+                val startMs = nowMs - (minutes * MILLIS_PER_MINUTE)
+                val addResponse = repository.sendCommand(WatchCommand.AddManualSession(startMs, nowMs))
+                if (addResponse.status == CommandStatus.OK) {
+                    val resumeResponse = repository.sendCommand(WatchCommand.Resume)
+                    feedbackChannel.send(resumeResponse.status)
+                } else {
+                    feedbackChannel.send(addResponse.status)
+                }
+            } finally {
+                commandInFlight.value = false
+            }
+        }
+    }
+
     private fun dispatchCommand(command: WatchCommand) {
         viewModelScope.launch {
             commandInFlight.value = true
@@ -201,6 +221,7 @@ class TrackerViewModel @Inject constructor(
 
     companion object {
         internal const val TICK_INTERVAL_MS = 60_000L
+        private const val MILLIS_PER_MINUTE = 60_000L
         private const val STOP_TIMEOUT_MS = 5_000L
     }
 }

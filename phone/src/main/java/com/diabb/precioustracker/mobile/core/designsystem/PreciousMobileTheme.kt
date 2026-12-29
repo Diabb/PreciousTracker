@@ -4,6 +4,7 @@ package com.diabb.precioustracker.mobile.core.designsystem
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +23,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.mobile.core.data.MobileThemeMode
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 
 val MobileContentMaxWidth = 600.dp
@@ -62,32 +68,126 @@ object PreciousMobileColors {
     val Track = Color(0xFF352F29)
 }
 
+@Immutable
+data class PreciousMobilePalette(
+    val background: Color,
+    val surface: Color,
+    val surfaceHigh: Color,
+    val surfaceHighest: Color,
+    val hairline: Color,
+    val primary: Color,
+    val onPrimary: Color,
+    val primaryContainer: Color,
+    val success: Color,
+    val onSuccess: Color,
+    val successContainer: Color,
+    val error: Color,
+    val onError: Color,
+    val errorContainer: Color,
+    val onSurface: Color,
+    val onSurfaceMuted: Color,
+    val track: Color,
+    val isDark: Boolean,
+)
+
+private val ObsidianPalette = PreciousMobilePalette(
+    background = Color(0xFF090807),
+    surface = Color(0xFF141210),
+    surfaceHigh = Color(0xFF1D1A16),
+    surfaceHighest = Color(0xFF27231E),
+    hairline = Color(0xFF322C25),
+    primary = Color(0xFFE5A04C),
+    onPrimary = Color(0xFF191005),
+    primaryContainer = Color(0xFF332310),
+    success = Color(0xFF6BC292),
+    onSuccess = Color(0xFF062112),
+    successContainer = Color(0xFF12291C),
+    error = Color(0xFFDC6A65),
+    onError = Color(0xFF2B0808),
+    errorContainer = Color(0xFF3A1414),
+    onSurface = Color(0xFFF4EFE8),
+    onSurfaceMuted = Color(0xFFA89F93),
+    track = Color(0xFF2A251F),
+    isDark = true,
+)
+
+private val AlabasterPalette = PreciousMobilePalette(
+    background = Color(0xFFF6F3ED),
+    surface = Color(0xFFFFFFFF),
+    surfaceHigh = Color(0xFFEDE9E0),
+    surfaceHighest = Color(0xFFE3DED3),
+    hairline = Color(0xFFD6CFC3),
+    primary = Color(0xFFB56D1A),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFF5E6D3),
+    success = Color(0xFF1F7A4D),
+    onSuccess = Color(0xFFFFFFFF),
+    successContainer = Color(0xFFDCEEE4),
+    error = Color(0xFFB83B37),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFF5DCDB),
+    onSurface = Color(0xFF191612),
+    onSurfaceMuted = Color(0xFF625B51),
+    track = Color(0xFFE6E0D5),
+    isDark = false,
+)
+
+val LocalPreciousMobilePalette = staticCompositionLocalOf { ObsidianPalette }
+
 private val PreciousDarkColorScheme = darkColorScheme(
-    primary = PreciousMobileColors.Primary,
-    onPrimary = PreciousMobileColors.OnPrimary,
-    primaryContainer = PreciousMobileColors.AmberContainer,
-    onPrimaryContainer = PreciousMobileColors.OnSurface,
-    secondary = PreciousMobileColors.Success,
-    onSecondary = PreciousMobileColors.OnSuccess,
-    secondaryContainer = PreciousMobileColors.SageContainer,
-    onSecondaryContainer = PreciousMobileColors.OnSurface,
-    background = PreciousMobileColors.Background,
-    onBackground = PreciousMobileColors.OnSurface,
-    surface = PreciousMobileColors.Surface,
-    onSurface = PreciousMobileColors.OnSurface,
-    surfaceVariant = PreciousMobileColors.SurfaceHigh,
-    onSurfaceVariant = PreciousMobileColors.OnSurfaceMuted,
-    surfaceContainerLowest = PreciousMobileColors.SurfaceLowest,
-    surfaceContainerLow = PreciousMobileColors.SurfaceLow,
-    surfaceContainer = PreciousMobileColors.Surface,
-    surfaceContainerHigh = PreciousMobileColors.SurfaceHigh,
-    surfaceContainerHighest = PreciousMobileColors.SurfaceHighest,
-    outline = PreciousMobileColors.HairlineBronze,
-    outlineVariant = PreciousMobileColors.SurfaceHighest,
-    error = PreciousMobileColors.Error,
-    onError = PreciousMobileColors.OnError,
-    errorContainer = PreciousMobileColors.CrimsonContainer,
-    onErrorContainer = PreciousMobileColors.OnSurface,
+    primary = ObsidianPalette.primary,
+    onPrimary = ObsidianPalette.onPrimary,
+    primaryContainer = ObsidianPalette.primaryContainer,
+    onPrimaryContainer = ObsidianPalette.onSurface,
+    secondary = ObsidianPalette.success,
+    onSecondary = ObsidianPalette.onSuccess,
+    secondaryContainer = ObsidianPalette.successContainer,
+    onSecondaryContainer = ObsidianPalette.onSurface,
+    background = ObsidianPalette.background,
+    onBackground = ObsidianPalette.onSurface,
+    surface = ObsidianPalette.surface,
+    onSurface = ObsidianPalette.onSurface,
+    surfaceVariant = ObsidianPalette.surfaceHigh,
+    onSurfaceVariant = ObsidianPalette.onSurfaceMuted,
+    surfaceContainerLowest = ObsidianPalette.background,
+    surfaceContainerLow = ObsidianPalette.surface,
+    surfaceContainer = ObsidianPalette.surface,
+    surfaceContainerHigh = ObsidianPalette.surfaceHigh,
+    surfaceContainerHighest = ObsidianPalette.surfaceHighest,
+    outline = ObsidianPalette.hairline,
+    outlineVariant = ObsidianPalette.surfaceHighest,
+    error = ObsidianPalette.error,
+    onError = ObsidianPalette.onError,
+    errorContainer = ObsidianPalette.errorContainer,
+    onErrorContainer = ObsidianPalette.onSurface,
+)
+
+private val PreciousLightColorScheme = lightColorScheme(
+    primary = AlabasterPalette.primary,
+    onPrimary = AlabasterPalette.onPrimary,
+    primaryContainer = AlabasterPalette.primaryContainer,
+    onPrimaryContainer = AlabasterPalette.onSurface,
+    secondary = AlabasterPalette.success,
+    onSecondary = AlabasterPalette.onSuccess,
+    secondaryContainer = AlabasterPalette.successContainer,
+    onSecondaryContainer = AlabasterPalette.onSurface,
+    background = AlabasterPalette.background,
+    onBackground = AlabasterPalette.onSurface,
+    surface = AlabasterPalette.surface,
+    onSurface = AlabasterPalette.onSurface,
+    surfaceVariant = AlabasterPalette.surfaceHigh,
+    onSurfaceVariant = AlabasterPalette.onSurfaceMuted,
+    surfaceContainerLowest = AlabasterPalette.surface,
+    surfaceContainerLow = AlabasterPalette.background,
+    surfaceContainer = AlabasterPalette.surface,
+    surfaceContainerHigh = AlabasterPalette.surfaceHigh,
+    surfaceContainerHighest = AlabasterPalette.surfaceHighest,
+    outline = AlabasterPalette.hairline,
+    outlineVariant = AlabasterPalette.surfaceHighest,
+    error = AlabasterPalette.error,
+    onError = AlabasterPalette.onError,
+    errorContainer = AlabasterPalette.errorContainer,
+    onErrorContainer = AlabasterPalette.onSurface,
 )
 
 private val PreciousShapes = Shapes(
@@ -101,7 +201,7 @@ private val PreciousShapes = Shapes(
 @Composable
 fun PreciousCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = PreciousMobileColors.Surface,
+    containerColor: Color = LocalPreciousMobilePalette.current.surface,
     border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -120,7 +220,11 @@ fun PreciousCard(
 }
 
 @Composable
-fun PreciousTonalTile(modifier: Modifier = Modifier, containerColor: Color = PreciousMobileColors.Surface, content: @Composable ColumnScope.() -> Unit) {
+fun PreciousTonalTile(
+    modifier: Modifier = Modifier,
+    containerColor: Color = LocalPreciousMobilePalette.current.surface,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
@@ -139,7 +243,7 @@ fun PreciousSectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text.uppercase(),
         style = MaterialTheme.typography.labelSmall,
-        color = PreciousMobileColors.OnSurfaceMuted,
+        color = LocalPreciousMobilePalette.current.onSurfaceMuted,
         modifier = modifier,
     )
 }
@@ -161,13 +265,22 @@ private val PreciousMobileTypography = Typography().let { base ->
 }
 
 @Composable
-fun PreciousMobileTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = PreciousDarkColorScheme,
-        typography = PreciousMobileTypography,
-        shapes = PreciousShapes,
-        content = content,
-    )
+fun PreciousMobileTheme(themeMode: MobileThemeMode = MobileThemeMode.SYSTEM, content: @Composable () -> Unit) {
+    val useDark = when (themeMode) {
+        MobileThemeMode.SYSTEM -> isSystemInDarkTheme()
+        MobileThemeMode.OBSIDIAN -> true
+        MobileThemeMode.ALABASTER -> false
+    }
+    val palette = if (useDark) ObsidianPalette else AlabasterPalette
+    val colorScheme = if (useDark) PreciousDarkColorScheme else PreciousLightColorScheme
+    CompositionLocalProvider(LocalPreciousMobilePalette provides palette) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = PreciousMobileTypography,
+            shapes = PreciousShapes,
+            content = content,
+        )
+    }
 }
 
 @Composable
@@ -178,12 +291,13 @@ fun ConnectionBanner(
     onRefreshClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = LocalPreciousMobilePalette.current
     val (accent, title) = when (connectionState) {
-        is WatchConnectionState.Connected -> PreciousMobileColors.Success to connectionState.displayName
-        WatchConnectionState.Disconnected -> PreciousMobileColors.Primary to stringResource(R.string.connection_offline_title)
-        WatchConnectionState.WatchAppNotInstalled -> PreciousMobileColors.Primary to stringResource(R.string.connection_watch_missing_title)
-        WatchConnectionState.AutonomousLocal -> PreciousMobileColors.Primary to stringResource(R.string.connection_autonomous_title)
-        WatchConnectionState.PlayServicesUnavailable -> PreciousMobileColors.Error to stringResource(R.string.connection_gms_missing_title)
+        is WatchConnectionState.Connected -> palette.success to connectionState.displayName
+        WatchConnectionState.Disconnected -> palette.primary to stringResource(R.string.connection_offline_title)
+        WatchConnectionState.WatchAppNotInstalled -> palette.primary to stringResource(R.string.connection_watch_missing_title)
+        WatchConnectionState.AutonomousLocal -> palette.primary to stringResource(R.string.connection_autonomous_title)
+        WatchConnectionState.PlayServicesUnavailable -> palette.error to stringResource(R.string.connection_gms_missing_title)
     }
     val syncLabel = if (connectionState is WatchConnectionState.Connected || connectionState == WatchConnectionState.Disconnected) {
         lastSyncLabel
@@ -194,7 +308,7 @@ fun ConnectionBanner(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(999.dp),
-        color = PreciousMobileColors.SurfaceHigh,
+        color = palette.surfaceHigh,
     ) {
         Row(
             modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
@@ -214,7 +328,7 @@ fun ConnectionBanner(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelLarge,
-                    color = PreciousMobileColors.OnSurface,
+                    color = palette.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -223,7 +337,7 @@ fun ConnectionBanner(
                     Text(
                         text = "· ${stringResource(R.string.connection_sync_short, syncLabel)}",
                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                        color = PreciousMobileColors.OnSurfaceMuted,
+                        color = palette.onSurfaceMuted,
                         maxLines = 1,
                     )
                 }
@@ -233,7 +347,7 @@ fun ConnectionBanner(
                     CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp,
-                        color = PreciousMobileColors.Primary,
+                        color = palette.primary,
                     )
                 }
             } else if (connectionState is WatchConnectionState.Connected) {
@@ -241,7 +355,7 @@ fun ConnectionBanner(
                     Icon(
                         painter = painterResource(R.drawable.ic_refresh),
                         contentDescription = stringResource(R.string.action_refresh),
-                        tint = PreciousMobileColors.Primary,
+                        tint = palette.primary,
                         modifier = Modifier.size(20.dp),
                     )
                 }

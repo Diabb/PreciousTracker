@@ -58,9 +58,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
-import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.mobile.feature.common.commandMessageRes
 import com.diabb.precioustracker.shared.domain.DomainConstants
@@ -165,14 +165,14 @@ fun DayDetailScreen(
                         Icon(
                             painter = painterResource(R.drawable.ic_arrow_back),
                             contentDescription = stringResource(R.string.action_back),
-                            tint = PreciousMobileColors.OnSurface,
+                            tint = LocalPreciousMobilePalette.current.onSurface,
                         )
                     }
                     Text(
                         text = dateFormatter.format(date),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = PreciousMobileColors.OnSurface,
+                        color = LocalPreciousMobilePalette.current.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.align(Alignment.Center),
@@ -228,7 +228,7 @@ fun DayDetailScreen(
                     Text(
                         text = stringResource(R.string.history_empty),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = PreciousMobileColors.OnSurfaceMuted,
+                        color = LocalPreciousMobilePalette.current.onSurfaceMuted,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
                     )
@@ -255,7 +255,7 @@ fun DayDetailScreen(
                         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                         onDeleteSession(deleteId)
                     },
-                ) { Text(stringResource(R.string.action_confirm), color = PreciousMobileColors.Error) }
+                ) { Text(stringResource(R.string.action_confirm), color = LocalPreciousMobilePalette.current.error) }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteId = null }) { Text(stringResource(R.string.action_cancel)) }
@@ -279,17 +279,21 @@ private fun DayTimelineCard(
     val nowSec = Instant.ofEpochMilli(nowEpochMs).epochSecond
     val goalMillis = goalHours.coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
     val percent = ((totalMillis.toFloat() / goalMillis).coerceIn(0f, 1f) * 100).toInt()
-    val accent = if (goalReached) PreciousMobileColors.Success else PreciousMobileColors.Primary
+    val accent = if (goalReached) LocalPreciousMobilePalette.current.success else LocalPreciousMobilePalette.current.primary
     PreciousCard {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.history_timeline_title), style = MaterialTheme.typography.labelMedium, color = PreciousMobileColors.OnSurfaceMuted)
+            Text(
+                stringResource(R.string.history_timeline_title),
+                style = MaterialTheme.typography.labelMedium,
+                color = LocalPreciousMobilePalette.current.onSurfaceMuted,
+            )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "$percent%",
                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = PreciousMobileColors.OnSurfaceMuted,
+                    color = LocalPreciousMobilePalette.current.onSurfaceMuted,
                     modifier = Modifier
-                        .background(PreciousMobileColors.SurfaceElevated, RoundedCornerShape(999.dp))
+                        .background(LocalPreciousMobilePalette.current.surfaceHighest, RoundedCornerShape(999.dp))
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 )
                 Text(
@@ -299,9 +303,12 @@ private fun DayTimelineCard(
                 )
             }
         }
+        val timelinePalette = LocalPreciousMobilePalette.current
+        val timelineTrack = timelinePalette.track
+        val timelinePrimary = timelinePalette.primary
         Canvas(modifier = Modifier.fillMaxWidth().height(18.dp)) {
             drawRoundRect(
-                color = PreciousMobileColors.Track,
+                color = timelineTrack,
                 topLeft = Offset.Zero,
                 size = Size(size.width, size.height),
                 cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
@@ -314,7 +321,7 @@ private fun DayTimelineCard(
                     val isCarryOver = seg.startedAt.atZone(zone).toLocalDate() != date
                     val barW = ((endFrac - startFrac) * size.width).coerceAtLeast(4f)
                     drawRoundRect(
-                        color = if (isCarryOver) PreciousMobileColors.Primary.copy(alpha = 0.45f) else PreciousMobileColors.Primary,
+                        color = if (isCarryOver) timelinePrimary.copy(alpha = 0.45f) else timelinePrimary,
                         topLeft = Offset(startFrac * size.width, 0f),
                         size = Size(barW, size.height),
                         cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
@@ -329,7 +336,7 @@ private fun DayTimelineCard(
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             axisTicks.forEach { tick ->
-                Text(text = tick, style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
+                Text(text = tick, style = MaterialTheme.typography.labelSmall, color = LocalPreciousMobilePalette.current.onSurfaceMuted)
             }
         }
         val hasCarryOver = segments.any { it.startedAt.atZone(zone).toLocalDate() != date }
@@ -338,12 +345,12 @@ private fun DayTimelineCard(
                 Box(
                     modifier = Modifier
                         .size(width = 12.dp, height = 6.dp)
-                        .background(PreciousMobileColors.Primary.copy(alpha = 0.45f), RoundedCornerShape(3.dp)),
+                        .background(LocalPreciousMobilePalette.current.primary.copy(alpha = 0.45f), RoundedCornerShape(3.dp)),
                 )
                 Text(
                     text = stringResource(R.string.history_carryover_note),
                     style = MaterialTheme.typography.labelSmall,
-                    color = PreciousMobileColors.OnSurfaceMuted,
+                    color = LocalPreciousMobilePalette.current.onSurfaceMuted,
                 )
             }
         }
@@ -355,8 +362,8 @@ private fun SessionDetailCard(session: SnapshotSessionSummary, is24Hour: Boolean
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        color = PreciousMobileColors.Surface,
-        border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
+        color = LocalPreciousMobilePalette.current.surface,
+        border = BorderStroke(1.dp, LocalPreciousMobilePalette.current.hairline),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = if (canDelete) 4.dp else 12.dp),
@@ -365,21 +372,26 @@ private fun SessionDetailCard(session: SnapshotSessionSummary, is24Hour: Boolean
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(painterResource(R.drawable.ic_clock), contentDescription = null, tint = PreciousMobileColors.Primary, modifier = Modifier.size(16.dp))
+                    Icon(
+                        painterResource(R.drawable.ic_clock),
+                        contentDescription = null,
+                        tint = LocalPreciousMobilePalette.current.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
                     Text(
                         text = DurationFormat.formatCompact(session.totalMillis),
                         style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.SemiBold,
-                        color = PreciousMobileColors.OnSurface,
+                        color = LocalPreciousMobilePalette.current.onSurface,
                     )
                     if (session.isManual) {
                         Text(
                             text = stringResource(R.string.history_manual_badge),
                             style = MaterialTheme.typography.labelSmall,
-                            color = PreciousMobileColors.Primary,
+                            color = LocalPreciousMobilePalette.current.primary,
                             maxLines = 1,
                             modifier = Modifier
-                                .background(PreciousMobileColors.AmberContainer, RoundedCornerShape(999.dp))
+                                .background(LocalPreciousMobilePalette.current.primaryContainer, RoundedCornerShape(999.dp))
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                         )
                     }
@@ -396,7 +408,7 @@ private fun SessionDetailCard(session: SnapshotSessionSummary, is24Hour: Boolean
                     Text(
                         text = "$startText - $endText",
                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                        color = PreciousMobileColors.OnSurfaceMuted,
+                        color = LocalPreciousMobilePalette.current.onSurfaceMuted,
                     )
                 }
             }
@@ -405,7 +417,7 @@ private fun SessionDetailCard(session: SnapshotSessionSummary, is24Hour: Boolean
                     Icon(
                         painter = painterResource(R.drawable.ic_delete),
                         contentDescription = stringResource(R.string.action_delete),
-                        tint = PreciousMobileColors.Error,
+                        tint = LocalPreciousMobilePalette.current.error,
                         modifier = Modifier.size(18.dp),
                     )
                 }

@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.diabb.precioustracker.mobile.core.data.MobileModeStore
+import com.diabb.precioustracker.mobile.core.data.MobileThemeMode
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.datalayer.ImportBackupResult
 import com.diabb.precioustracker.mobile.core.datalayer.MigrationResult
@@ -70,6 +72,8 @@ data class SettingsUiState(
     val isCompanionMode: Boolean = false,
     val nearbyWatchConnected: Boolean = false,
     val isBusy: Boolean = false,
+    val themeMode: MobileThemeMode = MobileThemeMode.SYSTEM,
+    val geekStatsEnabled: Boolean = false,
     val watchUpdate: WatchUpdateUiState = WatchUpdateUiState(),
 ) {
     val isConnected: Boolean
@@ -79,6 +83,7 @@ data class SettingsUiState(
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val repository: CompanionRepository,
+    private val mobileModeStore: MobileModeStore,
     private val clock: Clock,
     private val apkInspector: WatchApkInspector,
 ) : ViewModel() {
@@ -87,6 +92,11 @@ class SettingsViewModel @Inject constructor(
     private var stagedApk: StagedWatchApk? = null
     private val feedbackChannel = Channel<SettingsFeedback>(Channel.BUFFERED)
     val feedbackEvents: Flow<SettingsFeedback> = feedbackChannel.receiveAsFlow()
+
+    private val localPrefsFlow = combine(
+        mobileModeStore.themeMode,
+        mobileModeStore.geekStatsEnabled,
+    ) { theme, geek -> theme to geek }
 
     private val baseStateFlow = combine(
         repository.snapshotFlow,
@@ -105,13 +115,28 @@ class SettingsViewModel @Inject constructor(
         )
     }
 
-    val uiState: StateFlow<SettingsUiState> = combine(baseStateFlow, watchUpdateFlow) { base, update ->
-        base.copy(watchUpdate = update)
+    val uiState: StateFlow<SettingsUiState> = combine(baseStateFlow, watchUpdateFlow, localPrefsFlow) { base, update, (theme, geek) ->
+        base.copy(
+            watchUpdate = update,
+            themeMode = theme,
+            geekStatsEnabled = geek,
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-        initialValue = SettingsUiState(),
+        initialValue = SettingsUiState(
+            themeMode = mobileModeStore.themeMode.value,
+            geekStatsEnabled = mobileModeStore.geekStatsEnabled.value,
+        ),
     )
+
+    fun setThemeMode(mode: MobileThemeMode) {
+        mobileModeStore.setThemeMode(mode)
+    }
+
+    fun setGeekStatsEnabled(enabled: Boolean) {
+        mobileModeStore.setGeekStatsEnabled(enabled)
+    }
 
     fun updateSettings(settings: SnapshotSettings) {
         if (!DomainValidation.isValidSettings(settings)) {

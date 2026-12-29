@@ -225,4 +225,6 @@
     <string name="watch_update_install">Install update</string>
     <string name="watch_update_dismiss">Remove file</string>
     <string name="watch_update_failed">Unable to start installation.</string>
+    <string name="tracker_theoretical_end_short">~%1$s</string>
+    <string name="tracker_theoretical_end_short_tomorrow">~%1$s (+1d)</string>
 </resources>

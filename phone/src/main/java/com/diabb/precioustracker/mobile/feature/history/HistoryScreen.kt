@@ -54,8 +54,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
-import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.mobile.feature.common.commandMessageRes
 import com.diabb.precioustracker.shared.domain.HistoryWindowStats
@@ -69,6 +69,7 @@ private enum class HistorySection(val labelRes: Int) {
     SUMMARY(R.string.history_tab_summary),
     TRENDS(R.string.history_tab_trends),
     PROFILE(R.string.history_tab_profile),
+    STATS(R.string.history_tab_stats),
 }
 
 @Composable
@@ -108,6 +109,18 @@ fun HistoryScreen(state: HistoryUiState, onSelectWindow: (Int) -> Unit, onOpenDa
     val today = state.today
     val summaryByDate = remember(state.dailySummaries) { state.dailySummaries.associateBy { it.date } }
     var selectedSection by rememberSaveable { mutableStateOf(HistorySection.SUMMARY) }
+    val visibleSections = remember(state.geekStatsEnabled) {
+        if (state.geekStatsEnabled) {
+            HistorySection.entries
+        } else {
+            HistorySection.entries.filter { it != HistorySection.STATS }
+        }
+    }
+    LaunchedEffect(state.geekStatsEnabled) {
+        if (!state.geekStatsEnabled && selectedSection == HistorySection.STATS) {
+            selectedSection = HistorySection.SUMMARY
+        }
+    }
     var selectedEpochDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
     val selectedDate = remember(selectedEpochDay) { LocalDate.ofEpochDay(selectedEpochDay) }
     var displayedMonthRaw by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
@@ -125,12 +138,13 @@ fun HistoryScreen(state: HistoryUiState, onSelectWindow: (Int) -> Unit, onOpenDa
             item(key = "history_header", contentType = "header") {
                 HistoryHeaderRow(
                     windowDays = state.windowDays,
-                    showWindowChips = selectedSection != HistorySection.TRENDS,
+                    showWindowChips = selectedSection == HistorySection.SUMMARY,
                     onSelectWindow = onSelectWindow,
                 )
             }
             item(key = "history_segments", contentType = "segments") {
                 HistorySectionTabs(
+                    sections = visibleSections,
                     selected = selectedSection,
                     onSelect = { selectedSection = it },
                 )
@@ -202,13 +216,44 @@ fun HistoryScreen(state: HistoryUiState, onSelectWindow: (Int) -> Unit, onOpenDa
                         }
                     }
                 }
+                HistorySection.STATS -> {
+                    val telemetry = state.telemetry
+                    if (telemetry != null) {
+                        item(key = "history_geek_telemetry", contentType = "geek_telemetry") {
+                            StatisticalTelemetryCard(telemetry = telemetry, locale = locale)
+                        }
+                        item(key = "history_geek_trend", contentType = "geek_trend") {
+                            TrendRegressionCard(telemetry = telemetry, locale = locale)
+                        }
+                        item(key = "history_geek_24h", contentType = "profile_24h") {
+                            GeekPanelContainer {
+                                Text(
+                                    text = stringResource(R.string.history_profile_24h_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                WearProbability24hStrip(hourlyProbs = telemetry.hourlyWearProbability)
+                            }
+                        }
+                        item(key = "history_geek_profile", contentType = "geek_profile") {
+                            ProfileTimingDispersionCard(telemetry = telemetry, locale = locale)
+                        }
+                        item(key = "history_geek_log", contentType = "geek_log") {
+                            SessionLogCard(entries = telemetry.recentLog, dateFormatter = dateFormatter)
+                        }
+                    } else {
+                        item(key = "history_stats_empty", contentType = "empty") {
+                            HistoryEmptyHint()
+                        }
+                    }
+                }
             }
         }
         if (state.isConnected && !state.isBusy) {
             FloatingActionButton(
                 onClick = onAddSession,
-                containerColor = PreciousMobileColors.Primary,
-                contentColor = PreciousMobileColors.OnPrimary,
+                containerColor = LocalPreciousMobilePalette.current.primary,
+                contentColor = LocalPreciousMobilePalette.current.onPrimary,
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             ) {
@@ -223,18 +268,18 @@ private fun HistoryEmptyHint() {
     Text(
         text = stringResource(R.string.history_empty),
         style = MaterialTheme.typography.bodyMedium,
-        color = PreciousMobileColors.OnSurfaceMuted,
+        color = LocalPreciousMobilePalette.current.onSurfaceMuted,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
     )
 }
 
 @Composable
-private fun HistorySectionTabs(selected: HistorySection, onSelect: (HistorySection) -> Unit) {
+private fun HistorySectionTabs(sections: List<HistorySection>, selected: HistorySection, onSelect: (HistorySection) -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(999.dp),
-        color = PreciousMobileColors.SurfaceHigh,
+        color = LocalPreciousMobilePalette.current.surfaceHigh,
     ) {
         Row(
             modifier = Modifier
@@ -243,15 +288,15 @@ private fun HistorySectionTabs(selected: HistorySection, onSelect: (HistorySecti
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            HistorySection.entries.forEach { section ->
+            sections.forEach { section ->
                 val isSelected = section == selected
                 val bgColor by animateColorAsState(
-                    targetValue = if (isSelected) PreciousMobileColors.AmberContainer else Color.Transparent,
+                    targetValue = if (isSelected) LocalPreciousMobilePalette.current.primaryContainer else Color.Transparent,
                     animationSpec = tween(durationMillis = 160),
                     label = "historySegmentBg",
                 )
                 val textColor by animateColorAsState(
-                    targetValue = if (isSelected) PreciousMobileColors.Primary else PreciousMobileColors.OnSurfaceMuted,
+                    targetValue = if (isSelected) LocalPreciousMobilePalette.current.primary else LocalPreciousMobilePalette.current.onSurfaceMuted,
                     animationSpec = tween(durationMillis = 160),
                     label = "historySegmentText",
                 )
@@ -296,14 +341,14 @@ private fun HistoryHeaderRow(windowDays: Int, showWindowChips: Boolean, onSelect
             Icon(
                 painter = painterResource(R.drawable.ic_history),
                 contentDescription = null,
-                tint = PreciousMobileColors.Primary,
+                tint = LocalPreciousMobilePalette.current.primary,
                 modifier = Modifier.size(24.dp),
             )
             Text(
                 text = stringResource(R.string.nav_history),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = PreciousMobileColors.OnSurface,
+                color = LocalPreciousMobilePalette.current.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -338,10 +383,10 @@ private fun RangeChip(label: String, selected: Boolean, onClick: () -> Unit) {
         shape = RoundedCornerShape(999.dp),
         label = { Text(label, maxLines = 1, softWrap = false) },
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = PreciousMobileColors.AmberContainer,
-            selectedLabelColor = PreciousMobileColors.Primary,
-            containerColor = PreciousMobileColors.Surface,
-            labelColor = PreciousMobileColors.OnSurfaceMuted,
+            selectedContainerColor = LocalPreciousMobilePalette.current.primaryContainer,
+            selectedLabelColor = LocalPreciousMobilePalette.current.primary,
+            containerColor = LocalPreciousMobilePalette.current.surface,
+            labelColor = LocalPreciousMobilePalette.current.onSurfaceMuted,
         ),
         border = null,
     )

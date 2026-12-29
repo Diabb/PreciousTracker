@@ -18,8 +18,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
-import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
 import com.diabb.precioustracker.shared.domain.StagedApkInfo
 import com.diabb.precioustracker.shared.domain.WatchUpdateCheckResult
 import com.diabb.precioustracker.shared.protocol.WatchAppInfo
@@ -36,12 +36,12 @@ internal fun WatchUpdateSectionCard(
     val progress = updateState.transferProgress
     val watchInfo = updateState.watchInfo
 
-    PreciousCard(modifier = modifier, containerColor = PreciousMobileColors.SurfaceHigh) {
+    PreciousCard(modifier = modifier, containerColor = LocalPreciousMobilePalette.current.surfaceHigh) {
         Text(
             text = stringResource(R.string.watch_update_section_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            color = PreciousMobileColors.OnSurface,
+            color = LocalPreciousMobilePalette.current.onSurface,
         )
         Text(
             text = if (watchInfo != null) {
@@ -50,13 +50,13 @@ internal fun WatchUpdateSectionCard(
                 stringResource(R.string.watch_update_version_unknown)
             },
             style = MaterialTheme.typography.bodySmall,
-            color = PreciousMobileColors.OnSurfaceMuted,
+            color = LocalPreciousMobilePalette.current.onSurfaceMuted,
         )
         if (watchInfo != null && !watchInfo.canRequestPackageInstalls) {
             Text(
                 text = stringResource(R.string.watch_update_permission_warning),
                 style = MaterialTheme.typography.bodySmall,
-                color = PreciousMobileColors.Primary,
+                color = LocalPreciousMobilePalette.current.primary,
             )
         }
         val validationError = updateState.validationError
@@ -64,7 +64,7 @@ internal fun WatchUpdateSectionCard(
             Text(
                 text = stringResource(validationErrorMessageRes(validationError)),
                 style = MaterialTheme.typography.bodySmall,
-                color = PreciousMobileColors.Error,
+                color = LocalPreciousMobilePalette.current.error,
             )
         }
         if (progress != null) {
@@ -72,20 +72,20 @@ internal fun WatchUpdateSectionCard(
                 Text(
                     text = stringResource(R.string.watch_update_transferring, (progress * 100f).toInt()),
                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                    color = PreciousMobileColors.Primary,
+                    color = LocalPreciousMobilePalette.current.primary,
                 )
                 LinearProgressIndicator(
                     progress = { progress.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth(),
-                    color = PreciousMobileColors.Primary,
-                    trackColor = PreciousMobileColors.Track.copy(alpha = 0.35f),
+                    color = LocalPreciousMobilePalette.current.primary,
+                    trackColor = LocalPreciousMobilePalette.current.track.copy(alpha = 0.35f),
                 )
             }
         } else if (updateState.transferCompleted) {
             Text(
                 text = stringResource(R.string.watch_update_transfer_done),
                 style = MaterialTheme.typography.bodySmall,
-                color = PreciousMobileColors.Success,
+                color = LocalPreciousMobilePalette.current.success,
             )
         }
         Row(
@@ -129,7 +129,7 @@ internal fun WatchUpdateConfirmDialog(currentInfo: WatchAppInfo, pendingApk: Sta
                     Text(
                         text = stringResource(R.string.watch_update_permission_warning),
                         style = MaterialTheme.typography.bodySmall,
-                        color = PreciousMobileColors.Primary,
+                        color = LocalPreciousMobilePalette.current.primary,
                     )
                 }
             }
