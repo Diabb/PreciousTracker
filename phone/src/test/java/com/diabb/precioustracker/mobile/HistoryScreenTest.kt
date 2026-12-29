@@ -178,7 +178,7 @@ class HistoryScreenTest {
             }
         }
         composeRule.onNodeWithText("Stats").assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("Statistical telemetry").assertIsDisplayed()
+        composeRule.onNodeWithText("STATISTICAL TELEMETRY").assertIsDisplayed()
     }
 
     @Test

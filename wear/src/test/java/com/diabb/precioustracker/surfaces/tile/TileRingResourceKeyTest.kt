@@ -127,7 +127,7 @@ class TileRingResourceKeyTest {
         assertEquals(8 * 3_600_000L + 43 * 60_000L, slices[1].progress.wornMillis)
         assertEquals(60_000L, slices[1].endMillis - slices[1].startMillis)
         assertEquals(
-            8 * 60_000L + 20_000L,
+            (PreciousTileService.MAX_TIMELINE_ENTRIES - 1) * 60_000L + 20_000L,
             PreciousTileService.freshnessIntervalFor(WearStatus.WEARING, slices, now),
         )
     }
