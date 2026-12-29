@@ -36,8 +36,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.diabb.precioustracker.mobile.R
-import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
+import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.MonthlyStatsPoint

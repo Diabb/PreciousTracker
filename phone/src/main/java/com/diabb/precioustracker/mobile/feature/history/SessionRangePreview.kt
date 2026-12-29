@@ -44,8 +44,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.diabb.precioustracker.mobile.R
-import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
+import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.SnapshotSegmentSummary
 import java.time.Duration

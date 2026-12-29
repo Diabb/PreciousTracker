@@ -44,8 +44,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.diabb.precioustracker.mobile.R
-import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
+import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.HistoryWindowStats
@@ -209,7 +209,7 @@ private fun HistoryBarsCanvas(
                         labelGapPx = labelGapPx,
                         goalLabelResult = goalLabelResult,
                         dashEffect = dashEffect,
-                        lineColor = palette.onSurfaceMuted.copy(alpha = CHART_GOAL_LINE_ALPHA),
+                        palette = palette,
                     )
                     val slotWidth = plotWidth / bars.size
                     val widthRatio = when {
@@ -229,10 +229,7 @@ private fun HistoryBarsCanvas(
                             barWidth = barWidth,
                             plotBottom = plotBottom,
                             isDimmed = isDimmed,
-                            trackColor = palette.track.copy(alpha = CHART_TRACK_ALPHA),
-                            successColor = palette.success,
-                            primaryColor = palette.primary,
-                            errorColor = palette.error.copy(alpha = CHART_INCOMPLETE_BAR_ALPHA),
+                            palette = palette,
                         )
                     }
                 }
@@ -248,14 +245,11 @@ private fun DrawScope.drawBarSlot(
     barWidth: Float,
     plotBottom: Float,
     isDimmed: Boolean,
-    trackColor: Color,
-    successColor: Color,
-    primaryColor: Color,
-    errorColor: Color,
+    palette: com.diabb.precioustracker.mobile.core.designsystem.PreciousMobilePalette,
 ) {
     val radius = CornerRadius(CHART_BAR_CORNER_RADIUS_PX, CHART_BAR_CORNER_RADIUS_PX)
     drawRoundRect(
-        color = trackColor,
+        color = palette.track.copy(alpha = CHART_TRACK_ALPHA),
         topLeft = Offset(x, 0f),
         size = Size(barWidth, plotBottom),
         cornerRadius = radius,
@@ -263,9 +257,9 @@ private fun DrawScope.drawBarSlot(
     if (hours > 0f) {
         val barHeight = (plotBottom * (hours / scaleHours)).coerceIn(CHART_MIN_BAR_SIZE_PX, plotBottom)
         val baseColor = when {
-            point.goalReached -> successColor
-            point.isToday -> primaryColor
-            else -> errorColor
+            point.goalReached -> palette.success
+            point.isToday -> palette.primary
+            else -> palette.error.copy(alpha = CHART_INCOMPLETE_BAR_ALPHA)
         }
         val color = if (isDimmed) baseColor.copy(alpha = baseColor.alpha * CHART_DIMMED_BAR_ALPHA) else baseColor
         drawRoundRect(
@@ -284,10 +278,10 @@ private fun DrawScope.drawGoalLineWithLabel(
     labelGapPx: Float,
     goalLabelResult: TextLayoutResult,
     dashEffect: PathEffect,
-    lineColor: Color,
+    palette: com.diabb.precioustracker.mobile.core.designsystem.PreciousMobilePalette,
 ) {
     drawLine(
-        color = lineColor,
+        color = palette.onSurfaceMuted.copy(alpha = CHART_GOAL_LINE_ALPHA),
         start = Offset(0f, goalY),
         end = Offset(plotWidth, goalY),
         strokeWidth = CHART_GOAL_STROKE_PX,

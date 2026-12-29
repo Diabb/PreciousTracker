@@ -31,15 +31,15 @@ class MobileModeStore private constructor(
 ) {
     @Inject
     constructor(@ApplicationContext context: Context) : this(
-        prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
-        initialCompanionMode = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_COMPANION_MODE, false),
-        initialLaunchPermissionsRequested = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_LAUNCH_PERMISSIONS_REQUESTED, false),
-        initialThemeMode = MobileThemeMode.fromStorage(
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_THEME_MODE, null),
-        ),
-        initialGeekStatsEnabled = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_GEEK_STATS_ENABLED, false),
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
+    )
+
+    private constructor(prefs: SharedPreferences) : this(
+        prefs = prefs,
+        initialCompanionMode = prefs.getBoolean(KEY_COMPANION_MODE, false),
+        initialLaunchPermissionsRequested = prefs.getBoolean(KEY_LAUNCH_PERMISSIONS_REQUESTED, false),
+        initialThemeMode = MobileThemeMode.fromStorage(prefs.getString(KEY_THEME_MODE, null)),
+        initialGeekStatsEnabled = prefs.getBoolean(KEY_GEEK_STATS_ENABLED, false),
     )
 
     private val _isCompanionMode = MutableStateFlow(initialCompanionMode)

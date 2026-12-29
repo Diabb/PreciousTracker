@@ -77,9 +77,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
-import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousSectionLabel
 import com.diabb.precioustracker.mobile.feature.common.commandMessageRes
@@ -686,13 +686,7 @@ private fun TimelineRail(dotColor: Color, showTopLine: Boolean, showBottomLine: 
 }
 
 @Composable
-private fun SpermTestCard(
-    item: SpermTestItem,
-    dateLabel: String,
-    canModify: Boolean,
-    onEditClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun SpermTestCard(item: SpermTestItem, dateLabel: String, canModify: Boolean, onEditClick: () -> Unit, modifier: Modifier = Modifier) {
     val badge = when (item.level) {
         SnapshotConcentrationLevel.CONTRACEPTIVE -> Triple(
             stringResource(R.string.medical_level_short_contraceptive),
