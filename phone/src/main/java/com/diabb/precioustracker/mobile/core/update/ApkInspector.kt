@@ -34,6 +34,8 @@ sealed interface ApkInspectionResult {
 interface WatchApkInspector {
     suspend fun stageAndInspect(contentResolver: ContentResolver, uri: Uri): ApkInspectionResult
 
+    suspend fun inspectFile(file: File, fileSha256: String): ApkInspectionResult
+
     fun clearStaged()
 }
 
@@ -48,16 +50,16 @@ class AndroidApkInspector @Inject constructor(@ApplicationContext private val co
 
     override suspend fun stageAndInspect(contentResolver: ContentResolver, uri: Uri): ApkInspectionResult = withContext(ioDispatcher) {
         val target = stagedFile
-        val copied = copyUriBounded(contentResolver, uri, target, WearProtocol.MAX_APK_TRANSFER_BYTES.toLong())
-        if (copied == COPY_TOO_LARGE) {
+        val copyResult = copyUriBoundedWithSha256(contentResolver, uri, target, WearProtocol.MAX_APK_TRANSFER_BYTES.toLong())
+        if (copyResult.bytesCopied == COPY_TOO_LARGE) {
             target.delete()
             return@withContext ApkInspectionResult.TooLarge
         }
-        if (copied <= 0L) {
+        if (copyResult.bytesCopied <= 0L) {
             target.delete()
             return@withContext ApkInspectionResult.Invalid
         }
-        val info = parseArchiveInfo(target)
+        val info = parseArchiveInfo(target, copyResult.sha256)
         if (info == null) {
             target.delete()
             return@withContext ApkInspectionResult.Invalid
@@ -65,38 +67,50 @@ class AndroidApkInspector @Inject constructor(@ApplicationContext private val co
         ApkInspectionResult.Valid(StagedWatchApk(target, info))
     }
 
+    override suspend fun inspectFile(file: File, fileSha256: String): ApkInspectionResult = withContext(ioDispatcher) {
+        if (!file.exists() || file.length() <= 0L) return@withContext ApkInspectionResult.Invalid
+        if (file.length() > WearProtocol.MAX_APK_TRANSFER_BYTES) return@withContext ApkInspectionResult.TooLarge
+        val info = parseArchiveInfo(file, fileSha256) ?: return@withContext ApkInspectionResult.Invalid
+        ApkInspectionResult.Valid(StagedWatchApk(file, info))
+    }
+
     override fun clearStaged() {
         stagedFile.delete()
     }
 
-    private fun copyUriBounded(contentResolver: ContentResolver, uri: Uri, target: File, maxBytes: Long): Long = try {
-        val input = contentResolver.openInputStream(uri) ?: return -1L
+    private data class CopyResult(val bytesCopied: Long, val sha256: String)
+
+    private fun copyUriBoundedWithSha256(contentResolver: ContentResolver, uri: Uri, target: File, maxBytes: Long): CopyResult = try {
+        val input = contentResolver.openInputStream(uri) ?: return CopyResult(-1L, "")
         target.parentFile?.mkdirs()
         input.use { stream -> streamBounded(stream, target, maxBytes) }
     } catch (error: CancellationException) {
         throw error
     } catch (error: Exception) {
         Timber.w(error, "Failed to stage watch APK from URI")
-        -1L
+        CopyResult(-1L, "")
     }
 
-    private fun streamBounded(input: InputStream, target: File, maxBytes: Long): Long {
+    private fun streamBounded(input: InputStream, target: File, maxBytes: Long): CopyResult {
         var total = 0L
+        val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(COPY_BUFFER_BYTES)
         FileOutputStream(target).use { output ->
             while (true) {
                 val read = input.read(buffer)
                 if (read == -1) break
                 total += read
-                if (total > maxBytes) return COPY_TOO_LARGE
+                if (total > maxBytes) return CopyResult(COPY_TOO_LARGE, "")
+                digest.update(buffer, 0, read)
                 output.write(buffer, 0, read)
             }
             output.flush()
         }
-        return total
+        val sha256 = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
+        return CopyResult(total, sha256)
     }
 
-    private fun parseArchiveInfo(file: File): StagedApkInfo? = runCatching {
+    private fun parseArchiveInfo(file: File, fileSha256: String): StagedApkInfo? = runCatching {
         val pm = context.packageManager
         val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             pm.getPackageArchiveInfo(
@@ -113,6 +127,7 @@ class AndroidApkInspector @Inject constructor(@ApplicationContext private val co
             versionCode = archiveInfo.longVersionCode,
             signingCertSha256 = extractPrimaryCertSha256(archiveInfo),
             sizeBytes = file.length(),
+            fileSha256 = fileSha256,
         )
     }.getOrNull()
 
@@ -121,7 +136,7 @@ class AndroidApkInspector @Inject constructor(@ApplicationContext private val co
         val certBytes = if (signingInfo.hasMultipleSigners()) {
             signingInfo.apkContentsSigners.firstOrNull()?.toByteArray()
         } else {
-            signingInfo.signingCertificateHistory.firstOrNull()?.toByteArray()
+            signingInfo.signingCertificateHistory.lastOrNull()?.toByteArray()
         } ?: return ""
         val digest = MessageDigest.getInstance("SHA-256").digest(certBytes)
         return digest.joinToString("") { byte -> "%02x".format(byte) }

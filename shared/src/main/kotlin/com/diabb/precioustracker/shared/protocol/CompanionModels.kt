@@ -129,6 +129,24 @@ data class WatchAppInfo(
 )
 
 @Serializable
+enum class WatchUpdateStage {
+    RECEIVED_READY,
+    VALIDATION_FAILED,
+    INSTALL_SUCCESS,
+    INSTALL_FAILED,
+    INSTALL_CANCELLED,
+}
+
+@Serializable
+data class WatchUpdateStatusPayload(
+    val stage: WatchUpdateStage,
+    val detail: String? = null,
+    val versionName: String? = null,
+    val versionCode: Long? = null,
+    val installStatusCode: Int? = null,
+)
+
+@Serializable
 enum class CommandStatus {
     OK,
     INVALID_RANGE,

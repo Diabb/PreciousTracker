@@ -8,8 +8,13 @@ import com.diabb.precioustracker.mobile.core.data.MobileModeStore
 import com.diabb.precioustracker.mobile.core.data.MobileThemeMode
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.update.ApkInspectionResult
+import com.diabb.precioustracker.mobile.core.update.GitHubReleaseAsset
+import com.diabb.precioustracker.mobile.core.update.ReleaseCheckResult
+import com.diabb.precioustracker.mobile.core.update.ReleaseDownloadResult
+import com.diabb.precioustracker.mobile.core.update.ReleaseUpdateClient
 import com.diabb.precioustracker.mobile.core.update.StagedWatchApk
 import com.diabb.precioustracker.mobile.core.update.WatchApkInspector
+import com.diabb.precioustracker.mobile.core.update.WatchUpdateStatusHub
 import com.diabb.precioustracker.mobile.feature.settings.SettingsFeedback
 import com.diabb.precioustracker.mobile.feature.settings.SettingsViewModel
 import com.diabb.precioustracker.shared.backup.BackupPayloadV1
@@ -51,7 +56,13 @@ class SettingsViewModelTest {
 
     private val noopInspector = object : WatchApkInspector {
         override suspend fun stageAndInspect(contentResolver: ContentResolver, uri: Uri) = ApkInspectionResult.Invalid
+        override suspend fun inspectFile(file: File, fileSha256: String) = ApkInspectionResult.Invalid
         override fun clearStaged() = Unit
+    }
+
+    private val noopReleaseClient = object : ReleaseUpdateClient {
+        override suspend fun fetchLatestRelease() = ReleaseCheckResult.NoReleaseFound
+        override suspend fun downloadAsset(asset: GitHubReleaseAsset, onProgress: (Float) -> Unit) = ReleaseDownloadResult.Failed
     }
 
     @Test
@@ -68,7 +79,7 @@ class SettingsViewModelTest {
 
         val fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC)
         val repo = testCompanionRepository(bridge, store, fixedClock, MobileModeStore.forTesting(true), testDispatcher)
-        val viewModel = SettingsViewModel(repo, MobileModeStore.forTesting(false), fixedClock, noopInspector)
+        val viewModel = SettingsViewModel(repo, MobileModeStore.forTesting(false), fixedClock, noopInspector, WatchUpdateStatusHub(), noopReleaseClient)
 
         val outStream = ByteArrayOutputStream()
         val uri = mockk<Uri>()
@@ -140,11 +151,12 @@ class SettingsViewModelTest {
         )
         val inspector = object : WatchApkInspector {
             override suspend fun stageAndInspect(contentResolver: ContentResolver, uri: Uri) = nextInspection
+            override suspend fun inspectFile(file: File, fileSha256: String) = nextInspection
             override fun clearStaged() {
                 clearCalls++
             }
         }
-        val viewModel = SettingsViewModel(repo, MobileModeStore.forTesting(false), fixedClock, inspector)
+        val viewModel = SettingsViewModel(repo, MobileModeStore.forTesting(false), fixedClock, inspector, WatchUpdateStatusHub(), noopReleaseClient)
         val resolver = mockk<ContentResolver>()
         val uri = mockk<Uri>()
 
@@ -184,7 +196,7 @@ class SettingsViewModelTest {
         val fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC)
         val modeStore = MobileModeStore.forTesting(false)
         val repo = testCompanionRepository(bridge, store, fixedClock, modeStore, testDispatcher)
-        val viewModel = SettingsViewModel(repo, modeStore, fixedClock, noopInspector)
+        val viewModel = SettingsViewModel(repo, modeStore, fixedClock, noopInspector, WatchUpdateStatusHub(), noopReleaseClient)
 
         viewModel.uiState.test {
             val initial = awaitItem()

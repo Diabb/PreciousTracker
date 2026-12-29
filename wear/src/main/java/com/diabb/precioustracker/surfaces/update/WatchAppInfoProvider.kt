@@ -43,7 +43,7 @@ class AndroidWatchAppInfoProvider @Inject constructor(@ApplicationContext privat
             val certBytes = if (signingInfo.hasMultipleSigners()) {
                 signingInfo.apkContentsSigners.firstOrNull()?.toByteArray()
             } else {
-                signingInfo.signingCertificateHistory.firstOrNull()?.toByteArray()
+                signingInfo.signingCertificateHistory.lastOrNull()?.toByteArray()
             } ?: return ""
             val digest = MessageDigest.getInstance("SHA-256").digest(certBytes)
             return digest.joinToString("") { byte -> "%02x".format(byte) }

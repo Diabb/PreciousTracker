@@ -4,12 +4,15 @@ import com.diabb.precioustracker.mobile.core.data.LocalSnapshotStore
 import com.diabb.precioustracker.mobile.core.data.MobileModeStore
 import com.diabb.precioustracker.mobile.core.di.IoDispatcher
 import com.diabb.precioustracker.mobile.core.reminders.ReminderScheduler
+import com.diabb.precioustracker.mobile.core.update.WatchUpdateStatusHub
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
 import com.diabb.precioustracker.shared.protocol.GzipCodec
+import com.diabb.precioustracker.shared.protocol.WatchUpdateStatusPayload
 import com.diabb.precioustracker.shared.protocol.WearProtocol
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.wearable.ChannelClient
+import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import dagger.hilt.android.AndroidEntryPoint
@@ -38,11 +41,33 @@ class MobileWearableListenerService : WearableListenerService() {
     lateinit var reminderScheduler: ReminderScheduler
 
     @Inject
+    lateinit var watchUpdateStatusHub: WatchUpdateStatusHub
+
+    @Inject
     @IoDispatcher
     lateinit var ioDispatcher: CoroutineDispatcher
 
     private val serviceJob = SupervisorJob()
     private val serviceScope by lazy { CoroutineScope(serviceJob + ioDispatcher) }
+
+    override fun onMessageReceived(messageEvent: MessageEvent) {
+        if (messageEvent.path != WearProtocol.PATH_WATCH_UPDATE_STATUS || !hasPlayServices()) {
+            return
+        }
+        serviceScope.launch {
+            if (!isNearbyNode(messageEvent.sourceNodeId)) return@launch
+            runCatching {
+                WearProtocol.JsonFormat.decodeFromString(
+                    WatchUpdateStatusPayload.serializer(),
+                    messageEvent.data.decodeToString(),
+                )
+            }.onSuccess { payload ->
+                watchUpdateStatusHub.emit(payload)
+            }.onFailure { error ->
+                Timber.w(error, "Failed to decode watch update status payload")
+            }
+        }
+    }
 
     override fun onChannelOpened(channel: ChannelClient.Channel) {
         if (channel.path != WearProtocol.PATH_SNAPSHOT_CHANNEL || !hasPlayServices()) {
