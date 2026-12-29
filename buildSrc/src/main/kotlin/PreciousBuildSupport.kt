@@ -119,10 +119,22 @@ fun Project.registerReleaseSigningGuardrail() {
     val checkReleaseSigning = tasks.register<CheckReleaseSigningTask>("checkReleaseSigning") {
         group = "verification"
         description = "Verifies release signing keystore configuration and validity before building release artifacts."
-        keystorePath.set(providers.environmentVariable("KEYSTORE_PATH"))
-        keystorePassword.set(providers.environmentVariable("KEYSTORE_PASSWORD"))
-        keyAlias.set(providers.environmentVariable("KEY_ALIAS"))
-        keyPassword.set(providers.environmentVariable("KEY_PASSWORD"))
+        keystorePath.set(
+            providers.environmentVariable("KEYSTORE_PATH")
+                .orElse(providers.gradleProperty("android.injected.signing.store.file")),
+        )
+        keystorePassword.set(
+            providers.environmentVariable("KEYSTORE_PASSWORD")
+                .orElse(providers.gradleProperty("android.injected.signing.store.password")),
+        )
+        keyAlias.set(
+            providers.environmentVariable("KEY_ALIAS")
+                .orElse(providers.gradleProperty("android.injected.signing.key.alias")),
+        )
+        keyPassword.set(
+            providers.environmentVariable("KEY_PASSWORD")
+                .orElse(providers.gradleProperty("android.injected.signing.key.password")),
+        )
         outputs.upToDateWhen { false }
     }
     val releaseSigningTasks = setOf(
