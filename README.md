@@ -100,14 +100,24 @@ La **contraception thermique par anneau** demande une rigueur quotidienne : port
 
 ## Fonctionnalités clés
 
-- **Cadran Anneau Unique OLED & Progression thermique** : Inscription calligraphique Tengwar originale sur fond noir absolu `#000000` — la partie restante est gravée en bronze/cuivre sombre (`#5A3B22`) tandis que la progression s'embrase en braises ardentes (`#D84300` / `#FF6D00`) et or incandescent chauffé à blanc (`#FFD54F` → `#FFF5CC`) jusqu'à l'objectif atteint (avec célébration one-shot + vibration signature, et respiration douce en pause) — avec pastille d'heure de fin estimée (12h/24h système), bouton direct *Terminer*, alerte de dépassement continu `> 24h` et mode **Ambient (AOD)** optimisé sans flou.
-- **Contrôle rapide au poignet** : Démarrer / Pause / Reprendre via `EdgeButton`, geste à une main (**One-Handed Gesture**), Tuile interactive Wear OS à **anneau Tengwar continu 360°** et Complication de cadran (`SHORT_TEXT` et `RANGED_VALUE`).
-- **Historique & Statistiques avancées** : Série de jours consécutifs (*streak*), accordéons mensuels et graphique 7 jours sur la montre (lettre et numéro du jour), et sur le téléphone : onglets **M3 Expressive** segmentés (**7j / 30j / 90j**, évolution mensuelle, profil de port, barres cliquables, grille de **6 statistiques** et **calendrier mensuel interactif**), suivi continu des sessions à cheval sur minuit (rattachées à leur jour de début), suppression sécurisée par glissement (`SwipeToReveal`), ajout manuel de sessions et **retrait d'une plage horaire** (ex. oubli de pause) via un **cadran 24h Anneau Unique** interactif sur la montre (tactile + couronne rotative, pas `±1m`/`±5m`/`±15m`).
-- **Widgets & Mise à jour hors-ligne** : Widgets Android **Jetpack Glance 2×2 et 4×2** hors-ligne avec fondu Tengwar sur l'écran d'accueil du téléphone, et mise à jour de l'APK montre hors-ligne depuis le téléphone via `ChannelClient` et `PackageInstaller`.
-- **Suivi médical intégré** : Enregistrement et **édition** des spermogrammes (concentration en M/mL avec seuils visuels `< 1`, `1–15`, `> 15 M/mL`, mobilité en % avec palier `1 %` et jours d'abstinence optionnels `1–30 j`), calcul automatique de la prochaine échéance (`+90 jours`) ajustable par pas de `±7 jours` avec aperçu en direct et suppression par glissement (`SwipeToReveal`).
-- **Rappels discrets** : Alertes ponctuelles optionnelles avec actions directes — rappel matinal et **rappel d'oubli** le soir (21h00 par défaut) avec bouton *Démarrer*, objectif atteint et pause prolongée `> 2h` avec bouton *Terminer* — recalées automatiquement après redémarrage ou changement de fuseau horaire, avec visibilité protégée sur écran verrouillé (`VISIBILITY_PRIVATE`).
-- **Sauvegarde & Portabilité** : Export/Import complet au format **JSON** (sessions multi-segments, spermogrammes avec abstinence et notes, réglages), rotation automatique des 5 derniers exports et suppression complète optionnelle.
-- **Confidentialité absolue** : Zéro permission `INTERNET`, zéro télémétrie/analytics, `android:allowBackup="false"`. Voir [PRIVACY.md](PRIVACY.md).
+### Expérience commune (montre & téléphone)
+
+- **Cadran Anneau Unique OLED** : inscription calligraphique *Tengwar Annatar Italic* originale sur fond noir absolu (`#000000`), progression thermique du bronze vers l'or incandescent, heure de fin estimée (12h/24h système), célébration à l'objectif et alerte de dépassement continu (`> 24h`).
+- **Suivi de session fiable** : démarrer, mettre en pause, reprendre et terminer en un geste, avec continuité automatique des sessions à cheval sur minuit (rattachées à leur jour de début).
+- **Suivi médical intégré** : enregistrement, édition et suppression des spermogrammes (concentration, mobilité `±1 %`, abstinence `1–30 j`), phase OMS (`Initiation` / `1/2 < 1 M/mL` / `Confirmé`), échéance `+90 jours` ajustable par pas de `±7 jours`.
+- **Rappels discrets** : alertes optionnelles avec actions directes (rappel matin, rappel d'oubli le soir, objectif atteint, pause prolongée `> 2h`), recalées après redémarrage ou changement de fuseau horaire et masquées sur écran verrouillé.
+- **Portabilité & confidentialité** : export/import complet **JSON** (rotation des 5 derniers exports), suppression totale optionnelle, **zéro permission `INTERNET`**, zéro traceur, `android:allowBackup="false"`. Voir [PRIVACY.md](PRIVACY.md).
+
+### Montre Wear OS (`:wear`)
+
+- **Autonomie totale au poignet** : contrôle rapide, geste à une main (**One-Handed Gesture**), **Tuile** interactive à anneau 360°, **Complication** de cadran (`SHORT_TEXT` / `RANGED_VALUE`) et mode **Ambient (AOD)** optimisé.
+- **Historique & cadran 24h** : série (*streak*), graphique 7 jours, accordéons mensuels, ajout manuel et **retrait d'une plage horaire** (ex. oubli de pause) au tactile ou à la couronne rotative.
+
+### Téléphone Android (`:phone`)
+
+- **Téléphone seul ou compagnon local** : utilisable **sans montre** (stockage JSON atomique local) ou relié à la montre en local via Bluetooth/Data Layer — jamais de cloud.
+- **Statistiques & historique M3 Expressive** : fenêtres **7j / 30j / 90j**, barres cliquables, grille de **6 statistiques**, évolution mensuelle, profil de port, calendrier mensuel interactif et suivi de conformité **90j** sur chaque spermogramme.
+- **Widgets & mise à jour montre** : widgets **Jetpack Glance `2×2` et `4×2`** hors-ligne sur l'écran d'accueil, et transfert hors-ligne de l'APK montre depuis le téléphone (voir [docs/SIDELOAD_WATCH_WIFI.md](docs/SIDELOAD_WATCH_WIFI.md)).
 
 ---
 
