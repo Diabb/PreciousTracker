@@ -164,12 +164,7 @@ class WatchUpdateActivity : ComponentActivity() {
         is WatchInstallFeedback.Failed -> R.string.watch_update_failed
     }
 
-    private data class UpdateSnapshot(
-        val currentVersion: String,
-        val pendingApk: StagedApkInfo?,
-        val canInstall: Boolean,
-        val canPostNotif: Boolean,
-    )
+    private data class UpdateSnapshot(val currentVersion: String, val pendingApk: StagedApkInfo?, val canInstall: Boolean, val canPostNotif: Boolean)
 }
 
 internal data class WatchUpdateScreenState(
@@ -183,12 +178,7 @@ internal data class WatchUpdateScreenState(
 )
 
 @Composable
-internal fun WatchUpdateScreen(
-    state: WatchUpdateScreenState,
-    onAuthorizeClick: () -> Unit,
-    onInstallClick: () -> Unit,
-    onDismissClick: () -> Unit,
-) {
+internal fun WatchUpdateScreen(state: WatchUpdateScreenState, onAuthorizeClick: () -> Unit, onInstallClick: () -> Unit, onDismissClick: () -> Unit) {
     val currentVersion = state.currentVersion
     val pendingApk = state.pendingApk
     val canInstall = state.canInstall
