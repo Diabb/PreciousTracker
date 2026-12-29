@@ -26,11 +26,11 @@ class HistoryTelemetryAnalyticsTest {
             val resume = midEnd.plusSeconds(pauseMinutes * 60L)
             val restMs = (totalMs - 4 * 3600_000L).coerceAtLeast(0L)
             listOf(
-                SnapshotSegmentSummary(1L, start, midEnd),
-                SnapshotSegmentSummary(2L, resume, resume.plusMillis(restMs)),
+                SnapshotSegmentSummary(start, midEnd),
+                SnapshotSegmentSummary(resume, resume.plusMillis(restMs)),
             )
         } else {
-            listOf(SnapshotSegmentSummary(1L, start, start.plusMillis(totalMs)))
+            listOf(SnapshotSegmentSummary(start, start.plusMillis(totalMs)))
         }
         return SnapshotDaySummary(
             date = date,
@@ -38,10 +38,9 @@ class HistoryTelemetryAnalyticsTest {
             goalReached = hours >= goalHours,
             sessions = listOf(
                 SnapshotSessionSummary(
-                    id = offsetDays + 1L,
-                    startedAt = start,
-                    endedAt = segments.last().endedAt,
+                    sessionId = offsetDays + 1L,
                     totalMillis = totalMs,
+                    isManual = true,
                     segments = segments,
                 ),
             ),
