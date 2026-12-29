@@ -59,6 +59,18 @@
         </activity>
 
         <receiver
+            android:name=".feature.widget.PreciousMiniWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_mini_desc">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/precious_widget_mini_info" />
+        </receiver>
+
+        <receiver
             android:name=".feature.widget.PreciousCompactWidgetReceiver"
             android:exported="true"
             android:label="@string/widget_compact_desc">

@@ -65,9 +65,10 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.core.data.MobileModeStore
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
-import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
+import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.mobile.feature.history.AddSessionRoute
 import com.diabb.precioustracker.mobile.feature.history.DayDetailRoute
@@ -118,7 +119,8 @@ class MainActivity : ComponentActivity() {
             extractSharedApkUri(intent)?.let { pendingSharedApkUri = it }
         }
         setContent {
-            PreciousMobileTheme {
+            val themeMode by mobileModeStore.themeMode.collectAsStateWithLifecycle()
+            PreciousMobileTheme(themeMode = themeMode) {
                 MobileAppRoot(
                     mobileModeStore = mobileModeStore,
                     sharedApkUri = pendingSharedApkUri,
@@ -284,8 +286,9 @@ private fun MobileAppRoot(mobileModeStore: MobileModeStore, sharedApkUri: Uri?, 
         decoratedEntries.getValue(TrackerTabKey) + decoratedEntries.getValue(currentTab)
     }
 
+    val palette = LocalPreciousMobilePalette.current
     Scaffold(
-        containerColor = PreciousMobileColors.Background,
+        containerColor = palette.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (showBottomBar) {
@@ -308,6 +311,7 @@ private fun MobileAppRoot(mobileModeStore: MobileModeStore, sharedApkUri: Uri?, 
 
 @Composable
 private fun MobileNavigationBar(selectedTabIndex: Int, onSelectTab: (Int) -> Unit) {
+    val palette = LocalPreciousMobilePalette.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -318,9 +322,9 @@ private fun MobileNavigationBar(selectedTabIndex: Int, onSelectTab: (Int) -> Uni
         Surface(
             modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp),
             shape = RoundedCornerShape(999.dp),
-            color = PreciousMobileColors.SurfaceHigh,
-            border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze.copy(alpha = 0.45f)),
-            shadowElevation = 10.dp,
+            color = palette.surfaceHigh,
+            border = BorderStroke(1.dp, palette.hairline.copy(alpha = 0.55f)),
+            shadowElevation = if (palette.isDark) 10.dp else 6.dp,
         ) {
             Row(
                 modifier = Modifier
@@ -333,12 +337,12 @@ private fun MobileNavigationBar(selectedTabIndex: Int, onSelectTab: (Int) -> Uni
                 TopLevelTabs.forEachIndexed { index, tab ->
                     val selected = selectedTabIndex == index
                     val pillColor by animateColorAsState(
-                        targetValue = if (selected) PreciousMobileColors.AmberContainer else Color.Transparent,
+                        targetValue = if (selected) palette.primaryContainer else Color.Transparent,
                         animationSpec = tween(durationMillis = 180),
                         label = "navPillColor",
                     )
                     val contentColor by animateColorAsState(
-                        targetValue = if (selected) PreciousMobileColors.Primary else PreciousMobileColors.OnSurfaceMuted,
+                        targetValue = if (selected) palette.primary else palette.onSurfaceMuted,
                         animationSpec = tween(durationMillis = 180),
                         label = "navContentColor",
                     )

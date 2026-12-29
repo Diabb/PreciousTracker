@@ -94,7 +94,7 @@ class HistoryViewModelTest {
             FakeReminderScheduler(),
             testDispatcher,
         )
-        val viewModel = HistoryViewModel(repo, fixedClock, testDispatcher)
+        val viewModel = HistoryViewModel(repo, com.diabb.precioustracker.mobile.core.data.MobileModeStore.forTesting(false), fixedClock, testDispatcher)
 
         viewModel.uiState.test {
             val initial = awaitItem()
@@ -197,7 +197,7 @@ class HistoryViewModelTest {
             FakeReminderScheduler(),
             testDispatcher,
         )
-        val viewModel = HistoryViewModel(repo, mutableClock, testDispatcher)
+        val viewModel = HistoryViewModel(repo, com.diabb.precioustracker.mobile.core.data.MobileModeStore.forTesting(false), mutableClock, testDispatcher)
 
         viewModel.uiState.test {
             val first = awaitItem()

@@ -73,10 +73,11 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.mobile.core.data.MobileThemeMode
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
+import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
-import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.DurationFormat
@@ -154,6 +155,8 @@ fun SettingsRoute(
         onSelectWatchApk = { apkPickerLauncher.launch(APK_MIME_TYPES) },
         onConfirmSendWatchApk = viewModel::confirmSendWatchApk,
         onCancelPendingWatchApk = viewModel::cancelPendingWatchApk,
+        onSelectThemeMode = viewModel::setThemeMode,
+        onToggleGeekStats = viewModel::setGeekStatsEnabled,
     )
 
     if (showNotifDeniedDialog) {
@@ -206,6 +209,8 @@ fun SettingsScreen(
     onSelectWatchApk: () -> Unit = {},
     onConfirmSendWatchApk: () -> Unit = {},
     onCancelPendingWatchApk: () -> Unit = {},
+    onSelectThemeMode: (MobileThemeMode) -> Unit = {},
+    onToggleGeekStats: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -231,18 +236,26 @@ fun SettingsScreen(
                     Icon(
                         painter = painterResource(R.drawable.ic_settings),
                         contentDescription = null,
-                        tint = PreciousMobileColors.Primary,
+                        tint = LocalPreciousMobilePalette.current.primary,
                         modifier = Modifier.size(24.dp),
                     )
                     Text(
                         text = stringResource(R.string.nav_settings),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = PreciousMobileColors.OnSurface,
+                        color = LocalPreciousMobilePalette.current.onSurface,
                     )
                 }
             }
             item(key = "settings_goal", contentType = "goal") { GoalSectionCard(state.settings, enabled, onUpdateSettings) }
+            item(key = "settings_display", contentType = "display") {
+                DisplayPreferencesCard(
+                    themeMode = state.themeMode,
+                    geekStatsEnabled = state.geekStatsEnabled,
+                    onSelectThemeMode = onSelectThemeMode,
+                    onToggleGeekStats = onToggleGeekStats,
+                )
+            }
             item(key = "settings_reminders", contentType = "reminders") {
                 RemindersSectionCard(
                     settings = state.settings,
@@ -395,16 +408,16 @@ private fun GoalSectionCard(settings: SnapshotSettings, enabled: Boolean, onUpda
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(painterResource(R.drawable.ic_clock), contentDescription = null, tint = PreciousMobileColors.Primary, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.settings_goal_section), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
+                Icon(painterResource(R.drawable.ic_clock), contentDescription = null, tint = LocalPreciousMobilePalette.current.primary, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.settings_goal_section), style = MaterialTheme.typography.titleMedium, color = LocalPreciousMobilePalette.current.onSurface)
             }
             Text(
                 text = "${displayedHours}h",
                 style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.SemiBold,
-                color = PreciousMobileColors.Primary,
+                color = LocalPreciousMobilePalette.current.primary,
                 modifier = Modifier
-                    .background(PreciousMobileColors.AmberContainer, RoundedCornerShape(999.dp))
+                    .background(LocalPreciousMobilePalette.current.primaryContainer, RoundedCornerShape(999.dp))
                     .padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
@@ -417,8 +430,8 @@ private fun GoalSectionCard(settings: SnapshotSettings, enabled: Boolean, onUpda
                 onClick = { updateHours(displayedHours - 1) },
                 enabled = enabled && displayedHours > DomainConstants.MIN_GOAL_HOURS,
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = PreciousMobileColors.SurfaceElevated,
-                    contentColor = PreciousMobileColors.Primary,
+                    containerColor = LocalPreciousMobilePalette.current.surfaceHighest,
+                    contentColor = LocalPreciousMobilePalette.current.primary,
                 ),
                 modifier = Modifier.size(48.dp),
             ) {
@@ -442,24 +455,24 @@ private fun GoalSectionCard(settings: SnapshotSettings, enabled: Boolean, onUpda
                     },
                     enabled = enabled,
                     colors = SliderDefaults.colors(
-                        thumbColor = PreciousMobileColors.Primary,
-                        activeTrackColor = PreciousMobileColors.Primary,
-                        inactiveTrackColor = PreciousMobileColors.Track,
-                        activeTickColor = PreciousMobileColors.OnPrimary,
-                        inactiveTickColor = PreciousMobileColors.OnSurfaceMuted,
+                        thumbColor = LocalPreciousMobilePalette.current.primary,
+                        activeTrackColor = LocalPreciousMobilePalette.current.primary,
+                        inactiveTrackColor = LocalPreciousMobilePalette.current.track,
+                        activeTickColor = LocalPreciousMobilePalette.current.onPrimary,
+                        inactiveTickColor = LocalPreciousMobilePalette.current.onSurfaceMuted,
                     ),
                 )
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("${DomainConstants.MIN_GOAL_HOURS}h", style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
-                    Text("${DomainConstants.MAX_GOAL_HOURS}h", style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
+                    Text("${DomainConstants.MIN_GOAL_HOURS}h", style = MaterialTheme.typography.labelSmall, color = LocalPreciousMobilePalette.current.onSurfaceMuted)
+                    Text("${DomainConstants.MAX_GOAL_HOURS}h", style = MaterialTheme.typography.labelSmall, color = LocalPreciousMobilePalette.current.onSurfaceMuted)
                 }
             }
             FilledTonalIconButton(
                 onClick = { updateHours(displayedHours + 1) },
                 enabled = enabled && displayedHours < DomainConstants.MAX_GOAL_HOURS,
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = PreciousMobileColors.SurfaceElevated,
-                    contentColor = PreciousMobileColors.Primary,
+                    containerColor = LocalPreciousMobilePalette.current.surfaceHighest,
+                    contentColor = LocalPreciousMobilePalette.current.primary,
                 ),
                 modifier = Modifier.size(48.dp),
             ) {
@@ -489,16 +502,16 @@ private fun RemindersSectionCard(
         R.string.settings_reminders_section_local
     }
     PreciousCard {
-        Text(stringResource(sectionTitleRes), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
+        Text(stringResource(sectionTitleRes), style = MaterialTheme.typography.titleMedium, color = LocalPreciousMobilePalette.current.onSurface)
         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
             ToggleRow(stringResource(R.string.settings_goal_notif), settings.goalNotifEnabled, enabled, null, null) {
                 onUpdateSettings(settings.copy(goalNotifEnabled = it))
             }
-            HorizontalDivider(color = PreciousMobileColors.HairlineBronze.copy(alpha = 0.35f))
+            HorizontalDivider(color = LocalPreciousMobilePalette.current.hairline.copy(alpha = 0.35f))
             ToggleRow(stringResource(R.string.settings_pause_notif), settings.pauseNotifEnabled, enabled, null, null) {
                 onUpdateSettings(settings.copy(pauseNotifEnabled = it))
             }
-            HorizontalDivider(color = PreciousMobileColors.HairlineBronze.copy(alpha = 0.35f))
+            HorizontalDivider(color = LocalPreciousMobilePalette.current.hairline.copy(alpha = 0.35f))
             ToggleRow(
                 label = stringResource(R.string.settings_morning_notif),
                 checked = settings.morningNotifEnabled,
@@ -506,7 +519,7 @@ private fun RemindersSectionCard(
                 timeText = DurationFormat.formatLocalTime(settings.morningHour, settings.morningMinute, is24Hour),
                 onTimeClick = onEditMorning,
             ) { onUpdateSettings(settings.copy(morningNotifEnabled = it)) }
-            HorizontalDivider(color = PreciousMobileColors.HairlineBronze.copy(alpha = 0.35f))
+            HorizontalDivider(color = LocalPreciousMobilePalette.current.hairline.copy(alpha = 0.35f))
             ToggleRow(
                 label = stringResource(R.string.settings_evening_notif),
                 checked = settings.eveningNotifEnabled,
@@ -525,9 +538,9 @@ private fun ToggleRow(label: String, checked: Boolean, enabled: Boolean, timeTex
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = PreciousMobileColors.OnSurface, modifier = Modifier.weight(1f))
+        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = LocalPreciousMobilePalette.current.onSurface, modifier = Modifier.weight(1f))
         if (timeText != null && onTimeClick != null) {
-            val timeColor = if (checked && enabled) PreciousMobileColors.Primary else PreciousMobileColors.OnSurfaceMuted
+            val timeColor = if (checked && enabled) LocalPreciousMobilePalette.current.primary else LocalPreciousMobilePalette.current.onSurfaceMuted
             Box(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
@@ -536,8 +549,8 @@ private fun ToggleRow(label: String, checked: Boolean, enabled: Boolean, timeTex
             ) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = PreciousMobileColors.SurfaceElevated,
-                    border = BorderStroke(1.dp, PreciousMobileColors.HairlineBronze),
+                    color = LocalPreciousMobilePalette.current.surfaceHighest,
+                    border = BorderStroke(1.dp, LocalPreciousMobilePalette.current.hairline),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -564,11 +577,11 @@ private fun ToggleRow(label: String, checked: Boolean, enabled: Boolean, timeTex
             onCheckedChange = onCheckedChange,
             enabled = enabled,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = PreciousMobileColors.OnPrimary,
-                checkedTrackColor = PreciousMobileColors.Primary,
-                uncheckedThumbColor = PreciousMobileColors.OnSurfaceMuted,
-                uncheckedTrackColor = PreciousMobileColors.SurfaceElevated,
-                uncheckedBorderColor = PreciousMobileColors.HairlineBronze,
+                checkedThumbColor = LocalPreciousMobilePalette.current.onPrimary,
+                checkedTrackColor = LocalPreciousMobilePalette.current.primary,
+                uncheckedThumbColor = LocalPreciousMobilePalette.current.onSurfaceMuted,
+                uncheckedTrackColor = LocalPreciousMobilePalette.current.surfaceHighest,
+                uncheckedBorderColor = LocalPreciousMobilePalette.current.hairline,
             ),
         )
     }
@@ -577,7 +590,7 @@ private fun ToggleRow(label: String, checked: Boolean, enabled: Boolean, timeTex
 @Composable
 private fun BackupSectionCard(canExport: Boolean, canImport: Boolean, onExportClick: () -> Unit, onImportClick: () -> Unit) {
     PreciousCard {
-        Text(stringResource(R.string.settings_backup_section), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
+        Text(stringResource(R.string.settings_backup_section), style = MaterialTheme.typography.titleMedium, color = LocalPreciousMobilePalette.current.onSurface)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onExportClick, enabled = canExport, shape = RoundedCornerShape(999.dp), modifier = Modifier.weight(1f).height(48.dp)) {
                 Icon(painterResource(R.drawable.ic_export), contentDescription = null, modifier = Modifier.size(16.dp))
@@ -595,15 +608,15 @@ private fun BackupSectionCard(canExport: Boolean, canImport: Boolean, onExportCl
 
 @Composable
 private fun DangerSectionCard(enabled: Boolean, onClearClick: () -> Unit) {
-    PreciousCard(containerColor = PreciousMobileColors.SurfaceLow) {
-        Text(stringResource(R.string.settings_danger_section), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.Error)
+    PreciousCard(containerColor = LocalPreciousMobilePalette.current.surface) {
+        Text(stringResource(R.string.settings_danger_section), style = MaterialTheme.typography.titleMedium, color = LocalPreciousMobilePalette.current.error)
         Button(
             onClick = onClearClick,
             enabled = enabled,
             shape = RoundedCornerShape(999.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = PreciousMobileColors.CrimsonContainer,
-                contentColor = PreciousMobileColors.Error,
+                containerColor = LocalPreciousMobilePalette.current.errorContainer,
+                contentColor = LocalPreciousMobilePalette.current.error,
             ),
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
@@ -623,31 +636,31 @@ private fun AboutSectionCard(
     onSwitchLocalClick: () -> Unit,
 ) {
     PreciousCard {
-        Text(stringResource(R.string.settings_about_section), style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
+        Text(stringResource(R.string.settings_about_section), style = MaterialTheme.typography.titleMedium, color = LocalPreciousMobilePalette.current.onSurface)
         val (dotColor, statusColor, status) = when (connectionState) {
             is WatchConnectionState.Connected -> Triple(
-                PreciousMobileColors.Success,
-                PreciousMobileColors.Success,
+                LocalPreciousMobilePalette.current.success,
+                LocalPreciousMobilePalette.current.success,
                 stringResource(R.string.connection_connected, connectionState.displayName),
             )
             WatchConnectionState.Disconnected -> Triple(
-                PreciousMobileColors.Primary,
-                PreciousMobileColors.OnSurface,
+                LocalPreciousMobilePalette.current.primary,
+                LocalPreciousMobilePalette.current.onSurface,
                 stringResource(R.string.connection_offline_title),
             )
             WatchConnectionState.WatchAppNotInstalled -> Triple(
-                PreciousMobileColors.Primary,
-                PreciousMobileColors.OnSurface,
+                LocalPreciousMobilePalette.current.primary,
+                LocalPreciousMobilePalette.current.onSurface,
                 stringResource(R.string.connection_watch_missing_title),
             )
             WatchConnectionState.AutonomousLocal -> Triple(
-                PreciousMobileColors.Primary,
-                PreciousMobileColors.OnSurface,
+                LocalPreciousMobilePalette.current.primary,
+                LocalPreciousMobilePalette.current.onSurface,
                 stringResource(R.string.connection_autonomous_title),
             )
             WatchConnectionState.PlayServicesUnavailable -> Triple(
-                PreciousMobileColors.Error,
-                PreciousMobileColors.Error,
+                LocalPreciousMobilePalette.current.error,
+                LocalPreciousMobilePalette.current.error,
                 stringResource(R.string.connection_gms_missing_title),
             )
         }
@@ -667,10 +680,10 @@ private fun AboutSectionCard(
             Text(
                 text = stringResource(R.string.settings_switch_local_hint),
                 style = MaterialTheme.typography.bodySmall,
-                color = PreciousMobileColors.OnSurfaceMuted,
+                color = LocalPreciousMobilePalette.current.onSurfaceMuted,
             )
         }
-        Text(stringResource(R.string.settings_standalone_note), style = MaterialTheme.typography.bodySmall, color = PreciousMobileColors.OnSurfaceMuted)
+        Text(stringResource(R.string.settings_standalone_note), style = MaterialTheme.typography.bodySmall, color = LocalPreciousMobilePalette.current.onSurfaceMuted)
     }
 }
 
@@ -683,7 +696,7 @@ private fun SettingsConfirmDialog(titleRes: Int, bodyRes: Int, onDismiss: () -> 
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 if (isDestructive) {
-                    Text(stringResource(R.string.action_confirm), color = PreciousMobileColors.Error)
+                    Text(stringResource(R.string.action_confirm), color = LocalPreciousMobilePalette.current.error)
                 } else {
                     Text(stringResource(R.string.action_confirm))
                 }
@@ -724,6 +737,97 @@ private fun settingsFeedbackMessageRes(feedback: SettingsFeedback, isCompanion: 
     SettingsFeedback.UPDATE_SENT -> R.string.watch_update_transfer_done
     SettingsFeedback.UPDATE_FAILED -> R.string.watch_update_err_transfer
     SettingsFeedback.UPDATE_DISCONNECTED -> R.string.watch_update_err_disconnected
+}
+
+@Composable
+private fun DisplayPreferencesCard(
+    themeMode: MobileThemeMode,
+    geekStatsEnabled: Boolean,
+    onSelectThemeMode: (MobileThemeMode) -> Unit,
+    onToggleGeekStats: (Boolean) -> Unit,
+) {
+    val palette = LocalPreciousMobilePalette.current
+    PreciousCard {
+        Text(
+            text = stringResource(R.string.settings_display_section),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.onSurface,
+        )
+        Text(
+            text = stringResource(R.string.settings_theme_label),
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.onSurfaceMuted,
+        )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            color = palette.surfaceHigh,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                listOf(
+                    MobileThemeMode.SYSTEM to R.string.settings_theme_system,
+                    MobileThemeMode.OBSIDIAN to R.string.settings_theme_dark,
+                    MobileThemeMode.ALABASTER to R.string.settings_theme_light,
+                ).forEach { (mode, labelRes) ->
+                    val selected = themeMode == mode
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(9.dp),
+                        color = if (selected) palette.primaryContainer else palette.surfaceHigh,
+                        onClick = { onSelectThemeMode(mode) },
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(labelRes),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (selected) palette.primary else palette.onSurfaceMuted,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalDivider(color = palette.hairline.copy(alpha = 0.5f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Switch) { onToggleGeekStats(!geekStatsEnabled) }
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.settings_geek_stats_title),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = palette.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.settings_geek_stats_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.onSurfaceMuted,
+                )
+            }
+            Switch(
+                checked = geekStatsEnabled,
+                onCheckedChange = onToggleGeekStats,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = palette.onPrimary,
+                    checkedTrackColor = palette.primary,
+                ),
+            )
+        }
+    }
 }
 
 @Preview

@@ -90,7 +90,7 @@ class SettingsViewModelTest {
                 com.diabb.precioustracker.mobile.core.update.ApkInspectionResult.Invalid
             override fun clearStaged() = Unit
         }
-        val viewModel = SettingsViewModel(repo, fixedClock, noopInspector)
+        val viewModel = SettingsViewModel(repo, com.diabb.precioustracker.mobile.core.data.MobileModeStore.forTesting(false), fixedClock, noopInspector)
 
         val outStream = ByteArrayOutputStream()
         val uri = mockk<Uri>()
@@ -174,7 +174,7 @@ class SettingsViewModelTest {
                 clearCalls++
             }
         }
-        val viewModel = SettingsViewModel(repo, fixedClock, inspector)
+        val viewModel = SettingsViewModel(repo, com.diabb.precioustracker.mobile.core.data.MobileModeStore.forTesting(false), fixedClock, inspector)
         val resolver = mockk<ContentResolver>()
         val uri = mockk<Uri>()
 

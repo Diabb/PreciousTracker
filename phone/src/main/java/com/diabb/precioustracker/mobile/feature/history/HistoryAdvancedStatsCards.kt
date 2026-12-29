@@ -37,7 +37,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
-import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
+import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.MonthlyStatsPoint
@@ -69,7 +69,7 @@ internal fun MonthlyComparisonCard(months: ImmutableList<MonthlyStatsPoint>, mod
             text = stringResource(R.string.history_monthly_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            color = PreciousMobileColors.OnSurface,
+            color = LocalPreciousMobilePalette.current.onSurface,
         )
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             visibleMonths.forEachIndexed { index, point ->
@@ -77,7 +77,7 @@ internal fun MonthlyComparisonCard(months: ImmutableList<MonthlyStatsPoint>, mod
                 val monthTitle = rawTitle.replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
                 MonthlyComparisonRow(monthTitle = monthTitle, point = point)
                 if (index < visibleMonths.lastIndex) {
-                    HorizontalDivider(color = PreciousMobileColors.HairlineBronze.copy(alpha = 0.25f))
+                    HorizontalDivider(color = LocalPreciousMobilePalette.current.hairline.copy(alpha = 0.25f))
                 }
             }
         }
@@ -92,7 +92,7 @@ internal fun MonthlyComparisonCard(months: ImmutableList<MonthlyStatsPoint>, mod
                     } else {
                         stringResource(R.string.history_monthly_show_more, months.size)
                     },
-                    color = PreciousMobileColors.Primary,
+                    color = LocalPreciousMobilePalette.current.primary,
                 )
             }
         }
@@ -104,9 +104,9 @@ private fun MonthlyComparisonRow(monthTitle: String, point: MonthlyStatsPoint) {
     val avgCompact = DurationFormat.formatCompact(point.averageActiveDayMillis)
     val avgText = stringResource(R.string.history_monthly_avg_suffix, avgCompact)
     val rateColor = when {
-        point.evaluatedDays == 0 -> PreciousMobileColors.OnSurfaceMuted
-        point.successRatePercent >= SUCCESS_HIGHLIGHT_PERCENT -> PreciousMobileColors.Success
-        else -> PreciousMobileColors.Primary
+        point.evaluatedDays == 0 -> LocalPreciousMobilePalette.current.onSurfaceMuted
+        point.successRatePercent >= SUCCESS_HIGHLIGHT_PERCENT -> LocalPreciousMobilePalette.current.success
+        else -> LocalPreciousMobilePalette.current.primary
     }
     val rowA11y = stringResource(
         R.string.history_monthly_row_a11y,
@@ -131,7 +131,7 @@ private fun MonthlyComparisonRow(monthTitle: String, point: MonthlyStatsPoint) {
                 text = monthTitle,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
-                color = PreciousMobileColors.OnSurface,
+                color = LocalPreciousMobilePalette.current.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -139,7 +139,7 @@ private fun MonthlyComparisonRow(monthTitle: String, point: MonthlyStatsPoint) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val delta = point.deltaSuccessRateVsPrevious
                 if (delta != null && delta != 0) {
-                    val deltaColor = if (delta > 0) PreciousMobileColors.Success else PreciousMobileColors.Error
+                    val deltaColor = if (delta > 0) LocalPreciousMobilePalette.current.success else LocalPreciousMobilePalette.current.error
                     val prefix = if (delta > 0) "+" else ""
                     Text(
                         text = "$prefix$delta%",
@@ -161,7 +161,7 @@ private fun MonthlyComparisonRow(monthTitle: String, point: MonthlyStatsPoint) {
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .background(PreciousMobileColors.Track.copy(alpha = 0.35f)),
+                .background(LocalPreciousMobilePalette.current.track.copy(alpha = 0.35f)),
         ) {
             if (fraction > 0f) {
                 Box(
@@ -180,12 +180,12 @@ private fun MonthlyComparisonRow(monthTitle: String, point: MonthlyStatsPoint) {
             Text(
                 text = "${point.goalMetDays}/${point.evaluatedDays}",
                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                color = PreciousMobileColors.OnSurfaceMuted,
+                color = LocalPreciousMobilePalette.current.onSurfaceMuted,
             )
             Text(
                 text = avgText,
                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                color = PreciousMobileColors.OnSurfaceMuted,
+                color = LocalPreciousMobilePalette.current.onSurfaceMuted,
             )
         }
     }
@@ -215,12 +215,12 @@ internal fun WearProfileCard(profile: WearProfileStats, modifier: Modifier = Mod
                 text = stringResource(R.string.history_profile_title),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = PreciousMobileColors.OnSurface,
+                color = LocalPreciousMobilePalette.current.onSurface,
             )
             Text(
                 text = stringResource(R.string.history_profile_analyzed_days, profile.analyzedDays),
                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                color = PreciousMobileColors.OnSurfaceMuted,
+                color = LocalPreciousMobilePalette.current.onSurfaceMuted,
             )
         }
         Row(
@@ -232,7 +232,7 @@ internal fun WearProfileCard(profile: WearProfileStats, modifier: Modifier = Mod
                 WeekdayProfileColumn(point = dayPoint, locale = locale, modifier = Modifier.weight(1f))
             }
         }
-        HorizontalDivider(color = PreciousMobileColors.HairlineBronze.copy(alpha = 0.3f))
+        HorizontalDivider(color = LocalPreciousMobilePalette.current.hairline.copy(alpha = 0.3f))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -249,10 +249,10 @@ private fun WeekdayProfileColumn(point: WeekdayStatsPoint, locale: Locale, modif
     val shortDay = point.dayOfWeek.getDisplayName(TextStyle.NARROW, locale).uppercase(locale)
     val fullDay = point.dayOfWeek.getDisplayName(TextStyle.FULL, locale)
     val barColor = when {
-        point.evaluatedDays == 0 -> PreciousMobileColors.Track.copy(alpha = 0.35f)
-        point.successRatePercent >= SUCCESS_HIGHLIGHT_PERCENT -> PreciousMobileColors.Success
-        point.successRatePercent > 0 -> PreciousMobileColors.Primary
-        else -> PreciousMobileColors.Error.copy(alpha = 0.72f)
+        point.evaluatedDays == 0 -> LocalPreciousMobilePalette.current.track.copy(alpha = 0.35f)
+        point.successRatePercent >= SUCCESS_HIGHLIGHT_PERCENT -> LocalPreciousMobilePalette.current.success
+        point.successRatePercent > 0 -> LocalPreciousMobilePalette.current.primary
+        else -> LocalPreciousMobilePalette.current.error.copy(alpha = 0.72f)
     }
     val barHeightDp = if (point.evaluatedDays > 0) {
         ((point.successRatePercent / PERCENT_SCALE) * MINI_BAR_MAX_HEIGHT_DP).coerceIn(MINI_BAR_MIN_HEIGHT_DP, MINI_BAR_MAX_HEIGHT_DP)
@@ -268,7 +268,7 @@ private fun WeekdayProfileColumn(point: WeekdayStatsPoint, locale: Locale, modif
         Text(
             text = if (point.evaluatedDays > 0) "${point.successRatePercent}%" else "-",
             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-            color = if (point.evaluatedDays > 0) PreciousMobileColors.OnSurfaceMuted else PreciousMobileColors.OnSurfaceMuted.copy(alpha = 0.5f),
+            color = if (point.evaluatedDays > 0) LocalPreciousMobilePalette.current.onSurfaceMuted else LocalPreciousMobilePalette.current.onSurfaceMuted.copy(alpha = 0.5f),
             maxLines = 1,
         )
         Box(
@@ -287,7 +287,7 @@ private fun WeekdayProfileColumn(point: WeekdayStatsPoint, locale: Locale, modif
             text = shortDay,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium,
-            color = PreciousMobileColors.OnSurface,
+            color = LocalPreciousMobilePalette.current.onSurface,
         )
     }
 }
@@ -298,7 +298,7 @@ private fun ProfileMetric(label: String, value: String, modifier: Modifier = Mod
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = PreciousMobileColors.OnSurfaceMuted,
+            color = LocalPreciousMobilePalette.current.onSurfaceMuted,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -308,7 +308,7 @@ private fun ProfileMetric(label: String, value: String, modifier: Modifier = Mod
             text = value,
             style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
             fontWeight = FontWeight.SemiBold,
-            color = PreciousMobileColors.OnSurface,
+            color = LocalPreciousMobilePalette.current.onSurface,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

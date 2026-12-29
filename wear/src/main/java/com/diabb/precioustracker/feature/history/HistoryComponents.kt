@@ -180,7 +180,8 @@ fun WeeklyBarsChart(points: ImmutableList<DayBarPoint>, modifier: Modifier = Mod
         Spacer(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .padding(horizontal = 16.dp)
+                .height(52.dp)
                 .drawWithCache {
                     val corner = CornerRadius(BAR_CORNER_RADIUS_DP.dp.toPx(), BAR_CORNER_RADIUS_DP.dp.toPx())
                     val dashEffect = PathEffect.dashPathEffect(floatArrayOf(DASH_INTERVAL, DASH_INTERVAL))

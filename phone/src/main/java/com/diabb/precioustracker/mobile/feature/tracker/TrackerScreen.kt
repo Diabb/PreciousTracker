@@ -69,7 +69,7 @@ import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
 import com.diabb.precioustracker.mobile.core.designsystem.MobileGoalForgedEffectOverlay
 import com.diabb.precioustracker.mobile.core.designsystem.MobileOneRingIndicator
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
-import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
+import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousTonalTile
 import com.diabb.precioustracker.mobile.core.designsystem.mobilePauseBreathing
@@ -84,7 +84,6 @@ import java.time.ZoneId
 import kotlin.math.roundToInt
 
 private const val FULL_DAY_HOURS = 24
-private const val LOW_PAUSE_THRESHOLD = 0.25f
 private const val MAX_INCOMPLETE_PERCENT = 99
 
 @Composable
@@ -115,6 +114,7 @@ fun TrackerRoute(
         onPause = viewModel::onPause,
         onResume = viewModel::onResume,
         onFinish = viewModel::onFinish,
+        onRetroactiveResume = viewModel::onRetroactiveResume,
         onOpenMedical = onOpenMedical,
     )
 }
@@ -128,6 +128,7 @@ fun TrackerScreen(
     onResume: () -> Unit,
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
+    onRetroactiveResume: (Int) -> Unit = {},
     onOpenMedical: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -214,7 +215,7 @@ fun TrackerScreen(
                     Text(
                         text = stringResource(emptyRes),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = PreciousMobileColors.OnSurfaceMuted,
+                        color = LocalPreciousMobilePalette.current.onSurfaceMuted,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
@@ -237,6 +238,16 @@ fun TrackerScreen(
                 onFinish = { showFinishConfirm = true },
                 modifier = Modifier.padding(bottom = 8.dp),
             )
+            if (state.hasSnapshot && state.status == SnapshotWearStatus.PAUSED && !state.isGoalReached) {
+                RetroactiveResumeBar(
+                    enabled = state.isConnected && !state.isCommandInFlight,
+                    onSelectMinutes = { minutes ->
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onRetroactiveResume(minutes)
+                    },
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
         }
     }
 
@@ -281,14 +292,14 @@ private fun TrackerHeaderRow(isConnected: Boolean, isSyncing: Boolean, lastSyncL
         Icon(
             painter = painterResource(R.drawable.ic_precious),
             contentDescription = null,
-            tint = PreciousMobileColors.Primary,
+            tint = LocalPreciousMobilePalette.current.primary,
             modifier = Modifier.size(24.dp),
         )
         Text(
             text = stringResource(R.string.app_name),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
-            color = PreciousMobileColors.OnSurface,
+            color = LocalPreciousMobilePalette.current.onSurface,
             modifier = Modifier.weight(1f),
         )
         if (isConnected) {
@@ -309,7 +320,7 @@ private fun TrackerFinishConfirmDialog(onDismiss: () -> Unit, onConfirm: () -> U
         text = { Text(stringResource(R.string.tracker_finish_confirm_desc)) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.action_confirm), color = PreciousMobileColors.Error)
+                Text(stringResource(R.string.action_confirm), color = LocalPreciousMobilePalette.current.error)
             }
         },
         dismissButton = {
@@ -322,32 +333,32 @@ private fun TrackerFinishConfirmDialog(onDismiss: () -> Unit, onConfirm: () -> U
 private fun ConnectedHeaderStatus(isSyncing: Boolean, lastSyncLabel: String?, onRefresh: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = PreciousMobileColors.SurfaceHigh,
+        color = LocalPreciousMobilePalette.current.surfaceHigh,
     ) {
         Row(
             modifier = Modifier.padding(start = 12.dp, end = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(modifier = Modifier.size(8.dp).background(PreciousMobileColors.Success, RoundedCornerShape(4.dp)))
+            Box(modifier = Modifier.size(8.dp).background(LocalPreciousMobilePalette.current.success, RoundedCornerShape(4.dp)))
             if (lastSyncLabel != null) {
                 Text(
                     text = lastSyncLabel,
                     style = MaterialTheme.typography.labelMedium,
-                    color = PreciousMobileColors.OnSurfaceMuted,
+                    color = LocalPreciousMobilePalette.current.onSurfaceMuted,
                     maxLines = 1,
                 )
             }
             if (isSyncing) {
                 Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = PreciousMobileColors.Primary)
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = LocalPreciousMobilePalette.current.primary)
                 }
             } else {
                 IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
                     Icon(
                         painter = painterResource(R.drawable.ic_refresh),
                         contentDescription = stringResource(R.string.action_refresh),
-                        tint = PreciousMobileColors.Primary,
+                        tint = LocalPreciousMobilePalette.current.primary,
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -359,10 +370,10 @@ private fun ConnectedHeaderStatus(isSyncing: Boolean, lastSyncLabel: String?, on
 @Composable
 private fun TrackerHeroSection(state: TrackerUiState, is24Hour: Boolean, now: Instant, zone: ZoneId, goalForgedTrigger: Int, reducedMotion: Boolean) {
     val (accent, pillBg) = when {
-        state.isOvertime24h -> PreciousMobileColors.Error to PreciousMobileColors.CrimsonContainer
-        state.isGoalReached -> PreciousMobileColors.Success to PreciousMobileColors.SageContainer
-        state.status == SnapshotWearStatus.WEARING -> PreciousMobileColors.Primary to PreciousMobileColors.AmberContainer
-        else -> PreciousMobileColors.OnSurfaceMuted to PreciousMobileColors.SurfaceHigh
+        state.isOvertime24h -> LocalPreciousMobilePalette.current.error to LocalPreciousMobilePalette.current.errorContainer
+        state.isGoalReached -> LocalPreciousMobilePalette.current.success to LocalPreciousMobilePalette.current.successContainer
+        state.status == SnapshotWearStatus.WEARING -> LocalPreciousMobilePalette.current.primary to LocalPreciousMobilePalette.current.primaryContainer
+        else -> LocalPreciousMobilePalette.current.onSurfaceMuted to LocalPreciousMobilePalette.current.surfaceHigh
     }
     val statusText = when (state.status) {
         SnapshotWearStatus.IDLE -> stringResource(R.string.tracker_status_idle)
@@ -408,12 +419,12 @@ private fun TrackerHeroSection(state: TrackerUiState, is24Hour: Boolean, now: In
                     Text(
                         text = DurationFormat.formatClock(state.wornMillis),
                         style = MaterialTheme.typography.displayMedium,
-                        color = PreciousMobileColors.OnSurface,
+                        color = LocalPreciousMobilePalette.current.onSurface,
                     )
                     Text(
                         text = stringResource(R.string.tracker_goal_label, state.goalHours),
                         style = MaterialTheme.typography.bodySmall,
-                        color = PreciousMobileColors.OnSurfaceMuted,
+                        color = LocalPreciousMobilePalette.current.onSurfaceMuted,
                     )
                     val progressLine = if (state.isGoalReached) {
                         stringResource(R.string.tracker_progress_done, percent)
@@ -423,7 +434,7 @@ private fun TrackerHeroSection(state: TrackerUiState, is24Hour: Boolean, now: In
                     Text(
                         text = progressLine,
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (state.isGoalReached) PreciousMobileColors.Success else PreciousMobileColors.Primary,
+                        color = if (state.isGoalReached) LocalPreciousMobilePalette.current.success else LocalPreciousMobilePalette.current.primary,
                     )
                 }
             }
@@ -439,23 +450,23 @@ private fun TrackerHeroSection(state: TrackerUiState, is24Hour: Boolean, now: In
 @Composable
 private fun TrackerStatusFootnote(state: TrackerUiState, is24Hour: Boolean, now: Instant, zone: ZoneId) {
     when {
-        state.isOvertime24h -> Surface(shape = RoundedCornerShape(999.dp), color = PreciousMobileColors.CrimsonContainer) {
+        state.isOvertime24h -> Surface(shape = RoundedCornerShape(999.dp), color = LocalPreciousMobilePalette.current.errorContainer) {
             Text(
                 text = stringResource(R.string.tracker_overtime_warning),
                 style = MaterialTheme.typography.labelMedium,
-                color = PreciousMobileColors.Error,
+                color = LocalPreciousMobilePalette.current.error,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
-        state.isGoalReached -> Surface(shape = RoundedCornerShape(999.dp), color = PreciousMobileColors.SageContainer) {
+        state.isGoalReached -> Surface(shape = RoundedCornerShape(999.dp), color = LocalPreciousMobilePalette.current.successContainer) {
             Text(
                 text = stringResource(R.string.tracker_goal_reached),
                 style = MaterialTheme.typography.labelMedium,
-                color = PreciousMobileColors.Success,
+                color = LocalPreciousMobilePalette.current.success,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
-        state.estimatedGoalEndEpochMs != null -> {
+        state.estimatedGoalEndEpochMs != null && state.status == SnapshotWearStatus.WEARING -> {
             val estimate = DurationFormat.formatEstimatedEnd(
                 estimatedGoalEnd = Instant.ofEpochMilli(state.estimatedGoalEndEpochMs),
                 now = now,
@@ -467,13 +478,38 @@ private fun TrackerStatusFootnote(state: TrackerUiState, is24Hour: Boolean, now:
             } else {
                 stringResource(R.string.tracker_estimated_end, estimate.formattedTime)
             }
-            Surface(shape = RoundedCornerShape(999.dp), color = PreciousMobileColors.SurfaceHigh) {
+            Surface(shape = RoundedCornerShape(999.dp), color = LocalPreciousMobilePalette.current.surfaceHigh) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
-                    color = PreciousMobileColors.OnSurface,
+                    color = LocalPreciousMobilePalette.current.onSurface,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                 )
+            }
+        }
+        state.hasSnapshot && !state.isGoalReached && state.status != SnapshotWearStatus.WEARING -> {
+            val goalMillis = state.goalHours.coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
+            val remainingMillis = (goalMillis - state.wornMillis).coerceAtLeast(0L)
+            if (remainingMillis > 0L) {
+                val estimate = DurationFormat.formatEstimatedEnd(
+                    estimatedGoalEnd = now.plusMillis(remainingMillis),
+                    now = now,
+                    zoneId = zone,
+                    is24Hour = is24Hour,
+                )
+                val label = if (estimate.isNextDay) {
+                    stringResource(R.string.tracker_theoretical_end_tomorrow, estimate.formattedTime)
+                } else {
+                    stringResource(R.string.tracker_theoretical_end, estimate.formattedTime)
+                }
+                Surface(shape = RoundedCornerShape(999.dp), color = LocalPreciousMobilePalette.current.surfaceHigh) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = LocalPreciousMobilePalette.current.primary,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    )
+                }
             }
         }
     }
@@ -527,10 +563,10 @@ private fun FinishButton(enabled: Boolean, shape: RoundedCornerShape, onClick: (
         shape = shape,
         modifier = modifier,
         colors = ButtonDefaults.buttonColors(
-            containerColor = PreciousMobileColors.SurfaceHighest,
-            contentColor = PreciousMobileColors.OnSurface,
-            disabledContainerColor = PreciousMobileColors.SurfaceHigh.copy(alpha = 0.45f),
-            disabledContentColor = PreciousMobileColors.OnSurfaceMuted.copy(alpha = 0.45f),
+            containerColor = LocalPreciousMobilePalette.current.surfaceHighest,
+            contentColor = LocalPreciousMobilePalette.current.onSurface,
+            disabledContainerColor = LocalPreciousMobilePalette.current.surfaceHigh.copy(alpha = 0.45f),
+            disabledContentColor = LocalPreciousMobilePalette.current.onSurfaceMuted.copy(alpha = 0.45f),
         ),
     ) {
         Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(18.dp))
@@ -540,16 +576,56 @@ private fun FinishButton(enabled: Boolean, shape: RoundedCornerShape, onClick: (
 }
 
 @Composable
+private fun RetroactiveResumeBar(enabled: Boolean, onSelectMinutes: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = LocalPreciousMobilePalette.current.surface,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(R.string.tracker_retro_resume_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = LocalPreciousMobilePalette.current.onSurfaceMuted,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(15 to "-15m", 30 to "-30m", 60 to "-1h").forEach { (minutes, chipLabel) ->
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = LocalPreciousMobilePalette.current.primaryContainer,
+                        onClick = { onSelectMinutes(minutes) },
+                        enabled = enabled,
+                    ) {
+                        Text(
+                            text = chipLabel,
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            color = LocalPreciousMobilePalette.current.primary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instant, zone: ZoneId, onOpenMedical: () -> Unit) {
     val goalMillis = state.goalHours.coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
     val remainingMillis = (goalMillis - state.wornMillis).coerceAtLeast(0L)
     val maxPauseMillis = (FULL_DAY_HOURS - state.goalHours).coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
     val pauseRatio = if (state.hasSnapshot) (state.remainingPauseMillis.toFloat() / maxPauseMillis).coerceIn(0f, 1f) else 0f
+    val pauseCriticalMs = 45L * 60_000L
+    val pauseWarnMs = 120L * 60_000L
     val pauseColor = when {
-        !state.hasSnapshot -> PreciousMobileColors.OnSurfaceMuted
-        state.remainingPauseMillis == 0L || pauseRatio < LOW_PAUSE_THRESHOLD -> PreciousMobileColors.Error
-        state.status == SnapshotWearStatus.PAUSED -> PreciousMobileColors.Primary
-        else -> PreciousMobileColors.Success
+        !state.hasSnapshot -> LocalPreciousMobilePalette.current.onSurfaceMuted
+        state.remainingPauseMillis < pauseCriticalMs -> LocalPreciousMobilePalette.current.error
+        state.remainingPauseMillis < pauseWarnMs -> LocalPreciousMobilePalette.current.primary
+        else -> LocalPreciousMobilePalette.current.success
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -560,7 +636,7 @@ private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instan
             PreciousTonalTile(modifier = Modifier.weight(1f).fillMaxHeight()) {
                 KpiTileHeader(
                     iconRes = R.drawable.ic_clock,
-                    tint = if (state.hasSnapshot) PreciousMobileColors.Primary else PreciousMobileColors.OnSurfaceMuted,
+                    tint = if (state.hasSnapshot) LocalPreciousMobilePalette.current.primary else LocalPreciousMobilePalette.current.onSurfaceMuted,
                     label = stringResource(R.string.tracker_remaining_label),
                 )
                 Text(
@@ -571,9 +647,9 @@ private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instan
                     },
                     style = MaterialTheme.typography.titleLarge,
                     color = when {
-                        !state.hasSnapshot -> PreciousMobileColors.OnSurfaceMuted
-                        state.isGoalReached -> PreciousMobileColors.Success
-                        else -> PreciousMobileColors.OnSurface
+                        !state.hasSnapshot -> LocalPreciousMobilePalette.current.onSurfaceMuted
+                        state.isGoalReached -> LocalPreciousMobilePalette.current.success
+                        else -> LocalPreciousMobilePalette.current.onSurface
                     },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -585,14 +661,14 @@ private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instan
                     text = if (state.hasSnapshot) DurationFormat.formatCompact(state.remainingPauseMillis) else "-",
                     style = MaterialTheme.typography.titleLarge,
                     color = when {
-                        !state.hasSnapshot -> PreciousMobileColors.OnSurfaceMuted
-                        state.remainingPauseMillis == 0L -> PreciousMobileColors.Error
-                        else -> PreciousMobileColors.OnSurface
+                        !state.hasSnapshot -> LocalPreciousMobilePalette.current.onSurfaceMuted
+                        state.remainingPauseMillis == 0L -> LocalPreciousMobilePalette.current.error
+                        else -> LocalPreciousMobilePalette.current.onSurface
                     },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Box(modifier = Modifier.fillMaxWidth().height(4.dp).background(PreciousMobileColors.Track, RoundedCornerShape(2.dp))) {
+                Box(modifier = Modifier.fillMaxWidth().height(4.dp).background(LocalPreciousMobilePalette.current.track, RoundedCornerShape(2.dp))) {
                     if (state.hasSnapshot && pauseRatio > 0f) {
                         Box(modifier = Modifier.fillMaxWidth(pauseRatio).height(4.dp).background(pauseColor, RoundedCornerShape(2.dp)))
                     }
@@ -602,7 +678,7 @@ private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instan
                     Text(
                         text = DurationFormat.formatTimeOfDay(deadline, zone, is24Hour),
                         style = MaterialTheme.typography.labelSmall,
-                        color = PreciousMobileColors.Primary,
+                        color = LocalPreciousMobilePalette.current.primary,
                         maxLines = 1,
                     )
                 }
@@ -613,11 +689,11 @@ private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instan
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             PreciousTonalTile(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                KpiTileHeader(iconRes = R.drawable.ic_flame, tint = PreciousMobileColors.Primary, label = stringResource(R.string.tracker_streak_label))
+                KpiTileHeader(iconRes = R.drawable.ic_flame, tint = LocalPreciousMobilePalette.current.primary, label = stringResource(R.string.tracker_streak_label))
                 Text(
                     text = pluralStringResource(R.plurals.days_count, state.streakDays, state.streakDays),
                     style = MaterialTheme.typography.titleLarge,
-                    color = PreciousMobileColors.OnSurface,
+                    color = LocalPreciousMobilePalette.current.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -637,13 +713,13 @@ private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instan
                     Icon(
                         painter = painterResource(R.drawable.ic_science),
                         contentDescription = null,
-                        tint = PreciousMobileColors.Success,
+                        tint = LocalPreciousMobilePalette.current.success,
                         modifier = Modifier.size(15.dp),
                     )
                     Text(
                         text = stringResource(R.string.tracker_next_test_label),
                         style = MaterialTheme.typography.labelMedium,
-                        color = PreciousMobileColors.OnSurfaceMuted,
+                        color = LocalPreciousMobilePalette.current.onSurfaceMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
@@ -651,7 +727,7 @@ private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instan
                     Icon(
                         painter = painterResource(R.drawable.ic_chevron_right),
                         contentDescription = null,
-                        tint = PreciousMobileColors.OnSurfaceMuted,
+                        tint = LocalPreciousMobilePalette.current.onSurfaceMuted,
                         modifier = Modifier.size(15.dp),
                     )
                 }
@@ -667,7 +743,7 @@ private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instan
                 Text(
                     text = nextLabel,
                     style = MaterialTheme.typography.titleMedium,
-                    color = if (state.daysUntilNextTest == null) PreciousMobileColors.OnSurfaceMuted else PreciousMobileColors.OnSurface,
+                    color = if (state.daysUntilNextTest == null) LocalPreciousMobilePalette.current.onSurfaceMuted else LocalPreciousMobilePalette.current.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -683,7 +759,7 @@ private fun KpiTileHeader(iconRes: Int, tint: Color, label: String) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = PreciousMobileColors.OnSurfaceMuted,
+            color = LocalPreciousMobilePalette.current.onSurfaceMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -692,10 +768,10 @@ private fun KpiTileHeader(iconRes: Int, tint: Color, label: String) {
 
 @Composable
 private fun TrackerCatchUpCard(combinedMillis: Long, targetMillis: Long, remainingMillis: Long) {
-    PreciousCard(containerColor = PreciousMobileColors.SurfaceHigh) {
+    PreciousCard(containerColor = LocalPreciousMobilePalette.current.surfaceHigh) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(painterResource(R.drawable.ic_clock), contentDescription = null, tint = PreciousMobileColors.Primary, modifier = Modifier.size(16.dp))
-            Text(stringResource(R.string.tracker_catchup_title), style = MaterialTheme.typography.labelLarge, color = PreciousMobileColors.Primary)
+            Icon(painterResource(R.drawable.ic_clock), contentDescription = null, tint = LocalPreciousMobilePalette.current.primary, modifier = Modifier.size(16.dp))
+            Text(stringResource(R.string.tracker_catchup_title), style = MaterialTheme.typography.labelLarge, color = LocalPreciousMobilePalette.current.primary)
         }
         Text(
             text = stringResource(
@@ -705,7 +781,7 @@ private fun TrackerCatchUpCard(combinedMillis: Long, targetMillis: Long, remaini
                 DurationFormat.formatClock(remainingMillis),
             ),
             style = MaterialTheme.typography.bodyMedium,
-            color = PreciousMobileColors.OnSurface,
+            color = LocalPreciousMobilePalette.current.onSurface,
         )
     }
 }

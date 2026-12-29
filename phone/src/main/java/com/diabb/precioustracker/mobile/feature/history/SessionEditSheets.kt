@@ -72,7 +72,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
-import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
+import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.mobile.feature.common.commandMessageRes
 import com.diabb.precioustracker.shared.domain.DurationFormat
@@ -234,7 +234,7 @@ internal fun SessionRangeEditorScreen(
         selectedDate, startMs, endMs, crossesMidnight, isRemoval, segments,
         overlapMillis, currentDayTotalMillis, projectedDayTotalMillis, goalHours, nowEpochMs, errorText,
     )
-    val accent = if (isRemoval) PreciousMobileColors.Error else PreciousMobileColors.Primary
+    val accent = if (isRemoval) LocalPreciousMobilePalette.current.error else LocalPreciousMobilePalette.current.primary
     val durationPresets = remember(isRemoval, goalHours) { computeDurationPresets(isRemoval, goalHours) }
     val applyRange: (LocalTime, LocalTime) -> Unit = { start, end ->
         startHour = start.hour
@@ -342,7 +342,7 @@ private enum class EditorPicker { DATE, START_TIME, END_TIME }
 @Composable
 private fun EditorHeaderRow(title: String, isRemoval: Boolean, onBack: () -> Unit) {
     val iconRes = if (isRemoval) R.drawable.ic_delete else R.drawable.ic_add
-    val tint = if (isRemoval) PreciousMobileColors.Error else PreciousMobileColors.Primary
+    val tint = if (isRemoval) LocalPreciousMobilePalette.current.error else LocalPreciousMobilePalette.current.primary
     Box(modifier = Modifier.fillMaxWidth()) {
         IconButton(
             onClick = onBack,
@@ -351,7 +351,7 @@ private fun EditorHeaderRow(title: String, isRemoval: Boolean, onBack: () -> Uni
             Icon(
                 painter = painterResource(R.drawable.ic_arrow_back),
                 contentDescription = stringResource(R.string.action_back),
-                tint = PreciousMobileColors.OnSurface,
+                tint = LocalPreciousMobilePalette.current.onSurface,
             )
         }
         Row(
@@ -360,7 +360,7 @@ private fun EditorHeaderRow(title: String, isRemoval: Boolean, onBack: () -> Uni
             modifier = Modifier.align(Alignment.Center),
         ) {
             Icon(painterResource(iconRes), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-            Text(text = title, style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface, maxLines = 1)
+            Text(text = title, style = MaterialTheme.typography.titleMedium, color = LocalPreciousMobilePalette.current.onSurface, maxLines = 1)
         }
     }
 }
@@ -374,12 +374,12 @@ private fun ModeSegmentedRow(isRemoval: Boolean, onSelectMode: (Boolean) -> Unit
             onClick = { onSelectMode(false) },
             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
             colors = SegmentedButtonDefaults.colors(
-                activeContainerColor = PreciousMobileColors.AmberContainer,
-                activeContentColor = PreciousMobileColors.Primary,
-                inactiveContainerColor = PreciousMobileColors.Surface,
-                inactiveContentColor = PreciousMobileColors.OnSurfaceMuted,
-                activeBorderColor = PreciousMobileColors.Primary,
-                inactiveBorderColor = PreciousMobileColors.HairlineBronze,
+                activeContainerColor = LocalPreciousMobilePalette.current.primaryContainer,
+                activeContentColor = LocalPreciousMobilePalette.current.primary,
+                inactiveContainerColor = LocalPreciousMobilePalette.current.surface,
+                inactiveContentColor = LocalPreciousMobilePalette.current.onSurfaceMuted,
+                activeBorderColor = LocalPreciousMobilePalette.current.primary,
+                inactiveBorderColor = LocalPreciousMobilePalette.current.hairline,
             ),
             icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(16.dp)) },
         ) {
@@ -390,12 +390,12 @@ private fun ModeSegmentedRow(isRemoval: Boolean, onSelectMode: (Boolean) -> Unit
             onClick = { onSelectMode(true) },
             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
             colors = SegmentedButtonDefaults.colors(
-                activeContainerColor = PreciousMobileColors.CrimsonContainer,
-                activeContentColor = PreciousMobileColors.Error,
-                inactiveContainerColor = PreciousMobileColors.Surface,
-                inactiveContentColor = PreciousMobileColors.OnSurfaceMuted,
-                activeBorderColor = PreciousMobileColors.Error,
-                inactiveBorderColor = PreciousMobileColors.HairlineBronze,
+                activeContainerColor = LocalPreciousMobilePalette.current.errorContainer,
+                activeContentColor = LocalPreciousMobilePalette.current.error,
+                inactiveContainerColor = LocalPreciousMobilePalette.current.surface,
+                inactiveContentColor = LocalPreciousMobilePalette.current.onSurfaceMuted,
+                activeBorderColor = LocalPreciousMobilePalette.current.error,
+                inactiveBorderColor = LocalPreciousMobilePalette.current.hairline,
             ),
             icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null, modifier = Modifier.size(16.dp)) },
         ) {
@@ -431,7 +431,7 @@ private fun DateQuickRow(selectedDate: LocalDate, today: LocalDate, onSelectDate
 
 @Composable
 private fun EditorFooterBar(errorText: String?, onSnapClick: (() -> Unit)?, isRemoval: Boolean, submitEnabled: Boolean, onSubmit: () -> Unit) {
-    Surface(color = PreciousMobileColors.Background, tonalElevation = 2.dp) {
+    Surface(color = LocalPreciousMobilePalette.current.background, tonalElevation = 2.dp) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -450,15 +450,15 @@ private fun EditorSubmitButton(isRemoval: Boolean, enabled: Boolean, onClick: ()
     val labelRes = if (isRemoval) R.string.action_remove_time else R.string.action_save
     val colors = if (isRemoval) {
         ButtonDefaults.buttonColors(
-            containerColor = PreciousMobileColors.DestructiveContainer,
-            contentColor = PreciousMobileColors.OnDestructive,
-            disabledContainerColor = PreciousMobileColors.SurfaceElevated,
-            disabledContentColor = PreciousMobileColors.OnSurfaceMuted,
+            containerColor = LocalPreciousMobilePalette.current.error,
+            contentColor = LocalPreciousMobilePalette.current.onError,
+            disabledContainerColor = LocalPreciousMobilePalette.current.surfaceHighest,
+            disabledContentColor = LocalPreciousMobilePalette.current.onSurfaceMuted,
         )
     } else {
         ButtonDefaults.buttonColors(
-            disabledContainerColor = PreciousMobileColors.SurfaceElevated,
-            disabledContentColor = PreciousMobileColors.OnSurfaceMuted,
+            disabledContainerColor = LocalPreciousMobilePalette.current.surfaceHighest,
+            disabledContentColor = LocalPreciousMobilePalette.current.onSurfaceMuted,
         )
     }
     Button(

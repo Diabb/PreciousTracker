@@ -44,6 +44,7 @@ internal suspend fun loadWidgetUiState(context: Context): WidgetUiState {
 
 internal suspend fun updatePreciousWidgets(context: Context) {
     try {
+        PreciousMiniWidget().updateAll(context)
         PreciousCompactWidget().updateAll(context)
         PreciousWideWidget().updateAll(context)
     } catch (error: CancellationException) {

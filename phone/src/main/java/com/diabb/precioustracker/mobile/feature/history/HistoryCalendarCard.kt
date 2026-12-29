@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
-import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
+import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.SnapshotDaySummary
 import java.time.DayOfWeek
@@ -82,16 +82,16 @@ internal fun HistoryCalendarCard(
                 Icon(
                     painter = painterResource(R.drawable.ic_chevron_right),
                     contentDescription = stringResource(R.string.history_calendar_prev),
-                    tint = PreciousMobileColors.Primary,
+                    tint = LocalPreciousMobilePalette.current.primary,
                     modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 180f },
                 )
             }
-            Text(text = monthTitle, style = MaterialTheme.typography.titleMedium, color = PreciousMobileColors.OnSurface)
+            Text(text = monthTitle, style = MaterialTheme.typography.titleMedium, color = LocalPreciousMobilePalette.current.onSurface)
             IconButton(onClick = onNextMonth, enabled = canGoNext, modifier = Modifier.size(48.dp)) {
                 Icon(
                     painter = painterResource(R.drawable.ic_chevron_right),
                     contentDescription = stringResource(R.string.history_calendar_next),
-                    tint = if (canGoNext) PreciousMobileColors.Primary else PreciousMobileColors.OnSurfaceMuted.copy(alpha = 0.35f),
+                    tint = if (canGoNext) LocalPreciousMobilePalette.current.primary else LocalPreciousMobilePalette.current.onSurfaceMuted.copy(alpha = 0.35f),
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -101,7 +101,7 @@ internal fun HistoryCalendarCard(
                 Text(
                     text = dayOfWeek.getDisplayName(TextStyle.NARROW, locale).uppercase(locale),
                     style = MaterialTheme.typography.labelSmall,
-                    color = PreciousMobileColors.OnSurfaceMuted,
+                    color = LocalPreciousMobilePalette.current.onSurfaceMuted,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f),
                 )
@@ -131,7 +131,7 @@ internal fun HistoryCalendarCard(
                 }
             }
         }
-        HorizontalDivider(color = PreciousMobileColors.HairlineBronze.copy(alpha = 0.35f))
+        HorizontalDivider(color = LocalPreciousMobilePalette.current.hairline.copy(alpha = 0.35f))
         CalendarSelectedFooter(
             date = selectedDate,
             summary = summaryByDate[selectedDate],
@@ -162,7 +162,7 @@ private fun CalendarSelectedFooter(date: LocalDate, summary: SnapshotDaySummary?
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-            color = PreciousMobileColors.OnSurface,
+            color = LocalPreciousMobilePalette.current.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -170,7 +170,7 @@ private fun CalendarSelectedFooter(date: LocalDate, summary: SnapshotDaySummary?
         Icon(
             painter = painterResource(R.drawable.ic_chevron_right),
             contentDescription = stringResource(R.string.history_day_detail_title),
-            tint = PreciousMobileColors.Primary,
+            tint = LocalPreciousMobilePalette.current.primary,
             modifier = Modifier.size(16.dp),
         )
     }
@@ -203,14 +203,14 @@ private fun CalendarDayCell(
         else -> stringResource(R.string.history_calendar_day_empty, formattedDate)
     }
     val (bgColor, textColor) = when {
-        summary?.goalReached == true -> PreciousMobileColors.SageContainer to PreciousMobileColors.Success
-        isToday -> PreciousMobileColors.AmberContainer to PreciousMobileColors.Primary
-        hasWear -> PreciousMobileColors.CrimsonContainer to PreciousMobileColors.Error
-        else -> PreciousMobileColors.SurfaceElevated.copy(alpha = CALENDAR_EMPTY_CELL_ALPHA) to PreciousMobileColors.OnSurfaceMuted
+        summary?.goalReached == true -> LocalPreciousMobilePalette.current.successContainer to LocalPreciousMobilePalette.current.success
+        isToday -> LocalPreciousMobilePalette.current.primaryContainer to LocalPreciousMobilePalette.current.primary
+        hasWear -> LocalPreciousMobilePalette.current.errorContainer to LocalPreciousMobilePalette.current.error
+        else -> LocalPreciousMobilePalette.current.surfaceHighest.copy(alpha = CALENDAR_EMPTY_CELL_ALPHA) to LocalPreciousMobilePalette.current.onSurfaceMuted
     }
     val borderStroke = when {
-        isSelected -> BorderStroke(1.5.dp, PreciousMobileColors.OnSurface)
-        isToday -> BorderStroke(1.dp, PreciousMobileColors.Primary)
+        isSelected -> BorderStroke(1.5.dp, LocalPreciousMobilePalette.current.onSurface)
+        isToday -> BorderStroke(1.dp, LocalPreciousMobilePalette.current.primary)
         else -> null
     }
     Surface(
@@ -235,7 +235,7 @@ private fun CalendarDayCell(
                 text = date.dayOfMonth.toString(),
                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                 fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
-                color = if (isFuture) PreciousMobileColors.OnSurfaceMuted.copy(alpha = 0.35f) else textColor,
+                color = if (isFuture) LocalPreciousMobilePalette.current.onSurfaceMuted.copy(alpha = 0.35f) else textColor,
                 modifier = Modifier.clearAndSetSemantics {},
             )
             if (hasWear) {

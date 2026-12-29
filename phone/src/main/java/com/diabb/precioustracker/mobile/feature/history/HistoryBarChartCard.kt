@@ -45,7 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
-import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileColors
+import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.HistoryWindowStats
@@ -103,7 +103,7 @@ internal fun HistoryBarChartCard(
     val textMeasurer = rememberTextMeasurer()
     val goalLabelStyle = MaterialTheme.typography.labelSmall.copy(
         fontFeatureSettings = "tnum",
-        color = PreciousMobileColors.OnSurfaceMuted,
+        color = LocalPreciousMobilePalette.current.onSurfaceMuted,
     )
     val goalLabelResult = remember(goalHours, goalLabelStyle) {
         textMeasurer.measure("${goalHours}h", style = goalLabelStyle)
@@ -116,14 +116,14 @@ internal fun HistoryBarChartCard(
             Text(
                 text = stringResource(R.string.tracker_goal_label, goalHours),
                 style = MaterialTheme.typography.labelMedium,
-                color = PreciousMobileColors.OnSurfaceMuted,
+                color = LocalPreciousMobilePalette.current.onSurfaceMuted,
             )
             val totalCompact = DurationFormat.formatCompact(stats.totalWornMillis)
             val avgCompact = DurationFormat.formatCompact(stats.averageDailyMillis)
             Text(
                 text = "$totalCompact · ${stringResource(R.string.history_chart_avg_suffix, avgCompact)}",
                 style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                color = PreciousMobileColors.OnSurface,
+                color = LocalPreciousMobilePalette.current.onSurface,
             )
         }
         HistoryBarsCanvas(
@@ -245,7 +245,7 @@ private fun DrawScope.drawBarSlot(
 ) {
     val radius = CornerRadius(CHART_BAR_CORNER_RADIUS_PX, CHART_BAR_CORNER_RADIUS_PX)
     drawRoundRect(
-        color = PreciousMobileColors.Track.copy(alpha = CHART_TRACK_ALPHA),
+        color = LocalPreciousMobilePalette.current.track.copy(alpha = CHART_TRACK_ALPHA),
         topLeft = Offset(x, 0f),
         size = Size(barWidth, plotBottom),
         cornerRadius = radius,
@@ -253,9 +253,9 @@ private fun DrawScope.drawBarSlot(
     if (hours > 0f) {
         val barHeight = (plotBottom * (hours / scaleHours)).coerceIn(CHART_MIN_BAR_SIZE_PX, plotBottom)
         val baseColor = when {
-            point.goalReached -> PreciousMobileColors.Success
-            point.isToday -> PreciousMobileColors.Primary
-            else -> PreciousMobileColors.Error.copy(alpha = CHART_INCOMPLETE_BAR_ALPHA)
+            point.goalReached -> LocalPreciousMobilePalette.current.success
+            point.isToday -> LocalPreciousMobilePalette.current.primary
+            else -> LocalPreciousMobilePalette.current.error.copy(alpha = CHART_INCOMPLETE_BAR_ALPHA)
         }
         val color = if (isDimmed) baseColor.copy(alpha = baseColor.alpha * CHART_DIMMED_BAR_ALPHA) else baseColor
         drawRoundRect(
@@ -276,7 +276,7 @@ private fun DrawScope.drawGoalLineWithLabel(
     dashEffect: PathEffect,
 ) {
     drawLine(
-        color = PreciousMobileColors.OnSurfaceMuted.copy(alpha = CHART_GOAL_LINE_ALPHA),
+        color = LocalPreciousMobilePalette.current.onSurfaceMuted.copy(alpha = CHART_GOAL_LINE_ALPHA),
         start = Offset(0f, goalY),
         end = Offset(plotWidth, goalY),
         strokeWidth = CHART_GOAL_STROKE_PX,
@@ -303,9 +303,9 @@ private fun ChartXAxisRow(
             bars.forEach { point ->
                 val dayChar = point.date.dayOfWeek.getDisplayName(TextStyle.NARROW, locale).uppercase(locale)
                 val labelColor = when {
-                    selectedDate == point.date -> PreciousMobileColors.OnSurface
-                    point.isToday -> PreciousMobileColors.Primary
-                    else -> PreciousMobileColors.OnSurfaceMuted
+                    selectedDate == point.date -> LocalPreciousMobilePalette.current.onSurface
+                    point.isToday -> LocalPreciousMobilePalette.current.primary
+                    else -> LocalPreciousMobilePalette.current.onSurfaceMuted
                 }
                 val isHighlighted = point.isToday || selectedDate == point.date
                 val fontWeight = if (isHighlighted) FontWeight.SemiBold else FontWeight.Normal
@@ -332,9 +332,9 @@ private fun ChartXAxisRow(
         }
     } else if (bars.size > CHART_MAX_TAPPABLE_BARS) {
         Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(shortDate.format(bars.first().date), style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
-            Text(shortDate.format(bars[bars.size / 2].date), style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.OnSurfaceMuted)
-            Text(shortDate.format(bars.last().date), style = MaterialTheme.typography.labelSmall, color = PreciousMobileColors.Primary)
+            Text(shortDate.format(bars.first().date), style = MaterialTheme.typography.labelSmall, color = LocalPreciousMobilePalette.current.onSurfaceMuted)
+            Text(shortDate.format(bars[bars.size / 2].date), style = MaterialTheme.typography.labelSmall, color = LocalPreciousMobilePalette.current.onSurfaceMuted)
+            Text(shortDate.format(bars.last().date), style = MaterialTheme.typography.labelSmall, color = LocalPreciousMobilePalette.current.primary)
         }
     }
 }
@@ -344,7 +344,7 @@ private fun SelectedBarBanner(date: LocalDate, wornMillis: Long, shortDate: Date
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen),
         shape = RoundedCornerShape(14.dp),
-        color = PreciousMobileColors.SurfaceHigh,
+        color = LocalPreciousMobilePalette.current.surfaceHigh,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
@@ -354,12 +354,12 @@ private fun SelectedBarBanner(date: LocalDate, wornMillis: Long, shortDate: Date
             Text(
                 text = "${shortDate.format(date)} · ${DurationFormat.formatCompact(wornMillis)}",
                 style = MaterialTheme.typography.labelLarge,
-                color = PreciousMobileColors.OnSurface,
+                color = LocalPreciousMobilePalette.current.onSurface,
             )
             Icon(
                 painter = painterResource(R.drawable.ic_chevron_right),
                 contentDescription = stringResource(R.string.history_day_detail_title),
-                tint = PreciousMobileColors.Primary,
+                tint = LocalPreciousMobilePalette.current.primary,
                 modifier = Modifier.size(18.dp),
             )
         }

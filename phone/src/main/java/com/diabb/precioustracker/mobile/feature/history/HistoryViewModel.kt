@@ -3,11 +3,14 @@ package com.diabb.precioustracker.mobile.feature.history
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.diabb.precioustracker.mobile.core.data.MobileModeStore
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.di.DefaultDispatcher
 import com.diabb.precioustracker.shared.domain.AdvancedAnalytics
 import com.diabb.precioustracker.shared.domain.DomainConstants
+import com.diabb.precioustracker.shared.domain.HistoryTelemetryAnalytics
+import com.diabb.precioustracker.shared.domain.HistoryTelemetryStats
 import com.diabb.precioustracker.shared.domain.HistoryWindowStats
 import com.diabb.precioustracker.shared.domain.MonthlyStatsPoint
 import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
@@ -49,6 +52,8 @@ data class HistoryUiState(
     val stats: HistoryWindowStats = HistoryWindowStats(0, 0L, 0, 7),
     val monthlyComparison: ImmutableList<MonthlyStatsPoint> = persistentListOf(),
     val wearProfile: WearProfileStats? = null,
+    val telemetry: HistoryTelemetryStats? = null,
+    val geekStatsEnabled: Boolean = false,
     val goalHours: Int = 15,
     val isConnected: Boolean = false,
     val isCompanionMode: Boolean = false,
@@ -61,6 +66,7 @@ data class HistoryUiState(
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
     private val repository: CompanionRepository,
+    private val mobileModeStore: MobileModeStore,
     private val clock: Clock,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
@@ -77,10 +83,10 @@ class HistoryViewModel @Inject constructor(
         repository.snapshotFlow,
         repository.connectionStateFlow,
         repository.isCompanionModeFlow,
-        combine(windowDaysFlow, refreshTicks.onStart { emit(Unit) }) { days, _ -> days },
+        combine(windowDaysFlow, refreshTicks.onStart { emit(Unit) }, mobileModeStore.geekStatsEnabled) { days, _, geek -> days to geek },
         busyFlow,
-    ) { snapshot, connection, isCompanionMode, windowDays, busy ->
-        buildState(snapshot, connection, isCompanionMode, windowDays, busy)
+    ) { snapshot, connection, isCompanionMode, (windowDays, geekEnabled), busy ->
+        buildState(snapshot, connection, isCompanionMode, windowDays, geekEnabled, busy)
     }
         .flowOn(defaultDispatcher)
         .stateIn(
@@ -90,6 +96,7 @@ class HistoryViewModel @Inject constructor(
                 today = currentDate(),
                 nowEpochMs = clock.millis(),
                 zoneId = clock.zone,
+                geekStatsEnabled = mobileModeStore.geekStatsEnabled.value,
             ),
         )
 
@@ -169,6 +176,7 @@ class HistoryViewModel @Inject constructor(
         connection: WatchConnectionState,
         isCompanionMode: Boolean,
         windowDays: Int,
+        geekEnabled: Boolean,
         busy: Boolean,
     ): HistoryUiState {
         val now = Instant.now(clock)
@@ -179,6 +187,7 @@ class HistoryViewModel @Inject constructor(
             return HistoryUiState(
                 windowDays = windowDays,
                 stats = HistoryWindowStats(0, 0L, 0, windowDays),
+                geekStatsEnabled = geekEnabled,
                 isConnected = isConnected,
                 isCompanionMode = isCompanionMode,
                 isBusy = busy,
@@ -191,7 +200,12 @@ class HistoryViewModel @Inject constructor(
         val bars = SnapshotAnalytics.computeDayBars(summaries, snapshot.settings.goalHours, today, windowDays)
         val stats = SnapshotAnalytics.computeWindowStats(summaries, today, windowDays, snapshot.settings.goalHours)
         val monthlyComparison = AdvancedAnalytics.computeMonthlyComparison(summaries, today).toImmutableList()
-        val wearProfile = AdvancedAnalytics.computeWearProfile(summaries, today, zone, windowDays).takeIf { it.analyzedDays > 0 }
+        val wearProfile = AdvancedAnalytics.computeWearProfile(summaries, today, zone, WINDOW_90_DAYS).takeIf { it.analyzedDays > 0 }
+        val telemetry = if (geekEnabled) {
+            HistoryTelemetryAnalytics.compute(summaries, today, zone, snapshot.settings.goalHours)
+        } else {
+            null
+        }
         return HistoryUiState(
             windowDays = windowDays,
             bars = bars.toImmutableList(),
@@ -199,6 +213,8 @@ class HistoryViewModel @Inject constructor(
             stats = stats,
             monthlyComparison = monthlyComparison,
             wearProfile = wearProfile,
+            telemetry = telemetry,
+            geekStatsEnabled = geekEnabled,
             goalHours = snapshot.settings.goalHours,
             isConnected = isConnected,
             isCompanionMode = isCompanionMode,
