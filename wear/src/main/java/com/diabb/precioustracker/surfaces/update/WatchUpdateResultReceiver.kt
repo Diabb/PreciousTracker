@@ -74,7 +74,7 @@ class WatchUpdateResultReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun mapFailureStatus(status: Int, message: String?): Triple<WatchInstallFeedback, WatchUpdateStage, Int> = when (status) {
+    internal fun mapFailureStatus(status: Int, message: String?): Triple<WatchInstallFeedback, WatchUpdateStage, Int> = when (status) {
         PackageInstaller.STATUS_FAILURE_ABORTED ->
             Triple(WatchInstallFeedback.Cancelled, WatchUpdateStage.INSTALL_CANCELLED, R.string.watch_update_err_cancelled)
         PackageInstaller.STATUS_FAILURE_STORAGE ->
