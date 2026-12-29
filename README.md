@@ -26,6 +26,8 @@ La **contraception thermique par anneau** demande une rigueur quotidienne : port
 
 ## Captures d'écran
 
+### Montre Wear OS
+
 <div align="center">
   <table>
     <tr>
@@ -59,13 +61,38 @@ La **contraception thermique par anneau** demande une rigueur quotidienne : port
   </table>
 </div>
 
+### Téléphone Android (autonome ou compagnon)
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center" width="25%">
+        <img src="docs/screenshots/phone_tracker.png" width="185" alt="Téléphone — Suivi actif" /><br />
+        <sub><b>Suivi</b> — Anneau OLED, marge de pause & série</sub>
+      </td>
+      <td align="center" width="25%">
+        <img src="docs/screenshots/phone_history.png" width="185" alt="Téléphone — Historique et statistiques" /><br />
+        <sub><b>Historique</b> — 7j/30j/90j, 6 statistiques & calendrier</sub>
+      </td>
+      <td align="center" width="25%">
+        <img src="docs/screenshots/phone_medical.png" width="185" alt="Téléphone — Suivi médical" /><br />
+        <sub><b>Médical</b> — Phase OMS, courbe & frise +90j</sub>
+      </td>
+      <td align="center" width="25%">
+        <img src="docs/screenshots/phone_settings.png" width="185" alt="Téléphone — Réglages" /><br />
+        <sub><b>Réglages</b> — Objectif, rappels, JSON & mode local</sub>
+      </td>
+    </tr>
+  </table>
+</div>
+
 ---
 
 ## Statut du projet
 
-- **Dernière version :** [Télécharger l'APK signé](https://github.com/Diabb/PreciousTracker/releases/latest) ([toutes les releases](https://github.com/Diabb/PreciousTracker/releases)) — `2.6.0`
+- **Dernière version :** [Télécharger l'APK signé](https://github.com/Diabb/PreciousTracker/releases/latest) ([toutes les releases](https://github.com/Diabb/PreciousTracker/releases)) — `2.6.1`
 - **Cibles :** mono-repo Gradle 3 modules — `:shared` (Kotlin JVM pur), `:wear` Wear OS 5+ (`minSdk = 34`, `targetSdk = 36`, `compileSdk = 37.1`) et `:phone` Android (`minSdk = 29`, `targetSdk = 36`, `compileSdk = 37.1`)
-- **Stack :** Kotlin 2.4, Jetpack Wear Compose Material 3 (`1.7.2`), Material 3, Navigation 3, Room (`precious_v2.db` sur montre), stockage JSON atomique (sur téléphone), DataStore, Hilt, WorkManager, ProtoLayout Material 3 & Complications.
+- **Stack :** Kotlin 2.4, Jetpack Wear Compose Material 3 (`1.7.2`), Material 3, Jetpack Glance (`1.2.0`), Navigation 3, Room (`precious_v2.db` sur montre), stockage JSON atomique (sur téléphone), DataStore, Hilt, WorkManager, ProtoLayout Material 3 & Complications.
 
 > **Note de migration v0.4.x → v2.0.0 :** La v2 repose sur une nouvelle architecture et une nouvelle base de données (`precious_v2.db`). La mise à jour depuis la `v0.4.0` repart sur un historique vierge (les exports CSV v0.4 ne sont pas importables directement en v2).
 
@@ -112,7 +139,7 @@ Les variantes disponibles (`:wear` et `:phone`) :
 ./gradlew :shared:test :wear:testDebugUnitTest :phone:testDebugUnitTest :wear:koverHtmlReportDebug :wear:koverVerifyDebug :phone:koverHtmlReportDebug :phone:koverVerifyDebug detekt ktlintCheck :wear:lintDebug :phone:lintDebug :wear:compileDebugAndroidTestKotlin :phone:compileDebugAndroidTestKotlin
 ```
 
-Le seuil minimal de couverture est fixé à **64 %** sur `:wear` et `:phone` (`wear/build.gradle.kts`, `phone/build.gradle.kts`); les rapports HTML sont générés dans `wear/build/reports/kover/htmlDebug/` et `phone/build/reports/kover/htmlDebug/`.
+Le seuil minimal de couverture est fixé à **85 %** sur `:shared` et **64 %** sur `:wear` et `:phone` (`shared/build.gradle.kts`, `wear/build.gradle.kts`, `phone/build.gradle.kts`) ; les rapports HTML sont générés dans `shared/build/reports/kover/html/`, `wear/build/reports/kover/htmlDebug/` et `phone/build/reports/kover/htmlDebug/`.
 
 Pour inclure les builds de vérification avant une PR, utilisez la [commande complète du guide de contribution](CONTRIBUTING.md#-validation-avant-pull-request).
 
@@ -167,7 +194,7 @@ Les APKs signés sont générés dans `wear/build/outputs/apk/release/wear-relea
 - `KEY_ALIAS`
 - `KEY_PASSWORD`
 
-Le tag de version doit correspondre exactement à `versionName` dans `wear/build.gradle.kts` et `phone/build.gradle.kts` (ex. `2.6.0` → tag `v2.6.0`) ; le workflow refuse toute publication dont les valeurs diffèrent.
+Le tag de version doit correspondre exactement à `versionName` dans `wear/build.gradle.kts` et `phone/build.gradle.kts` (ex. `2.6.1` → tag `v2.6.1`) ; le workflow refuse toute publication dont les valeurs diffèrent.
 
 ---
 

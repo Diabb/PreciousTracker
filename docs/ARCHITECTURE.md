@@ -120,7 +120,7 @@ flowchart TD
 | `navigation/` (`:wear`) | Clés typées `@Serializable` (`NavKey`) pour Navigation 3 (`HomeRoute`, `DayDetailNavKey`, `AddSessionNavKey`, `RemoveWearTimeNavKey`, `MedicalNavKey`, `AddSpermTestNavKey`, `SettingsNavKey`). | Navigation 3 |
 | `feature/*` (`:wear`) | Écrans découpés en `XxxRoute` (stateful Hilt + `collectAsStateWithLifecycle`) et `XxxScreen` (stateless `@Immutable` + `@WearPreviewDevices`) : `tracker`, `history` (dont le cadran 24h `WearRangeDial` pour `AddSessionScreen` / `RemoveWearTimeScreen`), `hub`, `medical`, `settings`. | `core/domain`, `core/designsystem`, `core/backup` |
 | `surfaces/*` (`:wear`) | Intégrations système Wear OS : Tuile (`tile/`), Complication (`complication/`), Notifications & Receivers (`notifications/`), Workers périodiques/ponctuels (`worker/`), Data Layer compagnon (`companion/` : `WatchCommandHandler`, `WatchWearableListenerService`). | ProtoLayout, Wear Tiles, WatchFace Complications, WorkManager, Wearable Data Layer |
-| `:phone` (`core/*`, `feature/*`, `navigation/`) | Compagnon / autonome téléphone : `LocalSnapshotStore` (JSON atomique sans Room), `LocalTrackingController`, `CompanionRepository`, `DataLayerWatchBridge` (`isNearby`), `MobileReminderScheduler` / `MobileReminderReceiver`, `MainActivity` (Navigation 3 multi-backstack + `core-splashscreen`), `feature/*` (`tracker`, `history` avec graphique 7j/30j, grille de 6 stats et calendrier mensuel interactif, `medical`, `settings`). | Material 3, Hilt, Navigation 3, Wearable Data Layer, `:shared` |
+| `:phone` (`core/*`, `feature/*`, `navigation/`) | Compagnon / autonome téléphone : `LocalSnapshotStore` (JSON atomique sans Room), `LocalTrackingController`, `CompanionRepository`, `DataLayerWatchBridge` (`isNearby`), `MobileReminderScheduler` / `MobileReminderReceiver`, `MainActivity` (Navigation 3 multi-backstack, `core-splashscreen`, demande unique `POST_NOTIFICATIONS` au premier lancement sur Android 13+), `feature/*` (`tracker`, `history` avec onglets M3E `7j`/`30j`/`90j`, grille de 6 stats, évolution mensuelle, profil de port et calendrier mensuel interactif, `medical`, `settings` avec mise à jour montre hors-ligne, `widget` Jetpack Glance 2×2 et 4×2). | Material 3, Jetpack Glance, Hilt, Navigation 3, Wearable Data Layer, `:shared` |
 
 ---
 
@@ -227,14 +227,14 @@ Cette distinction évite de casser des contrats critiques tout en laissant toute
 - **Commande complète de vérification avant PR :**
   voir [`CONTRIBUTING.md`](../CONTRIBUTING.md#-validation-avant-pull-request).
 
-- **Seuil de couverture :** minimum 58 % de lignes sur la variante `debug` (`:wear` et `:phone`) ; rapports HTML dans `wear/build/reports/kover/htmlDebug/` et `phone/build/reports/kover/htmlDebug/`.
+- **Seuil de couverture :** minimum 85 % de lignes sur `:shared` et 64 % sur la variante `debug` (`:wear` et `:phone`) ; rapports HTML dans `shared/build/reports/kover/html/`, `wear/build/reports/kover/htmlDebug/` et `phone/build/reports/kover/htmlDebug/`.
 
 - **Audit R8 :** `./gradlew :wear:analyzeStagingR8Config` (privilégier les règles consommateurs des bibliothèques ; éviter les `-keep` redondants dans `wear/proguard-rules.pro`).
 
 ### CI GitHub Actions
 
 - **`.github/workflows/ci.yml`** exécute 4 jobs en parallèle sur push/PR (hors changements purement Markdown/`docs/**`) :
-  1. `Quality & Unit Tests` (`ktlintCheck`, `detekt`, `:shared:test`, `:wear:koverHtmlReportDebug`, `:wear:koverVerifyDebug`, `:phone:koverHtmlReportDebug`, `:phone:koverVerifyDebug`)
+  1. `Quality & Unit Tests` (`ktlintCheck`, `detekt`, `:shared:test`, `:shared:koverHtmlReport`, `:shared:koverVerify`, `:wear:koverHtmlReportDebug`, `:wear:koverVerifyDebug`, `:phone:koverHtmlReportDebug`, `:phone:koverVerifyDebug`)
   2. `Lint & Debug APK` (`:wear:lintDebug`, `:phone:lintDebug`, `:wear:compileDebugAndroidTestKotlin`, `:phone:compileDebugAndroidTestKotlin`, `:wear:assembleDebug`, `:phone:assembleDebug`)
   3. `Staging R8 Check` (`:wear:assembleStaging`, `:phone:assembleStaging` sur PR et `main`)
   4. `Instrumented Tests (Wear OS Emulator)` (`:wear:connectedDebugAndroidTest` sur émulateur Wear OS API 34 sur PR et `main`)
