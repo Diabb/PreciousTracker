@@ -144,9 +144,22 @@ class WatchUpdateManagerTest {
             receiver.mapFailureStatus(PackageInstaller.STATUS_FAILURE, "boom"),
         )
 
+        val dir = File(context.cacheDir, WatchUpdateManager.UPDATES_DIR).apply { mkdirs() }
+        val staged = File(dir, WatchUpdateManager.PENDING_APK_NAME).apply { writeText("staged") }
+        val tmp = File(dir, WatchUpdateManager.TEMP_APK_NAME).apply { writeText("temp") }
+        manager.cleanupTempApk()
+        assertTrue(staged.exists())
+        assertFalse(tmp.exists())
+
+        val abortedIntent = Intent().putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_ABORTED)
+        receiver.onReceive(context, abortedIntent)
+        assertEquals(WatchInstallFeedback.Cancelled, receiver.watchUpdateManager.installFeedback.value)
+        assertTrue(staged.exists())
+
         val storageIntent = Intent().putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_STORAGE)
         receiver.onReceive(context, storageIntent)
         assertEquals(WatchInstallFeedback.StorageFull, receiver.watchUpdateManager.installFeedback.value)
+        assertFalse(staged.exists())
 
         val successIntent = Intent().putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_SUCCESS)
         receiver.onReceive(context, successIntent)

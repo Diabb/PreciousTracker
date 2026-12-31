@@ -7,6 +7,7 @@ import com.diabb.precioustracker.core.designsystem.OneRingRenderer
 import com.diabb.precioustracker.core.di.DefaultDispatcher
 import com.diabb.precioustracker.core.di.IoDispatcher
 import com.diabb.precioustracker.surfaces.notifications.NotificationDispatcher
+import com.diabb.precioustracker.surfaces.update.WatchUpdateManager
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +25,9 @@ class PreciousApp :
 
     @Inject
     lateinit var notificationDispatcher: NotificationDispatcher
+
+    @Inject
+    lateinit var watchUpdateManager: WatchUpdateManager
 
     @Inject
     @DefaultDispatcher
@@ -49,6 +53,7 @@ class PreciousApp :
             notificationDispatcher.ensureChannels()
         }
         appScope.launch(ioDispatcher) {
+            watchUpdateManager.cleanupTempApk()
             OneRingRenderer.loadTengwarTypeface(this@PreciousApp)
         }
     }

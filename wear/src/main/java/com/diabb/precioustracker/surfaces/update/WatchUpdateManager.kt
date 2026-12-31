@@ -167,6 +167,12 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
         notificationManager?.cancel(NOTIFICATION_ID)
     }
 
+    fun cleanupTempApk() {
+        if (!isReceiving.get()) {
+            tempApkFile.delete()
+        }
+    }
+
     fun postInstallFailedNotification(bodyText: String) {
         if (!canPostNotifications()) return
         val manager = notificationManager ?: return
@@ -214,6 +220,7 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
         target.parentFile?.mkdirs()
         val digest = MessageDigest.getInstance("SHA-256")
         var total = 0L
+        var nextLogBytes = LOG_PROGRESS_STEP_BYTES
         val buffer = ByteArray(COPY_BUFFER_BYTES)
         FileOutputStream(target).use { output ->
             while (true) {
@@ -225,9 +232,14 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
                 }
                 digest.update(buffer, 0, read)
                 output.write(buffer, 0, read)
+                if (total >= nextLogBytes) {
+                    Timber.d("Watch APK receive progress: %d bytes", total)
+                    nextLogBytes += LOG_PROGRESS_STEP_BYTES
+                }
             }
             output.flush()
         }
+        Timber.i("Watch APK receive completed: %d bytes", total)
         val hex = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
         CopyResult(total, hex)
     }.onFailure { error ->
@@ -276,5 +288,6 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
         const val NOTIFICATION_ID = 2001
         private const val COPY_BUFFER_BYTES = 16 * 1024
         private const val COPY_TOO_LARGE = -2L
+        private const val LOG_PROGRESS_STEP_BYTES = 1024L * 1024L
     }
 }
