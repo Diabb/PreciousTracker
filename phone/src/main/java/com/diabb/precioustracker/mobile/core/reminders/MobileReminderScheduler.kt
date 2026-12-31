@@ -19,6 +19,7 @@ import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
+import timber.log.Timber
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalTime
