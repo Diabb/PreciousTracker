@@ -13,6 +13,7 @@ import javax.inject.Singleton
 enum class MobileThemeMode {
     SYSTEM,
     OBSIDIAN,
+    OLED,
     ALABASTER,
     ;
 

@@ -377,18 +377,23 @@ private fun HistoryHeaderRow(windowDays: Int, showWindowChips: Boolean, onSelect
 
 @Composable
 private fun RangeChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val palette = LocalPreciousMobilePalette.current
     FilterChip(
         selected = selected,
         onClick = onClick,
         shape = RoundedCornerShape(999.dp),
         label = { Text(label, maxLines = 1, softWrap = false) },
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = LocalPreciousMobilePalette.current.primaryContainer,
-            selectedLabelColor = LocalPreciousMobilePalette.current.primary,
-            containerColor = LocalPreciousMobilePalette.current.surface,
-            labelColor = LocalPreciousMobilePalette.current.onSurfaceMuted,
+            selectedContainerColor = palette.primaryContainer,
+            selectedLabelColor = palette.primary,
+            containerColor = palette.surface,
+            labelColor = palette.onSurfaceMuted,
         ),
-        border = null,
+        border = if (!selected && (palette.isOled || !palette.isDark)) {
+            androidx.compose.foundation.BorderStroke(1.dp, palette.hairline)
+        } else {
+            null
+        },
     )
 }
 

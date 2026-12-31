@@ -276,6 +276,7 @@
     <string name="settings_theme_label">Thème</string>
     <string name="settings_theme_system">Système</string>
     <string name="settings_theme_dark">Obsidian</string>
+    <string name="settings_theme_oled">OLED</string>
     <string name="settings_theme_light">Alabaster</string>
     <string name="settings_geek_stats_title">Stats avancées (Mode geek)</string>
     <string name="settings_geek_stats_subtitle">Historique uniquement : dispersion, matrice 90 j, moy. mobiles</string>

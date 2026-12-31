@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -37,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +72,7 @@ import com.diabb.precioustracker.mobile.core.data.MobileModeStore
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
+import com.diabb.precioustracker.mobile.core.designsystem.isPreciousDarkTheme
 import com.diabb.precioustracker.mobile.feature.history.AddSessionRoute
 import com.diabb.precioustracker.mobile.feature.history.DayDetailRoute
 import com.diabb.precioustracker.mobile.feature.history.HistoryRoute
@@ -120,6 +123,15 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val themeMode by mobileModeStore.themeMode.collectAsStateWithLifecycle()
+            val useDark = isPreciousDarkTheme(themeMode)
+            SideEffect {
+                val barStyle = if (useDark) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+            }
             PreciousMobileTheme(themeMode = themeMode) {
                 MobileAppRoot(
                     mobileModeStore = mobileModeStore,
@@ -322,9 +334,20 @@ private fun MobileNavigationBar(selectedTabIndex: Int, onSelectTab: (Int) -> Uni
         Surface(
             modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp),
             shape = RoundedCornerShape(999.dp),
-            color = palette.surfaceHigh,
-            border = BorderStroke(1.dp, palette.hairline.copy(alpha = 0.55f)),
-            shadowElevation = if (palette.isDark) 10.dp else 6.dp,
+            color = if (palette.isDark) palette.surfaceHigh else palette.surface,
+            border = BorderStroke(
+                1.dp,
+                when {
+                    palette.isOled -> palette.hairline
+                    palette.isDark -> palette.hairline.copy(alpha = 0.55f)
+                    else -> palette.hairline.copy(alpha = 0.85f)
+                },
+            ),
+            shadowElevation = when {
+                palette.isOled -> 0.dp
+                palette.isDark -> 10.dp
+                else -> 6.dp
+            },
         ) {
             Row(
                 modifier = Modifier

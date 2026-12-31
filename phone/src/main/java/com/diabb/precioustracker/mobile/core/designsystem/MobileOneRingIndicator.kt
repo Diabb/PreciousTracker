@@ -74,9 +74,23 @@ private const val OVERTIME_GLOW_RED = 0xFFFF5252.toInt()
 private const val OVERTIME_CORE_CORAL = 0xFFFFCDD2.toInt()
 private const val PAUSED_COOLED_BRONZE = 0xFFC88A4B.toInt()
 
+private const val LIGHT_INACTIVE_SLATE_BRONZE = 0xFFB8AE9E.toInt()
+private const val LIGHT_EMBER_DEEP_RUST = 0xFF8C2A00.toInt()
+private const val LIGHT_GLOW_BURNT_ORANGE = 0xFFB84300.toInt()
+private const val LIGHT_CORE_BRONZE_AMBER = 0xFF9A5200.toInt()
+private const val LIGHT_CORE_BURNISHED_GOLD = 0xFF7A3D00.toInt()
+private const val LIGHT_CORE_HOT_COPPER = 0xFF5C2800.toInt()
+private const val LIGHT_CORE_FEATHER_AMBER = 0xBF9A5200.toInt()
+private const val LIGHT_CORE_FEATHER_ORANGE = 0x4DB84300.toInt()
+private const val LIGHT_CORE_FEATHER_TRANSPARENT = 0x008C2A00
+private const val LIGHT_OVERTIME_EMBER = 0xFF8E1111.toInt()
+private const val LIGHT_OVERTIME_GLOW = 0xFFB71C1C.toInt()
+private const val LIGHT_OVERTIME_CORE = 0xFF750909.toInt()
+private const val LIGHT_PAUSED_BRONZE = 0xFF7A5229.toInt()
+
 private enum class RingMode { THERMAL, PAUSED, OVERTIME }
 
-private data class ShaderKey(val bucket: Int, val mode: RingMode, val isFull: Boolean)
+private data class ShaderKey(val bucket: Int, val mode: RingMode, val isFull: Boolean, val isDark: Boolean)
 
 private class FeatherSpec(val colors: IntArray, val positions: FloatArray)
 
@@ -125,6 +139,7 @@ internal class MobileOneRingRenderer {
         status: SnapshotWearStatus,
         isGoalReached: Boolean,
         isOvertime24h: Boolean,
+        isDark: Boolean = true,
     ) {
         if (width <= 0f || height <= 0f) return
         updateGeometry(width, height, typeface)
@@ -142,9 +157,10 @@ internal class MobileOneRingRenderer {
         }
         val isFull = isGoalReached || effective >= PROGRESS_FULL
 
+        inactivePaint.color = if (isDark) INACTIVE_COPPER_BRONZE else LIGHT_INACTIVE_SLATE_BRONZE
         canvas.drawTextOnPath(ONE_RING_INSCRIPTION, arcPath, hOffset, vOffset, inactivePaint)
         if (effective > PROGRESS_EPSILON) {
-            applyPaints(width / 2f, height / 2f, effective, mode, isFull)
+            applyPaints(width / 2f, height / 2f, effective, mode, isFull, isDark)
             if (mode != RingMode.PAUSED) {
                 canvas.drawTextOnPath(ONE_RING_INSCRIPTION, arcPath, hOffset, vOffset, emberPaint)
                 canvas.drawTextOnPath(ONE_RING_INSCRIPTION, arcPath, hOffset, vOffset, glowPaint)
@@ -153,12 +169,12 @@ internal class MobileOneRingRenderer {
         }
     }
 
-    private fun applyPaints(cx: Float, cy: Float, progress: Float, mode: RingMode, isFull: Boolean) {
+    private fun applyPaints(cx: Float, cy: Float, progress: Float, mode: RingMode, isFull: Boolean, isDark: Boolean) {
         val bucket = if (isFull) SHADER_STEPS else (progress * SHADER_STEPS).roundToInt().coerceIn(1, SHADER_STEPS)
-        val key = ShaderKey(bucket, mode, isFull)
+        val key = ShaderKey(bucket, mode, isFull, isDark)
         if (cachedKey != key) {
             cachedKey = key
-            rebuildShaders(cx, cy, bucket / SHADER_STEPS.toFloat(), mode, isFull)
+            rebuildShaders(cx, cy, bucket / SHADER_STEPS.toFloat(), mode, isFull, isDark)
         }
         when (mode) {
             RingMode.PAUSED -> {
@@ -166,62 +182,72 @@ internal class MobileOneRingRenderer {
                 emberPaint.shader = null
                 glowPaint.maskFilter = null
                 glowPaint.shader = null
-                corePaint.color = PAUSED_COOLED_BRONZE
+                corePaint.color = if (isDark) PAUSED_COOLED_BRONZE else LIGHT_PAUSED_BRONZE
                 corePaint.shader = coreShader
             }
             RingMode.OVERTIME -> {
-                emberPaint.color = OVERTIME_EMBER_CRIMSON
+                emberPaint.color = if (isDark) OVERTIME_EMBER_CRIMSON else LIGHT_OVERTIME_EMBER
                 emberPaint.maskFilter = emberBlur
                 emberPaint.shader = emberShader
-                glowPaint.color = OVERTIME_GLOW_RED
+                glowPaint.color = if (isDark) OVERTIME_GLOW_RED else LIGHT_OVERTIME_GLOW
                 glowPaint.maskFilter = glowBlur
                 glowPaint.shader = glowShader
-                corePaint.color = OVERTIME_CORE_CORAL
+                corePaint.color = if (isDark) OVERTIME_CORE_CORAL else LIGHT_OVERTIME_CORE
                 corePaint.shader = coreShader
             }
             RingMode.THERMAL -> {
-                emberPaint.color = EMBER_OUTER_RED_ORANGE
+                emberPaint.color = if (isDark) EMBER_OUTER_RED_ORANGE else LIGHT_EMBER_DEEP_RUST
                 emberPaint.maskFilter = emberBlur
                 emberPaint.shader = emberShader
-                glowPaint.color = ACTIVE_GLOW_ORANGE
+                glowPaint.color = if (isDark) ACTIVE_GLOW_ORANGE else LIGHT_GLOW_BURNT_ORANGE
                 glowPaint.maskFilter = glowBlur
                 glowPaint.shader = glowShader
-                corePaint.color = CORE_INCANDESCENT_GOLD
+                corePaint.color = if (isDark) CORE_INCANDESCENT_GOLD else LIGHT_CORE_BURNISHED_GOLD
                 corePaint.shader = coreShader
             }
         }
     }
 
-    private fun rebuildShaders(cx: Float, cy: Float, q: Float, mode: RingMode, isFull: Boolean) {
+    private fun rebuildShaders(cx: Float, cy: Float, q: Float, mode: RingMode, isFull: Boolean, isDark: Boolean) {
         if (isFull) {
             emberShader = null
             glowShader = null
-            coreShader = if (mode == RingMode.THERMAL) buildFullGoldShader(cx, cy) else null
+            coreShader = if (mode == RingMode.THERMAL) buildFullGoldShader(cx, cy, isDark) else null
             return
         }
         when (mode) {
             RingMode.THERMAL -> {
-                coreShader = sweep(cx, cy, thermalCoreFeather(q))
-                glowShader = sweep(cx, cy, singleFeather(ACTIVE_GLOW_ORANGE, q, GLOW_FEATHER_DEG))
-                emberShader = sweep(cx, cy, singleFeather(EMBER_OUTER_RED_ORANGE, q, EMBER_FEATHER_DEG))
+                coreShader = sweep(cx, cy, thermalCoreFeather(q, isDark))
+                val glowColor = if (isDark) ACTIVE_GLOW_ORANGE else LIGHT_GLOW_BURNT_ORANGE
+                val emberColor = if (isDark) EMBER_OUTER_RED_ORANGE else LIGHT_EMBER_DEEP_RUST
+                glowShader = sweep(cx, cy, singleFeather(glowColor, q, GLOW_FEATHER_DEG))
+                emberShader = sweep(cx, cy, singleFeather(emberColor, q, EMBER_FEATHER_DEG))
             }
             RingMode.OVERTIME -> {
-                coreShader = sweep(cx, cy, singleFeather(OVERTIME_CORE_CORAL, q, CORE_FEATHER_DEG))
-                glowShader = sweep(cx, cy, singleFeather(OVERTIME_GLOW_RED, q, GLOW_FEATHER_DEG))
-                emberShader = sweep(cx, cy, singleFeather(OVERTIME_EMBER_CRIMSON, q, EMBER_FEATHER_DEG))
+                val coreColor = if (isDark) OVERTIME_CORE_CORAL else LIGHT_OVERTIME_CORE
+                val glowColor = if (isDark) OVERTIME_GLOW_RED else LIGHT_OVERTIME_GLOW
+                val emberColor = if (isDark) OVERTIME_EMBER_CRIMSON else LIGHT_OVERTIME_EMBER
+                coreShader = sweep(cx, cy, singleFeather(coreColor, q, CORE_FEATHER_DEG))
+                glowShader = sweep(cx, cy, singleFeather(glowColor, q, GLOW_FEATHER_DEG))
+                emberShader = sweep(cx, cy, singleFeather(emberColor, q, EMBER_FEATHER_DEG))
             }
             RingMode.PAUSED -> {
-                coreShader = sweep(cx, cy, singleFeather(PAUSED_COOLED_BRONZE, q, SOFT_FEATHER_DEG))
+                val pausedColor = if (isDark) PAUSED_COOLED_BRONZE else LIGHT_PAUSED_BRONZE
+                coreShader = sweep(cx, cy, singleFeather(pausedColor, q, SOFT_FEATHER_DEG))
                 glowShader = null
                 emberShader = null
             }
         }
     }
 
-    private fun buildFullGoldShader(cx: Float, cy: Float): SweepGradient = SweepGradient(
+    private fun buildFullGoldShader(cx: Float, cy: Float, isDark: Boolean): SweepGradient = SweepGradient(
         cx,
         cy,
-        intArrayOf(CORE_INCANDESCENT_GOLD, CORE_WHITE_HOT_GOLD, CORE_INCANDESCENT_GOLD, CORE_WHITE_HOT_GOLD, CORE_INCANDESCENT_GOLD),
+        if (isDark) {
+            intArrayOf(CORE_INCANDESCENT_GOLD, CORE_WHITE_HOT_GOLD, CORE_INCANDESCENT_GOLD, CORE_WHITE_HOT_GOLD, CORE_INCANDESCENT_GOLD)
+        } else {
+            intArrayOf(LIGHT_CORE_BURNISHED_GOLD, LIGHT_CORE_HOT_COPPER, LIGHT_CORE_BURNISHED_GOLD, LIGHT_CORE_HOT_COPPER, LIGHT_CORE_BURNISHED_GOLD)
+        },
         floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f),
     ).apply {
         matrix.setRotate(ARC_START_ANGLE, cx, cy)
@@ -233,15 +259,14 @@ internal class MobileOneRingRenderer {
         setLocalMatrix(matrix)
     }
 
-    private fun thermalCoreFeather(progress: Float): FeatherSpec {
+    private fun thermalCoreFeather(progress: Float, isDark: Boolean): FeatherSpec {
         val active = ((ARC_SWEEP_ANGLE * progress) / FULL_CIRCLE_DEG_F).coerceIn(0.01f, 0.992f)
         val entryEnd = minOf(ENTRY_FEATHER_DEG / FULL_CIRCLE_DEG_F, active * 0.45f)
         val midPos = entryEnd + (active - entryEnd) * MID_FRAC_RATIO
         val fadeEnd = (active + CORE_FEATHER_DEG / FULL_CIRCLE_DEG_F).coerceIn(active + 0.006f, 0.998f)
         val span = fadeEnd - active
-        // Feather both ends of the incomplete arc so the bottom junction fades smoothly.
-        return FeatherSpec(
-            colors = intArrayOf(
+        val colors = if (isDark) {
+            intArrayOf(
                 CORE_FEATHER_TRANSPARENT,
                 CORE_FEATHER_ORANGE,
                 CORE_MOLTEN_AMBER,
@@ -251,7 +276,23 @@ internal class MobileOneRingRenderer {
                 CORE_FEATHER_ORANGE,
                 CORE_FEATHER_TRANSPARENT,
                 CORE_FEATHER_TRANSPARENT,
-            ),
+            )
+        } else {
+            intArrayOf(
+                LIGHT_CORE_FEATHER_TRANSPARENT,
+                LIGHT_CORE_FEATHER_ORANGE,
+                LIGHT_CORE_BRONZE_AMBER,
+                LIGHT_CORE_BURNISHED_GOLD,
+                LIGHT_CORE_HOT_COPPER,
+                LIGHT_CORE_FEATHER_AMBER,
+                LIGHT_CORE_FEATHER_ORANGE,
+                LIGHT_CORE_FEATHER_TRANSPARENT,
+                LIGHT_CORE_FEATHER_TRANSPARENT,
+            )
+        }
+        // Feather both ends of the incomplete arc so the bottom junction fades smoothly.
+        return FeatherSpec(
+            colors = colors,
             positions = floatArrayOf(
                 0f,
                 entryEnd * 0.45f,
@@ -352,6 +393,7 @@ private data class MobileRingLayerKey(
     val isGoalReached: Boolean,
     val isOvertime24h: Boolean,
     val hasTypeface: Boolean,
+    val isDark: Boolean,
 )
 
 private class MobileRingLayerCache {
@@ -371,6 +413,7 @@ fun MobileOneRingIndicator(
     content: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val isDark = LocalPreciousMobilePalette.current.isDark
     val typeface = remember(context) { TengwarFontCache.load(context) }
     val renderer = remember { MobileOneRingRenderer() }
     val ringLayer = rememberGraphicsLayer().apply {
@@ -398,6 +441,7 @@ fun MobileOneRingIndicator(
                 isGoalReached = isGoalReached,
                 isOvertime24h = isOvertime24h,
                 hasTypeface = typeface != null,
+                isDark = isDark,
             )
             if (layerCache.lastKey != key) {
                 ringLayer.record(size = IntSize(widthPx, heightPx)) {
@@ -411,6 +455,7 @@ fun MobileOneRingIndicator(
                             status = status,
                             isGoalReached = isGoalReached,
                             isOvertime24h = isOvertime24h,
+                            isDark = isDark,
                         )
                     }
                 }

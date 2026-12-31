@@ -96,7 +96,7 @@ private fun GeekHeaderRow(title: String, tag: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text = title.uppercase(), style = MonoHeaderStyle, color = palette.onSurfaceMuted)
-        Text(text = tag.uppercase(), style = MonoHeaderStyle, color = palette.onSurfaceMuted.copy(alpha = 0.72f))
+        Text(text = tag.uppercase(), style = MonoHeaderStyle, color = palette.onSurfaceMuted)
     }
 }
 
@@ -104,7 +104,7 @@ private fun GeekHeaderRow(title: String, tag: String) {
 private fun GeekMetricCell(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier) {
     val palette = LocalPreciousMobilePalette.current
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(text = label, style = MonoLabelStyle, color = palette.onSurfaceMuted.copy(alpha = 0.8f), maxLines = 1)
+        Text(text = label, style = MonoLabelStyle, color = palette.onSurfaceMuted, maxLines = 1)
         Text(text = value, style = MonoValueStyle, color = valueColor, maxLines = 1)
     }
 }
