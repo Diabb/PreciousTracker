@@ -66,6 +66,7 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.material3.rememberRevealState
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
+import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.designsystem.LocalPreciousColors
 import com.diabb.precioustracker.core.designsystem.PreciousDialogConfirmButton
@@ -635,6 +636,7 @@ private fun AdjustNextTestDialog(
 }
 
 @WearPreviewDevices
+@WearPreviewFontScales
 @Composable
 private fun MedicalScreenPreview() {
     PreciousTheme {

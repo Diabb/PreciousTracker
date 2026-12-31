@@ -45,6 +45,7 @@ import androidx.wear.compose.material3.TimePickerType
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
+import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.backup.BackupOutcome
 import com.diabb.precioustracker.core.designsystem.PreciousPickerScaffold
@@ -285,6 +286,7 @@ fun SettingsScreen(
 }
 
 @WearPreviewDevices
+@WearPreviewFontScales
 @Composable
 private fun SettingsScreenPreview() {
     PreciousTheme {
