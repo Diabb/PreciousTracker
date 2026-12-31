@@ -167,6 +167,7 @@ fun SettingsRoute(
         onCancelPendingWatchApk = viewModel::cancelPendingWatchApk,
         onCancelWatchApkTransfer = viewModel::cancelWatchApkTransfer,
         onSelectThemeMode = viewModel::setThemeMode,
+        onToggleOledBlack = viewModel::setOledBlackEnabled,
         onToggleGeekStats = viewModel::setGeekStatsEnabled,
     )
 
@@ -233,6 +234,7 @@ fun SettingsScreen(
     onCancelPendingWatchApk: () -> Unit = {},
     onCancelWatchApkTransfer: () -> Unit = {},
     onSelectThemeMode: (MobileThemeMode) -> Unit = {},
+    onToggleOledBlack: (Boolean) -> Unit = {},
     onToggleGeekStats: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -274,8 +276,10 @@ fun SettingsScreen(
             item(key = "settings_display", contentType = "display") {
                 DisplayPreferencesCard(
                     themeMode = state.themeMode,
+                    oledBlackEnabled = state.oledBlackEnabled,
                     geekStatsEnabled = state.geekStatsEnabled,
                     onSelectThemeMode = onSelectThemeMode,
+                    onToggleOledBlack = onToggleOledBlack,
                     onToggleGeekStats = onToggleGeekStats,
                 )
             }
@@ -870,8 +874,10 @@ private fun settingsFeedbackMessageRes(feedback: SettingsFeedback, isCompanion: 
 @Composable
 private fun DisplayPreferencesCard(
     themeMode: MobileThemeMode,
+    oledBlackEnabled: Boolean,
     geekStatsEnabled: Boolean,
     onSelectThemeMode: (MobileThemeMode) -> Unit,
+    onToggleOledBlack: (Boolean) -> Unit,
     onToggleGeekStats: (Boolean) -> Unit,
 ) {
     val palette = LocalPreciousMobilePalette.current
@@ -899,7 +905,6 @@ private fun DisplayPreferencesCard(
                 listOf(
                     MobileThemeMode.SYSTEM to R.string.settings_theme_system,
                     MobileThemeMode.OBSIDIAN to R.string.settings_theme_dark,
-                    MobileThemeMode.OLED to R.string.settings_theme_oled,
                     MobileThemeMode.ALABASTER to R.string.settings_theme_light,
                 ).forEach { (mode, labelRes) ->
                     val selected = themeMode == mode
@@ -910,7 +915,7 @@ private fun DisplayPreferencesCard(
                         onClick = { onSelectThemeMode(mode) },
                     ) {
                         Box(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 6.dp, vertical = 8.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -927,37 +932,57 @@ private fun DisplayPreferencesCard(
                 }
             }
         }
-        HorizontalDivider(color = palette.hairline.copy(alpha = 0.5f))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(role = Role.Switch) { onToggleGeekStats(!geekStatsEnabled) }
-                .padding(vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = stringResource(R.string.settings_geek_stats_title),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = palette.onSurface,
-                )
-                Text(
-                    text = stringResource(R.string.settings_geek_stats_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.onSurfaceMuted,
-                )
-            }
-            Switch(
-                checked = geekStatsEnabled,
-                onCheckedChange = onToggleGeekStats,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = palette.onPrimary,
-                    checkedTrackColor = palette.primary,
-                ),
+        if (themeMode != MobileThemeMode.ALABASTER) {
+            HorizontalDivider(color = palette.hairline.copy(alpha = 0.5f))
+            DisplaySwitchRow(
+                title = stringResource(R.string.settings_oled_black_title),
+                subtitle = stringResource(R.string.settings_oled_black_subtitle),
+                checked = oledBlackEnabled,
+                onCheckedChange = onToggleOledBlack,
             )
         }
+        HorizontalDivider(color = palette.hairline.copy(alpha = 0.5f))
+        DisplaySwitchRow(
+            title = stringResource(R.string.settings_geek_stats_title),
+            subtitle = stringResource(R.string.settings_geek_stats_subtitle),
+            checked = geekStatsEnabled,
+            onCheckedChange = onToggleGeekStats,
+        )
+    }
+}
+
+@Composable
+private fun DisplaySwitchRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val palette = LocalPreciousMobilePalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Switch) { onCheckedChange(!checked) }
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = palette.onSurface,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.onSurfaceMuted,
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = palette.onPrimary,
+                checkedTrackColor = palette.primary,
+            ),
+        )
     }
 }
 

@@ -325,35 +325,22 @@ private val PreciousMobileTypography = Typography().let { base ->
 @Composable
 fun isPreciousDarkTheme(themeMode: MobileThemeMode): Boolean = when (themeMode) {
     MobileThemeMode.SYSTEM -> isSystemInDarkTheme()
-    MobileThemeMode.OBSIDIAN,
-    MobileThemeMode.OLED,
-    -> true
+    MobileThemeMode.OBSIDIAN -> true
     MobileThemeMode.ALABASTER -> false
 }
 
 @Composable
-fun PreciousMobileTheme(themeMode: MobileThemeMode = MobileThemeMode.SYSTEM, content: @Composable () -> Unit) {
-    val palette: PreciousMobilePalette
-    val colorScheme = when (themeMode) {
-        MobileThemeMode.SYSTEM -> if (isSystemInDarkTheme()) {
-            palette = ObsidianPalette
-            PreciousDarkColorScheme
-        } else {
-            palette = AlabasterPalette
-            PreciousLightColorScheme
-        }
-        MobileThemeMode.OBSIDIAN -> {
-            palette = ObsidianPalette
-            PreciousDarkColorScheme
-        }
-        MobileThemeMode.OLED -> {
-            palette = OledPalette
-            PreciousOledColorScheme
-        }
-        MobileThemeMode.ALABASTER -> {
-            palette = AlabasterPalette
-            PreciousLightColorScheme
-        }
+fun PreciousMobileTheme(themeMode: MobileThemeMode = MobileThemeMode.SYSTEM, oledBlackEnabled: Boolean = false, content: @Composable () -> Unit) {
+    val useDark = isPreciousDarkTheme(themeMode)
+    val palette = when {
+        !useDark -> AlabasterPalette
+        oledBlackEnabled -> OledPalette
+        else -> ObsidianPalette
+    }
+    val colorScheme = when {
+        !useDark -> PreciousLightColorScheme
+        oledBlackEnabled -> PreciousOledColorScheme
+        else -> PreciousDarkColorScheme
     }
     CompositionLocalProvider(LocalPreciousMobilePalette provides palette) {
         MaterialTheme(

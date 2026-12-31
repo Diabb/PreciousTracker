@@ -87,6 +87,7 @@ data class SettingsUiState(
     val nearbyWatchConnected: Boolean = false,
     val isBusy: Boolean = false,
     val themeMode: MobileThemeMode = MobileThemeMode.SYSTEM,
+    val oledBlackEnabled: Boolean = false,
     val geekStatsEnabled: Boolean = false,
     val watchUpdate: WatchUpdateUiState = WatchUpdateUiState(),
 ) {
@@ -130,8 +131,9 @@ class SettingsViewModel @Inject constructor(
 
     private val localPrefsFlow = combine(
         mobileModeStore.themeMode,
+        mobileModeStore.oledBlackEnabled,
         mobileModeStore.geekStatsEnabled,
-    ) { theme, geek -> theme to geek }
+    ) { theme, oled, geek -> Triple(theme, oled, geek) }
 
     private val baseStateFlow = combine(
         repository.snapshotFlow,
@@ -151,10 +153,11 @@ class SettingsViewModel @Inject constructor(
         )
     }
 
-    val uiState: StateFlow<SettingsUiState> = combine(baseStateFlow, watchUpdateFlow, localPrefsFlow) { base, update, (theme, geek) ->
+    val uiState: StateFlow<SettingsUiState> = combine(baseStateFlow, watchUpdateFlow, localPrefsFlow) { base, update, (theme, oled, geek) ->
         base.copy(
             watchUpdate = update,
             themeMode = theme,
+            oledBlackEnabled = oled,
             geekStatsEnabled = geek,
         )
     }.stateIn(
@@ -162,12 +165,17 @@ class SettingsViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
         initialValue = SettingsUiState(
             themeMode = mobileModeStore.themeMode.value,
+            oledBlackEnabled = mobileModeStore.oledBlackEnabled.value,
             geekStatsEnabled = mobileModeStore.geekStatsEnabled.value,
         ),
     )
 
     fun setThemeMode(mode: MobileThemeMode) {
         mobileModeStore.setThemeMode(mode)
+    }
+
+    fun setOledBlackEnabled(enabled: Boolean) {
+        mobileModeStore.setOledBlackEnabled(enabled)
     }
 
     fun setGeekStatsEnabled(enabled: Boolean) {

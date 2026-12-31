@@ -33,8 +33,9 @@ class SettingsScreenTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun `settings display preferences allow switching to alabaster theme`() {
+    fun `settings display preferences allow toggling oled black and switching to alabaster theme`() {
         var selectedTheme: MobileThemeMode? = null
+        var oledEnabled: Boolean? = null
         composeRule.setContent {
             PreciousMobileTheme(themeMode = MobileThemeMode.OBSIDIAN) {
                 SettingsScreen(
@@ -43,6 +44,7 @@ class SettingsScreenTest {
                         hasSnapshot = true,
                         connectionState = WatchConnectionState.AutonomousLocal,
                         themeMode = MobileThemeMode.OBSIDIAN,
+                        oledBlackEnabled = false,
                         geekStatsEnabled = false,
                     ),
                     onUpdateSettings = {},
@@ -50,13 +52,14 @@ class SettingsScreenTest {
                     onImportClick = {},
                     onClearConfirmed = {},
                     onSelectThemeMode = { selectedTheme = it },
+                    onToggleOledBlack = { oledEnabled = it },
                 )
             }
         }
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Display"))
         composeRule.onNodeWithText("Display").assertIsDisplayed()
-        composeRule.onNodeWithText("OLED").assertIsDisplayed().performClick()
-        assertEquals(MobileThemeMode.OLED, selectedTheme)
+        composeRule.onNodeWithText("Pure black (OLED)").assertIsDisplayed().performClick()
+        assertEquals(true, oledEnabled)
         composeRule.onNodeWithText("Alabaster").assertIsDisplayed().performClick()
         assertEquals(MobileThemeMode.ALABASTER, selectedTheme)
     }

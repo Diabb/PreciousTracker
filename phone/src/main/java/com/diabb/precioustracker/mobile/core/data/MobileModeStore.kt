@@ -13,12 +13,16 @@ import javax.inject.Singleton
 enum class MobileThemeMode {
     SYSTEM,
     OBSIDIAN,
-    OLED,
     ALABASTER,
     ;
 
     companion object {
-        fun fromStorage(raw: String?): MobileThemeMode = entries.firstOrNull { it.name == raw } ?: SYSTEM
+        internal const val LEGACY_OLED_NAME = "OLED"
+
+        fun fromStorage(raw: String?): MobileThemeMode = when (raw) {
+            LEGACY_OLED_NAME -> OBSIDIAN
+            else -> entries.firstOrNull { it.name == raw } ?: SYSTEM
+        }
     }
 }
 
@@ -28,6 +32,7 @@ class MobileModeStore private constructor(
     initialCompanionMode: Boolean,
     initialLaunchPermissionsRequested: Boolean = false,
     initialThemeMode: MobileThemeMode = MobileThemeMode.SYSTEM,
+    initialOledBlackEnabled: Boolean = false,
     initialGeekStatsEnabled: Boolean = false,
 ) {
     @Inject
@@ -40,6 +45,10 @@ class MobileModeStore private constructor(
         initialCompanionMode = prefs.getBoolean(KEY_COMPANION_MODE, false),
         initialLaunchPermissionsRequested = prefs.getBoolean(KEY_LAUNCH_PERMISSIONS_REQUESTED, false),
         initialThemeMode = MobileThemeMode.fromStorage(prefs.getString(KEY_THEME_MODE, null)),
+        initialOledBlackEnabled = prefs.getBoolean(
+            KEY_OLED_BLACK_ENABLED,
+            prefs.getString(KEY_THEME_MODE, null) == MobileThemeMode.LEGACY_OLED_NAME,
+        ),
         initialGeekStatsEnabled = prefs.getBoolean(KEY_GEEK_STATS_ENABLED, false),
     )
 
@@ -48,6 +57,9 @@ class MobileModeStore private constructor(
 
     private val _themeMode = MutableStateFlow(initialThemeMode)
     val themeMode: StateFlow<MobileThemeMode> = _themeMode.asStateFlow()
+
+    private val _oledBlackEnabled = MutableStateFlow(initialOledBlackEnabled)
+    val oledBlackEnabled: StateFlow<Boolean> = _oledBlackEnabled.asStateFlow()
 
     private val _geekStatsEnabled = MutableStateFlow(initialGeekStatsEnabled)
     val geekStatsEnabled: StateFlow<Boolean> = _geekStatsEnabled.asStateFlow()
@@ -63,6 +75,11 @@ class MobileModeStore private constructor(
     fun setThemeMode(mode: MobileThemeMode) {
         prefs?.edit { putString(KEY_THEME_MODE, mode.name) }
         _themeMode.value = mode
+    }
+
+    fun setOledBlackEnabled(enabled: Boolean) {
+        prefs?.edit { putBoolean(KEY_OLED_BLACK_ENABLED, enabled) }
+        _oledBlackEnabled.value = enabled
     }
 
     fun setGeekStatsEnabled(enabled: Boolean) {
@@ -82,18 +99,21 @@ class MobileModeStore private constructor(
         private const val KEY_COMPANION_MODE = "companion_mode_sticky"
         private const val KEY_LAUNCH_PERMISSIONS_REQUESTED = "launch_permissions_requested"
         private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_OLED_BLACK_ENABLED = "oled_black_enabled"
         private const val KEY_GEEK_STATS_ENABLED = "geek_stats_enabled"
 
         fun forTesting(
             initialCompanionMode: Boolean,
             initialLaunchPermissionsRequested: Boolean = false,
             initialThemeMode: MobileThemeMode = MobileThemeMode.SYSTEM,
+            initialOledBlackEnabled: Boolean = false,
             initialGeekStatsEnabled: Boolean = false,
         ): MobileModeStore = MobileModeStore(
             prefs = null,
             initialCompanionMode = initialCompanionMode,
             initialLaunchPermissionsRequested = initialLaunchPermissionsRequested,
             initialThemeMode = initialThemeMode,
+            initialOledBlackEnabled = initialOledBlackEnabled,
             initialGeekStatsEnabled = initialGeekStatsEnabled,
         )
     }
