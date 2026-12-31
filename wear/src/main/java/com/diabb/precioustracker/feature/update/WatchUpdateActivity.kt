@@ -6,8 +6,11 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -22,6 +26,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.EdgeButton
+import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.ListHeaderDefaults
@@ -32,6 +38,8 @@ import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
+import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
+import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.shared.domain.StagedApkInfo
@@ -192,6 +200,29 @@ internal fun WatchUpdateScreen(state: WatchUpdateScreenState, onAuthorizeClick: 
     ScreenScaffold(
         scrollState = columnState,
         scrollIndicator = { ScrollIndicator(state = columnState) },
+        edgeButton = {
+            if (!isLoading && pendingApk != null) {
+                val primaryLabelRes = if (canInstall) R.string.watch_update_install else R.string.watch_update_authorize
+                val primaryAction = if (canInstall) onInstallClick else onAuthorizeClick
+                EdgeButton(
+                    onClick = primaryAction,
+                    enabled = !canInstall || !isInstalling,
+                    buttonSize = EdgeButtonSize.Small,
+                    modifier = Modifier.scrollable(
+                        columnState,
+                        orientation = Orientation.Vertical,
+                        reverseDirection = true,
+                        overscrollEffect = rememberOverscrollEffect(),
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(primaryLabelRes),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        },
     ) { contentPadding ->
         TransformingLazyColumn(
             state = columnState,
@@ -272,32 +303,6 @@ internal fun WatchUpdateScreen(state: WatchUpdateScreenState, onAuthorizeClick: 
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                         )
                     }
-                    item(key = "update_authorize", contentType = "action") {
-                        FilledTonalButton(
-                            onClick = onAuthorizeClick,
-                            transformation = SurfaceTransformation(transformationSpec),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .transformedHeight(this, transformationSpec)
-                                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
-                        ) {
-                            Text(text = stringResource(R.string.watch_update_authorize))
-                        }
-                    }
-                } else {
-                    item(key = "update_install", contentType = "action") {
-                        FilledTonalButton(
-                            onClick = onInstallClick,
-                            enabled = !isInstalling,
-                            transformation = SurfaceTransformation(transformationSpec),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .transformedHeight(this, transformationSpec)
-                                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
-                        ) {
-                            Text(text = stringResource(R.string.watch_update_install))
-                        }
-                    }
                 }
                 if (installErrorRes != null) {
                     item(key = "update_failed", contentType = "text") {
@@ -328,5 +333,34 @@ internal fun WatchUpdateScreen(state: WatchUpdateScreenState, onAuthorizeClick: 
                 }
             }
         }
+    }
+}
+
+@WearPreviewDevices
+@WearPreviewFontScales
+@Composable
+private fun WatchUpdateScreenPreview() {
+    PreciousTheme {
+        WatchUpdateScreen(
+            state = WatchUpdateScreenState(
+                currentVersion = "2.8.0",
+                pendingApk = StagedApkInfo(
+                    packageName = "com.diabb.precioustracker",
+                    versionName = "2.9.0",
+                    versionCode = 290L,
+                    signingCertSha256 = "00",
+                    sizeBytes = 6L * 1024L * 1024L,
+                    fileSha256 = "00",
+                ),
+                canInstall = true,
+                canPostNotif = true,
+                isLoading = false,
+                isInstalling = false,
+                installErrorRes = null,
+            ),
+            onAuthorizeClick = {},
+            onInstallClick = {},
+            onDismissClick = {},
+        )
     }
 }

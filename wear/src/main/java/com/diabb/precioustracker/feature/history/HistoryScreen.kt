@@ -41,6 +41,7 @@ import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
+import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
 import com.diabb.precioustracker.R
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.domain.DayBarPoint
@@ -346,6 +347,7 @@ private fun TransformingLazyColumnScope.olderMonthsSection(
 }
 
 @WearPreviewDevices
+@WearPreviewFontScales
 @Composable
 private fun HistoryScreenPreview() {
     val today = LocalDate.of(2026, 11, 28)

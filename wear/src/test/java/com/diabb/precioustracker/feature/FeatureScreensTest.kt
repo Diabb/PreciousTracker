@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -504,7 +505,7 @@ class FeatureScreensTest {
         composeRule.onNodeWithText(ctx.getString(com.diabb.precioustracker.R.string.watch_update_title)).assertIsDisplayed()
         composeRule.onNodeWithText(ctx.getString(com.diabb.precioustracker.R.string.watch_update_versions, "2.6.1", "2.6.2")).assertIsDisplayed()
         composeRule.onNodeWithText(ctx.getString(com.diabb.precioustracker.R.string.watch_update_install)).performClick()
-        composeRule.onNode(hasScrollAction()).performScrollToNode(
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(
             androidx.compose.ui.test.hasText(ctx.getString(com.diabb.precioustracker.R.string.watch_update_dismiss)),
         )
         composeRule.onNodeWithText(ctx.getString(com.diabb.precioustracker.R.string.watch_update_dismiss)).performClick()
