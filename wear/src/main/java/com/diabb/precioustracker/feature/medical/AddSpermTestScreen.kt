@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -131,7 +130,7 @@ fun AddSpermTestRoute(onFinished: () -> Unit, editTestId: Long? = null, viewMode
             isSaving = isSaving,
             isEditing = editTestId != null,
             initialDate = existing?.date?.atZone(uiState.zoneId)?.toLocalDate() ?: today,
-            initialConcentration = existing?.concentrationMillionPerMl ?: DEFAULT_CONCENTRATION,
+            initialConcentration = existing?.concentrationMillionPerMl,
             initialMobility = existing?.mobilityPercent,
             initialAbstinenceDays = existing?.abstinenceDays,
             onSave = { date, concentration, mobility, abstinenceDays ->
@@ -156,13 +155,13 @@ fun AddSpermTestScreen(
     isSaving: Boolean = false,
     isEditing: Boolean = false,
     initialDate: LocalDate = today,
-    initialConcentration: Double = DEFAULT_CONCENTRATION,
+    initialConcentration: Double? = null,
     initialMobility: Int? = null,
     initialAbstinenceDays: Int? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     var date by remember { mutableStateOf(initialDate) }
-    var concentration by remember { mutableDoubleStateOf(initialConcentration) }
+    var concentration by remember { mutableStateOf(initialConcentration) }
     var mobility by remember { mutableStateOf(initialMobility) }
     var abstinenceDays by remember { mutableStateOf(initialAbstinenceDays) }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -201,10 +200,11 @@ fun AddSpermTestScreen(
         edgeButton = {
             EdgeButton(
                 onClick = {
+                    val value = concentration ?: return@EdgeButton
                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                    onSave(date, concentration, mobility, abstinenceDays)
+                    onSave(date, value, mobility, abstinenceDays)
                 },
-                enabled = !isSaving,
+                enabled = !isSaving && concentration != null,
                 buttonSize = EdgeButtonSize.Small,
                 modifier = Modifier.scrollable(
                     columnState,
@@ -277,13 +277,26 @@ fun AddSpermTestScreen(
 
             item(key = "add_test_concentration", contentType = "stepper") {
                 val label = stringResource(R.string.medical_concentration_label)
+                val concentrationValue = concentration
                 ValueStepperRow(
                     label = label,
-                    valueText = String.format(locale, "%.1f", concentration),
-                    canDecrement = concentration > 0.0,
-                    canIncrement = concentration < CONCENTRATION_MAX,
-                    onDecrement = { concentration = stepConcentration(concentration, increment = false) },
-                    onIncrement = { concentration = stepConcentration(concentration, increment = true) },
+                    valueText = concentrationValue?.let { String.format(locale, "%.1f", it) }
+                        ?: stringResource(R.string.medical_abstinence_unset),
+                    canDecrement = concentrationValue != null,
+                    canIncrement = (concentrationValue ?: -1.0) < CONCENTRATION_MAX,
+                    onDecrement = {
+                        concentration = when {
+                            concentrationValue == null || concentrationValue <= 0.0 -> null
+                            else -> stepConcentration(concentrationValue, increment = false)
+                        }
+                    },
+                    onIncrement = {
+                        concentration = if (concentrationValue == null) {
+                            DEFAULT_CONCENTRATION
+                        } else {
+                            stepConcentration(concentrationValue, increment = true)
+                        }
+                    },
                 )
             }
 

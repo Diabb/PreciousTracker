@@ -919,7 +919,7 @@ private fun DisplayPreferencesCard(
                         onClick = { onSelectThemeMode(mode) },
                     ) {
                         Box(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 6.dp, vertical = 8.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 8.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(

@@ -246,7 +246,7 @@ fun HistoryScreen(state: HistoryUiState, onSelectWindow: (Int) -> Unit, onOpenDa
                 }
             }
         }
-        if (state.isConnected && !state.isBusy) {
+        if (state.isConnected && !state.isBusy && selectedSection != HistorySection.STATS) {
             FloatingActionButton(
                 onClick = onAddSession,
                 containerColor = LocalPreciousMobilePalette.current.primary,
