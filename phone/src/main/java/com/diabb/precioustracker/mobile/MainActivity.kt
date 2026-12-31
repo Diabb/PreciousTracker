@@ -38,7 +38,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -124,7 +123,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by mobileModeStore.themeMode.collectAsStateWithLifecycle()
             val useDark = isPreciousDarkTheme(themeMode)
-            SideEffect {
+            LaunchedEffect(useDark) {
                 val barStyle = if (useDark) {
                     SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                 } else {

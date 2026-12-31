@@ -164,6 +164,8 @@
     <string name="settings_notif_denied_title">Notifications disabled</string>
     <string name="settings_notif_denied_body">Enable notifications in Android settings to receive phone reminders.</string>
     <string name="settings_open_app_settings">Open settings</string>
+    <string name="settings_exact_alarm_hint">Allow exact alarms for on-time reminders when the phone is idle.</string>
+    <string name="settings_exact_alarm_action">Allow</string>
     <string name="settings_about_section">About and connection</string>
     <string name="settings_standalone_note" formatted="false">Your Wear OS watch remains 100% standalone. Zero internet permission is used.</string>
     <string name="settings_migrate_to_watch">Transfer to watch</string>

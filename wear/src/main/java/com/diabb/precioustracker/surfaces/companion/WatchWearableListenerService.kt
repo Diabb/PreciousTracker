@@ -29,6 +29,7 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import timber.log.Timber
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -126,16 +127,20 @@ class WatchWearableListenerService : WearableListenerService() {
             val channelClient = Wearable.getChannelClient(appContext)
             try {
                 withTimeout(WearProtocol.APK_TRANSFER_TIMEOUT_MS) {
+                    val transferCompleted = AtomicBoolean(false)
                     // A suspended child watcher fires immediately on timeout to unblock a stalled InputStream.read() call.
                     val closeOnCancel = launch(start = CoroutineStart.UNDISPATCHED) {
                         try {
                             awaitCancellation()
                         } finally {
-                            channelClient.close(channel)
+                            if (!transferCompleted.get()) {
+                                channelClient.close(channel)
+                            }
                         }
                     }
                     try {
                         processWatchApkChannel(appContext, channelClient, updateManager, channel)
+                        transferCompleted.set(true)
                     } finally {
                         closeOnCancel.cancel()
                     }
