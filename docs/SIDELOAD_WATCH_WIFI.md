@@ -39,23 +39,23 @@ Les libellés varient selon la version de Wear OS et le constructeur :
 Premier appairage :
 
 ```powershell
-.\scripts\install-watch-wifi.ps1 -ApkPath .\PreciousTracker-wear-v2.8.0.apk -Pair
+.\scripts\install-watch-wifi.ps1 -ApkPath .\PreciousTracker-wear-vX.Y.Z.apk -Pair
 ```
 
 Le script demande l'IP de la montre, le port et le code d'appairage affichés à l'écran, puis le port de connexion. Ensuite :
 
 ```powershell
-.\scripts\install-watch-wifi.ps1 -ApkPath .\PreciousTracker-wear-v2.8.0.apk -WatchIp 192.168.1.42 -Port 35817
+.\scripts\install-watch-wifi.ps1 -ApkPath .\PreciousTracker-wear-vX.Y.Z.apk -WatchIp 192.168.1.42 -Port 35817
 ```
 
 ### Linux / macOS / Git Bash
 
 ```bash
 # Premier appairage
-./scripts/install-watch-wifi.sh -a ./PreciousTracker-wear-v2.8.0.apk --pair
+./scripts/install-watch-wifi.sh -a ./PreciousTracker-wear-vX.Y.Z.apk --pair
 
 # Ensuite
-./scripts/install-watch-wifi.sh -a ./PreciousTracker-wear-v2.8.0.apk -i 192.168.1.42 -p 35817
+./scripts/install-watch-wifi.sh -a ./PreciousTracker-wear-vX.Y.Z.apk -i 192.168.1.42 -p 35817
 ```
 
 Le script enchaîne : `adb pair` (si `--pair`) → `adb connect` → vérification du device → `adb install -r` (remplace l'app **en conservant les données**) → vérification que le package `com.diabb.precioustracker` est bien listé.
@@ -66,7 +66,7 @@ Le script enchaîne : `adb pair` (si `--pair`) → `adb connect` → vérificati
 adb pair 192.168.1.42:44321 123456        # IP:port + code de l'écran d'appairage
 adb connect 192.168.1.42:35817            # IP:port de connexion (écran Débogage sans fil)
 adb devices                               # vérifier que la montre est en état "device"
-adb -s 192.168.1.42:35817 install -r PreciousTracker-wear-v2.8.0.apk
+adb -s 192.168.1.42:35817 install -r PreciousTracker-wear-vX.Y.Z.apk
 ```
 
 Sur la montre, **accepter la popup d'autorisation** « Always allow from this computer » si elle apparaît.
