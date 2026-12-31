@@ -162,7 +162,7 @@ Les variantes disponibles (`:wear` et `:phone`) :
 ### Qualité du code & Tests
 
 ```bash
-./gradlew :shared:test :wear:testDebugUnitTest :phone:testDebugUnitTest :wear:koverHtmlReportDebug :wear:koverVerifyDebug :phone:koverHtmlReportDebug :phone:koverVerifyDebug detekt ktlintCheck :wear:lintDebug :phone:lintDebug :wear:compileDebugAndroidTestKotlin :phone:compileDebugAndroidTestKotlin
+./gradlew :shared:test :shared:koverHtmlReport :shared:koverVerify :wear:testDebugUnitTest :phone:testDebugUnitTest :wear:koverHtmlReportDebug :wear:koverVerifyDebug :phone:koverHtmlReportDebug :phone:koverVerifyDebug detekt ktlintCheck :wear:lintDebug :phone:lintDebug :wear:compileDebugAndroidTestKotlin :phone:compileDebugAndroidTestKotlin
 ```
 
 Le seuil minimal de couverture est fixé à **85 %** sur `:shared` et **64 %** sur `:wear` et `:phone` (`shared/build.gradle.kts`, `wear/build.gradle.kts`, `phone/build.gradle.kts`) ; les rapports HTML sont générés dans `shared/build/reports/kover/html/`, `wear/build/reports/kover/htmlDebug/` et `phone/build/reports/kover/htmlDebug/`.
