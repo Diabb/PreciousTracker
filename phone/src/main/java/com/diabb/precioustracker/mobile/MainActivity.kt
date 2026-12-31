@@ -122,6 +122,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val themeMode by mobileModeStore.themeMode.collectAsStateWithLifecycle()
+            val oledBlackEnabled by mobileModeStore.oledBlackEnabled.collectAsStateWithLifecycle()
             val useDark = isPreciousDarkTheme(themeMode)
             LaunchedEffect(useDark) {
                 val barStyle = if (useDark) {
@@ -131,7 +132,7 @@ class MainActivity : ComponentActivity() {
                 }
                 enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
             }
-            PreciousMobileTheme(themeMode = themeMode) {
+            PreciousMobileTheme(themeMode = themeMode, oledBlackEnabled = oledBlackEnabled) {
                 MobileAppRoot(
                     mobileModeStore = mobileModeStore,
                     sharedApkUri = pendingSharedApkUri,

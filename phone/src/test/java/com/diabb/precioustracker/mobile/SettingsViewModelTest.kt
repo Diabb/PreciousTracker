@@ -192,10 +192,11 @@ class SettingsViewModelTest {
         viewModel.uiState.test {
             val initial = awaitItem()
             assertEquals(MobileThemeMode.SYSTEM, initial.themeMode)
+            assertFalse(initial.oledBlackEnabled)
             assertFalse(initial.geekStatsEnabled)
 
-            viewModel.setThemeMode(MobileThemeMode.OLED)
-            assertEquals(MobileThemeMode.OLED, awaitItem().themeMode)
+            viewModel.setOledBlackEnabled(true)
+            assertTrue(awaitItem().oledBlackEnabled)
 
             viewModel.setThemeMode(MobileThemeMode.ALABASTER)
             assertEquals(MobileThemeMode.ALABASTER, awaitItem().themeMode)
@@ -204,5 +205,6 @@ class SettingsViewModelTest {
             assertTrue(awaitItem().geekStatsEnabled)
             cancelAndIgnoreRemainingEvents()
         }
+        assertEquals(MobileThemeMode.OBSIDIAN, MobileThemeMode.fromStorage("OLED"))
     }
 }
