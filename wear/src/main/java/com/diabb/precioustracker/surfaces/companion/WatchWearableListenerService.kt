@@ -1,5 +1,6 @@
 package com.diabb.precioustracker.surfaces.companion
 
+import android.os.PowerManager
 import com.diabb.precioustracker.core.backup.BackupManager
 import com.diabb.precioustracker.core.di.IoDispatcher
 import com.diabb.precioustracker.core.domain.CompanionSync
@@ -31,6 +32,9 @@ import kotlinx.coroutines.withTimeout
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
+
+private const val APK_WAKE_LOCK_TAG = "precious:watch_apk_rx"
+private const val WAKE_LOCK_MARGIN_MS = 10_000L
 
 @AndroidEntryPoint
 class WatchWearableListenerService : WearableListenerService() {
@@ -121,6 +125,7 @@ class WatchWearableListenerService : WearableListenerService() {
     private fun handleWatchApkChannel(channel: ChannelClient.Channel) {
         val appContext = applicationContext
         val updateManager = watchUpdateManager
+        val wakeLock = acquireApkWakeLock(appContext)
         // GMS may unbind and destroy WearableListenerService while a multi-MB APK is still streaming.
         val transferJob = SupervisorJob()
         CoroutineScope(transferJob + ioDispatcher).launch {
@@ -155,8 +160,29 @@ class WatchWearableListenerService : WearableListenerService() {
                 withContext(NonCancellable) {
                     closeChannelQuietly(channelClient, channel)
                 }
+                releaseWakeLockQuietly(wakeLock)
             }
         }.invokeOnCompletion { transferJob.complete() }
+    }
+
+    private fun acquireApkWakeLock(appContext: android.content.Context): PowerManager.WakeLock? = runCatching {
+        val powerManager = appContext.getSystemService(PowerManager::class.java) ?: return null
+        powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, APK_WAKE_LOCK_TAG).apply {
+            setReferenceCounted(false)
+            acquire(WearProtocol.APK_TRANSFER_TIMEOUT_MS + WAKE_LOCK_MARGIN_MS)
+        }
+    }.onFailure { error ->
+        Timber.d(error, "Unable to acquire APK receive WakeLock")
+    }.getOrNull()
+
+    private fun releaseWakeLockQuietly(wakeLock: PowerManager.WakeLock?) {
+        runCatching {
+            if (wakeLock?.isHeld == true) {
+                wakeLock.release()
+            }
+        }.onFailure { error ->
+            Timber.d(error, "Ignoring WakeLock release failure")
+        }
     }
 
     private suspend fun processWatchApkChannel(

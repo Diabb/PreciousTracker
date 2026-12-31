@@ -58,6 +58,9 @@ class WatchUpdateResultReceiver : BroadcastReceiver() {
                 val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 Timber.w("PackageInstaller failed with status=%d message=%s", status, message)
                 val (feedback, stage, notifTextRes) = mapFailureStatus(status, message)
+                if (status in TERMINAL_FAILURE_STATUSES) {
+                    watchUpdateManager.clearPendingUpdate()
+                }
                 watchUpdateManager.recordInstallFeedback(feedback)
                 if (status != PackageInstaller.STATUS_FAILURE_ABORTED) {
                     watchUpdateManager.postInstallFailedNotification(context.getString(notifTextRes))
@@ -112,5 +115,14 @@ class WatchUpdateResultReceiver : BroadcastReceiver() {
                 pendingResult.finish()
             }
         }
+    }
+
+    companion object {
+        private val TERMINAL_FAILURE_STATUSES = setOf(
+            PackageInstaller.STATUS_FAILURE_STORAGE,
+            PackageInstaller.STATUS_FAILURE_INCOMPATIBLE,
+            PackageInstaller.STATUS_FAILURE_CONFLICT,
+            PackageInstaller.STATUS_FAILURE_BLOCKED,
+        )
     }
 }

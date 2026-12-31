@@ -4,6 +4,7 @@ import android.app.Application
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.designsystem.TengwarFontCache
 import com.diabb.precioustracker.mobile.core.di.IoDispatcher
+import com.diabb.precioustracker.mobile.core.update.WatchApkInspector
 import com.diabb.precioustracker.mobile.feature.widget.updatePreciousWidgets
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineDispatcher
@@ -23,12 +24,18 @@ class PreciousMobileApp : Application() {
     @Inject
     lateinit var companionRepository: CompanionRepository
 
+    @Inject
+    lateinit var apkInspector: WatchApkInspector
+
     private val appScope by lazy { CoroutineScope(SupervisorJob() + ioDispatcher) }
 
     override fun onCreate() {
         super.onCreate()
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
+        }
+        appScope.launch {
+            apkInspector.clearStaged()
         }
         appScope.launch {
             TengwarFontCache.load(this@PreciousMobileApp)

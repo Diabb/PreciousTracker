@@ -1,6 +1,7 @@
 package com.diabb.precioustracker.mobile.core.datalayer
 
 import android.content.Context
+import android.os.PowerManager
 import com.diabb.precioustracker.mobile.core.di.IoDispatcher
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.GzipCodec
@@ -31,11 +32,14 @@ import kotlinx.coroutines.withTimeout
 import timber.log.Timber
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val APK_STREAM_BUFFER_BYTES = 16 * 1024
 private const val PERCENT_SCALE = 100
+private const val WAKE_LOCK_MARGIN_MS = 10_000L
+private const val APK_WAKE_LOCK_TAG = "precious:watch_apk_tx"
 
 @Singleton
 class DataLayerWatchBridge @Inject constructor(@ApplicationContext private val context: Context, @IoDispatcher private val ioDispatcher: CoroutineDispatcher) :
@@ -132,64 +136,106 @@ class DataLayerWatchBridge @Inject constructor(@ApplicationContext private val c
         if (!hasPlayServices() || !apkFile.exists()) return@withContext false
         if (totalBytes <= 0L || totalBytes > WearProtocol.MAX_APK_TRANSFER_BYTES) return@withContext false
         val channelClient = Wearable.getChannelClient(context)
+        val sentBytes = AtomicLong(0L)
+        val wakeLock = acquireApkWakeLock()
         try {
+            Timber.i("Starting watch APK transfer: %d bytes to %s", totalBytes, nodeId)
             withTimeout(WearProtocol.APK_TRANSFER_TIMEOUT_MS) {
-                val channel = channelClient.openChannel(nodeId, WearProtocol.PATH_WATCH_APK_CHANNEL).await()
-                val transferCompleted = AtomicBoolean(false)
-                // A suspended child watcher fires immediately on cancel/timeout to unblock stalled write/flush/close calls.
-                val closeOnCancel = launch(start = CoroutineStart.UNDISPATCHED) {
-                    try {
-                        awaitCancellation()
-                    } finally {
-                        if (!transferCompleted.get()) {
-                            channelClient.close(channel)
-                        }
-                    }
-                }
-                try {
-                    val output = channelClient.getOutputStream(channel).await()
-                    val buffer = ByteArray(APK_STREAM_BUFFER_BYTES)
-                    var sent = 0L
-                    var lastPercent = -1
-                    apkFile.inputStream().use { input ->
-                        output.use { stream ->
-                            while (true) {
-                                currentCoroutineContext().ensureActive()
-                                val read = input.read(buffer)
-                                if (read == -1) break
-                                stream.write(buffer, 0, read)
-                                sent += read
-                                val progress = (sent.toFloat() / totalBytes).coerceIn(0f, 1f)
-                                val percent = (progress * PERCENT_SCALE).toInt()
-                                if (percent != lastPercent) {
-                                    lastPercent = percent
-                                    onProgress(progress)
-                                }
-                            }
-                            stream.flush()
-                        }
-                    }
-                    // Leave channel open on success so GMS finishes draining buffered bytes to the watch before EOF closes it.
-                    transferCompleted.set(true)
-                    Timber.i("Watch APK stream finished: %d/%d bytes", sent, totalBytes)
-                    true
-                } finally {
-                    closeOnCancel.cancel()
-                    if (!transferCompleted.get()) {
-                        withContext(NonCancellable) {
-                            closeChannelQuietly(channelClient, channel)
-                        }
-                    }
-                }
+                streamApkOverChannel(channelClient, nodeId, apkFile, totalBytes, sentBytes, onProgress)
             }
         } catch (error: TimeoutCancellationException) {
-            Timber.w(error, "Watch APK channel timed out")
+            Timber.w(error, "Watch APK channel timed out at %d/%d bytes", sentBytes.get(), totalBytes)
             false
         } catch (error: CancellationException) {
+            Timber.i("Watch APK transfer cancelled at %d/%d bytes", sentBytes.get(), totalBytes)
             throw error
         } catch (error: Exception) {
-            Timber.w(error, "Failed to stream watch APK")
+            Timber.w(error, "Failed to stream watch APK at %d/%d bytes", sentBytes.get(), totalBytes)
             false
+        } finally {
+            releaseWakeLockQuietly(wakeLock)
+        }
+    }
+
+    private suspend fun streamApkOverChannel(
+        channelClient: ChannelClient,
+        nodeId: String,
+        apkFile: File,
+        totalBytes: Long,
+        sentBytes: AtomicLong,
+        onProgress: (Float) -> Unit,
+    ): Boolean = kotlinx.coroutines.coroutineScope {
+        val channel = channelClient.openChannel(nodeId, WearProtocol.PATH_WATCH_APK_CHANNEL).await()
+        val transferCompleted = AtomicBoolean(false)
+        // A suspended child watcher fires immediately on cancel/timeout to unblock stalled write/flush/close calls.
+        val closeOnCancel = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                if (!transferCompleted.get()) {
+                    channelClient.close(channel)
+                }
+            }
+        }
+        try {
+            val output = channelClient.getOutputStream(channel).await()
+            writeApkStream(apkFile, output, totalBytes, sentBytes, onProgress)
+            // Leave channel open on success so GMS finishes draining buffered bytes to the watch before EOF closes it.
+            transferCompleted.set(true)
+            Timber.i("Watch APK stream finished: %d/%d bytes", sentBytes.get(), totalBytes)
+            true
+        } finally {
+            closeOnCancel.cancel()
+            if (!transferCompleted.get()) {
+                withContext(NonCancellable) {
+                    closeChannelQuietly(channelClient, channel)
+                }
+            }
+        }
+    }
+
+    private suspend fun writeApkStream(apkFile: File, output: java.io.OutputStream, totalBytes: Long, sentBytes: AtomicLong, onProgress: (Float) -> Unit) {
+        val buffer = ByteArray(APK_STREAM_BUFFER_BYTES)
+        var sent = 0L
+        var lastPercent = -1
+        apkFile.inputStream().use { input ->
+            output.use { stream ->
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    stream.write(buffer, 0, read)
+                    sent += read
+                    sentBytes.set(sent)
+                    val progress = (sent.toFloat() / totalBytes).coerceIn(0f, 1f)
+                    val percent = (progress * PERCENT_SCALE).toInt()
+                    if (percent != lastPercent) {
+                        lastPercent = percent
+                        onProgress(progress)
+                    }
+                }
+                stream.flush()
+            }
+        }
+    }
+
+    private fun acquireApkWakeLock(): PowerManager.WakeLock? = runCatching {
+        val powerManager = context.getSystemService(PowerManager::class.java) ?: return null
+        powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, APK_WAKE_LOCK_TAG).apply {
+            setReferenceCounted(false)
+            acquire(WearProtocol.APK_TRANSFER_TIMEOUT_MS + WAKE_LOCK_MARGIN_MS)
+        }
+    }.onFailure { error ->
+        Timber.d(error, "Unable to acquire APK transfer WakeLock")
+    }.getOrNull()
+
+    private fun releaseWakeLockQuietly(wakeLock: PowerManager.WakeLock?) {
+        runCatching {
+            if (wakeLock?.isHeld == true) {
+                wakeLock.release()
+            }
+        }.onFailure { error ->
+            Timber.d(error, "Ignoring WakeLock release failure")
         }
     }
 
