@@ -230,6 +230,8 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
         }
         val hex = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
         CopyResult(total, hex)
+    }.onFailure { error ->
+        Timber.w(error, "Failed to read watch APK stream")
     }.getOrDefault(CopyResult(-1L, ""))
 
     private fun ensureChannel(manager: NotificationManager) {
