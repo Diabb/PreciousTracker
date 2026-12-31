@@ -883,7 +883,7 @@ private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instan
                         text = stringResource(R.string.tracker_next_test_label),
                         style = MaterialTheme.typography.labelMedium,
                         color = LocalPreciousMobilePalette.current.onSurfaceMuted,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
@@ -911,7 +911,7 @@ private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instan
                     } else {
                         LocalPreciousMobilePalette.current.onSurface
                     },
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -927,7 +927,7 @@ private fun KpiTileHeader(iconRes: Int, tint: Color, label: String) {
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = LocalPreciousMobilePalette.current.onSurfaceMuted,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
