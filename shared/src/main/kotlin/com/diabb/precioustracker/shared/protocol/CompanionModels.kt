@@ -126,6 +126,7 @@ data class WatchAppInfo(
     val versionCode: Long,
     val signingCertSha256: String,
     val canRequestPackageInstalls: Boolean,
+    val hasOpenSession: Boolean = false,
 )
 
 @Serializable

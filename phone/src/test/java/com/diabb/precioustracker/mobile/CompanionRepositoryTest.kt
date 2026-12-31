@@ -20,6 +20,7 @@ import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
+import com.diabb.precioustracker.shared.protocol.WatchAppInfo
 import com.diabb.precioustracker.shared.protocol.WatchCommand
 import com.diabb.precioustracker.shared.protocol.WatchResponse
 import com.diabb.precioustracker.shared.protocol.WearProtocol
@@ -208,6 +209,43 @@ class CompanionRepositoryTest {
         assertFalse(repository.isCompanionModeFlow.value)
         assertEquals(WatchConnectionState.AutonomousLocal, repository.connectionStateFlow.value)
         assertEquals(1, repository.snapshotFlow.value?.sessions?.size)
+    }
+
+    @Test
+    fun `migration rejects when watch still has an open session`() = runTest {
+        val bridge = FakeWatchBridge(WatchConnectionState.Connected("w-1", "Watch"))
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val store = LocalSnapshotStore.forTesting(File(tempFolder.root, "migrate_watch_open.json"), dispatcher)
+        var now = Instant.parse("2026-12-20T08:00:00Z")
+        val clock = object : Clock() {
+            override fun getZone() = ZoneOffset.UTC
+            override fun withZone(zone: java.time.ZoneId?) = this
+            override fun instant(): Instant = now
+        }
+        val controller = LocalTrackingController(store, clock)
+        val scheduler = FakeReminderScheduler()
+        val repository = CompanionRepository(bridge, store, controller, MobileModeStore.forTesting(false), scheduler, dispatcher)
+
+        repository.sendCommand(WatchCommand.Start)
+        now = now.plusSeconds(3_600L)
+        repository.sendCommand(WatchCommand.Finish)
+
+        bridge.nextResponse = WatchResponse(
+            status = CommandStatus.OK,
+            watchInfo = WatchAppInfo(
+                packageName = "com.diabb.precioustracker",
+                versionName = "1.0.0",
+                versionCode = 1L,
+                signingCertSha256 = "abc",
+                canRequestPackageInstalls = true,
+                hasOpenSession = true,
+            ),
+        )
+
+        assertEquals(MigrationResult.WATCH_ACTIVE_SESSION, repository.migrateToWatch(now.toEpochMilli()))
+        assertFalse(repository.isCompanionModeFlow.value)
+        assertEquals(0, bridge.importCalls)
+        assertEquals(WatchCommand.GetWatchInfo, bridge.sentCommands.last())
     }
 
     private class FakeWatchBridge(initialState: WatchConnectionState) : WatchBridge {

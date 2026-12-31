@@ -56,7 +56,9 @@ class WatchCommandHandler @Inject constructor(
                     WatchResponse(
                         status = CommandStatus.OK,
                         revisionEpochMs = timeSource.now().toEpochMilli(),
-                        watchInfo = appInfoProvider.currentAppInfo(),
+                        watchInfo = appInfoProvider.currentAppInfo().copy(
+                            hasOpenSession = controller.hasOpenSession(),
+                        ),
                     )
                 } else {
                     WatchResponse(

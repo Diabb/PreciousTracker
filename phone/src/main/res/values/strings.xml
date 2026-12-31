@@ -169,10 +169,19 @@
     <string name="settings_migrate_to_watch">Transfer to watch</string>
     <string name="settings_migrate_confirm_title">Transfer data to watch</string>
     <string name="settings_migrate_confirm_body">Your local sessions and spermograms will be sent to your watch, which becomes the main device.</string>
+    <string name="settings_migrate_how_it_works">Completed sessions are merged without duplicates and nothing is erased on the watch. If a session is still open on the watch, the transfer waits safely until you finish it.</string>
     <string name="settings_switch_to_local">Switch to phone-only mode</string>
-    <string name="settings_switch_local_hint">Keep data locally on this phone and stop syncing with your watch.</string>
-    <string name="settings_switch_local_title">Switch to phone-only mode</string>
-    <string name="settings_switch_local_body">The last synced data stays on this phone. Changes will no longer sync with your watch.</string>
+    <string name="settings_switch_local_hint">Keep data locally on this phone and stop syncing with your watch. Nothing is deleted.</string>
+    <string name="settings_switch_local_title">Continue on this phone</string>
+    <string name="settings_switch_local_body">Your data is not lost: the last synced history stays safely on this phone.</string>
+    <string name="settings_switch_local_how_it_works">Track normally offline (start, pause, finish, reminders). When your watch is charged again, use Settings &gt; Transfer to watch to merge your new sessions without duplicates.</string>
+    <string name="settings_switch_local_open_session_title">Open session detected on watch</string>
+    <string name="settings_switch_local_open_session_body">If you did not stop your session before the watch powered off, finish or adjust it on the watch once it turns back on before transferring your phone sessions.</string>
+    <string name="tracker_offline_fallback_hint">Watch offline? Your data stays safe if you switch.</string>
+    <string name="action_continue_on_phone">Use phone</string>
+    <string name="action_confirm_switch_local">Switch to phone</string>
+    <string name="tracker_watch_return_hint">Watch detected nearby. Ready to merge your sessions back?</string>
+    <string name="action_transfer_back">Transfer</string>
 
     <string name="msg_command_ok">Updated on watch</string>
     <string name="msg_command_ok_local">Saved</string>
@@ -190,6 +199,7 @@
     <string name="msg_cleared">All data cleared</string>
     <string name="msg_migration_ok">Data transferred to watch</string>
     <string name="msg_migration_active_session">Finish the active session before transferring</string>
+    <string name="msg_migration_watch_active_session">A session is still open on your watch. Finish it on the watch before transferring to avoid overlaps.</string>
     <string name="msg_migration_failed">Transfer to watch failed</string>
     <string name="msg_switched_to_local">Switched to phone-only mode</string>
 

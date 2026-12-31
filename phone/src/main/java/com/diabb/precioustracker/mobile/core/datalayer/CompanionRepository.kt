@@ -44,6 +44,7 @@ enum class ImportBackupResult {
 enum class MigrationResult {
     SUCCESS,
     ACTIVE_SESSION_RUNNING,
+    WATCH_ACTIVE_SESSION,
     DISCONNECTED,
     FAILED,
 }
@@ -187,6 +188,13 @@ class CompanionRepository @Inject constructor(
         }
         _isSyncingFlow.value = true
         return try {
+            val hasLocalSessions = current?.sessions?.isNotEmpty() == true
+            if (hasLocalSessions) {
+                val infoResponse = watchBridge.sendCommand(node.nodeId, WatchCommand.GetWatchInfo)
+                if (infoResponse.status == CommandStatus.OK && infoResponse.watchInfo?.hasOpenSession == true) {
+                    return MigrationResult.WATCH_ACTIVE_SESSION
+                }
+            }
             val sent = if (current == null || (current.sessions.isEmpty() && current.spermTests.isEmpty())) {
                 true
             } else {

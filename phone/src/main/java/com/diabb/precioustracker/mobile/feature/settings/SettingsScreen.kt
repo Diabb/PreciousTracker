@@ -79,6 +79,8 @@ import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePal
 import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
+import com.diabb.precioustracker.mobile.feature.common.MigrateToWatchConfirmDialog
+import com.diabb.precioustracker.mobile.feature.common.SwitchToLocalConfirmDialog
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
@@ -337,6 +339,7 @@ fun SettingsScreen(
         SettingsActionDialog(
             dialog = currentDialog,
             isCompanionMode = state.isCompanionMode,
+            hasOpenSession = state.hasOpenSession,
             onDismiss = { activeDialog = null },
             onConfirm = {
                 activeDialog = null
@@ -359,7 +362,32 @@ fun SettingsScreen(
 private enum class SettingsDialog { EXPORT, IMPORT, CLEAR, MIGRATE, SWITCH_LOCAL, MORNING_TIME, EVENING_TIME }
 
 @Composable
-private fun SettingsActionDialog(dialog: SettingsDialog, isCompanionMode: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+private fun SettingsActionDialog(
+    dialog: SettingsDialog,
+    isCompanionMode: Boolean,
+    hasOpenSession: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    when (dialog) {
+        SettingsDialog.SWITCH_LOCAL -> {
+            SwitchToLocalConfirmDialog(
+                hasOpenSession = hasOpenSession,
+                onDismiss = onDismiss,
+                onConfirm = onConfirm,
+            )
+            return
+        }
+        SettingsDialog.MIGRATE -> {
+            MigrateToWatchConfirmDialog(
+                hasOpenSession = hasOpenSession,
+                onDismiss = onDismiss,
+                onConfirm = onConfirm,
+            )
+            return
+        }
+        else -> Unit
+    }
     val (titleRes, bodyRes, isDestructive) = when (dialog) {
         SettingsDialog.EXPORT -> Triple(R.string.settings_export_warning_title, R.string.settings_export_warning_body, false)
         SettingsDialog.IMPORT -> Triple(R.string.settings_import_confirm_title, R.string.settings_import_confirm_body, true)
@@ -368,9 +396,7 @@ private fun SettingsActionDialog(dialog: SettingsDialog, isCompanionMode: Boolea
             if (isCompanionMode) R.string.settings_clear_confirm_body else R.string.settings_clear_confirm_body_local,
             true,
         )
-        SettingsDialog.MIGRATE -> Triple(R.string.settings_migrate_confirm_title, R.string.settings_migrate_confirm_body, false)
-        SettingsDialog.SWITCH_LOCAL -> Triple(R.string.settings_switch_local_title, R.string.settings_switch_local_body, false)
-        SettingsDialog.MORNING_TIME, SettingsDialog.EVENING_TIME -> return
+        SettingsDialog.MIGRATE, SettingsDialog.SWITCH_LOCAL, SettingsDialog.MORNING_TIME, SettingsDialog.EVENING_TIME -> return
     }
     SettingsConfirmDialog(
         titleRes = titleRes,
@@ -764,6 +790,7 @@ private fun settingsFeedbackMessageRes(feedback: SettingsFeedback, isCompanion: 
     SettingsFeedback.CLEARED -> R.string.msg_cleared
     SettingsFeedback.MIGRATION_OK -> R.string.msg_migration_ok
     SettingsFeedback.MIGRATION_ACTIVE_SESSION -> R.string.msg_migration_active_session
+    SettingsFeedback.MIGRATION_WATCH_ACTIVE_SESSION -> R.string.msg_migration_watch_active_session
     SettingsFeedback.MIGRATION_FAILED -> R.string.msg_migration_failed
     SettingsFeedback.SWITCHED_TO_LOCAL -> R.string.msg_switched_to_local
     SettingsFeedback.UPDATE_SENT -> R.string.watch_update_transfer_done

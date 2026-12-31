@@ -20,6 +20,7 @@ import com.diabb.precioustracker.shared.domain.StagedApkInfo
 import com.diabb.precioustracker.shared.domain.WatchUpdateCheckResult
 import com.diabb.precioustracker.shared.domain.WatchUpdateValidation
 import com.diabb.precioustracker.shared.protocol.CommandStatus
+import com.diabb.precioustracker.shared.protocol.SnapshotSessionState
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
 import com.diabb.precioustracker.shared.protocol.WatchAppInfo
 import com.diabb.precioustracker.shared.protocol.WatchCommand
@@ -53,6 +54,7 @@ enum class SettingsFeedback {
     CLEARED,
     MIGRATION_OK,
     MIGRATION_ACTIVE_SESSION,
+    MIGRATION_WATCH_ACTIVE_SESSION,
     MIGRATION_FAILED,
     SWITCHED_TO_LOCAL,
     UPDATE_SENT,
@@ -77,6 +79,7 @@ data class WatchUpdateUiState(
 data class SettingsUiState(
     val settings: SnapshotSettings = SnapshotSettings(),
     val hasSnapshot: Boolean = false,
+    val hasOpenSession: Boolean = false,
     val connectionState: WatchConnectionState = WatchConnectionState.Disconnected,
     val isCompanionMode: Boolean = false,
     val nearbyWatchConnected: Boolean = false,
@@ -135,6 +138,7 @@ class SettingsViewModel @Inject constructor(
         SettingsUiState(
             settings = snapshot?.settings ?: SnapshotSettings(),
             hasSnapshot = snapshot != null,
+            hasOpenSession = snapshot?.sessions?.any { it.state != SnapshotSessionState.COMPLETED } == true,
             connectionState = connection,
             isCompanionMode = isCompanion,
             nearbyWatchConnected = nearbyWatch is WatchConnectionState.Connected,
@@ -220,6 +224,7 @@ class SettingsViewModel @Inject constructor(
             val feedback = when (result) {
                 MigrationResult.SUCCESS -> SettingsFeedback.MIGRATION_OK
                 MigrationResult.ACTIVE_SESSION_RUNNING -> SettingsFeedback.MIGRATION_ACTIVE_SESSION
+                MigrationResult.WATCH_ACTIVE_SESSION -> SettingsFeedback.MIGRATION_WATCH_ACTIVE_SESSION
                 MigrationResult.DISCONNECTED,
                 MigrationResult.FAILED,
                 -> SettingsFeedback.MIGRATION_FAILED

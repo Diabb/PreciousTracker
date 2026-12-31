@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -63,6 +64,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.mobile.core.datalayer.MigrationResult
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.designsystem.ConnectionBanner
 import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
@@ -75,10 +77,13 @@ import com.diabb.precioustracker.mobile.core.designsystem.PreciousTonalTile
 import com.diabb.precioustracker.mobile.core.designsystem.mobilePauseBreathing
 import com.diabb.precioustracker.mobile.core.designsystem.rememberMobilePauseBreathingPhase
 import com.diabb.precioustracker.mobile.core.designsystem.rememberMobileReducedMotion
+import com.diabb.precioustracker.mobile.feature.common.MigrateToWatchConfirmDialog
+import com.diabb.precioustracker.mobile.feature.common.SwitchToLocalConfirmDialog
 import com.diabb.precioustracker.mobile.feature.common.commandMessageRes
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.roundToInt
@@ -94,6 +99,7 @@ fun TrackerRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
     val latestIsCompanion by rememberUpdatedState(state.connectionState != WatchConnectionState.AutonomousLocal)
 
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
@@ -107,6 +113,20 @@ fun TrackerRoute(
         }
     }
 
+    LaunchedEffect(viewModel) {
+        viewModel.migrationEvents.collect { result ->
+            val msgRes = when (result) {
+                MigrationResult.SUCCESS -> R.string.msg_migration_ok
+                MigrationResult.ACTIVE_SESSION_RUNNING -> R.string.msg_migration_active_session
+                MigrationResult.WATCH_ACTIVE_SESSION -> R.string.msg_migration_watch_active_session
+                MigrationResult.DISCONNECTED,
+                MigrationResult.FAILED,
+                -> R.string.msg_migration_failed
+            }
+            snackbarHostState.showSnackbar(resources.getString(msgRes))
+        }
+    }
+
     TrackerScreen(
         state = state,
         onRefresh = viewModel::onRefresh,
@@ -116,6 +136,13 @@ fun TrackerRoute(
         onFinish = viewModel::onFinish,
         onRetroactiveResume = viewModel::onRetroactiveResume,
         onOpenMedical = onOpenMedical,
+        onSwitchToLocal = {
+            viewModel.onSwitchToAutonomousLocal()
+            scope.launch {
+                snackbarHostState.showSnackbar(resources.getString(R.string.msg_switched_to_local))
+            }
+        },
+        onMigrateToWatch = viewModel::onMigrateToWatch,
     )
 }
 
@@ -130,6 +157,8 @@ fun TrackerScreen(
     modifier: Modifier = Modifier,
     onRetroactiveResume: (Int) -> Unit = {},
     onOpenMedical: () -> Unit = {},
+    onSwitchToLocal: () -> Unit = {},
+    onMigrateToWatch: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -141,12 +170,16 @@ fun TrackerScreen(
         DurationFormat.formatTimeOfDay(Instant.ofEpochMilli(it), zone, is24Hour)
     }
     var showFinishConfirm by rememberSaveable { mutableStateOf(false) }
+    var showSwitchLocalConfirm by rememberSaveable { mutableStateOf(false) }
+    var showMigrateConfirm by rememberSaveable { mutableStateOf(false) }
     val goalForgedTrigger = rememberGoalForgedTrigger(
         hasSnapshot = state.hasSnapshot,
         isGoalReached = state.isGoalReached,
     )
     val showBanner = state.connectionState !is WatchConnectionState.Connected &&
         state.connectionState != WatchConnectionState.AutonomousLocal
+    val showWatchReturnBanner = state.connectionState == WatchConnectionState.AutonomousLocal &&
+        state.nearbyWatchConnected
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(
@@ -177,6 +210,14 @@ fun TrackerScreen(
                         isSyncing = state.isSyncing,
                         lastSyncLabel = lastSyncLabel,
                         onRefreshClick = onRefresh,
+                    )
+                    if (state.connectionState == WatchConnectionState.Disconnected) {
+                        OfflinePhoneFallbackCard(onContinueClick = { showSwitchLocalConfirm = true })
+                    }
+                } else if (showWatchReturnBanner) {
+                    WatchReturnBannerCard(
+                        enabled = !state.isCommandInFlight && !state.isSyncing,
+                        onTransferClick = { showMigrateConfirm = true },
                     )
                 }
                 TrackerHeroSection(
@@ -260,6 +301,86 @@ fun TrackerScreen(
                 onFinish()
             },
         )
+    }
+
+    if (showSwitchLocalConfirm) {
+        SwitchToLocalConfirmDialog(
+            hasOpenSession = state.hasSnapshot && state.status != SnapshotWearStatus.IDLE,
+            onDismiss = { showSwitchLocalConfirm = false },
+            onConfirm = {
+                showSwitchLocalConfirm = false
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                onSwitchToLocal()
+            },
+        )
+    }
+
+    if (showMigrateConfirm) {
+        MigrateToWatchConfirmDialog(
+            hasOpenSession = state.hasSnapshot && state.status != SnapshotWearStatus.IDLE,
+            onDismiss = { showMigrateConfirm = false },
+            onConfirm = {
+                showMigrateConfirm = false
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                onMigrateToWatch()
+            },
+        )
+    }
+}
+
+@Composable
+private fun OfflinePhoneFallbackCard(onContinueClick: () -> Unit) {
+    val palette = LocalPreciousMobilePalette.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = palette.surfaceHigh,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.tracker_offline_fallback_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.onSurfaceMuted,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onContinueClick) {
+                Text(stringResource(R.string.action_continue_on_phone))
+            }
+        }
+    }
+}
+
+@Composable
+private fun WatchReturnBannerCard(enabled: Boolean, onTransferClick: () -> Unit) {
+    val palette = LocalPreciousMobilePalette.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = palette.primaryContainer,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.tracker_watch_return_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onTransferClick, enabled = enabled) {
+                Text(stringResource(R.string.action_transfer_back))
+            }
+        }
     }
 }
 

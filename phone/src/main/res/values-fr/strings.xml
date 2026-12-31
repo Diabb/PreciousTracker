@@ -173,10 +173,19 @@
     <string name="settings_migrate_to_watch">Transférer vers la montre</string>
     <string name="settings_migrate_confirm_title">Transférer vers la montre</string>
     <string name="settings_migrate_confirm_body">Vos sessions et spermogrammes locaux seront envoyés à la montre, qui deviendra l\'appareil principal.</string>
+    <string name="settings_migrate_how_it_works">Les sessions terminées sont fusionnées sans doublon et rien n\'est supprimé sur la montre. Si une session est encore ouverte sur la montre, le transfert est mis en attente en sécurité.</string>
     <string name="settings_switch_to_local">Passer en mode téléphone seul</string>
-    <string name="settings_switch_local_hint">Conserve les données en local sur ce téléphone et arrête la synchro montre.</string>
-    <string name="settings_switch_local_title">Passer en mode téléphone seul</string>
-    <string name="settings_switch_local_body">Les dernières données synchronisées restent sur ce téléphone. Les modifications ne seront plus synchronisées avec la montre.</string>
+    <string name="settings_switch_local_hint">Conserve les données en local sur ce téléphone et arrête la synchro montre. Rien n\'est supprimé.</string>
+    <string name="settings_switch_local_title">Continuer sur ce téléphone</string>
+    <string name="settings_switch_local_body">Vos données ne sont pas perdues : le dernier historique synchronisé reste conservé sur ce téléphone.</string>
+    <string name="settings_switch_local_how_it_works">Suivez normalement hors ligne (démarrer, pause, terminer, rappels). Quand la montre est rechargée, utilisez Réglages &gt; Transférer vers la montre pour fusionner vos nouvelles sessions sans doublon.</string>
+    <string name="settings_switch_local_open_session_title">Session ouverte détectée sur la montre</string>
+    <string name="settings_switch_local_open_session_body">Si la session n\'a pas été arrêtée avant l\'extinction de la montre, pensez à la terminer ou l\'ajuster sur la montre au retour avant de transférer vos sessions téléphone.</string>
+    <string name="tracker_offline_fallback_hint">Montre hors ligne ? Vos données restent conservées en basculant.</string>
+    <string name="action_continue_on_phone">Continuer ici</string>
+    <string name="action_confirm_switch_local">Passer sur le téléphone</string>
+    <string name="tracker_watch_return_hint">Montre détectée à proximité. Transférer vos sessions ?</string>
+    <string name="action_transfer_back">Transférer</string>
 
     <string name="msg_command_ok">Mis à jour sur la montre</string>
     <string name="msg_command_ok_local">Enregistré</string>
@@ -194,6 +203,7 @@
     <string name="msg_cleared">Toutes les données ont été effacées</string>
     <string name="msg_migration_ok">Données transférées vers la montre</string>
     <string name="msg_migration_active_session">Terminez la session en cours avant de transférer</string>
+    <string name="msg_migration_watch_active_session">Une session est encore ouverte sur la montre. Terminez-la sur la montre avant de transférer pour éviter tout chevauchement.</string>
     <string name="msg_migration_failed">Échec du transfert vers la montre</string>
     <string name="msg_switched_to_local">Mode téléphone seul activé</string>
 
