@@ -4,12 +4,15 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
+import com.diabb.precioustracker.mobile.core.datalayer.MigrationConflictResolution
+import com.diabb.precioustracker.mobile.core.datalayer.MigrationResult
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.di.DefaultDispatcher
 import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
 import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
+import com.diabb.precioustracker.shared.protocol.SessionConflict
 import com.diabb.precioustracker.shared.protocol.SnapshotSessionState
 import com.diabb.precioustracker.shared.protocol.WatchCommand
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -43,6 +46,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Immutable
 data class TrackerUiState(
     val connectionState: WatchConnectionState = WatchConnectionState.Disconnected,
+    val nearbyWatchConnected: Boolean = false,
     val isSyncing: Boolean = false,
     val hasSnapshot: Boolean = false,
     val lastSyncEpochMs: Long? = null,
@@ -81,6 +85,9 @@ class TrackerViewModel @Inject constructor(
     )
     private val feedbackChannel = Channel<CommandStatus>(Channel.BUFFERED)
     val feedbackEvents: Flow<CommandStatus> = feedbackChannel.receiveAsFlow()
+    private val migrationChannel = Channel<MigrationResult>(Channel.BUFFERED)
+    val migrationEvents: Flow<MigrationResult> = migrationChannel.receiveAsFlow()
+    val pendingMigrationConflicts: StateFlow<List<SessionConflict>> = repository.pendingMigrationConflictsFlow
 
     private val ticker: Flow<Unit> = combine(
         repository.snapshotFlow
@@ -90,16 +97,24 @@ class TrackerViewModel @Inject constructor(
         refreshTicks.onStart { emit(Unit) },
     ) { _, _ -> }
 
+    private val connectionAndNearbyFlow: Flow<Pair<WatchConnectionState, Boolean>> = combine(
+        repository.connectionStateFlow,
+        repository.nearbyWatchFlow,
+    ) { connection, nearby ->
+        connection to (nearby is WatchConnectionState.Connected)
+    }
+
     val uiState: StateFlow<TrackerUiState> = combine(
         repository.snapshotFlow,
-        repository.connectionStateFlow,
+        connectionAndNearbyFlow,
         repository.isSyncingFlow,
         commandInFlight,
         ticker,
-    ) { snapshot, connection, syncing, inFlight, _ ->
+    ) { snapshot, (connection, nearbyConnected), syncing, inFlight, _ ->
         buildState(
             snapshot = snapshot,
             connection = connection,
+            nearbyConnected = nearbyConnected,
             syncing = syncing,
             inFlight = inFlight,
             now = Instant.now(clock),
@@ -140,6 +155,29 @@ class TrackerViewModel @Inject constructor(
         dispatchCommand(WatchCommand.ResumeAt(startMs))
     }
 
+    fun onSwitchToAutonomousLocal() {
+        repository.switchToAutonomousLocal()
+    }
+
+    fun onDismissMigrationConflicts() {
+        repository.dismissMigrationConflicts()
+    }
+
+    fun onMigrateToWatch(resolution: MigrationConflictResolution = MigrationConflictResolution.PROMPT) {
+        if (commandInFlight.value) return
+        viewModelScope.launch {
+            commandInFlight.value = true
+            try {
+                val result = repository.migrateToWatch(clock.millis(), resolution)
+                if (result != MigrationResult.WATCH_OVERLAP_CONFLICTS) {
+                    migrationChannel.send(result)
+                }
+            } finally {
+                commandInFlight.value = false
+            }
+        }
+    }
+
     private fun dispatchCommand(command: WatchCommand) {
         viewModelScope.launch {
             commandInFlight.value = true
@@ -163,11 +201,19 @@ class TrackerViewModel @Inject constructor(
         }
     }
 
-    private fun buildState(snapshot: CompanionSnapshot?, connection: WatchConnectionState, syncing: Boolean, inFlight: Boolean, now: Instant): TrackerUiState {
+    private fun buildState(
+        snapshot: CompanionSnapshot?,
+        connection: WatchConnectionState,
+        nearbyConnected: Boolean,
+        syncing: Boolean,
+        inFlight: Boolean,
+        now: Instant,
+    ): TrackerUiState {
         val zone = clock.zone
         if (snapshot == null) {
             return TrackerUiState(
                 connectionState = connection,
+                nearbyWatchConnected = nearbyConnected,
                 isSyncing = syncing,
                 isCommandInFlight = inFlight,
                 nowEpochMs = now.toEpochMilli(),
@@ -183,6 +229,7 @@ class TrackerViewModel @Inject constructor(
         val daysUntil = SnapshotAnalytics.daysUntil(nextTest, now, zone)
         return TrackerUiState(
             connectionState = connection,
+            nearbyWatchConnected = nearbyConnected,
             isSyncing = syncing,
             hasSnapshot = true,
             lastSyncEpochMs = snapshot.revisionEpochMs,

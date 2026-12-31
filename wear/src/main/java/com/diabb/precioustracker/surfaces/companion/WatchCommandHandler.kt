@@ -7,6 +7,7 @@ import com.diabb.precioustracker.core.domain.RemoveWearTimeResult
 import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.shared.domain.DomainValidation
+import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
 import com.diabb.precioustracker.shared.protocol.WatchCommand
@@ -56,7 +57,22 @@ class WatchCommandHandler @Inject constructor(
                     WatchResponse(
                         status = CommandStatus.OK,
                         revisionEpochMs = timeSource.now().toEpochMilli(),
-                        watchInfo = appInfoProvider.currentAppInfo(),
+                        watchInfo = appInfoProvider.currentAppInfo().copy(
+                            hasOpenSession = controller.hasOpenSession(),
+                        ),
+                    )
+                } else if (command is WatchCommand.CheckMigrationConflicts) {
+                    val nowMs = timeSource.now().toEpochMilli()
+                    val watchSessions = controller.buildCompanionSnapshot().sessions
+                    val conflicts = SnapshotAnalytics.findMigrationConflicts(
+                        phoneSessions = command.sessions,
+                        watchSessions = watchSessions,
+                        nowEpochMs = nowMs,
+                    )
+                    WatchResponse(
+                        status = CommandStatus.OK,
+                        revisionEpochMs = nowMs,
+                        conflicts = conflicts,
                     )
                 } else {
                     WatchResponse(
@@ -104,6 +120,7 @@ class WatchCommandHandler @Inject constructor(
             CommandStatus.OK
         }
         WatchCommand.GetWatchInfo -> CommandStatus.OK
+        is WatchCommand.CheckMigrationConflicts -> CommandStatus.OK
         WatchCommand.ClearAll -> {
             controller.clearAll()
             CommandStatus.OK

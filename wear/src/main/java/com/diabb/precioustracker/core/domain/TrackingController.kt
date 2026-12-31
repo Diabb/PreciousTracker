@@ -302,6 +302,8 @@ class TrackingController @Inject constructor(
         companionSync.notifyStateChanged()
     }
 
+    suspend fun hasOpenSession(): Boolean = sessionDao.getActiveSession() != null
+
     suspend fun buildCompanionSnapshot(): CompanionSnapshot {
         val settings = preferences.getSettings()
         val sessions = sessionDao.getAllSessions()

@@ -10,6 +10,7 @@ data class BackupPayloadV1(
     val settings: BackupSettings,
     val sessions: List<BackupSession>,
     val spermTests: List<BackupSpermTest>,
+    val replaceSessionIds: List<Long> = emptyList(),
 )
 
 @Serializable

@@ -175,6 +175,86 @@ class TrackerScreenTest {
     }
 
     @Test
+    fun `offline tracker shortcut opens explanation dialog with open-session warning`() {
+        var switched = false
+        composeRule.setContent {
+            PreciousMobileTheme {
+                TrackerScreen(
+                    state = TrackerUiState(
+                        connectionState = WatchConnectionState.Disconnected,
+                        hasSnapshot = true,
+                        status = SnapshotWearStatus.WEARING,
+                        wornMillis = 2L * 3_600_000L,
+                        goalHours = 15,
+                    ),
+                    onRefresh = {},
+                    onStart = {},
+                    onPause = {},
+                    onResume = {},
+                    onFinish = {},
+                    onSwitchToLocal = { switched = true },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Use phone").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Continue on this phone").assertIsDisplayed()
+        composeRule.onNodeWithText("Open session detected on watch").assertIsDisplayed()
+        composeRule.onNodeWithText("Switch to phone").performClick()
+        assertEquals(true, switched)
+    }
+
+    @Test
+    fun `autonomous tracker shows return banner when watch is nearby and confirms transfer`() {
+        var migrated = false
+        composeRule.setContent {
+            PreciousMobileTheme {
+                TrackerScreen(
+                    state = TrackerUiState(
+                        connectionState = WatchConnectionState.AutonomousLocal,
+                        nearbyWatchConnected = true,
+                        hasSnapshot = true,
+                        status = SnapshotWearStatus.IDLE,
+                    ),
+                    onRefresh = {},
+                    onStart = {},
+                    onPause = {},
+                    onResume = {},
+                    onFinish = {},
+                    onMigrateToWatch = { migrated = true },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Transfer").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Transfer data to watch").assertIsDisplayed()
+        composeRule.onNodeWithText("Transfer to watch").assertIsEnabled().performClick()
+        assertEquals(true, migrated)
+    }
+
+    @Test
+    fun `return banner disables transfer confirmation when local session is open`() {
+        composeRule.setContent {
+            PreciousMobileTheme {
+                TrackerScreen(
+                    state = TrackerUiState(
+                        connectionState = WatchConnectionState.AutonomousLocal,
+                        nearbyWatchConnected = true,
+                        hasSnapshot = true,
+                        status = SnapshotWearStatus.WEARING,
+                    ),
+                    onRefresh = {},
+                    onStart = {},
+                    onPause = {},
+                    onResume = {},
+                    onFinish = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("Transfer").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Finish the active session before transferring").assertIsDisplayed()
+        composeRule.onNodeWithText("Transfer to watch").assertIsNotEnabled()
+    }
+
+    @Test
     fun `duration format respects 12h and 24h settings`() {
         assertEquals("21:05", DurationFormat.formatLocalTime(21, 5, is24Hour = true, locale = Locale.US))
         assertEquals("9:05 PM", DurationFormat.formatLocalTime(21, 5, is24Hour = false, locale = Locale.US))

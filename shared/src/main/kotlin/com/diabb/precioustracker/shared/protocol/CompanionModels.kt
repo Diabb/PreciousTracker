@@ -117,7 +117,22 @@ sealed interface WatchCommand {
 
     @Serializable
     data object GetWatchInfo : WatchCommand
+
+    @Serializable
+    data class CheckMigrationConflicts(val sessions: List<SessionRange>) : WatchCommand
 }
+
+@Serializable
+data class SessionRange(val startEpochMs: Long, val endEpochMs: Long, val segments: List<SnapshotSegment> = emptyList())
+
+@Serializable
+data class SessionConflict(
+    val phoneStartEpochMs: Long,
+    val phoneEndEpochMs: Long,
+    val watchStartEpochMs: Long,
+    val watchEndEpochMs: Long,
+    val watchSessionId: Long,
+)
 
 @Serializable
 data class WatchAppInfo(
@@ -126,6 +141,7 @@ data class WatchAppInfo(
     val versionCode: Long,
     val signingCertSha256: String,
     val canRequestPackageInstalls: Boolean,
+    val hasOpenSession: Boolean = false,
 )
 
 @Serializable
@@ -167,4 +183,5 @@ data class WatchResponse(
     val importedTests: Int = 0,
     val settingsApplied: Boolean = false,
     val watchInfo: WatchAppInfo? = null,
+    val conflicts: List<SessionConflict> = emptyList(),
 )
