@@ -130,7 +130,7 @@
     <string name="medical_phase_initiation">Initiation (90-day cycle)</string>
     <string name="medical_phase_pending" tools:ignore="TypographyFractions">1/2 under 1 M/mL</string>
     <string name="medical_phase_confirmed">Confirmed (2/2 &lt;1 M/mL)</string>
-    <string name="medical_who_legend">WHO: 1 M/mL (contraceptive) | 15 M/mL (normal)</string>
+    <string name="medical_who_legend">WHO threshold: 1 M/mL</string>
     <string name="medical_latest_value">Latest: %1$s M/mL</string>
     <string name="medical_conc_short">Conc.</string>
     <string name="medical_mobility_short">Mobility</string>
@@ -274,8 +274,6 @@
     <string name="watch_update_ack_validation_failed">Watch rejected the APK during verification.</string>
     <string name="watch_update_ack_failed">Installation failed on the watch.</string>
     <string name="watch_update_release_check_button">GitHub releases</string>
-    <string name="tracker_remaining_label">Remaining</string>
-    <string name="tracker_remaining_done_short">Goal met</string>
     <string name="history_tab_summary">Summary</string>
     <string name="history_tab_trends">Trends</string>
     <string name="history_tab_profile">Profile</string>
@@ -297,7 +295,7 @@
     <string name="history_geek_telemetry_title">Statistical telemetry</string>
     <string name="history_geek_median">Median</string>
     <string name="history_geek_slope">Slope</string>
-    <string name="history_geek_slope_value">%1$s%2$sm/w</string>
+    <string name="history_geek_slope_value">%1$s%2$s min/wk</string>
     <string name="history_geek_adh14">Adh. ≥14h</string>
     <string name="history_geek_rolling_title">Rolling and ratios</string>
     <string name="history_geek_over16">Over >16h</string>
@@ -308,6 +306,15 @@
     <string name="history_geek_dist_tag">DIST · %1$dD</string>
     <string name="history_geek_90d_tag">90D</string>
     <string name="history_geek_days_compact">%1$dd</string>
+    <string name="history_geek_legend_empty">None</string>
+    <string name="history_geek_legend_miss">Miss</string>
+    <string name="history_geek_legend_near">Near</string>
+    <string name="history_geek_legend_goal">Goal</string>
+    <string name="history_geek_legend_today">Today</string>
+    <string name="history_geek_prob_low">&lt;50%</string>
+    <string name="history_geek_prob_mid">50–84%</string>
+    <string name="history_geek_prob_high">≥85%</string>
+    <string name="tracker_until_midnight_label">Until midnight</string>
     <string name="history_profile_24h_title">Hourly habits (24h)</string>
     <string name="history_geek_profile_title">Timing dispersion</string>
     <string name="history_geek_start_std">Start σ</string>

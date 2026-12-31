@@ -82,7 +82,7 @@ class TrackerScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("10:00").assertIsDisplayed()
+        composeRule.onNodeWithText("10h").assertIsDisplayed()
         composeRule.onNodeWithText("67% · 5h left").assertIsDisplayed()
         composeRule.onNodeWithText("Pause").assertIsDisplayed().assertIsEnabled()
         composeRule.onNodeWithText("Finish").assertIsDisplayed().assertIsEnabled()
