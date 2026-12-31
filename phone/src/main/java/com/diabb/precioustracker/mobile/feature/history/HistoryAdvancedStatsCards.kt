@@ -161,7 +161,7 @@ private fun MonthlyComparisonRow(monthTitle: String, point: MonthlyStatsPoint) {
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .background(LocalPreciousMobilePalette.current.track.copy(alpha = 0.35f)),
+                .background(LocalPreciousMobilePalette.current.track.copy(alpha = 0.7f)),
         ) {
             if (fraction > 0f) {
                 Box(
@@ -249,10 +249,10 @@ private fun WeekdayProfileColumn(point: WeekdayStatsPoint, locale: Locale, modif
     val shortDay = point.dayOfWeek.getDisplayName(TextStyle.NARROW, locale).uppercase(locale)
     val fullDay = point.dayOfWeek.getDisplayName(TextStyle.FULL, locale)
     val barColor = when {
-        point.evaluatedDays == 0 -> LocalPreciousMobilePalette.current.track.copy(alpha = 0.35f)
+        point.evaluatedDays == 0 -> LocalPreciousMobilePalette.current.track.copy(alpha = 0.7f)
         point.successRatePercent >= SUCCESS_HIGHLIGHT_PERCENT -> LocalPreciousMobilePalette.current.success
         point.successRatePercent > 0 -> LocalPreciousMobilePalette.current.primary
-        else -> LocalPreciousMobilePalette.current.error.copy(alpha = 0.72f)
+        else -> LocalPreciousMobilePalette.current.error.copy(alpha = 0.8f)
     }
     val barHeightDp = if (point.evaluatedDays > 0) {
         ((point.successRatePercent / PERCENT_SCALE) * MINI_BAR_MAX_HEIGHT_DP).coerceIn(MINI_BAR_MIN_HEIGHT_DP, MINI_BAR_MAX_HEIGHT_DP)
@@ -271,7 +271,7 @@ private fun WeekdayProfileColumn(point: WeekdayStatsPoint, locale: Locale, modif
             color = if (point.evaluatedDays > 0) {
                 LocalPreciousMobilePalette.current.onSurfaceMuted
             } else {
-                LocalPreciousMobilePalette.current.onSurfaceMuted.copy(alpha = 0.5f)
+                LocalPreciousMobilePalette.current.onSurfaceMuted.copy(alpha = 0.75f)
             },
             maxLines = 1,
         )

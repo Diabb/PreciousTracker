@@ -55,6 +55,8 @@ class SettingsScreenTest {
         }
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Display"))
         composeRule.onNodeWithText("Display").assertIsDisplayed()
+        composeRule.onNodeWithText("OLED").assertIsDisplayed().performClick()
+        assertEquals(MobileThemeMode.OLED, selectedTheme)
         composeRule.onNodeWithText("Alabaster").assertIsDisplayed().performClick()
         assertEquals(MobileThemeMode.ALABASTER, selectedTheme)
     }

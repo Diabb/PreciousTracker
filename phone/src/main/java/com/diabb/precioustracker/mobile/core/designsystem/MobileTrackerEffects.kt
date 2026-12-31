@@ -65,6 +65,10 @@ private val EMBER_GOLD = Color(0xFFFFE5A0)
 private val EMBER_AMBER = Color(0xFFFFA033)
 private val EMBER_FORGE = Color(0xFFE85D1A)
 
+private val LIGHT_EMBER_BRONZE = Color(0xFF9A5200)
+private val LIGHT_EMBER_COPPER = Color(0xFFB84300)
+private val LIGHT_EMBER_RUST = Color(0xFF7A3D00)
+
 @Immutable
 private data class MobileEmberParticle(
     val angleDeg: Float,
@@ -73,11 +77,13 @@ private data class MobileEmberParticle(
     val radiusDp: Float,
     val delayFraction: Float,
     val color: Color,
+    val lightColor: Color,
 )
 
 private val MobileForgedEmbers: List<MobileEmberParticle> = buildList(EMBER_COUNT) {
     val rng = Random(EMBER_SEED)
     val palette = arrayOf(EMBER_GOLD, EMBER_AMBER, EMBER_FORGE)
+    val lightPalette = arrayOf(LIGHT_EMBER_BRONZE, LIGHT_EMBER_COPPER, LIGHT_EMBER_RUST)
     val stepDeg = FULL_CIRCLE_DEG / EMBER_COUNT
     for (index in 0 until EMBER_COUNT) {
         val jitter = (rng.nextFloat() - 0.5f) * stepDeg * 0.6f
@@ -89,6 +95,7 @@ private val MobileForgedEmbers: List<MobileEmberParticle> = buildList(EMBER_COUN
                 radiusDp = EMBER_BASE_RADIUS_DP * (0.7f + rng.nextFloat() * 0.6f),
                 delayFraction = rng.nextFloat() * 0.24f,
                 color = palette[index % palette.size],
+                lightColor = lightPalette[index % lightPalette.size],
             ),
         )
     }
@@ -155,6 +162,8 @@ fun MobileGoalForgedEffectOverlay(triggerKey: Int, reducedMotion: Boolean, modif
 
     if (!active) return
 
+    val isDark = LocalPreciousMobilePalette.current.isDark
+
     Canvas(modifier = modifier.fillMaxSize()) {
         val minDim = minOf(size.width, size.height)
         if (minDim <= 0f) return@Canvas
@@ -162,31 +171,31 @@ fun MobileGoalForgedEffectOverlay(triggerKey: Int, reducedMotion: Boolean, modif
         val centerY = size.height / 2f
         val ringRadius = minDim * RING_RADIUS_RATIO
 
-        drawMobileHaloCircle(progress.value, centerX, centerY, ringRadius)
-        drawMobileInwardWave(progress.value, centerX, centerY, ringRadius)
-        drawMobileEmbers(progress.value, centerX, centerY, ringRadius)
+        drawMobileHaloCircle(progress.value, centerX, centerY, ringRadius, isDark)
+        drawMobileInwardWave(progress.value, centerX, centerY, ringRadius, isDark)
+        drawMobileEmbers(progress.value, centerX, centerY, ringRadius, isDark)
     }
 }
 
-private fun DrawScope.drawMobileHaloCircle(progress: Float, centerX: Float, centerY: Float, ringRadius: Float) {
+private fun DrawScope.drawMobileHaloCircle(progress: Float, centerX: Float, centerY: Float, ringRadius: Float, isDark: Boolean) {
     if (progress >= HALO_PHASE_END) return
     val haloNorm = progress / HALO_PHASE_END
     val haloAlpha = sin(haloNorm * Math.PI).toFloat().coerceIn(0f, 1f) * HALO_PEAK_ALPHA
     if (haloAlpha <= 0f) return
     val diameter = ringRadius * 2f
     drawArc(
-        color = EMBER_GOLD.copy(alpha = haloAlpha),
+        color = (if (isDark) EMBER_GOLD else LIGHT_EMBER_BRONZE).copy(alpha = haloAlpha),
         startAngle = 0f,
         sweepAngle = FULL_CIRCLE_DEG,
         useCenter = false,
         topLeft = Offset(centerX - ringRadius, centerY - ringRadius),
         size = Size(diameter, diameter),
         style = Stroke(width = HALO_STROKE_DP.dp.toPx(), cap = StrokeCap.Round),
-        blendMode = BlendMode.Plus,
+        blendMode = if (isDark) BlendMode.Plus else BlendMode.SrcOver,
     )
 }
 
-private fun DrawScope.drawMobileInwardWave(progress: Float, centerX: Float, centerY: Float, ringRadius: Float) {
+private fun DrawScope.drawMobileInwardWave(progress: Float, centerX: Float, centerY: Float, ringRadius: Float, isDark: Boolean) {
     if (progress >= WAVE_PHASE_END) return
     val waveNorm = progress / WAVE_PHASE_END
     val eased = 1f - (1f - waveNorm) * (1f - waveNorm)
@@ -194,21 +203,22 @@ private fun DrawScope.drawMobileInwardWave(progress: Float, centerX: Float, cent
     val waveRadius = (ringRadius - eased * WAVE_INWARD_DP.dp.toPx()).coerceAtLeast(1f)
     val diameter = waveRadius * 2f
     drawArc(
-        color = EMBER_AMBER.copy(alpha = waveAlpha),
+        color = (if (isDark) EMBER_AMBER else LIGHT_EMBER_COPPER).copy(alpha = waveAlpha),
         startAngle = 0f,
         sweepAngle = FULL_CIRCLE_DEG,
         useCenter = false,
         topLeft = Offset(centerX - waveRadius, centerY - waveRadius),
         size = Size(diameter, diameter),
         style = Stroke(width = WAVE_STROKE_DP.dp.toPx(), cap = StrokeCap.Round),
-        blendMode = BlendMode.Plus,
+        blendMode = if (isDark) BlendMode.Plus else BlendMode.SrcOver,
     )
 }
 
-private fun DrawScope.drawMobileEmbers(progress: Float, centerX: Float, centerY: Float, ringRadius: Float) {
+private fun DrawScope.drawMobileEmbers(progress: Float, centerX: Float, centerY: Float, ringRadius: Float, isDark: Boolean) {
     val inwardPx = EMBER_INWARD_TRAVEL_DP.dp.toPx()
     val tangentialPx = EMBER_TANGENTIAL_DRIFT_DP.dp.toPx()
     val risePx = EMBER_RISE_DP.dp.toPx()
+    val blendMode = if (isDark) BlendMode.Plus else BlendMode.SrcOver
 
     MobileForgedEmbers.forEach { ember ->
         val span = (1f - ember.delayFraction).coerceAtLeast(0.01f)
@@ -227,18 +237,19 @@ private fun DrawScope.drawMobileEmbers(progress: Float, centerX: Float, centerY:
         val fade = (1f - local) * (1f - local)
         val coreRadiusPx = ember.radiusDp.dp.toPx() * (1f - local * 0.4f)
         val center = Offset(x, y)
+        val emberColor = if (isDark) ember.color else ember.lightColor
 
         drawCircle(
-            color = ember.color.copy(alpha = fade * EMBER_GLOW_ALPHA_SCALE),
+            color = emberColor.copy(alpha = fade * EMBER_GLOW_ALPHA_SCALE),
             radius = coreRadiusPx * EMBER_GLOW_RADIUS_MULTIPLIER,
             center = center,
-            blendMode = BlendMode.Plus,
+            blendMode = blendMode,
         )
         drawCircle(
-            color = ember.color.copy(alpha = fade * EMBER_CORE_ALPHA_SCALE),
+            color = emberColor.copy(alpha = fade * EMBER_CORE_ALPHA_SCALE),
             radius = coreRadiusPx,
             center = center,
-            blendMode = BlendMode.Plus,
+            blendMode = blendMode,
         )
     }
 }

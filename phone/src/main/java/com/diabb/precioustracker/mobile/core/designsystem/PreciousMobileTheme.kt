@@ -88,6 +88,7 @@ data class PreciousMobilePalette(
     val onSurfaceMuted: Color,
     val track: Color,
     val isDark: Boolean,
+    val isOled: Boolean = false,
 )
 
 private val ObsidianPalette = PreciousMobilePalette(
@@ -111,24 +112,46 @@ private val ObsidianPalette = PreciousMobilePalette(
     isDark = true,
 )
 
+private val OledPalette = PreciousMobilePalette(
+    background = Color(0xFF000000),
+    surface = Color(0xFF000000),
+    surfaceHigh = Color(0xFF12100E),
+    surfaceHighest = Color(0xFF1D1A16),
+    hairline = Color(0xFF2B251E),
+    primary = Color(0xFFE5A04C),
+    onPrimary = Color(0xFF191005),
+    primaryContainer = Color(0xFF2E1F0E),
+    success = Color(0xFF6BC292),
+    onSuccess = Color(0xFF062112),
+    successContainer = Color(0xFF0F2418),
+    error = Color(0xFFE2716C),
+    onError = Color(0xFF2B0808),
+    errorContainer = Color(0xFF341111),
+    onSurface = Color(0xFFF4EFE8),
+    onSurfaceMuted = Color(0xFFB0A699),
+    track = Color(0xFF221E19),
+    isDark = true,
+    isOled = true,
+)
+
 private val AlabasterPalette = PreciousMobilePalette(
-    background = Color(0xFFF6F3ED),
+    background = Color(0xFFEFEAE1),
     surface = Color(0xFFFFFFFF),
-    surfaceHigh = Color(0xFFEDE9E0),
-    surfaceHighest = Color(0xFFE3DED3),
-    hairline = Color(0xFFD6CFC3),
-    primary = Color(0xFFB56D1A),
+    surfaceHigh = Color(0xFFE6DFD3),
+    surfaceHighest = Color(0xFFD8D0C2),
+    hairline = Color(0xFFC5BCAE),
+    primary = Color(0xFF8A4F0B),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFF5E6D3),
-    success = Color(0xFF1F7A4D),
+    primaryContainer = Color(0xFFF4E3CE),
+    success = Color(0xFF17653E),
     onSuccess = Color(0xFFFFFFFF),
-    successContainer = Color(0xFFDCEEE4),
-    error = Color(0xFFB83B37),
+    successContainer = Color(0xFFD8EDE1),
+    error = Color(0xFFA32D29),
     onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFF5DCDB),
-    onSurface = Color(0xFF191612),
-    onSurfaceMuted = Color(0xFF625B51),
-    track = Color(0xFFE6E0D5),
+    errorContainer = Color(0xFFF7DCDA),
+    onSurface = Color(0xFF17130F),
+    onSurfaceMuted = Color(0xFF524A40),
+    track = Color(0xFFCFC7B8),
     isDark = false,
 )
 
@@ -160,6 +183,34 @@ private val PreciousDarkColorScheme = darkColorScheme(
     onError = ObsidianPalette.onError,
     errorContainer = ObsidianPalette.errorContainer,
     onErrorContainer = ObsidianPalette.onSurface,
+)
+
+private val PreciousOledColorScheme = darkColorScheme(
+    primary = OledPalette.primary,
+    onPrimary = OledPalette.onPrimary,
+    primaryContainer = OledPalette.primaryContainer,
+    onPrimaryContainer = OledPalette.onSurface,
+    secondary = OledPalette.success,
+    onSecondary = OledPalette.onSuccess,
+    secondaryContainer = OledPalette.successContainer,
+    onSecondaryContainer = OledPalette.onSurface,
+    background = OledPalette.background,
+    onBackground = OledPalette.onSurface,
+    surface = OledPalette.surface,
+    onSurface = OledPalette.onSurface,
+    surfaceVariant = OledPalette.surfaceHigh,
+    onSurfaceVariant = OledPalette.onSurfaceMuted,
+    surfaceContainerLowest = OledPalette.background,
+    surfaceContainerLow = OledPalette.surface,
+    surfaceContainer = OledPalette.surface,
+    surfaceContainerHigh = OledPalette.surfaceHigh,
+    surfaceContainerHighest = OledPalette.surfaceHighest,
+    outline = OledPalette.hairline,
+    outlineVariant = OledPalette.surfaceHighest,
+    error = OledPalette.error,
+    onError = OledPalette.onError,
+    errorContainer = OledPalette.errorContainer,
+    onErrorContainer = OledPalette.onSurface,
 )
 
 private val PreciousLightColorScheme = lightColorScheme(
@@ -202,7 +253,7 @@ private val PreciousShapes = Shapes(
 fun PreciousCard(
     modifier: Modifier = Modifier,
     containerColor: Color = LocalPreciousMobilePalette.current.surface,
-    border: BorderStroke? = null,
+    border: BorderStroke? = defaultCardBorder(LocalPreciousMobilePalette.current),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
@@ -219,6 +270,12 @@ fun PreciousCard(
     }
 }
 
+internal fun defaultCardBorder(palette: PreciousMobilePalette): BorderStroke? = when {
+    palette.isOled -> BorderStroke(1.dp, palette.hairline)
+    !palette.isDark -> BorderStroke(1.dp, palette.hairline.copy(alpha = 0.7f))
+    else -> null
+}
+
 @Composable
 fun PreciousTonalTile(
     modifier: Modifier = Modifier,
@@ -229,6 +286,7 @@ fun PreciousTonalTile(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
         color = containerColor,
+        border = defaultCardBorder(LocalPreciousMobilePalette.current),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -265,14 +323,38 @@ private val PreciousMobileTypography = Typography().let { base ->
 }
 
 @Composable
+fun isPreciousDarkTheme(themeMode: MobileThemeMode): Boolean = when (themeMode) {
+    MobileThemeMode.SYSTEM -> isSystemInDarkTheme()
+    MobileThemeMode.OBSIDIAN,
+    MobileThemeMode.OLED,
+    -> true
+    MobileThemeMode.ALABASTER -> false
+}
+
+@Composable
 fun PreciousMobileTheme(themeMode: MobileThemeMode = MobileThemeMode.SYSTEM, content: @Composable () -> Unit) {
-    val useDark = when (themeMode) {
-        MobileThemeMode.SYSTEM -> isSystemInDarkTheme()
-        MobileThemeMode.OBSIDIAN -> true
-        MobileThemeMode.ALABASTER -> false
+    val palette: PreciousMobilePalette
+    val colorScheme = when (themeMode) {
+        MobileThemeMode.SYSTEM -> if (isSystemInDarkTheme()) {
+            palette = ObsidianPalette
+            PreciousDarkColorScheme
+        } else {
+            palette = AlabasterPalette
+            PreciousLightColorScheme
+        }
+        MobileThemeMode.OBSIDIAN -> {
+            palette = ObsidianPalette
+            PreciousDarkColorScheme
+        }
+        MobileThemeMode.OLED -> {
+            palette = OledPalette
+            PreciousOledColorScheme
+        }
+        MobileThemeMode.ALABASTER -> {
+            palette = AlabasterPalette
+            PreciousLightColorScheme
+        }
     }
-    val palette = if (useDark) ObsidianPalette else AlabasterPalette
-    val colorScheme = if (useDark) PreciousDarkColorScheme else PreciousLightColorScheme
     CompositionLocalProvider(LocalPreciousMobilePalette provides palette) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -308,7 +390,8 @@ fun ConnectionBanner(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(999.dp),
-        color = palette.surfaceHigh,
+        color = if (palette.isDark) palette.surfaceHigh else palette.surface,
+        border = defaultCardBorder(palette),
     ) {
         Row(
             modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
