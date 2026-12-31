@@ -1,6 +1,8 @@
 package com.diabb.precioustracker.mobile.feature.settings
 
 import android.Manifest
+import android.app.AlarmManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -72,6 +74,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.data.MobileThemeMode
@@ -582,6 +586,61 @@ private fun RemindersSectionCard(
                 timeText = DurationFormat.formatLocalTime(settings.eveningHour, settings.eveningMinute, is24Hour),
                 onTimeClick = onEditEvening,
             ) { onUpdateSettings(settings.copy(eveningNotifEnabled = it)) }
+            val anyReminderEnabled = listOf(
+                settings.goalNotifEnabled,
+                settings.pauseNotifEnabled,
+                settings.morningNotifEnabled,
+                settings.eveningNotifEnabled,
+            ).any { it }
+            if (anyReminderEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                ExactAlarmPromptRow()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExactAlarmPromptRow() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    val context = LocalContext.current
+    var canExact by remember(context) { mutableStateOf(canScheduleExactAlarms(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        canExact = canScheduleExactAlarms(context)
+    }
+    if (canExact) return
+    HorizontalDivider(color = LocalPreciousMobilePalette.current.hairline.copy(alpha = 0.35f))
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.settings_exact_alarm_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalPreciousMobilePalette.current.onSurfaceMuted,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = { openExactAlarmSettings(context) }) {
+            Text(stringResource(R.string.settings_exact_alarm_action))
+        }
+    }
+}
+
+private fun canScheduleExactAlarms(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+    context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() != false
+
+private fun openExactAlarmSettings(context: Context) {
+    val packageUri = Uri.fromParts("package", context.packageName, null)
+    val opened = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        runCatching {
+            context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri))
+        }.isSuccess
+    } else {
+        false
+    }
+    if (!opened) {
+        runCatching {
+            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri))
         }
     }
 }

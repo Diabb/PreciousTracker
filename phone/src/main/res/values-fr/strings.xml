@@ -168,6 +168,8 @@
     <string name="settings_notif_denied_title">Notifications désactivées</string>
     <string name="settings_notif_denied_body">Activez les notifications dans les réglages Android pour recevoir les rappels sur ce téléphone.</string>
     <string name="settings_open_app_settings">Ouvrir les réglages</string>
+    <string name="settings_exact_alarm_hint">Autorisez les alarmes exactes pour des rappels ponctuels en veille.</string>
+    <string name="settings_exact_alarm_action">Autoriser</string>
     <string name="settings_about_section">À propos et connexion</string>
     <string name="settings_standalone_note" formatted="false">La montre Wear OS reste 100 % autonome. Aucune permission Internet n\'est utilisée.</string>
     <string name="settings_migrate_to_watch">Transférer vers la montre</string>

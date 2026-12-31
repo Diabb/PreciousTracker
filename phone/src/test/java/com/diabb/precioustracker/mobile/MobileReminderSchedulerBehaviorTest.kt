@@ -1,9 +1,11 @@
 package com.diabb.precioustracker.mobile
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
+import android.content.ContextWrapper
 import androidx.test.core.app.ApplicationProvider
 import com.diabb.precioustracker.mobile.core.reminders.MobileReminderScheduler
 import com.diabb.precioustracker.mobile.core.reminders.ReminderType
@@ -12,6 +14,9 @@ import com.diabb.precioustracker.shared.protocol.SnapshotSegment
 import com.diabb.precioustracker.shared.protocol.SnapshotSession
 import com.diabb.precioustracker.shared.protocol.SnapshotSessionState
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -88,5 +93,36 @@ class MobileReminderSchedulerBehaviorTest {
         )
         scheduler.sync(finished)
         assertTrue("All notifications must be dismissed after session finishes", shadowManager.allNotifications.isEmpty())
+    }
+
+    @Test
+    fun `sync uses exact alarm when permitted and falls back to inexact on denial or SecurityException`() {
+        val baseContext = ApplicationProvider.getApplicationContext<Context>()
+        val alarmManager = mockk<AlarmManager>(relaxed = true)
+        val wrappedContext = object : ContextWrapper(baseContext) {
+            override fun getSystemService(name: String): Any? = if (name == ALARM_SERVICE) alarmManager else super.getSystemService(name)
+        }
+        val now = Instant.parse("2026-12-20T07:00:00Z")
+        val scheduler = MobileReminderScheduler(wrappedContext, Clock.fixed(now, ZoneOffset.UTC))
+        val snapshot = CompanionSnapshot(
+            revisionEpochMs = now.toEpochMilli(),
+            settings = SnapshotSettings(morningNotifEnabled = true, morningHour = 8, morningMinute = 0),
+            sessions = emptyList(),
+            spermTests = emptyList(),
+        )
+
+        every { alarmManager.canScheduleExactAlarms() } returns true
+        scheduler.sync(snapshot)
+        verify(exactly = 1) { alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, any(), any()) }
+        verify(exactly = 0) { alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, any(), any()) }
+
+        every { alarmManager.canScheduleExactAlarms() } returns false
+        scheduler.sync(snapshot)
+        verify(exactly = 1) { alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, any(), any()) }
+
+        every { alarmManager.canScheduleExactAlarms() } returns true
+        every { alarmManager.setExactAndAllowWhileIdle(any(), any(), any()) } throws SecurityException("revoked")
+        scheduler.sync(snapshot)
+        verify(exactly = 2) { alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, any(), any()) }
     }
 }
