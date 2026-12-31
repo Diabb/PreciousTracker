@@ -130,7 +130,7 @@
     <string name="medical_phase_initiation">Initiation (90-day cycle)</string>
     <string name="medical_phase_pending" tools:ignore="TypographyFractions">1/2 under 1 M/mL</string>
     <string name="medical_phase_confirmed">Confirmed (2/2 &lt;1 M/mL)</string>
-    <string name="medical_who_legend">WHO threshold: 1 M/mL</string>
+    <string name="medical_who_legend">WHO thresholds: 1 &amp; 15 M/mL</string>
     <string name="medical_latest_value">Latest: %1$s M/mL</string>
     <string name="medical_conc_short">Conc.</string>
     <string name="medical_mobility_short">Mobility</string>

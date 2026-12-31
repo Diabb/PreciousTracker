@@ -133,7 +133,7 @@
     <string name="medical_phase_initiation">Initiation (cycle 90 j)</string>
     <string name="medical_phase_pending" tools:ignore="TypographyFractions">1/2 sous 1 M/mL</string>
     <string name="medical_phase_confirmed">Confirmé (2/2 &lt;1 M/mL)</string>
-    <string name="medical_who_legend">Seuil OMS : 1 M/mL</string>
+    <string name="medical_who_legend">Seuils OMS : 1 et 15 M/mL</string>
     <string name="medical_latest_value">Dernier : %1$s M/mL</string>
     <string name="medical_conc_short">Conc.</string>
     <string name="medical_mobility_short">Mobilité</string>
