@@ -91,7 +91,7 @@ data class PreciousMobilePalette(
     val isOled: Boolean = false,
 )
 
-private val ObsidianPalette = PreciousMobilePalette(
+internal val ObsidianPalette = PreciousMobilePalette(
     background = Color(0xFF090807),
     surface = Color(0xFF141210),
     surfaceHigh = Color(0xFF1D1A16),
@@ -112,7 +112,7 @@ private val ObsidianPalette = PreciousMobilePalette(
     isDark = true,
 )
 
-private val OledPalette = PreciousMobilePalette(
+internal val OledPalette = PreciousMobilePalette(
     background = Color(0xFF000000),
     surface = Color(0xFF000000),
     surfaceHigh = Color(0xFF12100E),
@@ -134,7 +134,7 @@ private val OledPalette = PreciousMobilePalette(
     isOled = true,
 )
 
-private val AlabasterPalette = PreciousMobilePalette(
+internal val AlabasterPalette = PreciousMobilePalette(
     background = Color(0xFFEFEAE1),
     surface = Color(0xFFFFFFFF),
     surfaceHigh = Color(0xFFE6DFD3),

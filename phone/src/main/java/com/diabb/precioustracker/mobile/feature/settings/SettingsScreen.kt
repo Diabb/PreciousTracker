@@ -69,7 +69,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -887,46 +886,10 @@ private fun DisplayPreferencesCard(
             style = MaterialTheme.typography.bodySmall,
             color = palette.onSurfaceMuted,
         )
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            color = palette.surfaceHigh,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                listOf(
-                    MobileThemeMode.SYSTEM to R.string.settings_theme_system,
-                    MobileThemeMode.OBSIDIAN to R.string.settings_theme_dark,
-                    MobileThemeMode.OLED to R.string.settings_theme_oled,
-                    MobileThemeMode.ALABASTER to R.string.settings_theme_light,
-                ).forEach { (mode, labelRes) ->
-                    val selected = themeMode == mode
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(9.dp),
-                        color = if (selected) palette.primaryContainer else palette.surfaceHigh,
-                        onClick = { onSelectThemeMode(mode) },
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = stringResource(labelRes),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (selected) palette.primary else palette.onSurfaceMuted,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        ThemeModePicker(
+            selectedMode = themeMode,
+            onSelectThemeMode = onSelectThemeMode,
+        )
         HorizontalDivider(color = palette.hairline.copy(alpha = 0.5f))
         Row(
             modifier = Modifier

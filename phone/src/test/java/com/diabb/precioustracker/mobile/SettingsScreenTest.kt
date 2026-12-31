@@ -55,6 +55,9 @@ class SettingsScreenTest {
         }
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Display"))
         composeRule.onNodeWithText("Display").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Light / Obsidian"))
+        composeRule.onNodeWithText("Light / Obsidian").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("OLED"))
         composeRule.onNodeWithText("OLED").assertIsDisplayed().performClick()
         assertEquals(MobileThemeMode.OLED, selectedTheme)
         composeRule.onNodeWithText("Alabaster").assertIsDisplayed().performClick()
@@ -171,7 +174,7 @@ class SettingsScreenTest {
                 )
             }
         }
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Watch update (offline)"))
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Installed on watch: v2.5.0 (250)"))
         composeRule.onNodeWithText("Installed on watch: v2.5.0 (250)").assertIsDisplayed()
         assertEquals(false, confirmed)
     }

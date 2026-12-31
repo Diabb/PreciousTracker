@@ -292,9 +292,13 @@
     <string name="settings_display_section">Affichage</string>
     <string name="settings_theme_label">Thème</string>
     <string name="settings_theme_system">Système</string>
+    <string name="settings_theme_system_desc">Clair / Obsidian</string>
     <string name="settings_theme_dark">Obsidian</string>
+    <string name="settings_theme_dark_desc">Sombre doux</string>
     <string name="settings_theme_oled">OLED</string>
+    <string name="settings_theme_oled_desc">Noir pur</string>
     <string name="settings_theme_light">Alabaster</string>
+    <string name="settings_theme_light_desc">Clair chaud</string>
     <string name="settings_geek_stats_title">Stats avancées (Mode geek)</string>
     <string name="settings_geek_stats_subtitle">Historique uniquement : dispersion, matrice 90 j, moy. mobiles</string>
     <string name="history_geek_telemetry_title">Télémétrie statistique</string>
