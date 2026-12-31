@@ -85,16 +85,16 @@ object SnapshotAnalytics {
         val isGoalReached = wornMillis >= goalMillis
         val nowMs = now.toEpochMilli()
         val maxPauseMillis = (24 - goalHours).coerceAtLeast(0) * DomainConstants.MILLIS_PER_HOUR
+        val remainingPauseMillis = (maxPauseMillis - sumOffTimeSinceMidnight(snapshot.sessions, nowMs, zone)).coerceAtLeast(0L)
 
         if (activeSession == null) {
-            val usedPauseMillis = sumPauseMillisForStartDate(snapshot.sessions, referenceDate, nowMs, zone, null)
             return SnapshotActiveProgress(
                 status = SnapshotWearStatus.IDLE,
                 wornMillis = wornMillis,
                 goalHours = goalHours,
                 progress = progress,
                 isGoalReached = isGoalReached,
-                remainingPauseMillis = (maxPauseMillis - usedPauseMillis).coerceAtLeast(0L),
+                remainingPauseMillis = remainingPauseMillis,
             )
         }
 
@@ -124,9 +124,6 @@ object SnapshotAnalytics {
             null
         }
 
-        val pausedActiveSession = if (status == SnapshotWearStatus.PAUSED) activeSession else null
-        val usedPauseMillis = sumPauseMillisForStartDate(snapshot.sessions, referenceDate, nowMs, zone, pausedActiveSession)
-
         return SnapshotActiveProgress(
             status = status,
             wornMillis = wornMillis,
@@ -138,7 +135,7 @@ object SnapshotAnalytics {
             pausedSince = pausedSince,
             activeSessionId = activeSession.id,
             continuousSince = if (status == SnapshotWearStatus.WEARING) Instant.ofEpochMilli(continuousSinceMs) else null,
-            remainingPauseMillis = (maxPauseMillis - usedPauseMillis).coerceAtLeast(0L),
+            remainingPauseMillis = remainingPauseMillis,
         )
     }
 
@@ -407,29 +404,38 @@ object SnapshotAnalytics {
         }
     }
 
-    private fun sumPauseMillisForStartDate(
-        sessions: List<SnapshotSession>,
-        startDate: LocalDate,
-        nowMs: Long,
-        zone: ZoneId,
-        pausedActiveSession: SnapshotSession?,
-    ): Long {
-        val segments = sessions
-            .filter { Instant.ofEpochMilli(it.startedAtEpochMs).atZone(zone).toLocalDate() == startDate }
+    private fun sumOffTimeSinceMidnight(sessions: List<SnapshotSession>, nowMs: Long, zone: ZoneId): Long {
+        val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        val dayStartMs = today.atStartOfDay(zone).toInstant().toEpochMilli()
+        if (nowMs <= dayStartMs) return 0L
+        // Merge clipped worn intervals inside [dayStartMs, nowMs] so overnight and multi-segment wear count accurately.
+        val clipped = sessions
             .flatMap { it.segments }
-            .sortedBy { it.startedAtEpochMs }
-        var totalPause = 0L
-        for (index in 0 until segments.lastIndex) {
-            val prev = segments[index]
-            val next = segments[index + 1]
-            val prevEnd = (prev.endedAtEpochMs ?: nowMs).coerceAtLeast(prev.startedAtEpochMs)
-            totalPause += (next.startedAtEpochMs - prevEnd).coerceAtLeast(0L)
+            .mapNotNull { seg ->
+                val segEndMs = (seg.endedAtEpochMs ?: nowMs).coerceAtLeast(seg.startedAtEpochMs)
+                val start = maxOf(seg.startedAtEpochMs, dayStartMs)
+                val end = minOf(segEndMs, nowMs)
+                if (end > start) start to end else null
+            }
+            .sortedBy { it.first }
+        var wornTodayMs = 0L
+        var mergedStart = -1L
+        var mergedEnd = -1L
+        for ((start, end) in clipped) {
+            if (mergedEnd < 0L) {
+                mergedStart = start
+                mergedEnd = end
+            } else if (start <= mergedEnd) {
+                mergedEnd = maxOf(mergedEnd, end)
+            } else {
+                wornTodayMs += mergedEnd - mergedStart
+                mergedStart = start
+                mergedEnd = end
+            }
         }
-        if (pausedActiveSession != null) {
-            val lastEndedMs = pausedActiveSession.segments.mapNotNull { it.endedAtEpochMs }.maxOrNull()
-                ?: pausedActiveSession.startedAtEpochMs
-            totalPause += (nowMs - lastEndedMs).coerceAtLeast(0L)
+        if (mergedEnd >= 0L) {
+            wornTodayMs += mergedEnd - mergedStart
         }
-        return totalPause
+        return ((nowMs - dayStartMs) - wornTodayMs).coerceAtLeast(0L)
     }
 }

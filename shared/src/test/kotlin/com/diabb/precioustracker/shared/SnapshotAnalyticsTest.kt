@@ -227,40 +227,57 @@ class SnapshotAnalyticsTest {
     }
 
     @Test
-    fun `remaining pause margin decreases with segment gaps and live pause then clamps to zero`() {
+    fun `remaining pause margin reflects off-time since midnight including idle late start and overnight wear`() {
         val h = DomainConstants.MILLIS_PER_HOUR
-        val start = LocalDate.of(2026, 12, 20).atTime(8, 0).atZone(zone).toInstant()
+        val day = LocalDate.of(2026, 12, 20)
+        val at0730 = day.atTime(7, 30).atZone(zone).toInstant()
+        val at1400 = day.atTime(14, 0).atZone(zone).toInstant()
         val idleSnapshot = CompanionSnapshot(
-            revisionEpochMs = start.toEpochMilli(),
+            revisionEpochMs = at0730.toEpochMilli(),
             settings = SnapshotSettings(goalHours = 15),
             sessions = emptyList(),
             spermTests = emptyList(),
         )
-        assertEquals(9L * h, SnapshotAnalytics.computeActiveProgress(idleSnapshot, start, zone).remainingPauseMillis)
+        // Goal 15h => 9h off-time budget: at 07:30 idle -> 1h30 left; at 14:00 idle -> 0m left.
+        assertEquals(90L * 60_000L, SnapshotAnalytics.computeActiveProgress(idleSnapshot, at0730, zone).remainingPauseMillis)
+        assertEquals(0L, SnapshotAnalytics.computeActiveProgress(idleSnapshot, at1400, zone).remainingPauseMillis)
 
-        val seg1End = start.plusSeconds(2 * 3600L)
-        val seg2Start = start.plusSeconds(4 * 3600L)
-        val seg2End = start.plusSeconds(6 * 3600L)
-        val pausedNow = start.plusSeconds(9 * 3600L)
+        // Started at 02:00, wore 02:00-04:00 and 06:00-08:00, paused until 11:00 => 7h off since 00:00 => 2h left.
+        val start0200 = day.atTime(2, 0).atZone(zone).toInstant()
         val pausedSnapshot = idleSnapshot.copy(
             sessions = listOf(
                 SnapshotSession(
                     id = 1L,
-                    startedAtEpochMs = start.toEpochMilli(),
+                    startedAtEpochMs = start0200.toEpochMilli(),
                     endedAtEpochMs = null,
                     state = SnapshotSessionState.PAUSED,
                     isManual = false,
                     segments = listOf(
-                        SnapshotSegment(start.toEpochMilli(), seg1End.toEpochMilli()),
-                        SnapshotSegment(seg2Start.toEpochMilli(), seg2End.toEpochMilli()),
+                        SnapshotSegment(start0200.toEpochMilli(), start0200.plusSeconds(2 * 3600L).toEpochMilli()),
+                        SnapshotSegment(start0200.plusSeconds(4 * 3600L).toEpochMilli(), start0200.plusSeconds(6 * 3600L).toEpochMilli()),
                     ),
                 ),
             ),
         )
-        assertEquals(4L * h, SnapshotAnalytics.computeActiveProgress(pausedSnapshot, pausedNow, zone).remainingPauseMillis)
+        val pausedNow = day.atTime(11, 0).atZone(zone).toInstant()
+        assertEquals(2L * h, SnapshotAnalytics.computeActiveProgress(pausedSnapshot, pausedNow, zone).remainingPauseMillis)
 
-        val clampedNow = start.plusSeconds(20 * 3600L)
-        assertEquals(0L, SnapshotAnalytics.computeActiveProgress(pausedSnapshot, clampedNow, zone).remainingPauseMillis)
+        // Overnight wear from yesterday 18:00 to today 09:00 => at 14:00 idle, only 5h off today => 4h left.
+        val overnightStart = day.minusDays(1).atTime(18, 0).atZone(zone).toInstant()
+        val overnightEnd = day.atTime(9, 0).atZone(zone).toInstant()
+        val overnightSnapshot = idleSnapshot.copy(
+            sessions = listOf(
+                SnapshotSession(
+                    id = 2L,
+                    startedAtEpochMs = overnightStart.toEpochMilli(),
+                    endedAtEpochMs = overnightEnd.toEpochMilli(),
+                    state = SnapshotSessionState.COMPLETED,
+                    isManual = false,
+                    segments = listOf(SnapshotSegment(overnightStart.toEpochMilli(), overnightEnd.toEpochMilli())),
+                ),
+            ),
+        )
+        assertEquals(4L * h, SnapshotAnalytics.computeActiveProgress(overnightSnapshot, at1400, zone).remainingPauseMillis)
     }
 
     @Test

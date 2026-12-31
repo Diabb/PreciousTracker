@@ -829,7 +829,8 @@ private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instan
                         Box(modifier = Modifier.fillMaxWidth(pauseRatio).height(4.dp).background(pauseColor, RoundedCornerShape(2.dp)))
                     }
                 }
-                if (state.hasSnapshot && state.status == SnapshotWearStatus.PAUSED && state.remainingPauseMillis > 0L) {
+                val showPauseDeadline = state.hasSnapshot && !state.isGoalReached && state.remainingPauseMillis > 0L
+                if (showPauseDeadline && state.status != SnapshotWearStatus.WEARING) {
                     val deadline = now.plusMillis(state.remainingPauseMillis)
                     Text(
                         text = DurationFormat.formatTimeOfDay(deadline, zone, is24Hour),
