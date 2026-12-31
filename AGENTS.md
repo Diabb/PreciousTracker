@@ -12,6 +12,7 @@ Règles concises chargées à chaque session. Pour la carte d'architecture compl
 - **Wear Compose M3 :** associer `ScreenScaffold(scrollState = ...)` et `EdgeButton` scrollable aux `TransformingLazyColumn` ; monter les `AlertDialog` conditionnellement (`if (showDialog)`) avec `PreciousDialogConfirmButton` / `PreciousDialogDismissButton` ; envelopper `TimePicker` / `DatePicker` dans `PreciousPickerScaffold` ; protéger les suppressions de cartes par `SwipeToReveal`.
 - **Base de données & R8 :** toute future `Migration` recréant `wear_sessions` doit recréer les triggers SQLite de `PreciousDatabase.onCreate`. Ne pas ajouter de règles `-keep` redondantes dans `wear/proguard-rules.pro` (vérifier via `./gradlew :wear:analyzeStagingR8Config`).
 - **Tests hors-ligne :** Robolectric tourne 100 % hors-ligne sur SDK 34 (`syncRobolectricSdk` + `robolectricSdk34` dans `gradle/libs.versions.toml`) ; mettre à jour cette coordonnée lors d'une montée de version Robolectric si la révision attendue change.
+- **Diagnostic & correctifs :** face à un bug ou un échec CI, regarder au-delà du seul message signalé — vérifier l'ensemble du diff concerné (occurrences similaires, conventions locales, effets de bord et cas limites métier) pour éviter les allers-retours.
 
 ## 3. Vérification obligatoire
 ```bash
