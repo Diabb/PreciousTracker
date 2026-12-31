@@ -194,13 +194,7 @@ class DataLayerWatchBridge @Inject constructor(@ApplicationContext private val c
         }
     }
 
-    private suspend fun writeApkStream(
-        apkFile: File,
-        output: java.io.OutputStream,
-        totalBytes: Long,
-        sentBytes: AtomicLong,
-        onProgress: (Float) -> Unit,
-    ) {
+    private suspend fun writeApkStream(apkFile: File, output: java.io.OutputStream, totalBytes: Long, sentBytes: AtomicLong, onProgress: (Float) -> Unit) {
         val buffer = ByteArray(APK_STREAM_BUFFER_BYTES)
         var sent = 0L
         var lastPercent = -1
