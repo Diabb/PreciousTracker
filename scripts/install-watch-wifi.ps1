@@ -40,10 +40,10 @@
     6-digit pairing code shown in the watch's "Pair new device" dialog.
 
 .EXAMPLE
-    .\install-watch-wifi.ps1 -ApkPath .\PreciousTracker-wear-v2.6.1.apk -Pair
+    .\install-watch-wifi.ps1 -ApkPath .\PreciousTracker-wear-vX.Y.Z.apk -Pair
 
 .EXAMPLE
-    .\install-watch-wifi.ps1 -ApkPath .\PreciousTracker-wear-v2.6.1.apk -WatchIp 192.168.1.42 -Port 35817
+    .\install-watch-wifi.ps1 -ApkPath .\PreciousTracker-wear-vX.Y.Z.apk -WatchIp 192.168.1.42 -Port 35817
 #>
 [CmdletBinding()]
 param(
