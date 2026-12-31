@@ -65,9 +65,9 @@ private val EMBER_GOLD = Color(0xFFFFE5A0)
 private val EMBER_AMBER = Color(0xFFFFA033)
 private val EMBER_FORGE = Color(0xFFE85D1A)
 
-private val LIGHT_EMBER_BRONZE = Color(0xFF9A5200)
-private val LIGHT_EMBER_COPPER = Color(0xFFB84300)
-private val LIGHT_EMBER_RUST = Color(0xFF7A3D00)
+private val LIGHT_EMBER_BRONZE = Color(0xFFD47A00)
+private val LIGHT_EMBER_COPPER = Color(0xFFE8981A)
+private val LIGHT_EMBER_RUST = Color(0xFFB87400)
 
 @Immutable
 private data class MobileEmberParticle(
