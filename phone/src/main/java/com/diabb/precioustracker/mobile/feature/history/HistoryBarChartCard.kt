@@ -2,11 +2,13 @@ package com.diabb.precioustracker.mobile.feature.history
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -30,13 +32,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
@@ -134,8 +136,8 @@ internal fun HistoryBarChartCard(
             safeGoalHours = safeGoalHours,
             scaleHours = scaleHours,
             goalLabelResult = goalLabelResult,
+            shortDate = shortDate,
             chartDescription = chartDescription,
-            isTappable = isTappable,
             onBarTap = { tapped ->
                 if (selectedDate == tapped) onBarClick(tapped.toEpochDay()) else selectedDate = tapped
             },
@@ -169,73 +171,94 @@ private fun HistoryBarsCanvas(
     safeGoalHours: Float,
     scaleHours: Float,
     goalLabelResult: TextLayoutResult,
+    shortDate: DateTimeFormatter,
     chartDescription: String,
-    isTappable: Boolean,
     onBarTap: (LocalDate) -> Unit,
 ) {
-    val tapModifier = if (isTappable) {
-        Modifier.pointerInput(bars, goalLabelResult) {
-            val gutterPx = goalLabelResult.size.width + CHART_GOAL_LABEL_GAP_DP.dp.toPx()
-            detectTapGestures { offset ->
-                val plotWidth = (size.width - gutterPx).coerceAtLeast(1f)
-                if (bars.isEmpty() || offset.x > plotWidth) return@detectTapGestures
-                val index = ((offset.x / plotWidth) * bars.size).toInt().coerceIn(0, bars.lastIndex)
-                onBarTap(bars[index].date)
-            }
-        }
-    } else {
-        Modifier
-    }
     val palette = LocalPreciousMobilePalette.current
-    Spacer(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(120.dp)
-            .semantics { contentDescription = chartDescription }
-            .then(tapModifier)
-            .drawWithCache {
-                val dashEffect = PathEffect.dashPathEffect(floatArrayOf(CHART_DASH_ON_PX, CHART_DASH_OFF_PX))
-                val labelGapPx = CHART_GOAL_LABEL_GAP_DP.dp.toPx()
-                val gutterPx = goalLabelResult.size.width + labelGapPx
-                onDrawBehind {
-                    if (bars.isEmpty()) return@onDrawBehind
-                    val plotWidth = (size.width - gutterPx).coerceAtLeast(1f)
-                    val plotBottom = size.height
-                    val goalY = plotBottom * (1f - safeGoalHours / scaleHours)
-                    // Draw goal line behind bars with its label isolated in the reserved right gutter.
-                    drawGoalLineWithLabel(
-                        goalY = goalY,
-                        plotWidth = plotWidth,
-                        plotBottom = plotBottom,
-                        labelGapPx = labelGapPx,
-                        goalLabelResult = goalLabelResult,
-                        dashEffect = dashEffect,
-                        palette = palette,
-                    )
-                    val slotWidth = plotWidth / bars.size
-                    val widthRatio = when {
-                        bars.size <= CHART_MAX_TAPPABLE_BARS -> CHART_BAR_WIDTH_RATIO_7D
-                        bars.size <= CHART_30D_THRESHOLD -> CHART_BAR_WIDTH_RATIO_30D
-                        else -> CHART_BAR_WIDTH_RATIO_90D
-                    }
-                    val barWidth = (slotWidth * widthRatio).coerceIn(minOf(CHART_MIN_BAR_SIZE_PX, slotWidth), slotWidth)
-                    bars.forEachIndexed { index, point ->
-                        val x = index * slotWidth + (slotWidth - barWidth) / 2f
-                        val isDimmed = selectedDate != null && selectedDate != point.date
-                        drawBarSlot(
-                            point = point,
-                            hours = (millisByDate[point.date] ?: 0L).toFloat() / DomainConstants.MILLIS_PER_HOUR,
-                            scaleHours = scaleHours,
-                            x = x,
-                            barWidth = barWidth,
+    val isTappable = bars.size <= CHART_MAX_TAPPABLE_BARS
+    val rightGutterDp = with(LocalDensity.current) { goalLabelResult.size.width.toDp() } + CHART_GOAL_LABEL_GAP_DP.dp
+    Box(modifier = Modifier.fillMaxWidth().height(120.dp)) {
+        Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .semantics { contentDescription = chartDescription }
+                .drawWithCache {
+                    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(CHART_DASH_ON_PX, CHART_DASH_OFF_PX))
+                    val labelGapPx = CHART_GOAL_LABEL_GAP_DP.dp.toPx()
+                    val gutterPx = goalLabelResult.size.width + labelGapPx
+                    onDrawBehind {
+                        if (bars.isEmpty()) return@onDrawBehind
+                        val plotWidth = (size.width - gutterPx).coerceAtLeast(1f)
+                        val plotBottom = size.height
+                        val goalY = plotBottom * (1f - safeGoalHours / scaleHours)
+                        // Draw goal line behind bars with its label isolated in the reserved right gutter.
+                        drawGoalLineWithLabel(
+                            goalY = goalY,
+                            plotWidth = plotWidth,
                             plotBottom = plotBottom,
-                            isDimmed = isDimmed,
+                            labelGapPx = labelGapPx,
+                            goalLabelResult = goalLabelResult,
+                            dashEffect = dashEffect,
                             palette = palette,
                         )
+                        val slotWidth = plotWidth / bars.size
+                        val widthRatio = when {
+                            bars.size <= CHART_MAX_TAPPABLE_BARS -> CHART_BAR_WIDTH_RATIO_7D
+                            bars.size <= CHART_30D_THRESHOLD -> CHART_BAR_WIDTH_RATIO_30D
+                            else -> CHART_BAR_WIDTH_RATIO_90D
+                        }
+                        val barWidth = (slotWidth * widthRatio).coerceIn(minOf(CHART_MIN_BAR_SIZE_PX, slotWidth), slotWidth)
+                        bars.forEachIndexed { index, point ->
+                            val x = index * slotWidth + (slotWidth - barWidth) / 2f
+                            val isDimmed = selectedDate != null && selectedDate != point.date
+                            drawBarSlot(
+                                point = point,
+                                hours = (millisByDate[point.date] ?: 0L).toFloat() / DomainConstants.MILLIS_PER_HOUR,
+                                scaleHours = scaleHours,
+                                x = x,
+                                barWidth = barWidth,
+                                plotBottom = plotBottom,
+                                isDimmed = isDimmed,
+                                palette = palette,
+                            )
+                        }
                     }
+                },
+        )
+        if (isTappable && bars.isNotEmpty()) {
+            Row(modifier = Modifier.fillMaxSize().padding(end = rightGutterDp)) {
+                bars.forEach { point ->
+                    val wornMillis = millisByDate[point.date] ?: 0L
+                    val dateLabel = shortDate.format(point.date)
+                    val description = when {
+                        point.goalReached -> stringResource(
+                            R.string.history_calendar_day_goal_reached,
+                            dateLabel,
+                            DurationFormat.formatCompact(wornMillis),
+                        )
+                        wornMillis > 0L -> stringResource(
+                            R.string.history_calendar_day_worn,
+                            dateLabel,
+                            DurationFormat.formatCompact(wornMillis),
+                        )
+                        else -> stringResource(R.string.history_calendar_day_empty, dateLabel)
+                    }
+                    val isSelected = selectedDate == point.date
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .semantics {
+                                contentDescription = description
+                                selected = isSelected
+                            }
+                            .clickable(role = Role.Button, onClick = { onBarTap(point.date) }),
+                    )
                 }
-            },
-    )
+            }
+        }
+    }
 }
 
 private fun DrawScope.drawBarSlot(
