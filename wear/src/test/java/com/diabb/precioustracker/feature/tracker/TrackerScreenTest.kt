@@ -58,7 +58,7 @@ class TrackerScreenTest {
 
         composeRule.onNodeWithTag(TrackerTestTags.CLOCK_TEXT)
             .assertIsDisplayed()
-            .assertTextEquals("08:42")
+            .assertTextEquals("8h42")
         composeRule.onNodeWithTag(TrackerTestTags.FINISH_BUTTON).assertIsDisplayed()
         composeRule.onNodeWithTag(TrackerTestTags.PRIMARY_BUTTON).performClick()
 
@@ -143,14 +143,14 @@ class TrackerScreenTest {
 
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag(TrackerTestTags.CLOCK_TEXT).assertTextEquals("14:59")
+        composeRule.onNodeWithTag(TrackerTestTags.CLOCK_TEXT).assertTextEquals("14h59")
         composeRule.onNodeWithTag(TrackerTestTags.GOAL_FORGED_OVERLAY).assertDoesNotExist()
 
         composeRule.runOnIdle { reached = true }
         composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeBy(200L)
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag(TrackerTestTags.CLOCK_TEXT).assertTextEquals("15:00")
+        composeRule.onNodeWithTag(TrackerTestTags.CLOCK_TEXT).assertTextEquals("15h")
         composeRule.onNodeWithTag(TrackerTestTags.GOAL_FORGED_OVERLAY).assertExists()
 
         composeRule.mainClock.advanceTimeBy(1_750L)
@@ -186,12 +186,12 @@ class TrackerScreenTest {
 
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag(TrackerTestTags.CLOCK_TEXT).assertTextEquals("14:59")
+        composeRule.onNodeWithTag(TrackerTestTags.CLOCK_TEXT).assertTextEquals("14h59")
         composeRule.runOnIdle { reached = true }
         composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeBy(200L)
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag(TrackerTestTags.CLOCK_TEXT).assertTextEquals("15:00")
+        composeRule.onNodeWithTag(TrackerTestTags.CLOCK_TEXT).assertTextEquals("15h")
         composeRule.onNodeWithTag(TrackerTestTags.GOAL_FORGED_OVERLAY).assertDoesNotExist()
 
         composeRule.runOnIdle { ambient = false }
@@ -273,7 +273,7 @@ class TrackerScreenTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(TrackerTestTags.CLOCK_TEXT)
             .assertIsDisplayed()
-            .assertTextEquals("04:00")
+            .assertTextEquals("4h")
         composeRule.onNodeWithTag(TrackerTestTags.PRIMARY_BUTTON).assertIsDisplayed()
 
         composeRule.runOnIdle { ambient = true }

@@ -310,7 +310,7 @@ private fun TrackerCenterContent(
 ) {
     val progress = uiState.progress
     val extended = LocalPreciousColors.current
-    val clockText = DurationFormat.formatClock(progress.wornMillis)
+    val clockText = DurationFormat.formatCompact(progress.wornMillis)
     val wornHours = DurationFormat.hoursOf(progress.wornMillis)
     val wornMinutes = DurationFormat.minutesOf(progress.wornMillis)
     val a11yClock = stringResource(
