@@ -577,7 +577,7 @@ private fun TrackerHeroSection(state: TrackerUiState, is24Hour: Boolean, now: In
                             .padding(horizontal = 12.dp, vertical = 4.dp),
                     )
                     Text(
-                        text = DurationFormat.formatClock(state.wornMillis),
+                        text = DurationFormat.formatCompact(state.wornMillis),
                         style = MaterialTheme.typography.displayMedium,
                         color = LocalPreciousMobilePalette.current.onSurface,
                     )
@@ -796,23 +796,18 @@ private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instan
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             PreciousTonalTile(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                val nowZoned = java.time.Instant.ofEpochMilli(state.nowEpochMs).atZone(state.zoneId)
+                val nextMidnightMs = nowZoned.toLocalDate().plusDays(1).atStartOfDay(nowZoned.zone).toInstant().toEpochMilli()
+                val untilMidnightMs = (nextMidnightMs - state.nowEpochMs).coerceAtLeast(0L)
                 KpiTileHeader(
                     iconRes = R.drawable.ic_clock,
-                    tint = if (state.hasSnapshot) LocalPreciousMobilePalette.current.primary else LocalPreciousMobilePalette.current.onSurfaceMuted,
-                    label = stringResource(R.string.tracker_remaining_label),
+                    tint = LocalPreciousMobilePalette.current.onSurfaceMuted,
+                    label = stringResource(R.string.tracker_until_midnight_label),
                 )
                 Text(
-                    text = when {
-                        !state.hasSnapshot -> "-"
-                        state.isGoalReached -> stringResource(R.string.tracker_remaining_done_short)
-                        else -> DurationFormat.formatCompact(remainingMillis)
-                    },
+                    text = if (state.hasSnapshot) DurationFormat.formatCompact(untilMidnightMs) else "-",
                     style = MaterialTheme.typography.titleLarge,
-                    color = when {
-                        !state.hasSnapshot -> LocalPreciousMobilePalette.current.onSurfaceMuted
-                        state.isGoalReached -> LocalPreciousMobilePalette.current.success
-                        else -> LocalPreciousMobilePalette.current.onSurface
-                    },
+                    color = if (state.hasSnapshot) LocalPreciousMobilePalette.current.onSurface else LocalPreciousMobilePalette.current.onSurfaceMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

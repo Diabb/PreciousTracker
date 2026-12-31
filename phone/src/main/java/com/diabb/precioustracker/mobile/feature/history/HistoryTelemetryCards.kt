@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -46,6 +47,7 @@ private const val HEATMAP_GOAL = 3
 private const val HEATMAP_TODAY = 4
 private const val PROB_HIGH = 85
 private const val PROB_MID = 50
+private const val MIN_SIGNIFICANT_R_SQUARED = 0.25
 private const val MIN_BAR_FRACTION = 0.06f
 
 private val MonoHeaderStyle = TextStyle(
@@ -126,7 +128,13 @@ internal fun StatisticalTelemetryCard(telemetry: HistoryTelemetryStats, locale: 
     val ma30Str = DurationFormat.formatCompact(telemetry.ma30Millis)
     val maxPauseStr = DurationFormat.formatCompact(telemetry.maxPauseMillis)
     val overtimeStr = stringResource(R.string.history_geek_days_compact, telemetry.overtime16hDays)
-    val slopeColor = if (telemetry.linearSlopeMinutesPerWeek >= 0.0) palette.success else palette.error
+    val slopeSignificant = telemetry.rSquared >= MIN_SIGNIFICANT_R_SQUARED
+    val slopeColor = when {
+        !slopeSignificant -> palette.onSurfaceMuted
+        telemetry.linearSlopeMinutesPerWeek >= 0.0 -> palette.success
+        else -> palette.error
+    }
+    val fitColor = if (slopeSignificant) palette.success else palette.onSurfaceMuted
 
     GeekPanelContainer(modifier = modifier) {
         GeekHeaderRow(
@@ -136,7 +144,7 @@ internal fun StatisticalTelemetryCard(telemetry: HistoryTelemetryStats, locale: 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GeekMetricCell(stringResource(R.string.history_geek_std_dev), stdStr, palette.onSurface, Modifier.weight(1f))
             GeekMetricCell(stringResource(R.string.history_geek_median), medianStr, palette.onSurface, Modifier.weight(1f))
-            GeekMetricCell(stringResource(R.string.history_geek_p90), p90Str, palette.primary, Modifier.weight(1f))
+            GeekMetricCell(stringResource(R.string.history_geek_p90), p90Str, palette.onSurface, Modifier.weight(1f))
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GeekMetricCell(stringResource(R.string.history_geek_iqr), iqrStr, palette.onSurface, Modifier.weight(1f))
@@ -154,13 +162,33 @@ internal fun StatisticalTelemetryCard(telemetry: HistoryTelemetryStats, locale: 
             GeekMetricCell(stringResource(R.string.history_geek_ma30), ma30Str, palette.onSurface, Modifier.weight(1f))
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GeekMetricCell(stringResource(R.string.history_geek_over16), overtimeStr, palette.primary, Modifier.weight(1f))
+            GeekMetricCell(stringResource(R.string.history_geek_over16), overtimeStr, palette.onSurface, Modifier.weight(1f))
             GeekMetricCell(stringResource(R.string.history_geek_max_pause), maxPauseStr, palette.onSurface, Modifier.weight(1f))
-            GeekMetricCell(stringResource(R.string.history_geek_fit), r2Str, palette.primary, Modifier.weight(1f))
+            GeekMetricCell(stringResource(R.string.history_geek_fit), r2Str, fitColor, Modifier.weight(1f))
         }
         HorizontalDivider(color = palette.hairline.copy(alpha = 0.5f))
         GeekHeaderRow(title = stringResource(R.string.history_geek_heatmap_title), tag = "18x5")
         AdherenceHeatmapGrid(levels = telemetry.heatmap90d)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LegendDot(palette.track, stringResource(R.string.history_geek_legend_empty))
+            LegendDot(palette.error.copy(alpha = 0.72f), stringResource(R.string.history_geek_legend_miss))
+            LegendDot(palette.success.copy(alpha = 0.42f), stringResource(R.string.history_geek_legend_near))
+            LegendDot(palette.success.copy(alpha = 0.90f), stringResource(R.string.history_geek_legend_goal))
+            LegendDot(palette.primary, stringResource(R.string.history_geek_legend_today))
+        }
+    }
+}
+
+@Composable
+private fun LegendDot(color: Color, label: String) {
+    val palette = LocalPreciousMobilePalette.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(modifier = Modifier.size(7.dp).clip(RoundedCornerShape(2.dp)).background(color))
+        Text(text = label, style = MonoLabelStyle.copy(fontSize = 9.5.sp), color = palette.onSurfaceMuted, maxLines = 1)
     }
 }
 
@@ -177,7 +205,7 @@ private fun AdherenceHeatmapGrid(levels: List<Int>) {
                         HEATMAP_NEAR -> palette.success.copy(alpha = 0.42f)
                         HEATMAP_GOAL -> palette.success.copy(alpha = 0.90f)
                         HEATMAP_TODAY -> palette.primary
-                        else -> palette.surfaceHigh
+                        else -> palette.track
                     }
                     Box(
                         modifier = Modifier
@@ -271,6 +299,15 @@ internal fun WearProbability24hStrip(hourlyProbs: List<Int>, modifier: Modifier 
                 Text(text = tick, style = MonoLabelStyle, color = palette.onSurfaceMuted.copy(alpha = 0.72f))
             }
         }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LegendDot(palette.track, stringResource(R.string.history_geek_prob_low))
+            LegendDot(palette.primary.copy(alpha = 0.85f), stringResource(R.string.history_geek_prob_mid))
+            LegendDot(palette.success.copy(alpha = 0.90f), stringResource(R.string.history_geek_prob_high))
+        }
     }
 }
 
@@ -284,19 +321,30 @@ internal fun ProfileTimingDispersionCard(telemetry: HistoryTelemetryStats, local
     val nightStr = "${String.format(locale, "%.1f", telemetry.nocturnalSharePercent)}%"
 
     GeekPanelContainer(modifier = modifier) {
-        GeekHeaderRow(title = stringResource(R.string.history_geek_profile_title), tag = "${telemetry.analyzedDays}D")
+        GeekHeaderRow(
+            title = stringResource(R.string.history_geek_profile_title),
+            tag = stringResource(R.string.history_geek_days_compact, telemetry.analyzedDays),
+        )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GeekMetricCell(stringResource(R.string.history_geek_start_std), startStd, palette.onSurface, Modifier.weight(1f))
             GeekMetricCell(stringResource(R.string.history_geek_end_std), endStd, palette.onSurface, Modifier.weight(1f))
             GeekMetricCell(stringResource(R.string.history_geek_med_pause), medianPause, palette.onSurface, Modifier.weight(1f))
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GeekMetricCell(stringResource(R.string.history_geek_entropy), entropyStr, palette.primary, Modifier.weight(1f))
+            GeekMetricCell(stringResource(R.string.history_geek_entropy), entropyStr, palette.onSurface, Modifier.weight(1f))
             GeekMetricCell(stringResource(R.string.history_geek_nocturnal), nightStr, palette.onSurface, Modifier.weight(1f))
-            GeekMetricCell(stringResource(R.string.history_geek_over16), "${telemetry.overtime16hDays}d", palette.primary, Modifier.weight(1f))
+            GeekMetricCell(
+                stringResource(R.string.history_geek_over16),
+                stringResource(R.string.history_geek_days_compact, telemetry.overtime16hDays),
+                palette.onSurface,
+                Modifier.weight(1f),
+            )
         }
         HorizontalDivider(color = palette.hairline.copy(alpha = 0.5f))
-        GeekHeaderRow(title = stringResource(R.string.history_geek_dist_title), tag = "90D")
+        GeekHeaderRow(
+            title = stringResource(R.string.history_geek_dist_title),
+            tag = stringResource(R.string.history_geek_90d_tag),
+        )
         DurationHistogramList(buckets = telemetry.durationBuckets)
     }
 }
@@ -342,7 +390,7 @@ private fun DurationHistogramList(buckets: List<DurationBucket>) {
                     }
                 }
                 Text(
-                    text = "${bucket.count}d",
+                    text = stringResource(R.string.history_geek_days_compact, bucket.count),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = FontFamily.Monospace,
                         fontFeatureSettings = "tnum",

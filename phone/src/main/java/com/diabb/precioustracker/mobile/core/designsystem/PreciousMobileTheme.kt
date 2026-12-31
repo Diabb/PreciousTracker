@@ -107,7 +107,7 @@ private val ObsidianPalette = PreciousMobilePalette(
     onError = Color(0xFF2B0808),
     errorContainer = Color(0xFF3A1414),
     onSurface = Color(0xFFF4EFE8),
-    onSurfaceMuted = Color(0xFFA89F93),
+    onSurfaceMuted = Color(0xFFB5ACA0),
     track = Color(0xFF2A251F),
     isDark = true,
 )

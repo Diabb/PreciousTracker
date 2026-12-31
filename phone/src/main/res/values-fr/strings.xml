@@ -133,7 +133,7 @@
     <string name="medical_phase_initiation">Initiation (cycle 90 j)</string>
     <string name="medical_phase_pending" tools:ignore="TypographyFractions">1/2 sous 1 M/mL</string>
     <string name="medical_phase_confirmed">Confirmé (2/2 &lt;1 M/mL)</string>
-    <string name="medical_who_legend">OMS : 1 M/mL (contraceptif) | 15 M/mL (normal)</string>
+    <string name="medical_who_legend">Seuil OMS : 1 M/mL</string>
     <string name="medical_latest_value">Dernier : %1$s M/mL</string>
     <string name="medical_conc_short">Conc.</string>
     <string name="medical_mobility_short">Mobilité</string>
@@ -301,7 +301,7 @@
     <string name="history_geek_telemetry_title">Télémétrie statistique</string>
     <string name="history_geek_median">Médiane</string>
     <string name="history_geek_slope">Pente</string>
-    <string name="history_geek_slope_value">%1$s%2$sm/sem</string>
+    <string name="history_geek_slope_value">%1$s%2$s min/sem.</string>
     <string name="history_geek_adh14">Adh. ≥ 14h</string>
     <string name="history_geek_rolling_title">Moy. mobiles et ratios</string>
     <string name="history_geek_over16">Dépas. >16h</string>
@@ -309,9 +309,18 @@
     <string name="history_geek_heatmap_title">Matrice d\'adhérence 90 j</string>
     <string name="history_geek_log_title">Journal des sessions</string>
     <string name="history_geek_active_tag">ACTIVE</string>
-    <string name="history_geek_dist_tag">DIST · %1$dJ</string>
+    <string name="history_geek_dist_tag">DIST · %1$d j</string>
     <string name="history_geek_90d_tag">90J</string>
     <string name="history_geek_days_compact">%1$d j</string>
+    <string name="history_geek_legend_empty">Aucun</string>
+    <string name="history_geek_legend_miss">Manqué</string>
+    <string name="history_geek_legend_near">Proche</string>
+    <string name="history_geek_legend_goal">Atteint</string>
+    <string name="history_geek_legend_today">Auj.</string>
+    <string name="history_geek_prob_low">&lt;50 %</string>
+    <string name="history_geek_prob_mid">50–84 %</string>
+    <string name="history_geek_prob_high">≥85 %</string>
+    <string name="tracker_until_midnight_label">Avant minuit</string>
     <string name="history_profile_24h_title">Habitudes horaires (24h)</string>
     <string name="history_geek_profile_title">Dispersion horaire</string>
     <string name="history_geek_start_std">σ pose</string>
