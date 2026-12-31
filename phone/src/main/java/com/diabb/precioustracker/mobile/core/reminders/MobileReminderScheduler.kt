@@ -110,7 +110,18 @@ class MobileReminderScheduler @Inject constructor(@ApplicationContext private va
     }
 
     private fun schedule(type: ReminderType, triggerAtMs: Long) {
-        alarmManager?.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, alarmPendingIntent(type))
+        val manager = alarmManager ?: return
+        val pending = alarmPendingIntent(type)
+        val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
+        if (canExact) {
+            try {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pending)
+                return
+            } catch (error: SecurityException) {
+                Timber.w(error, "Exact alarm permission denied, falling back to inexact alarm for %s", type)
+            }
+        }
+        manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pending)
     }
 
     private fun cancel(type: ReminderType) {

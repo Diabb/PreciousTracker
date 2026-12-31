@@ -15,7 +15,7 @@ object WearProtocol {
     const val MAX_APK_TRANSFER_BYTES = 32 * 1024 * 1024
     const val COMMAND_TIMEOUT_MS = 8_000L
     const val CHANNEL_TIMEOUT_MS = 30_000L
-    const val APK_TRANSFER_TIMEOUT_MS = 120_000L
+    const val APK_TRANSFER_TIMEOUT_MS = 300_000L
 
     val JsonFormat: Json = Json {
         ignoreUnknownKeys = true
