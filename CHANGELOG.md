@@ -7,6 +7,24 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [2.9.0] - 2026-12-31
+
+### Nouveautés & Améliorations
+- **Anneau or forgé en thème clair `Alabaster` (`:phone`)** : remplacement des teintes rouille/marron sombre de l'anneau et des braises en mode clair par un dégradé or forgé / ambre lumineux tout en conservant le fond crème (#114).
+- **Accessibilité & UX audit (`:phone`, `:wear`, refs #108)** :
+  - `AddSpermTestScreen` (Wear) : `initialConcentration: Double? = null` avec bouton `Save` désactivé tant qu'aucune valeur n'est saisie (#109).
+  - `HistoryBarChartCard` (téléphone) : nœuds `Role.Button` par barre (≤ 7 j) exposant date, durée et statut à TalkBack (#111).
+  - `MedicalScreen` (téléphone) : bouton de suppression explicite (48 dp) + `CustomAccessibilityAction` TalkBack, retrait du doublon `contentDescription` sur le swipe et migration hors de `confirmValueChange` (#109).
+  - Cibles tactiles ≥ 48 dp sur le sélecteur de thème, les chips rétroactifs et le bandeau du graphique (#109), FAB Historique masqué sur l'onglet *Stats* (#109), libellés KPI sur 2 lignes (#112), légende des seuils OMS `1 & 15 M/mL` EN/FR (#112) et `uppercase(locale)` explicite (#111).
+- **Transfert APK montre fiabilisé (`:phone`, `:wear`)** : `PARTIAL_WAKE_LOCK` borné (`WAKE_LOCK`), logs d'avancement et nettoyage automatique de `staged.apk`, `pending.apk.tmp` et `pending.apk` sur échecs terminaux `PackageInstaller` (#105).
+- **Wear OS Material 3 Expressive & polish UI (`:wear`, `:phone`)** : `EdgeButton` scrollable sur `WatchUpdateActivity`, previews `@WearPreviewFontScales`, ADR-10 (#106), format de durée compact `5h36` aligné sur le Tracker et la Tile Wear (#102), polish UI/UX téléphone (#97, #99, #100).
+
+### Maintenance & Documentation
+- **Icônes de variantes (`:phone`, `:wear`)** : fonds d'icône distincts pour `debug` (bleu ardoise) et `staging` (émeraude/sarcelle) (#110).
+- **Captures, prototype & guides** : galerie téléphone `README.md` en grille 2×4 avec 5 captures rafraîchies et 3 nouvelles vues (#113), prototype modulaire `docs/prototype/` (#98, #104), doc et exemples sideload mis à jour avec `PreciousTracker-wear-vX.Y.Z.apk` (#107).
+
+---
+
 ## [2.8.0] - 2026-12-31
 
 ### Nouveautés & Améliorations
