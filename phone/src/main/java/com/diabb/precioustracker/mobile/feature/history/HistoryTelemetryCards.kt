@@ -117,18 +117,21 @@ internal fun StatisticalTelemetryCard(telemetry: HistoryTelemetryStats, locale: 
     val p90Str = DurationFormat.formatCompact(telemetry.p90Millis)
     val iqrStr = "${DurationFormat.formatCompact(telemetry.iqrLowMillis)}–${DurationFormat.formatCompact(telemetry.iqrHighMillis)}"
     val slopePrefix = if (telemetry.linearSlopeMinutesPerWeek >= 0.0) "+" else ""
-    val slopeStr = "$slopePrefix${String.format(locale, "%.1f", telemetry.linearSlopeMinutesPerWeek)}m/w"
+    val slopeValue = String.format(locale, "%.1f", telemetry.linearSlopeMinutesPerWeek)
+    val slopeStr = stringResource(R.string.history_geek_slope_value, slopePrefix, slopeValue)
+    val r2Str = String.format(locale, "%.2f", telemetry.rSquared)
     val adh14Str = "${String.format(locale, "%.1f", telemetry.adherence14hPercent)}%"
     val ewmaStr = DurationFormat.formatCompact(telemetry.ewma7Millis)
     val ma14Str = DurationFormat.formatCompact(telemetry.ma14Millis)
     val ma30Str = DurationFormat.formatCompact(telemetry.ma30Millis)
     val maxPauseStr = DurationFormat.formatCompact(telemetry.maxPauseMillis)
+    val overtimeStr = stringResource(R.string.history_geek_days_compact, telemetry.overtime16hDays)
     val slopeColor = if (telemetry.linearSlopeMinutesPerWeek >= 0.0) palette.success else palette.error
 
     GeekPanelContainer(modifier = modifier) {
         GeekHeaderRow(
             title = stringResource(R.string.history_geek_telemetry_title),
-            tag = "DIST · ${telemetry.analyzedDays}D",
+            tag = stringResource(R.string.history_geek_dist_tag, telemetry.analyzedDays),
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GeekMetricCell(stringResource(R.string.history_geek_std_dev), stdStr, palette.onSurface, Modifier.weight(1f))
@@ -141,15 +144,19 @@ internal fun StatisticalTelemetryCard(telemetry: HistoryTelemetryStats, locale: 
             GeekMetricCell(stringResource(R.string.history_geek_adh14), adh14Str, palette.success, Modifier.weight(1f))
         }
         HorizontalDivider(color = palette.hairline.copy(alpha = 0.5f))
-        GeekHeaderRow(title = stringResource(R.string.history_geek_rolling_title), tag = "90D")
+        GeekHeaderRow(
+            title = stringResource(R.string.history_geek_rolling_title),
+            tag = stringResource(R.string.history_geek_90d_tag),
+        )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GeekMetricCell(stringResource(R.string.history_geek_ewma), ewmaStr, palette.onSurface, Modifier.weight(1f))
             GeekMetricCell(stringResource(R.string.history_geek_ma14), ma14Str, palette.onSurface, Modifier.weight(1f))
             GeekMetricCell(stringResource(R.string.history_geek_ma30), ma30Str, palette.onSurface, Modifier.weight(1f))
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GeekMetricCell(stringResource(R.string.history_geek_over16), "${telemetry.overtime16hDays}d", palette.primary, Modifier.weight(1f))
+            GeekMetricCell(stringResource(R.string.history_geek_over16), overtimeStr, palette.primary, Modifier.weight(1f))
             GeekMetricCell(stringResource(R.string.history_geek_max_pause), maxPauseStr, palette.onSurface, Modifier.weight(1f))
+            GeekMetricCell(stringResource(R.string.history_geek_fit), r2Str, palette.primary, Modifier.weight(1f))
         }
         HorizontalDivider(color = palette.hairline.copy(alpha = 0.5f))
         GeekHeaderRow(title = stringResource(R.string.history_geek_heatmap_title), tag = "18x5")
@@ -228,23 +235,6 @@ internal fun SessionLogCard(entries: List<SessionLogEntry>, dateFormatter: DateT
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-internal fun TrendRegressionCard(telemetry: HistoryTelemetryStats, locale: Locale, modifier: Modifier = Modifier) {
-    val palette = LocalPreciousMobilePalette.current
-    val slopePrefix = if (telemetry.linearSlopeMinutesPerWeek >= 0.0) "+" else ""
-    val slopeStr = "$slopePrefix${String.format(locale, "%.1f", telemetry.linearSlopeMinutesPerWeek)}m/w"
-    val slopeColor = if (telemetry.linearSlopeMinutesPerWeek >= 0.0) palette.success else palette.error
-    val r2Str = String.format(locale, "%.2f", telemetry.rSquared)
-
-    GeekPanelContainer(modifier = modifier) {
-        GeekHeaderRow(title = stringResource(R.string.history_geek_trend_title), tag = "${telemetry.analyzedDays}D")
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GeekMetricCell(stringResource(R.string.history_geek_slope), slopeStr, slopeColor, Modifier.weight(1f))
-            GeekMetricCell(stringResource(R.string.history_geek_fit), r2Str, palette.primary, Modifier.weight(1f))
         }
     }
 }

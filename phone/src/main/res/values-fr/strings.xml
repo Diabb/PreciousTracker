@@ -44,7 +44,7 @@
     <string name="tracker_finish_confirm_title">Clore la journée ?</string>
     <string name="tracker_finish_confirm_desc">Consigne le temps porté et apaise l\'Anneau.</string>
     <string name="tracker_streak_label">Série actuelle</string>
-    <string name="tracker_next_test_label">Prochain spermogramme</string>
+    <string name="tracker_next_test_label">Spermogramme</string>
     <string name="tracker_next_test_none">Aucun résultat</string>
     <string name="tracker_pause_budget_label">Marge de pause (24h)</string>
     <string name="tracker_catchup_title">Rattrapage 48h</string>
@@ -301,14 +301,17 @@
     <string name="history_geek_telemetry_title">Télémétrie statistique</string>
     <string name="history_geek_median">Médiane</string>
     <string name="history_geek_slope">Pente</string>
-    <string name="history_geek_adh14">Adh. >=14h</string>
+    <string name="history_geek_slope_value">%1$s%2$sm/sem</string>
+    <string name="history_geek_adh14">Adh. ≥ 14h</string>
     <string name="history_geek_rolling_title">Moy. mobiles et ratios</string>
     <string name="history_geek_over16">Dépas. >16h</string>
     <string name="history_geek_max_pause">Pause max</string>
     <string name="history_geek_heatmap_title">Matrice d\'adhérence 90 j</string>
     <string name="history_geek_log_title">Journal des sessions</string>
     <string name="history_geek_active_tag">ACTIVE</string>
-    <string name="history_geek_trend_title">Tendance et régression</string>
+    <string name="history_geek_dist_tag">DIST · %1$dJ</string>
+    <string name="history_geek_90d_tag">90J</string>
+    <string name="history_geek_days_compact">%1$d j</string>
     <string name="history_profile_24h_title">Habitudes horaires (24h)</string>
     <string name="history_geek_profile_title">Dispersion horaire</string>
     <string name="history_geek_start_std">σ pose</string>

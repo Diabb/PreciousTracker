@@ -44,7 +44,7 @@
     <string name="tracker_finish_confirm_title">Finish day?</string>
     <string name="tracker_finish_confirm_desc">Logs today\'s wear duration and rests the Ring.</string>
     <string name="tracker_streak_label">Current streak</string>
-    <string name="tracker_next_test_label">Next spermogram</string>
+    <string name="tracker_next_test_label">Sperm test</string>
     <string name="tracker_next_test_none">No results</string>
     <string name="tracker_pause_budget_label">Pause margin (24h)</string>
     <string name="tracker_catchup_title">48h catch-up</string>
@@ -297,14 +297,17 @@
     <string name="history_geek_telemetry_title">Statistical telemetry</string>
     <string name="history_geek_median">Median</string>
     <string name="history_geek_slope">Slope</string>
-    <string name="history_geek_adh14">Adh. >=14h</string>
+    <string name="history_geek_slope_value">%1$s%2$sm/w</string>
+    <string name="history_geek_adh14">Adh. ≥14h</string>
     <string name="history_geek_rolling_title">Rolling and ratios</string>
     <string name="history_geek_over16">Over >16h</string>
     <string name="history_geek_max_pause">Max pause</string>
     <string name="history_geek_heatmap_title">90-day adherence matrix</string>
     <string name="history_geek_log_title">Session log</string>
     <string name="history_geek_active_tag">ACTIVE</string>
-    <string name="history_geek_trend_title">Trend and regression</string>
+    <string name="history_geek_dist_tag">DIST · %1$dD</string>
+    <string name="history_geek_90d_tag">90D</string>
+    <string name="history_geek_days_compact">%1$dd</string>
     <string name="history_profile_24h_title">Hourly habits (24h)</string>
     <string name="history_geek_profile_title">Timing dispersion</string>
     <string name="history_geek_start_std">Start σ</string>
