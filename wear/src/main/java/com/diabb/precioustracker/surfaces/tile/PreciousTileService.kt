@@ -365,7 +365,7 @@ class PreciousTileService : TileService() {
                         )
                         .addContent(
                             text(
-                                text = DurationFormat.formatClock(progress.wornMillis).layoutString,
+                                text = DurationFormat.formatCompact(progress.wornMillis).layoutString,
                                 typography = Typography.DISPLAY_MEDIUM,
                                 color = PreciousTokens.Alabaster.toArgb().argb,
                                 maxLines = 1,
