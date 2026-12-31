@@ -7,6 +7,19 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [2.8.0] - 2026-12-31
+
+### Nouveautés & Améliorations
+- **Bascule sécurisée vers le téléphone seul & retour montre (`:shared`, `:wear`, `:phone`)** : raccourci hors-ligne sur *Suivi*, bandeau de retour montre détectée à proximité, détection de session ouverte sur la montre (`WatchAppInfo.hasOpenSession`), détection des conflits (y compris retouches internes multi-segments) avec dialogue de résolution et remplacement atomique en transaction Room (`replaceSessionIds`) (#88).
+- **Lisibilité thème clair `Alabaster` & option *Noir pur (OLED)* (`:phone`)** : contraste WCAG AA sur `Alabaster`, anneau et effets de célébration adaptés au fond clair (`BlendMode.SrcOver`), barres système synchronisées via `LaunchedEffect(useDark)`, sélecteur compact à 3 thèmes (`Système` | `Obsidian` | `Alabaster`) accompagné d'un interrupteur **Noir pur (OLED)** applicable au mode sombre (#89, #90, #94).
+- **Marge de pause (24h) réaliste & UX Tracker (`:shared`, `:phone`)** : calcul basé sur le temps réel sans port depuis `00:00` (y compris sessions nocturnes), affichage de l'échéance avant démarrage, et suppression de la Snackbar de 4 s sur les actions réussies (*Démarrer / Pause / Reprendre / Terminer*) (#92).
+- **Alarmes exactes téléphone & transfert APK montre (`:phone`, `:wear`)** : `SCHEDULE_EXACT_ALARM` avec repli sûr vers `setAndAllowWhileIdle`, invitation dédiée dans *Réglages > Rappels* (Android 12+), et fiabilisation du canal `ChannelClient` APK (vidage tampon avant fermeture, `SupervisorJob` détaché côté montre, timeout 5 min) (#87, #90).
+
+### Maintenance & Documentation
+- **Ressources & captures** : suppression de la ressource inutilisée `watch_update_confirm_body` (#91) et actualisation des captures téléphone (sans barres système, avec ajout du **Mode geek**) dans `README.md` (#95).
+
+---
+
 ## [2.7.0] - 2026-12-30
 
 ### Nouveautés & Améliorations
