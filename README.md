@@ -94,7 +94,7 @@ La **contraception thermique par anneau** demande une rigueur quotidienne : port
 
 ## Statut du projet
 
-- **Dernière version :** [Télécharger l'APK signé](https://github.com/Diabb/PreciousTracker/releases/latest) ([toutes les releases](https://github.com/Diabb/PreciousTracker/releases)) — `2.7.0`
+- **Dernière version :** [Télécharger l'APK signé](https://github.com/Diabb/PreciousTracker/releases/latest) ([toutes les releases](https://github.com/Diabb/PreciousTracker/releases)) — `2.8.0`
 - **Cibles :** mono-repo Gradle 3 modules — `:shared` (Kotlin JVM pur), `:wear` Wear OS 5+ (`minSdk = 34`, `targetSdk = 36`, `compileSdk = 37.1`) et `:phone` Android (`minSdk = 29`, `targetSdk = 36`, `compileSdk = 37.1`)
 - **Stack :** Kotlin 2.4, Jetpack Wear Compose Material 3 (`1.7.2`), Material 3, Jetpack Glance (`1.2.0`), Navigation 3, Room (`precious_v2.db` sur montre), stockage JSON atomique (sur téléphone), DataStore, Hilt, WorkManager, ProtoLayout Material 3 & Complications.
 
@@ -135,7 +135,7 @@ L'application ne demandant aucune permission `INTERNET`, [Obtainium](https://git
 2. **Expression régulière de filtre d'APK :**
    - **Téléphone Android :** `^PreciousTracker-mobile-v.*\.apk$`
    - **Montre Wear OS :** `^PreciousTracker-wear-v.*\.apk$`
-3. **Version :** détection standard via le tag GitHub (`v2.7.0`).
+3. **Version :** détection standard via le tag GitHub (`v2.8.0`).
 
 > Les artefacts release conservent volontairement le préfixe `PreciousTracker-mobile-v*` (ainsi que leurs fichiers `.sha256`) pour ne pas casser les filtres Obtainium existants.
 
@@ -220,7 +220,7 @@ Les APKs signés sont générés dans `wear/build/outputs/apk/release/wear-relea
 - `KEY_ALIAS`
 - `KEY_PASSWORD`
 
-Le tag de version doit correspondre exactement à `versionName` dans `wear/build.gradle.kts` et `phone/build.gradle.kts` (ex. `2.7.0` → tag `v2.7.0`) ; le workflow refuse toute publication dont les valeurs diffèrent.
+Le tag de version doit correspondre exactement à `versionName` dans `wear/build.gradle.kts` et `phone/build.gradle.kts` (ex. `2.8.0` → tag `v2.8.0`) ; le workflow refuse toute publication dont les valeurs diffèrent.
 
 ---
 
