@@ -254,7 +254,6 @@
     <string name="watch_update_transferring">Sending to watch (%1$d%%)…</string>
     <string name="watch_update_transfer_done">APK sent. Confirm installation on the watch.</string>
     <string name="watch_update_confirm_title">Send watch update?</string>
-    <string name="watch_update_confirm_body">Send v%2$s to replace v%1$s on the watch over Bluetooth?</string>
     <string name="watch_update_send_button">Send</string>
     <string name="watch_update_err_same_version">This APK is already installed on the watch.</string>
     <string name="watch_update_err_downgrade">Older APK version cannot replace a newer one.</string>
