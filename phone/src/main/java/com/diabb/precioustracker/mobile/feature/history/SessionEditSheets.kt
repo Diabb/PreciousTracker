@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -416,7 +416,7 @@ private fun DateQuickRow(selectedDate: LocalDate, today: LocalDate, onSelectDate
             onClick = onOpenPicker,
             shape = RoundedCornerShape(10.dp),
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-            modifier = Modifier.weight(1f).height(48.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
         ) {
             Text(
                 text = dateFormatter.format(selectedDate),
@@ -466,7 +466,7 @@ private fun EditorSubmitButton(isRemoval: Boolean, enabled: Boolean, onClick: ()
         enabled = enabled,
         colors = colors,
         shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth().height(48.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
     ) {
         Icon(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))

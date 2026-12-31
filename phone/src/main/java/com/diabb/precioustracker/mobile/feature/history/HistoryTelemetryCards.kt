@@ -58,7 +58,7 @@ private val MonoHeaderStyle = TextStyle(
 
 private val MonoLabelStyle = TextStyle(
     fontFamily = FontFamily.Monospace,
-    fontSize = 9.5.sp,
+    fontSize = 10.sp,
     fontWeight = FontWeight.Normal,
     fontFeatureSettings = "tnum",
 )

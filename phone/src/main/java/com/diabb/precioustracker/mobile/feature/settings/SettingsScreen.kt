@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -714,12 +713,17 @@ private fun BackupSectionCard(canExport: Boolean, canImport: Boolean, onExportCl
             color = LocalPreciousMobilePalette.current.onSurface,
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onExportClick, enabled = canExport, shape = RoundedCornerShape(999.dp), modifier = Modifier.weight(1f).height(48.dp)) {
+            Button(onClick = onExportClick, enabled = canExport, shape = RoundedCornerShape(999.dp), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                 Icon(painterResource(R.drawable.ic_export), contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.action_export_json))
             }
-            OutlinedButton(onClick = onImportClick, enabled = canImport, shape = RoundedCornerShape(999.dp), modifier = Modifier.weight(1f).height(48.dp)) {
+            OutlinedButton(
+                onClick = onImportClick,
+                enabled = canImport,
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            ) {
                 Icon(painterResource(R.drawable.ic_import), contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.action_import_json))
@@ -740,7 +744,7 @@ private fun DangerSectionCard(enabled: Boolean, onClearClick: () -> Unit) {
                 containerColor = LocalPreciousMobilePalette.current.errorContainer,
                 contentColor = LocalPreciousMobilePalette.current.error,
             ),
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
             Icon(painterResource(R.drawable.ic_delete), contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
@@ -795,12 +799,12 @@ private fun AboutSectionCard(
             Text(status, style = MaterialTheme.typography.bodyMedium, color = statusColor)
         }
         if (canMigrate) {
-            Button(onClick = onMigrateClick, shape = RoundedCornerShape(999.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
+            Button(onClick = onMigrateClick, shape = RoundedCornerShape(999.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.settings_migrate_to_watch))
             }
         }
         if (canSwitchToLocal) {
-            OutlinedButton(onClick = onSwitchLocalClick, shape = RoundedCornerShape(999.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
+            OutlinedButton(onClick = onSwitchLocalClick, shape = RoundedCornerShape(999.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.settings_switch_to_local))
             }
             Text(
