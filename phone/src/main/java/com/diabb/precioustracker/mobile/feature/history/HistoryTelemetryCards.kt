@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -93,13 +94,14 @@ internal fun GeekPanelContainer(modifier: Modifier = Modifier, content: @Composa
 @Composable
 private fun GeekHeaderRow(title: String, tag: String) {
     val palette = LocalPreciousMobilePalette.current
+    val locale = LocalConfiguration.current.locales[0]
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = title.uppercase(), style = MonoHeaderStyle, color = palette.onSurfaceMuted)
-        Text(text = tag.uppercase(), style = MonoHeaderStyle, color = palette.onSurfaceMuted)
+        Text(text = title.uppercase(locale), style = MonoHeaderStyle, color = palette.onSurfaceMuted)
+        Text(text = tag.uppercase(locale), style = MonoHeaderStyle, color = palette.onSurfaceMuted)
     }
 }
 
