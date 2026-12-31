@@ -164,6 +164,7 @@ class TrackerViewModel @Inject constructor(
     }
 
     fun onMigrateToWatch(resolution: MigrationConflictResolution = MigrationConflictResolution.PROMPT) {
+        if (commandInFlight.value) return
         viewModelScope.launch {
             commandInFlight.value = true
             try {

@@ -367,5 +367,20 @@ class SnapshotAnalyticsTest {
         assertEquals(t0 + 14 * h, conflicts[0].phoneEndEpochMs)
         assertEquals(2L, conflicts[1].watchSessionId)
         assertEquals(t0 + 15 * h, conflicts[1].phoneStartEpochMs)
+
+        // Same start/end but edited interior segments must be flagged as a conflict rather than skipped.
+        val editedInner = listOf(
+            com.diabb.precioustracker.shared.protocol.SessionRange(
+                startEpochMs = t0,
+                endEpochMs = t0 + 2 * h,
+                segments = listOf(
+                    SnapshotSegment(t0, t0 + h / 2),
+                    SnapshotSegment(t0 + h, t0 + 2 * h),
+                ),
+            ),
+        )
+        val innerConflicts = SnapshotAnalytics.findMigrationConflicts(editedInner, watchSessions, nowEpochMs = t0 + 24 * h)
+        assertEquals(1, innerConflicts.size)
+        assertEquals(1L, innerConflicts.single().watchSessionId)
     }
 }

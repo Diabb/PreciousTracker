@@ -157,6 +157,7 @@ fun TrackerRoute(
             onDismiss = viewModel::onDismissMigrationConflicts,
             onKeepWatch = { viewModel.onMigrateToWatch(MigrationConflictResolution.KEEP_WATCH) },
             onUsePhone = { viewModel.onMigrateToWatch(MigrationConflictResolution.REPLACE_WITH_PHONE) },
+            isBusy = state.isCommandInFlight || state.isSyncing,
         )
     }
 }
@@ -366,6 +367,7 @@ private fun OfflinePhoneFallbackCard(onContinueClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = palette.surfaceHigh,
+        border = defaultCardBorder(palette),
     ) {
         Row(
             modifier = Modifier

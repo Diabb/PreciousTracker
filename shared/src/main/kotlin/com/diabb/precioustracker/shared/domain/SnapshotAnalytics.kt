@@ -3,6 +3,7 @@ package com.diabb.precioustracker.shared.domain
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
 import com.diabb.precioustracker.shared.protocol.SessionConflict
 import com.diabb.precioustracker.shared.protocol.SessionRange
+import com.diabb.precioustracker.shared.protocol.SnapshotSegment
 import com.diabb.precioustracker.shared.protocol.SnapshotSession
 import com.diabb.precioustracker.shared.protocol.SnapshotSessionState
 import com.diabb.precioustracker.shared.protocol.SnapshotSpermTest
@@ -311,14 +312,16 @@ object SnapshotAnalytics {
             if (phone.endEpochMs <= phone.startEpochMs) continue
             for (watch in watchSessions) {
                 val watchEndMs = (watch.endedAtEpochMs ?: nowEpochMs).coerceAtLeast(watch.startedAtEpochMs)
-                val isExactDuplicate = phone.startEpochMs == watch.startedAtEpochMs && phone.endEpochMs == watchEndMs
+                val isExactDuplicate = phone.startEpochMs == watch.startedAtEpochMs &&
+                    phone.endEpochMs == watchEndMs &&
+                    (phone.segments.isEmpty() || segmentsMatch(phone.segments, watch.segments, nowEpochMs))
                 if (isExactDuplicate) continue
-                val sameStartDifferentEnd = phone.startEpochMs == watch.startedAtEpochMs && phone.endEpochMs != watchEndMs
+                val sameStart = phone.startEpochMs == watch.startedAtEpochMs
                 val segmentOverlaps = watch.segments.any { seg ->
                     val segEndMs = (seg.endedAtEpochMs ?: nowEpochMs).coerceAtLeast(seg.startedAtEpochMs)
                     phone.startEpochMs < segEndMs && phone.endEpochMs > seg.startedAtEpochMs
                 }
-                if (sameStartDifferentEnd || segmentOverlaps) {
+                if (sameStart || segmentOverlaps) {
                     conflicts.add(
                         SessionConflict(
                             phoneStartEpochMs = phone.startEpochMs,
@@ -332,6 +335,13 @@ object SnapshotAnalytics {
             }
         }
         return conflicts.sortedBy { it.phoneStartEpochMs }
+    }
+
+    private fun segmentsMatch(phoneSegments: List<SnapshotSegment>, watchSegments: List<SnapshotSegment>, nowEpochMs: Long): Boolean {
+        if (phoneSegments.size != watchSegments.size) return false
+        val normalizedPhone = phoneSegments.map { it.startedAtEpochMs to (it.endedAtEpochMs ?: nowEpochMs) }.sortedBy { it.first }
+        val normalizedWatch = watchSegments.map { it.startedAtEpochMs to (it.endedAtEpochMs ?: nowEpochMs) }.sortedBy { it.first }
+        return normalizedPhone == normalizedWatch
     }
 
     fun computeNextTestDate(tests: List<SnapshotSpermTest>, overrideEpochMs: Long?): Instant? {

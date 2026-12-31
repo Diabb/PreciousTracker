@@ -7,6 +7,7 @@ import com.diabb.precioustracker.FakeTimeSource
 import com.diabb.precioustracker.PreciousTestRule
 import com.diabb.precioustracker.core.data.PreciousDatabase
 import com.diabb.precioustracker.core.data.PreferencesStore
+import com.diabb.precioustracker.core.data.SessionState
 import com.diabb.precioustracker.core.domain.TrackingController
 import io.mockk.every
 import io.mockk.mockk
@@ -531,5 +532,40 @@ class BackupManagerTest {
         assertEquals(BackupOutcome.Restored(sessionsImported = 1, spermTestsImported = 2), outcome)
         assertEquals(1, db.sessionDao().getAllSessions().size)
         assertEquals(2, db.spermTestDao().getAll().size)
+    }
+
+    @Test
+    fun `json import atomically replaces completed sessions listed in replaceSessionIds without deleting active session`() = runTest {
+        val base = Instant.parse("2026-11-20T08:00:00Z")
+        val completedId = db.sessionDao().insertCompletedSession(
+            startedAt = base,
+            endedAt = base.plusSeconds(4L * 3_600L),
+            isManual = false,
+            segments = listOf(base to base.plusSeconds(4L * 3_600L)),
+        )
+        val activeId = db.sessionDao().startNewSession(base.plusSeconds(10L * 3_600L))
+
+        val payload = BackupPayloadV1(
+            exportedAtEpochMs = timeSource.now().toEpochMilli(),
+            settings = BackupSettings(15, true, true, false, 8, 0),
+            sessions = listOf(
+                BackupSession(
+                    startedAtEpochMs = base.toEpochMilli(),
+                    endedAtEpochMs = base.plusSeconds(2L * 3_600L).toEpochMilli(),
+                    isManual = true,
+                    segments = listOf(BackupSegment(base.toEpochMilli(), base.plusSeconds(2L * 3_600L).toEpochMilli())),
+                ),
+            ),
+            spermTests = emptyList(),
+            replaceSessionIds = listOf(completedId, activeId),
+        )
+
+        val outcome = backupManager.importJsonContent(Json.encodeToString(payload))
+        assertEquals(BackupOutcome.Restored(sessionsImported = 1, spermTestsImported = 0), outcome)
+        val remaining = db.sessionDao().getAllSessions()
+        assertEquals(2, remaining.size)
+        assertTrue(remaining.any { it.session.id == activeId && it.session.state == SessionState.ACTIVE })
+        assertTrue(remaining.any { it.session.endedAt == base.plusSeconds(2L * 3_600L) })
+        assertFalse(remaining.any { it.session.id == completedId })
     }
 }

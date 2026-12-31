@@ -123,7 +123,7 @@ sealed interface WatchCommand {
 }
 
 @Serializable
-data class SessionRange(val startEpochMs: Long, val endEpochMs: Long)
+data class SessionRange(val startEpochMs: Long, val endEpochMs: Long, val segments: List<SnapshotSegment> = emptyList())
 
 @Serializable
 data class SessionConflict(

@@ -123,9 +123,11 @@ class BackupManager private constructor(
         val now = timeSource.now()
         var importedSessions = 0
         var importedTests = 0
+        var replacedSessions = 0
 
         database.withTransaction {
             val existingSessions = sessionDao.getAllSessions().toMutableList()
+            replacedSessions = removeReplacedCompletedSessions(payload.replaceSessionIds, existingSessions)
             val existingStartKeys = existingSessions
                 .map { it.session.startedAt.toEpochMilli() }
                 .toHashSet()
@@ -157,7 +159,7 @@ class BackupManager private constructor(
         }
 
         when {
-            importedSessions > 0 || importedTests > 0 -> {
+            importedSessions > 0 || importedTests > 0 || replacedSessions > 0 -> {
                 controller.syncAfterMutation()
                 BackupOutcome.Restored(importedSessions, importedTests)
             }
@@ -167,6 +169,22 @@ class BackupManager private constructor(
             }
             else -> BackupOutcome.AlreadyUpToDate
         }
+    }
+
+    private suspend fun removeReplacedCompletedSessions(replaceSessionIds: List<Long>, existingSessions: MutableList<SessionWithSegments>): Int {
+        if (replaceSessionIds.isEmpty()) return 0
+        val idsToReplace = replaceSessionIds.toHashSet()
+        var removed = 0
+        val iterator = existingSessions.iterator()
+        while (iterator.hasNext()) {
+            val existing = iterator.next()
+            if (existing.session.id in idsToReplace && existing.session.state == SessionState.COMPLETED) {
+                sessionDao.deleteSession(existing.session.id)
+                iterator.remove()
+                removed++
+            }
+        }
+        return removed
     }
 
     private fun BackupSettings.toSanitizedAppSettings(fallback: AppSettings): AppSettings {

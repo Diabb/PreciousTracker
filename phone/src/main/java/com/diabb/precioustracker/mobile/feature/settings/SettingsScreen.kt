@@ -173,6 +173,7 @@ fun SettingsRoute(
             onDismiss = viewModel::dismissMigrationConflicts,
             onKeepWatch = { viewModel.migrateToWatch(MigrationConflictResolution.KEEP_WATCH) },
             onUsePhone = { viewModel.migrateToWatch(MigrationConflictResolution.REPLACE_WITH_PHONE) },
+            isBusy = state.isBusy,
         )
     }
 

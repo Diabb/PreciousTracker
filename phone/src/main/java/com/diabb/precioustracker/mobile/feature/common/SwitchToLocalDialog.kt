@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
+import com.diabb.precioustracker.mobile.core.designsystem.defaultCardBorder
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.protocol.SessionConflict
 import java.time.Instant
@@ -136,13 +137,20 @@ fun MigrateToWatchConfirmDialog(hasOpenSession: Boolean, onDismiss: () -> Unit, 
 }
 
 @Composable
-fun MigrationConflictsDialog(conflicts: List<SessionConflict>, zoneId: ZoneId, onDismiss: () -> Unit, onKeepWatch: () -> Unit, onUsePhone: () -> Unit) {
+fun MigrationConflictsDialog(
+    conflicts: List<SessionConflict>,
+    zoneId: ZoneId,
+    onDismiss: () -> Unit,
+    onKeepWatch: () -> Unit,
+    onUsePhone: () -> Unit,
+    isBusy: Boolean = false,
+) {
     val palette = LocalPreciousMobilePalette.current
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
     val locale = LocalConfiguration.current.locales[0]
     val dateFormatter = DateTimeFormatter.ofPattern("d MMM", locale).withZone(zoneId)
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isBusy) onDismiss() },
         title = { Text(stringResource(R.string.migration_conflicts_title)) },
         text = {
             Column(
@@ -168,10 +176,10 @@ fun MigrationConflictsDialog(conflicts: List<SessionConflict>, zoneId: ZoneId, o
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    TextButton(onClick = onKeepWatch, modifier = Modifier.weight(1f)) {
+                    TextButton(onClick = onKeepWatch, enabled = !isBusy, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.action_keep_watch))
                     }
-                    TextButton(onClick = onUsePhone, modifier = Modifier.weight(1f)) {
+                    TextButton(onClick = onUsePhone, enabled = !isBusy, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.action_keep_phone))
                     }
                 }
@@ -179,7 +187,7 @@ fun MigrationConflictsDialog(conflicts: List<SessionConflict>, zoneId: ZoneId, o
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, enabled = !isBusy) {
                 Text(stringResource(R.string.action_cancel))
             }
         },
@@ -193,6 +201,7 @@ private fun ConflictComparisonCard(conflict: SessionConflict, dateFormatter: Dat
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         color = palette.surfaceHigh,
+        border = defaultCardBorder(palette),
     ) {
         Column(
             modifier = Modifier.padding(10.dp),

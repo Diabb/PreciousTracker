@@ -290,14 +290,20 @@ class CompanionRepositoryTest {
         )
         assertTrue(repository.pendingMigrationConflictsFlow.value.isEmpty())
         assertTrue(repository.isCompanionModeFlow.value)
-        assertTrue(bridge.sentCommands.contains(WatchCommand.DeleteSession(42L)))
+        assertFalse(bridge.sentCommands.any { it is WatchCommand.DeleteSession })
         assertEquals(1, bridge.importCalls)
+        val importedPayload = WearProtocol.JsonFormat.decodeFromString(
+            BackupPayloadV1.serializer(),
+            bridge.lastImportBytes!!.decodeToString(),
+        )
+        assertEquals(listOf(42L), importedPayload.replaceSessionIds)
     }
 
     private class FakeWatchBridge(initialState: WatchConnectionState) : WatchBridge {
         val stateFlow = MutableStateFlow(initialState)
         val sentCommands = mutableListOf<WatchCommand>()
         var importCalls = 0
+        var lastImportBytes: ByteArray? = null
         var nextResponse = WatchResponse(status = CommandStatus.OK)
 
         override val connectionState: Flow<WatchConnectionState> = stateFlow
@@ -311,6 +317,7 @@ class CompanionRepositoryTest {
 
         override suspend fun sendBackupImport(nodeId: String, rawJsonBytes: ByteArray): Boolean {
             importCalls++
+            lastImportBytes = rawJsonBytes
             return true
         }
     }
