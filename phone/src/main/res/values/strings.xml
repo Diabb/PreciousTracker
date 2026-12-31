@@ -274,8 +274,6 @@
     <string name="watch_update_ack_validation_failed">Watch rejected the APK during verification.</string>
     <string name="watch_update_ack_failed">Installation failed on the watch.</string>
     <string name="watch_update_release_check_button">GitHub releases</string>
-    <string name="tracker_remaining_label">Remaining</string>
-    <string name="tracker_remaining_done_short">Goal met</string>
     <string name="history_tab_summary">Summary</string>
     <string name="history_tab_trends">Trends</string>
     <string name="history_tab_profile">Profile</string>

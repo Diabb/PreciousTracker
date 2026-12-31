@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -169,10 +170,10 @@ internal fun StatisticalTelemetryCard(telemetry: HistoryTelemetryStats, locale: 
         HorizontalDivider(color = palette.hairline.copy(alpha = 0.5f))
         GeekHeaderRow(title = stringResource(R.string.history_geek_heatmap_title), tag = "18x5")
         AdherenceHeatmapGrid(levels = telemetry.heatmap90d)
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             LegendDot(palette.track, stringResource(R.string.history_geek_legend_empty))
             LegendDot(palette.error.copy(alpha = 0.72f), stringResource(R.string.history_geek_legend_miss))
@@ -188,7 +189,7 @@ private fun LegendDot(color: Color, label: String) {
     val palette = LocalPreciousMobilePalette.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(modifier = Modifier.size(7.dp).clip(RoundedCornerShape(2.dp)).background(color))
-        Text(text = label, style = MonoLabelStyle.copy(fontSize = 9.5.sp), color = palette.onSurfaceMuted, maxLines = 1)
+        Text(text = label, style = MonoLabelStyle.copy(fontSize = 10.sp), color = palette.onSurfaceMuted, maxLines = 1)
     }
 }
 

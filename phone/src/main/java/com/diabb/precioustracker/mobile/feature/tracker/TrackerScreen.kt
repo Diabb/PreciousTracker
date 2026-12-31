@@ -777,8 +777,6 @@ private fun RetroactiveResumeBar(enabled: Boolean, onSelectMinutes: (Int) -> Uni
 
 @Composable
 private fun TrackerKpiGrid(state: TrackerUiState, is24Hour: Boolean, now: Instant, zone: ZoneId, onOpenMedical: () -> Unit) {
-    val goalMillis = state.goalHours.coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
-    val remainingMillis = (goalMillis - state.wornMillis).coerceAtLeast(0L)
     val maxPauseMillis = (FULL_DAY_HOURS - state.goalHours).coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
     val pauseRatio = if (state.hasSnapshot) (state.remainingPauseMillis.toFloat() / maxPauseMillis).coerceIn(0f, 1f) else 0f
     val pauseCriticalMs = 45L * 60_000L

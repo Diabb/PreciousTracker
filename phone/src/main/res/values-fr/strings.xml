@@ -278,8 +278,6 @@
     <string name="watch_update_ack_validation_failed">La montre a rejeté l\'APK lors de la vérification.</string>
     <string name="watch_update_ack_failed">Échec de l\'installation sur la montre.</string>
     <string name="watch_update_release_check_button">Releases GitHub</string>
-    <string name="tracker_remaining_label">Restant</string>
-    <string name="tracker_remaining_done_short">Atteint</string>
     <string name="history_tab_summary">Résumé</string>
     <string name="history_tab_trends">Tendances</string>
     <string name="history_tab_profile">Profil</string>
