@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
+import com.diabb.precioustracker.mobile.core.datalayer.MigrationConflictResolution
 import com.diabb.precioustracker.mobile.core.datalayer.MigrationResult
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.di.DefaultDispatcher
@@ -11,6 +12,7 @@ import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
 import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
+import com.diabb.precioustracker.shared.protocol.SessionConflict
 import com.diabb.precioustracker.shared.protocol.SnapshotSessionState
 import com.diabb.precioustracker.shared.protocol.WatchCommand
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -85,6 +87,7 @@ class TrackerViewModel @Inject constructor(
     val feedbackEvents: Flow<CommandStatus> = feedbackChannel.receiveAsFlow()
     private val migrationChannel = Channel<MigrationResult>(Channel.BUFFERED)
     val migrationEvents: Flow<MigrationResult> = migrationChannel.receiveAsFlow()
+    val pendingMigrationConflicts: StateFlow<List<SessionConflict>> = repository.pendingMigrationConflictsFlow
 
     private val ticker: Flow<Unit> = combine(
         repository.snapshotFlow
@@ -156,12 +159,18 @@ class TrackerViewModel @Inject constructor(
         repository.switchToAutonomousLocal()
     }
 
-    fun onMigrateToWatch() {
+    fun onDismissMigrationConflicts() {
+        repository.dismissMigrationConflicts()
+    }
+
+    fun onMigrateToWatch(resolution: MigrationConflictResolution = MigrationConflictResolution.PROMPT) {
         viewModelScope.launch {
             commandInFlight.value = true
             try {
-                val result = repository.migrateToWatch(clock.millis())
-                migrationChannel.send(result)
+                val result = repository.migrateToWatch(clock.millis(), resolution)
+                if (result != MigrationResult.WATCH_OVERLAP_CONFLICTS) {
+                    migrationChannel.send(result)
+                }
             } finally {
                 commandInFlight.value = false
             }

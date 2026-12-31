@@ -332,4 +332,40 @@ class SnapshotAnalyticsTest {
 
         assertEquals(h, WearTimeRemoval.computeOverlapMillis(sessions.first().segments, t0 + h, t0 + 2 * h, nowMs))
     }
+
+    @Test
+    fun `findMigrationConflicts ignores exact duplicates and flags overlaps and changed end times`() {
+        val h = DomainConstants.MILLIS_PER_HOUR
+        val t0 = LocalDate.of(2026, 12, 20).atTime(8, 0).atZone(zone).toInstant().toEpochMilli()
+        val watchSessions = listOf(
+            SnapshotSession(
+                id = 1L,
+                startedAtEpochMs = t0,
+                endedAtEpochMs = t0 + 2 * h,
+                state = SnapshotSessionState.COMPLETED,
+                isManual = false,
+                segments = listOf(SnapshotSegment(t0, t0 + 2 * h)),
+            ),
+            SnapshotSession(
+                id = 2L,
+                startedAtEpochMs = t0 + 10 * h,
+                endedAtEpochMs = t0 + 16 * h,
+                state = SnapshotSessionState.COMPLETED,
+                isManual = false,
+                segments = listOf(SnapshotSegment(t0 + 10 * h, t0 + 16 * h)),
+            ),
+        )
+        val phoneRanges = listOf(
+            com.diabb.precioustracker.shared.protocol.SessionRange(t0, t0 + 2 * h),
+            com.diabb.precioustracker.shared.protocol.SessionRange(t0 + 10 * h, t0 + 14 * h),
+            com.diabb.precioustracker.shared.protocol.SessionRange(t0 + 15 * h, t0 + 18 * h),
+            com.diabb.precioustracker.shared.protocol.SessionRange(t0 + 20 * h, t0 + 22 * h),
+        )
+        val conflicts = SnapshotAnalytics.findMigrationConflicts(phoneRanges, watchSessions, nowEpochMs = t0 + 24 * h)
+        assertEquals(2, conflicts.size)
+        assertEquals(2L, conflicts[0].watchSessionId)
+        assertEquals(t0 + 14 * h, conflicts[0].phoneEndEpochMs)
+        assertEquals(2L, conflicts[1].watchSessionId)
+        assertEquals(t0 + 15 * h, conflicts[1].phoneStartEpochMs)
+    }
 }

@@ -12,6 +12,8 @@ import com.diabb.precioustracker.shared.backup.toBackupPayload
 import com.diabb.precioustracker.shared.domain.DomainValidation
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
+import com.diabb.precioustracker.shared.protocol.SessionConflict
+import com.diabb.precioustracker.shared.protocol.SessionRange
 import com.diabb.precioustracker.shared.protocol.SnapshotSessionState
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
 import com.diabb.precioustracker.shared.protocol.WatchAppInfo
@@ -41,10 +43,17 @@ enum class ImportBackupResult {
     FAILED,
 }
 
+enum class MigrationConflictResolution {
+    PROMPT,
+    KEEP_WATCH,
+    REPLACE_WITH_PHONE,
+}
+
 enum class MigrationResult {
     SUCCESS,
     ACTIVE_SESSION_RUNNING,
     WATCH_ACTIVE_SESSION,
+    WATCH_OVERLAP_CONFLICTS,
     DISCONNECTED,
     FAILED,
 }
@@ -81,6 +90,12 @@ class CompanionRepository @Inject constructor(
 
     private val _isSyncingFlow = MutableStateFlow(false)
     val isSyncingFlow: StateFlow<Boolean> = _isSyncingFlow.asStateFlow()
+    private val _pendingMigrationConflictsFlow = MutableStateFlow<List<SessionConflict>>(emptyList())
+    val pendingMigrationConflictsFlow: StateFlow<List<SessionConflict>> = _pendingMigrationConflictsFlow.asStateFlow()
+
+    fun dismissMigrationConflicts() {
+        _pendingMigrationConflictsFlow.value = emptyList()
+    }
 
     init {
         scope.launch {
@@ -134,6 +149,7 @@ class CompanionRepository @Inject constructor(
     }
 
     fun switchToAutonomousLocal() {
+        _pendingMigrationConflictsFlow.value = emptyList()
         modeStore.setCompanionMode(false)
         reminderScheduler.sync(snapshotFlow.value)
     }
@@ -179,7 +195,10 @@ class CompanionRepository @Inject constructor(
         }.getOrDefault(false)
     }
 
-    suspend fun migrateToWatch(nowEpochMs: Long): MigrationResult {
+    suspend fun migrateToWatch(
+        nowEpochMs: Long,
+        conflictResolution: MigrationConflictResolution = MigrationConflictResolution.PROMPT,
+    ): MigrationResult {
         val node = nearbyWatchFlow.value as? WatchConnectionState.Connected
             ?: return MigrationResult.DISCONNECTED
         val current = snapshotFlow.value
@@ -194,6 +213,30 @@ class CompanionRepository @Inject constructor(
                 if (infoResponse.status == CommandStatus.OK && infoResponse.watchInfo?.hasOpenSession == true) {
                     return MigrationResult.WATCH_ACTIVE_SESSION
                 }
+                if (conflictResolution == MigrationConflictResolution.PROMPT) {
+                    val ranges = current.sessions.mapNotNull { session ->
+                        val endMs = session.endedAtEpochMs ?: return@mapNotNull null
+                        if (endMs > session.startedAtEpochMs) SessionRange(session.startedAtEpochMs, endMs) else null
+                    }
+                    if (ranges.isNotEmpty()) {
+                        val conflictResponse = watchBridge.sendCommand(
+                            node.nodeId,
+                            WatchCommand.CheckMigrationConflicts(ranges),
+                        )
+                        if (conflictResponse.status == CommandStatus.OK && conflictResponse.conflicts.isNotEmpty()) {
+                            _pendingMigrationConflictsFlow.value = conflictResponse.conflicts
+                            return MigrationResult.WATCH_OVERLAP_CONFLICTS
+                        }
+                    }
+                } else if (conflictResolution == MigrationConflictResolution.REPLACE_WITH_PHONE) {
+                    val idsToDelete = _pendingMigrationConflictsFlow.value.map { it.watchSessionId }.distinct()
+                    for (watchSessionId in idsToDelete) {
+                        val deleteResp = watchBridge.sendCommand(node.nodeId, WatchCommand.DeleteSession(watchSessionId))
+                        if (deleteResp.status != CommandStatus.OK) {
+                            return MigrationResult.FAILED
+                        }
+                    }
+                }
             }
             val sent = if (current == null || (current.sessions.isEmpty() && current.spermTests.isEmpty())) {
                 true
@@ -206,6 +249,7 @@ class CompanionRepository @Inject constructor(
             if (!sent) {
                 MigrationResult.FAILED
             } else {
+                _pendingMigrationConflictsFlow.value = emptyList()
                 modeStore.setCompanionMode(true)
                 reminderScheduler.sync(snapshotFlow.value)
                 watchBridge.sendCommand(node.nodeId, WatchCommand.RequestSnapshot)

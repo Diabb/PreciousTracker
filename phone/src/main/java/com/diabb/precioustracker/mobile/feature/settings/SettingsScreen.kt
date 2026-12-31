@@ -74,12 +74,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.data.MobileThemeMode
+import com.diabb.precioustracker.mobile.core.datalayer.MigrationConflictResolution
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.mobile.feature.common.MigrateToWatchConfirmDialog
+import com.diabb.precioustracker.mobile.feature.common.MigrationConflictsDialog
 import com.diabb.precioustracker.mobile.feature.common.SwitchToLocalConfirmDialog
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.DurationFormat
@@ -99,6 +101,7 @@ fun SettingsRoute(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val pendingConflicts by viewModel.pendingMigrationConflicts.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resources = LocalResources.current
     val latestIsCompanion by rememberUpdatedState(state.isCompanionMode)
@@ -151,7 +154,7 @@ fun SettingsRoute(
         onExportConfirmed = { exportLauncher.launch(DEFAULT_EXPORT_NAME) },
         onImportClick = { importLauncher.launch(IMPORT_MIME_TYPES) },
         onClearConfirmed = viewModel::clearAll,
-        onMigrateConfirmed = viewModel::migrateToWatch,
+        onMigrateConfirmed = { viewModel.migrateToWatch(MigrationConflictResolution.PROMPT) },
         onSwitchLocalConfirmed = viewModel::switchToAutonomousLocal,
         onRefreshWatchInfo = viewModel::refreshWatchInfo,
         onSelectWatchApk = { apkPickerLauncher.launch(APK_MIME_TYPES) },
@@ -161,6 +164,16 @@ fun SettingsRoute(
         onSelectThemeMode = viewModel::setThemeMode,
         onToggleGeekStats = viewModel::setGeekStatsEnabled,
     )
+
+    if (pendingConflicts.isNotEmpty()) {
+        MigrationConflictsDialog(
+            conflicts = pendingConflicts,
+            zoneId = viewModel.zoneId,
+            onDismiss = viewModel::dismissMigrationConflicts,
+            onKeepWatch = { viewModel.migrateToWatch(MigrationConflictResolution.KEEP_WATCH) },
+            onUsePhone = { viewModel.migrateToWatch(MigrationConflictResolution.REPLACE_WITH_PHONE) },
+        )
+    }
 
     if (showNotifDeniedDialog) {
         AlertDialog(

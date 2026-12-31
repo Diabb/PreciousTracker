@@ -9,6 +9,7 @@ import com.diabb.precioustracker.mobile.core.data.MobileModeStore
 import com.diabb.precioustracker.mobile.core.data.MobileThemeMode
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.datalayer.ImportBackupResult
+import com.diabb.precioustracker.mobile.core.datalayer.MigrationConflictResolution
 import com.diabb.precioustracker.mobile.core.datalayer.MigrationResult
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.update.ApkInspectionResult
@@ -20,6 +21,7 @@ import com.diabb.precioustracker.shared.domain.StagedApkInfo
 import com.diabb.precioustracker.shared.domain.WatchUpdateCheckResult
 import com.diabb.precioustracker.shared.domain.WatchUpdateValidation
 import com.diabb.precioustracker.shared.protocol.CommandStatus
+import com.diabb.precioustracker.shared.protocol.SessionConflict
 import com.diabb.precioustracker.shared.protocol.SnapshotSessionState
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
 import com.diabb.precioustracker.shared.protocol.WatchAppInfo
@@ -106,6 +108,9 @@ class SettingsViewModel @Inject constructor(
     private var transferJob: Job? = null
     private val feedbackChannel = Channel<SettingsFeedback>(Channel.BUFFERED)
     val feedbackEvents: Flow<SettingsFeedback> = feedbackChannel.receiveAsFlow()
+    val pendingMigrationConflicts: StateFlow<List<SessionConflict>> = repository.pendingMigrationConflictsFlow
+    val zoneId: java.time.ZoneId
+        get() = clock.zone
 
     init {
         viewModelScope.launch {
@@ -218,13 +223,18 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun migrateToWatch() {
+    fun dismissMigrationConflicts() {
+        repository.dismissMigrationConflicts()
+    }
+
+    fun migrateToWatch(resolution: MigrationConflictResolution = MigrationConflictResolution.PROMPT) {
         runBusy {
-            val result = repository.migrateToWatch(clock.millis())
+            val result = repository.migrateToWatch(clock.millis(), resolution)
             val feedback = when (result) {
                 MigrationResult.SUCCESS -> SettingsFeedback.MIGRATION_OK
                 MigrationResult.ACTIVE_SESSION_RUNNING -> SettingsFeedback.MIGRATION_ACTIVE_SESSION
                 MigrationResult.WATCH_ACTIVE_SESSION -> SettingsFeedback.MIGRATION_WATCH_ACTIVE_SESSION
+                MigrationResult.WATCH_OVERLAP_CONFLICTS -> return@runBusy
                 MigrationResult.DISCONNECTED,
                 MigrationResult.FAILED,
                 -> SettingsFeedback.MIGRATION_FAILED

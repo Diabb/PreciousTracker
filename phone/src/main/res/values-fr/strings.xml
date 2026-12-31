@@ -186,6 +186,12 @@
     <string name="action_confirm_switch_local">Passer sur le téléphone</string>
     <string name="tracker_watch_return_hint">Montre détectée à proximité. Transférer vos sessions ?</string>
     <string name="action_transfer_back">Transférer</string>
+    <string name="migration_conflicts_title">Sessions en chevauchement</string>
+    <string name="migration_conflicts_body">%1$d session(s) diffèrent ou se chevauchent entre la montre et ce téléphone. Choisissez quelle version conserver.</string>
+    <string name="conflict_label_watch">Montre</string>
+    <string name="conflict_label_phone">Téléphone</string>
+    <string name="action_keep_watch">Garder montre</string>
+    <string name="action_keep_phone">Garder téléphone</string>
 
     <string name="msg_command_ok">Mis à jour sur la montre</string>
     <string name="msg_command_ok_local">Enregistré</string>

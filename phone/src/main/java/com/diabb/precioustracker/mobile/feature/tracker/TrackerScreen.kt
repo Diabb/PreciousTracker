@@ -64,6 +64,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.mobile.core.datalayer.MigrationConflictResolution
 import com.diabb.precioustracker.mobile.core.datalayer.MigrationResult
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.designsystem.ConnectionBanner
@@ -78,6 +79,7 @@ import com.diabb.precioustracker.mobile.core.designsystem.mobilePauseBreathing
 import com.diabb.precioustracker.mobile.core.designsystem.rememberMobilePauseBreathingPhase
 import com.diabb.precioustracker.mobile.core.designsystem.rememberMobileReducedMotion
 import com.diabb.precioustracker.mobile.feature.common.MigrateToWatchConfirmDialog
+import com.diabb.precioustracker.mobile.feature.common.MigrationConflictsDialog
 import com.diabb.precioustracker.mobile.feature.common.SwitchToLocalConfirmDialog
 import com.diabb.precioustracker.mobile.feature.common.commandMessageRes
 import com.diabb.precioustracker.shared.domain.DomainConstants
@@ -98,6 +100,7 @@ fun TrackerRoute(
     viewModel: TrackerViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val pendingConflicts by viewModel.pendingMigrationConflicts.collectAsStateWithLifecycle()
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val latestIsCompanion by rememberUpdatedState(state.connectionState != WatchConnectionState.AutonomousLocal)
@@ -119,6 +122,7 @@ fun TrackerRoute(
                 MigrationResult.SUCCESS -> R.string.msg_migration_ok
                 MigrationResult.ACTIVE_SESSION_RUNNING -> R.string.msg_migration_active_session
                 MigrationResult.WATCH_ACTIVE_SESSION -> R.string.msg_migration_watch_active_session
+                MigrationResult.WATCH_OVERLAP_CONFLICTS -> return@collect
                 MigrationResult.DISCONNECTED,
                 MigrationResult.FAILED,
                 -> R.string.msg_migration_failed
@@ -142,8 +146,18 @@ fun TrackerRoute(
                 snackbarHostState.showSnackbar(resources.getString(R.string.msg_switched_to_local))
             }
         },
-        onMigrateToWatch = viewModel::onMigrateToWatch,
+        onMigrateToWatch = { viewModel.onMigrateToWatch(MigrationConflictResolution.PROMPT) },
     )
+
+    if (pendingConflicts.isNotEmpty()) {
+        MigrationConflictsDialog(
+            conflicts = pendingConflicts,
+            zoneId = state.zoneId,
+            onDismiss = viewModel::onDismissMigrationConflicts,
+            onKeepWatch = { viewModel.onMigrateToWatch(MigrationConflictResolution.KEEP_WATCH) },
+            onUsePhone = { viewModel.onMigrateToWatch(MigrationConflictResolution.REPLACE_WITH_PHONE) },
+        )
+    }
 }
 
 @Composable

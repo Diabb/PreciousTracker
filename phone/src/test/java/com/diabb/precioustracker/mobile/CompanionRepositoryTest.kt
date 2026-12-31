@@ -6,6 +6,7 @@ import com.diabb.precioustracker.mobile.core.data.LocalSnapshotStore
 import com.diabb.precioustracker.mobile.core.data.MobileModeStore
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.datalayer.ImportBackupResult
+import com.diabb.precioustracker.mobile.core.datalayer.MigrationConflictResolution
 import com.diabb.precioustracker.mobile.core.datalayer.MigrationResult
 import com.diabb.precioustracker.mobile.core.datalayer.WatchBridge
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
@@ -19,6 +20,7 @@ import com.diabb.precioustracker.shared.backup.BackupSpermTest
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.protocol.CommandStatus
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
+import com.diabb.precioustracker.shared.protocol.SessionConflict
 import com.diabb.precioustracker.shared.protocol.SnapshotSettings
 import com.diabb.precioustracker.shared.protocol.WatchAppInfo
 import com.diabb.precioustracker.shared.protocol.WatchCommand
@@ -246,6 +248,50 @@ class CompanionRepositoryTest {
         assertFalse(repository.isCompanionModeFlow.value)
         assertEquals(0, bridge.importCalls)
         assertEquals(WatchCommand.GetWatchInfo, bridge.sentCommands.last())
+    }
+
+    @Test
+    fun `migration exposes overlap conflicts and replaces conflicting watch sessions on request`() = runTest {
+        val bridge = FakeWatchBridge(WatchConnectionState.Connected("w-1", "Watch"))
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val store = LocalSnapshotStore.forTesting(File(tempFolder.root, "migrate_conflicts.json"), dispatcher)
+        var now = Instant.parse("2026-12-20T08:00:00Z")
+        val clock = object : Clock() {
+            override fun getZone() = ZoneOffset.UTC
+            override fun withZone(zone: java.time.ZoneId?) = this
+            override fun instant(): Instant = now
+        }
+        val controller = LocalTrackingController(store, clock)
+        val scheduler = FakeReminderScheduler()
+        val repository = CompanionRepository(bridge, store, controller, MobileModeStore.forTesting(false), scheduler, dispatcher)
+
+        repository.sendCommand(WatchCommand.Start)
+        now = now.plusSeconds(3_600L)
+        repository.sendCommand(WatchCommand.Finish)
+
+        val conflict = SessionConflict(
+            phoneStartEpochMs = Instant.parse("2026-12-20T08:00:00Z").toEpochMilli(),
+            phoneEndEpochMs = Instant.parse("2026-12-20T09:00:00Z").toEpochMilli(),
+            watchStartEpochMs = Instant.parse("2026-12-20T08:00:00Z").toEpochMilli(),
+            watchEndEpochMs = Instant.parse("2026-12-20T12:00:00Z").toEpochMilli(),
+            watchSessionId = 42L,
+        )
+        bridge.nextResponse = WatchResponse(status = CommandStatus.OK, conflicts = listOf(conflict))
+
+        assertEquals(MigrationResult.WATCH_OVERLAP_CONFLICTS, repository.migrateToWatch(now.toEpochMilli()))
+        assertEquals(listOf(conflict), repository.pendingMigrationConflictsFlow.value)
+        assertFalse(repository.isCompanionModeFlow.value)
+        assertEquals(0, bridge.importCalls)
+
+        bridge.nextResponse = WatchResponse(status = CommandStatus.OK)
+        assertEquals(
+            MigrationResult.SUCCESS,
+            repository.migrateToWatch(now.toEpochMilli(), MigrationConflictResolution.REPLACE_WITH_PHONE),
+        )
+        assertTrue(repository.pendingMigrationConflictsFlow.value.isEmpty())
+        assertTrue(repository.isCompanionModeFlow.value)
+        assertTrue(bridge.sentCommands.contains(WatchCommand.DeleteSession(42L)))
+        assertEquals(1, bridge.importCalls)
     }
 
     private class FakeWatchBridge(initialState: WatchConnectionState) : WatchBridge {

@@ -182,6 +182,12 @@
     <string name="action_confirm_switch_local">Switch to phone</string>
     <string name="tracker_watch_return_hint">Watch detected nearby. Ready to merge your sessions back?</string>
     <string name="action_transfer_back">Transfer</string>
+    <string name="migration_conflicts_title">Overlapping sessions found</string>
+    <string name="migration_conflicts_body">%1$d session(s) differ or overlap between your watch and this phone. Choose which version to keep.</string>
+    <string name="conflict_label_watch">Watch</string>
+    <string name="conflict_label_phone">Phone</string>
+    <string name="action_keep_watch">Keep watch</string>
+    <string name="action_keep_phone">Keep phone</string>
 
     <string name="msg_command_ok">Updated on watch</string>
     <string name="msg_command_ok_local">Saved</string>

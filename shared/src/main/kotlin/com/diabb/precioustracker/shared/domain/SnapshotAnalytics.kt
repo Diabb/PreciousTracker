@@ -1,6 +1,8 @@
 package com.diabb.precioustracker.shared.domain
 
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
+import com.diabb.precioustracker.shared.protocol.SessionConflict
+import com.diabb.precioustracker.shared.protocol.SessionRange
 import com.diabb.precioustracker.shared.protocol.SnapshotSession
 import com.diabb.precioustracker.shared.protocol.SnapshotSessionState
 import com.diabb.precioustracker.shared.protocol.SnapshotSpermTest
@@ -301,6 +303,39 @@ object SnapshotAnalytics {
             val segEndMs = (seg.endedAtEpochMs ?: nowEpochMs).coerceAtLeast(seg.startedAtEpochMs)
             startEpochMs < segEndMs && endEpochMs > seg.startedAtEpochMs
         }
+    }
+
+    fun findMigrationConflicts(
+        phoneSessions: List<SessionRange>,
+        watchSessions: List<SnapshotSession>,
+        nowEpochMs: Long,
+    ): List<SessionConflict> {
+        val conflicts = mutableListOf<SessionConflict>()
+        for (phone in phoneSessions) {
+            if (phone.endEpochMs <= phone.startEpochMs) continue
+            for (watch in watchSessions) {
+                val watchEndMs = (watch.endedAtEpochMs ?: nowEpochMs).coerceAtLeast(watch.startedAtEpochMs)
+                val isExactDuplicate = phone.startEpochMs == watch.startedAtEpochMs && phone.endEpochMs == watchEndMs
+                if (isExactDuplicate) continue
+                val sameStartDifferentEnd = phone.startEpochMs == watch.startedAtEpochMs && phone.endEpochMs != watchEndMs
+                val segmentOverlaps = watch.segments.any { seg ->
+                    val segEndMs = (seg.endedAtEpochMs ?: nowEpochMs).coerceAtLeast(seg.startedAtEpochMs)
+                    phone.startEpochMs < segEndMs && phone.endEpochMs > seg.startedAtEpochMs
+                }
+                if (sameStartDifferentEnd || segmentOverlaps) {
+                    conflicts.add(
+                        SessionConflict(
+                            phoneStartEpochMs = phone.startEpochMs,
+                            phoneEndEpochMs = phone.endEpochMs,
+                            watchStartEpochMs = watch.startedAtEpochMs,
+                            watchEndEpochMs = watchEndMs,
+                            watchSessionId = watch.id,
+                        ),
+                    )
+                }
+            }
+        }
+        return conflicts.sortedBy { it.phoneStartEpochMs }
     }
 
     fun computeNextTestDate(tests: List<SnapshotSpermTest>, overrideEpochMs: Long?): Instant? {
