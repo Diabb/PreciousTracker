@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PreciousTracker — UI Redesign Prototype</title>
+  <meta name="description" content="Interactive UI redesign prototype for PreciousTracker on Android Phone and Wear OS, featuring Obsidian Dark and Alabaster Light themes and strict FR/EN parity." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="studio-header">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <circle cx="16" cy="16" r="12" stroke="currentColor" stroke-opacity="0.22" stroke-width="3" />
+        <path d="M16 4a12 12 0 1 1-9.8 18.9" stroke="#e5a04c" stroke-width="3" stroke-linecap="round" />
+      </svg>
+      <div>
+        <div class="brand-title">PreciousTracker</div>
+        <div class="brand-sub" data-i18n="studioSubtitle">Prototype de refonte UI — Mobile et Wear OS</div>
+      </div>
+    </div>
+
+    <div class="studio-controls">
+      <div class="seg" role="group" aria-label="Device filter">
+        <button data-view="both" class="active" data-i18n="viewBoth">Les deux</button>
+        <button data-view="phone" data-i18n="viewPhone">Téléphone</button>
+        <button data-view="wear" data-i18n="viewWear">Wear OS</button>
+      </div>
+
+      <div class="seg" role="group" aria-label="Tracker state">
+        <button data-state="wearing" class="active" data-i18n="stateWearing">En cours</button>
+        <button data-state="paused" data-i18n="statePaused">En pause</button>
+        <button data-state="goal" data-i18n="stateGoal">Atteint</button>
+      </div>
+
+      <div class="seg" role="group" aria-label="Telemetry mode">
+        <button data-geek-btn="on" class="active" data-i18n="geekOn">Stats geek</button>
+        <button data-geek-btn="off" data-i18n="geekOff">Clean</button>
+      </div>
+
+      <div class="seg" role="group" aria-label="Theme switcher">
+        <button data-theme-btn="system" data-i18n="themeSystem">Système</button>
+        <button data-theme-btn="dark" class="active">Obsidian</button>
+        <button data-theme-btn="light">Alabaster</button>
+      </div>
+
+      <div class="seg" role="group" aria-label="Language switcher">
+        <button data-lang="fr" class="active">FR</button>
+        <button data-lang="en">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="devices-grid">
+      <!-- ==================== PHONE ==================== -->
+      <div class="device-col" id="col-phone">
+        <div class="device-label" data-i18n="labelPhone">Android Phone (:phone) — Material 3 Refined</div>
+
+        <div class="phone-frame">
+          <div class="phone-screen">
+            <div class="phone-statusbar tnum">
+              <span>16:14</span>
+              <div class="status-icons">
+                <svg width="14" height="12" viewBox="0 0 14 12" fill="currentColor" aria-hidden="true"><rect x="0" y="7" width="2.4" height="5" rx="1"/><rect x="3.8" y="5" width="2.4" height="7" rx="1"/><rect x="7.6" y="2.5" width="2.4" height="9.5" rx="1"/><rect x="11.4" y="0" width="2.4" height="12" rx="1"/></svg>
+                <svg width="20" height="11" viewBox="0 0 20 11" fill="none" aria-hidden="true"><rect x="0.7" y="1" width="16" height="9" rx="2.5" stroke="currentColor" stroke-width="1.2"/><rect x="2.6" y="2.8" width="11" height="5.4" rx="1" fill="currentColor"/><path d="M18.2 3.8v3.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+              </div>
+            </div>
+
+            <div class="phone-scroll">
+              <!-- TRACKER PANE -->
+              <section class="phone-screen-pane active" id="p-tracker">
+                <div class="p-header">
+                  <h1 class="p-title">PreciousTracker</h1>
+                  <div class="p-status-inline">
+                    <span class="dot"></span>
+                    <span data-i18n="localMode">Local</span>
+                  </div>
+                </div>
+
+                <div class="tracker-hero">
+                  <div class="ring-wrap">
+                    <svg class="ring-svg" viewBox="0 0 240 240" aria-hidden="true">
+                      <defs>
+                        <linearGradient id="ringGradPhone" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stop-color="var(--accent-ring-start)" />
+                          <stop offset="55%" stop-color="var(--accent-ring-mid)" />
+                          <stop offset="100%" stop-color="var(--accent-ring-end)" />
+                        </linearGradient>
+                        <linearGradient id="ringGradSage" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stop-color="#2e8e5c" />
+                          <stop offset="100%" stop-color="#8be0ad" />
+                        </linearGradient>
+                      </defs>
+                      <!-- Outer subtle bezel track -->
+                      <circle cx="120" cy="120" r="108" fill="none" stroke="var(--accent-ring-track)" stroke-width="2" opacity="0.7" />
+                      <!-- Primary progress track -->
+                      <circle cx="120" cy="120" r="96" fill="none" stroke="var(--accent-ring-track)" stroke-width="12" />
+                      <!-- Active progress arc -->
+                      <circle id="phone-ring-arc" cx="120" cy="120" r="96" fill="none"
+                        stroke="url(#ringGradPhone)" stroke-width="12" stroke-linecap="round"
+                        stroke-dasharray="603.19" stroke-dashoffset="229.2"
+                        style="transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.25s ease;" />
+                    </svg>
+                    <div class="ring-center">
+                      <div class="ring-state-label" id="phone-state-label" data-i18n="statusWearing">En cours</div>
+                      <div class="ring-time tnum" id="phone-ring-time">09:14</div>
+                      <div class="ring-sub tnum" id="phone-ring-sub"><strong>62%</strong> · <span data-i18n="goalPrefix">Objectif</span> <span class="js-goal-hrs">15h</span></div>
+                    </div>
+                  </div>
+                  <div class="ring-eta tnum" id="phone-eta">
+                    <span data-i18n="etaLabel">Fin estimée</span>
+                    <strong id="phone-eta-val">23:00</strong>
+                  </div>
+                </div>
+
+                <div class="metric-strip">
+                  <div class="metric-strip-row">
+                    <div class="metric-cell">
+                      <span class="metric-label" data-i18n="metricRemaining">Restant</span>
+                      <span class="metric-val tnum" id="phone-remaining">5h46</span>
+                    </div>
+                    <div class="metric-cell">
+                      <span class="metric-label" data-i18n="metricStreak">Série</span>
+                      <span class="metric-val tnum" id="phone-streak">12 j</span>
+                    </div>
+                    <div class="metric-cell">
+                      <span class="metric-label" data-i18n="metricAverage">Moy. 7 j</span>
+                      <span class="metric-val tnum">15h14</span>
+                    </div>
+                  </div>
+
+                  <div class="pause-track">
+                    <div class="pause-track-head tnum">
+                      <span data-i18n="pauseAllowance">Marge de pause (24h)</span>
+                      <strong id="pause-allowance-val" style="color: var(--text-primary);">6h30 / 9h00</strong>
+                    </div>
+                    <div class="bar-track">
+                      <div class="bar-fill" id="pause-allowance-fill" style="width: 72%;"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <button class="list-row-card" id="jump-medical-btn">
+                  <div class="lrc-left">
+                    <span class="lrc-kicker" data-i18n="nextExamKicker">Prochain spermogramme</span>
+                    <span class="lrc-title tnum" data-i18n="nextExamDate">8 févr. 2027 · Confirmé 2/2</span>
+                  </div>
+                  <div class="lrc-right tnum">
+                    <span data-i18n="in42Days">42 j</span>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg>
+                  </div>
+                </button>
+
+                <div class="action-dock">
+                  <button class="btn-primary" id="phone-primary-btn">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.5" width="3.2" height="11" rx="1"/><rect x="9.3" y="2.5" width="3.2" height="11" rx="1"/></svg>
+                    <span id="phone-primary-label" data-i18n="btnPause">Pause</span>
+                  </button>
+                  <button class="btn-secondary" id="phone-end-btn">
+                    <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" rx="2"/></svg>
+                    <span data-i18n="btnEnd">Terminer</span>
+                  </button>
+                </div>
+
+                <div class="retro-dock" id="retro-dock">
+                  <span class="retro-lbl" data-i18n="retroLabel">Reprise rétroactive</span>
+                  <div class="retro-btns">
+                    <button class="retro-btn tnum" data-retro="15">-15m</button>
+                    <button class="retro-btn tnum" data-retro="30">-30m</button>
+                    <button class="retro-btn tnum" data-retro="60">-1h</button>
+                  </div>
+                </div>
+              </section>
+
+              <!-- HISTORY PANE -->
+              <section class="phone-screen-pane" id="p-history">
+                <div class="p-header">
+                  <h1 class="p-title" data-i18n="navHistory">Historique</h1>
+                  <div class="p-seg" role="group" aria-label="Time window">
+                    <button data-range="7" class="active">7 j</button>
+                    <button data-range="30">30 j</button>
+                    <button data-range="90">90 j</button>
+                  </div>
+                </div>
+
+                <div class="underline-tabs" role="tablist">
+                  <button class="active" data-htab="htab-overview" data-i18n="tabOverview">Aperçu</button>
+                  <button data-htab="htab-trends" data-i18n="tabTrends">Tendances</button>
+                  <button data-htab="htab-profile" data-i18n="tabProfile">Profil</button>
+                  <button class="geek-only" data-htab="htab-stats" data-i18n="tabStats">Stats</button>
+                </div>
+
+                <div class="hist-subpane active" id="htab-overview">
+                <div class="chart-card">
+                  <div class="chart-head">
+                    <div>
+                      <div class="chart-total tnum" id="hist-total">100h35</div>
+                      <div class="chart-meta tnum" id="hist-meta">Moy. 15h14/j · Objectif 15h</div>
+                      <div class="hist-delta-pill tnum" data-i18n="deltaVsPrev">+42 min vs S-1</div>
+                    </div>
+                    <div class="chart-inspect tnum" id="hist-inspect">
+                      <span data-i18n="todayShort">Auj. 28 déc.</span>
+                      <strong>9h14</strong>
+                    </div>
+                  </div>
+
+                  <div class="bar-chart" id="phone-bar-chart">
+                    <div class="goal-line"><span class="tnum js-goal-hrs">15h</span></div>
+                    <!-- Populated by JS -->
+                  </div>
+                </div>
+
+                <div class="kpi-grid tnum">
+                  <div class="kpi-tile">
+                    <span class="kpi-label" data-i18n="kpiStreak">Série actuelle</span>
+                    <span class="kpi-val">12 j</span>
+                    <span class="kpi-sub" data-i18n="kpiRecord">Record : 21 j</span>
+                  </div>
+                  <div class="kpi-tile">
+                    <span class="kpi-label" data-i18n="kpiRate">Réussite</span>
+                    <span class="kpi-val sage" id="kpi-rate">83%</span>
+                    <span class="kpi-sub" id="kpi-rate-sub">5 / 6 jours</span>
+                  </div>
+                  <div class="kpi-tile">
+                    <span class="kpi-label" data-i18n="kpiDelta">Écart objectif</span>
+                    <span class="kpi-val sage" id="kpi-delta">+14 min</span>
+                    <span class="kpi-sub" id="kpi-delta-sub">Obj. 15h/j</span>
+                  </div>
+                  <div class="kpi-tile">
+                    <span class="kpi-label" data-i18n="kpiTotal">Cumul global</span>
+                    <span class="kpi-val accent" id="kpi-total">1 368 h</span>
+                    <span class="kpi-sub" id="kpi-total-sub">91 j suivis</span>
+                  </div>
+                </div>
+
+                <div class="cal-card">
+                  <div class="cal-head">
+                    <span data-i18n="calMonth">Décembre 2026</span>
+                    <span class="tnum" style="font-size: 12px; color: var(--text-secondary);">24 / 28 j</span>
+                  </div>
+                  <div class="cal-grid tnum" id="phone-cal-grid">
+                    <!-- Populated by JS -->
+                  </div>
+                </div>
+                </div><!-- /#htab-overview -->
+
+                <!-- TRENDS SUB-PANE -->
+                <div class="hist-subpane" id="htab-trends">
+                  <div class="chart-card">
+                    <div class="chart-head">
+                      <div>
+                        <div style="font-size:15px; font-weight:600;" data-i18n="trendTitle">Évolution mensuelle</div>
+                        <div class="chart-meta tnum" data-i18n="trendMeta">6 mois · Objectif 15h/j</div>
+                      </div>
+                      <div class="chart-inspect tnum">
+                        <span id="trend-inspect-month">Novembre</span>
+                        <strong id="trend-inspect-val">15h24/j</strong>
+                      </div>
+                    </div>
+
+                    <svg viewBox="0 0 320 116" style="width:100%; height:116px; overflow:visible;" aria-label="Monthly evolution chart">
+                      <defs>
+                        <linearGradient id="trendAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="var(--sage)" stop-opacity="0.24" />
+                          <stop offset="100%" stop-color="var(--sage)" stop-opacity="0" />
+                        </linearGradient>
+                      </defs>
+                      <!-- 15h dashed goal line -->
+                      <line x1="0" y1="54" x2="320" y2="54" stroke="var(--hairline-strong)" stroke-width="1" stroke-dasharray="4 4" />
+                      <text x="316" y="49" text-anchor="end" font-size="9" fill="var(--text-tertiary)" font-weight="600">15h</text>
+                      <!-- Area & Curve -->
+                      <path d="M 16 74 L 72 62 L 128 58 L 184 52 L 240 34 L 296 42 L 296 100 L 16 100 Z" fill="url(#trendAreaGrad)" />
+                      <path d="M 16 74 L 72 62 L 128 58 L 184 52 L 240 34 L 296 42" fill="none" stroke="var(--sage)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                      <!-- Clickable points -->
+                      <circle class="trend-pt" data-mfr="Juillet" data-men="July" data-val="14h28/j" cx="16" cy="74" r="4.5" fill="var(--accent)" style="cursor:pointer;" />
+                      <circle class="trend-pt" data-mfr="Août" data-men="August" data-val="14h46/j" cx="72" cy="62" r="4.5" fill="var(--accent)" style="cursor:pointer;" />
+                      <circle class="trend-pt" data-mfr="Septembre" data-men="September" data-val="14h54/j" cx="128" cy="58" r="4.5" fill="var(--accent)" style="cursor:pointer;" />
+                      <circle class="trend-pt" data-mfr="Octobre" data-men="October" data-val="15h02/j" cx="184" cy="52" r="4.5" fill="var(--sage)" style="cursor:pointer;" />
+                      <circle class="trend-pt" data-mfr="Novembre" data-men="November" data-val="15h24/j" cx="240" cy="34" r="6" fill="var(--sage)" stroke="var(--surface-1)" stroke-width="2" style="cursor:pointer;" />
+                      <circle class="trend-pt" data-mfr="Décembre" data-men="December" data-val="15h14/j" cx="296" cy="42" r="4.5" fill="var(--sage)" style="cursor:pointer;" />
+                      <!-- X-axis labels -->
+                      <text x="16" y="112" text-anchor="middle" font-size="9.5" fill="var(--text-tertiary)">Juil</text>
+                      <text x="72" y="112" text-anchor="middle" font-size="9.5" fill="var(--text-tertiary)">Août</text>
+                      <text x="128" y="112" text-anchor="middle" font-size="9.5" fill="var(--text-tertiary)">Sept</text>
+                      <text x="184" y="112" text-anchor="middle" font-size="9.5" fill="var(--text-tertiary)">Oct</text>
+                      <text x="240" y="112" text-anchor="middle" font-size="9.5" fill="var(--text-primary)" font-weight="600">Nov</text>
+                      <text x="296" y="112" text-anchor="middle" font-size="9.5" fill="var(--text-tertiary)">Déc</text>
+                    </svg>
+                  </div>
+
+                  <div class="chart-card">
+                    <div style="font-size:14px; font-weight:600;" data-i18n="trendCycleTitle">Adhérence par mois</div>
+                    <div class="trend-list tnum">
+                      <div class="trend-row">
+                        <div class="trend-row-head"><span data-i18n="trendDec">Décembre 2026</span><strong>15h14/j · 89%</strong></div>
+                        <div class="bar-track"><div class="bar-fill" style="width:89%;"></div></div>
+                      </div>
+                      <div class="trend-row">
+                        <div class="trend-row-head"><span data-i18n="trendNov">Novembre 2026</span><strong>15h24/j · 93%</strong></div>
+                        <div class="bar-track"><div class="bar-fill" style="width:93%;"></div></div>
+                      </div>
+                      <div class="trend-row">
+                        <div class="trend-row-head"><span data-i18n="trendOct">Octobre 2026</span><strong>15h02/j · 87%</strong></div>
+                        <div class="bar-track"><div class="bar-fill amber" style="width:87%;"></div></div>
+                      </div>
+                    </div>
+                  </div>
+
+                </div><!-- /#htab-trends -->
+
+                <!-- PROFILE SUB-PANE -->
+                <div class="hist-subpane" id="htab-profile">
+                  <div class="chart-card">
+                    <div>
+                      <div style="font-size:15px; font-weight:600;" data-i18n="prof24Title">Profil de port 24h</div>
+                      <div class="chart-meta tnum" data-i18n="prof24Sub">Plage type : 07:45 – 23:05</div>
+                    </div>
+                    <div class="g24-wrap" style="height:68px;" id="prof-24h-clean"></div>
+                    <div class="g24-axis"><span>00h</span><span>06h</span><span>12h</span><span>18h</span><span>23h</span></div>
+                  </div>
+
+                  <div class="kpi-grid tnum">
+                    <div class="kpi-tile">
+                      <span class="kpi-label" data-i18n="profStartLbl">Pose habituelle</span>
+                      <span class="kpi-val accent">07:45</span>
+                      <span class="kpi-sub">± 18 min</span>
+                    </div>
+                    <div class="kpi-tile">
+                      <span class="kpi-label" data-i18n="profEndLbl">Retrait habituel</span>
+                      <span class="kpi-val">23:05</span>
+                      <span class="kpi-sub">± 26 min</span>
+                    </div>
+                    <div class="kpi-tile">
+                      <span class="kpi-label" data-i18n="profPauseLbl">Pause type</span>
+                      <span class="kpi-val">38 min</span>
+                      <span class="kpi-sub">1.4 / j</span>
+                    </div>
+                    <div class="kpi-tile">
+                      <span class="kpi-label" data-i18n="profBestLbl">Meilleur jour</span>
+                      <span class="kpi-val sage" style="font-size:17px;" data-i18n="profBestVal">Mar · 15h28</span>
+                      <span class="kpi-sub">Δ wk : -34 min</span>
+                    </div>
+                  </div>
+
+                  <div class="chart-card">
+                    <div style="font-size:14px; font-weight:600;" data-i18n="geekDowTitle">Moyenne par jour</div>
+                    <div class="gdow-grid" id="prof-dow-clean"></div>
+                  </div>
+                </div><!-- /#htab-profile -->
+
+                <!-- DEDICATED GEEK STATS SUB-PANE (VISIBLE ONLY WHEN GEEK MODE IS ON) -->
+                <div class="hist-subpane" id="htab-stats">
+                  <div class="geek-panel">
+                    <div class="geek-panel-head">
+                      <span data-i18n="geekHistTitle">Télémétrie statistique</span>
+                      <span>90D</span>
+                    </div>
+                    <div class="geek-stat-grid">
+                      <div class="geek-kv"><span class="geek-k" data-i18n="geekStdDev">Écart-type</span><span class="geek-v">±28m</span></div>
+                      <div class="geek-kv"><span class="geek-k" data-i18n="geekDispMedian">Médiane</span><span class="geek-v">15h14</span></div>
+                      <div class="geek-kv"><span class="geek-k" data-i18n="geekP90">Top 10%</span><span class="geek-v accent">15h56</span></div>
+                      <div class="geek-kv"><span class="geek-k" data-i18n="geekIqr">Plage type</span><span class="geek-v">14h52–15h34</span></div>
+                      <div class="geek-kv"><span class="geek-k" data-i18n="geekDispTrend">Pente</span><span class="geek-v sage">+2.4m/s</span></div>
+                      <div class="geek-kv"><span class="geek-k" data-i18n="geekDispAdh14">Adh. >=14h</span><span class="geek-v sage">96.7%</span></div>
+                    </div>
+                    <div class="geek-divider"></div>
+                    <div class="geek-panel-head">
+                      <span data-i18n="geekRollingTitle">Moyennes &amp; régularité</span>
+                      <span>90D</span>
+                    </div>
+                    <div class="geek-stat-grid">
+                      <div class="geek-kv"><span class="geek-k" data-i18n="geekEwma">Moy. récente</span><span class="geek-v">15h11</span></div>
+                      <div class="geek-kv"><span class="geek-k" data-i18n="geekMa14">Moy. 14 j</span><span class="geek-v">15h08</span></div>
+                      <div class="geek-kv"><span class="geek-k" data-i18n="geekMa30">Moy. 30 j</span><span class="geek-v">15h04</span></div>
+                      <div class="geek-kv"><span class="geek-k" data-i18n="geekFit">Fiabilité</span><span class="geek-v accent">0.64</span></div>
+                      <div class="geek-kv"><span class="geek-k" data-i18n="geekMaxPause">Pause max</span><span class="geek-v">2h14</span></div>
+                    </div>
+                    <div class="geek-divider"></div>
+                    <div class="geek-panel-head">
+                      <span data-i18n="geekHeatmapTitle">Matrice d'adhérence 90 j</span>
+                      <span>18×5</span>
+                    </div>
+                    <div class="hm-grid" id="geek-heatmap-grid"></div>
+                    <div class="geek-divider"></div>
+                    <div class="geek-panel-head">
+                      <span data-i18n="geekDistTitle">Distribution des durées</span>
+                      <span>90D</span>
+                    </div>
+                    <div class="ghist-list" id="geek-dur-hist"></div>
+                    <div class="geek-divider"></div>
+                    <div class="geek-panel-head">
+                      <span data-i18n="profGeekTitle">Dispersion horaire</span>
+                      <span>90D</span>
+                    </div>
+                    <div class="geek-stat-grid">
+                      <div class="geek-kv"><span class="geek-k">Écart pose</span><span class="geek-v">±18m</span></div>
+                      <div class="geek-kv"><span class="geek-k">Écart retrait</span><span class="geek-v">±26m</span></div>
+                      <div class="geek-kv"><span class="geek-k">Pauses / j</span><span class="geek-v">1.4</span></div>
+                      <div class="geek-kv"><span class="geek-k">Pause méd.</span><span class="geek-v">32m</span></div>
+                      <div class="geek-kv"><span class="geek-k" data-i18n="geekEntropy">Régul. horaire</span><span class="geek-v accent">0.14</span></div>
+                      <div class="geek-kv"><span class="geek-k">Nocturne</span><span class="geek-v">9.2%</span></div>
+                    </div>
+                    <div class="geek-divider"></div>
+                    <div class="geek-panel-head">
+                      <span data-i18n="geekLogTitle">Journal des sessions</span>
+                      <span>UTC+1</span>
+                    </div>
+                    <div class="geek-log">
+                      <div class="geek-log-row"><span>28/12</span><span>09:14</span><span class="accent">ACTIVE</span></div>
+                      <div class="geek-log-row"><span>27/12</span><span>15:18</span><span class="sage">+18m</span></div>
+                      <div class="geek-log-row"><span>26/12</span><span>15:30</span><span class="sage">+30m</span></div>
+                      <div class="geek-log-row"><span>25/12</span><span>13:48</span><span class="danger">-72m</span></div>
+                    </div>
+                  </div>
+                </div><!-- /#htab-stats -->
+              </section>
+
+              <!-- MEDICAL PANE -->
+              <section class="phone-screen-pane" id="p-medical">
+                <div class="p-header">
+                  <h1 class="p-title" data-i18n="navMedical">Médical</h1>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <button class="time-pill" id="med-export-btn" data-i18n="medExportBtn">Résumé</button>
+                    <button class="time-pill" id="med-add-btn" style="background: var(--accent); color: var(--accent-text);" data-i18n="btnNewTest">+ Nouveau</button>
+                  </div>
+                </div>
+
+                <div class="med-export-box" id="med-export-preview">
+                  <div class="med-export-head">
+                    <span data-i18n="medExportTitle">Résumé médical hors-ligne (90 j)</span>
+                    <button class="time-pill" id="med-copy-btn" style="padding:3px 9px; font-size:11px;" data-i18n="medExportCopy">Copier</button>
+                  </div>
+                  <pre class="med-export-pre" id="med-export-text">PreciousTracker · Export 90 j (local)
+Phase OMS : Confirmé (2/2 &lt; 1 M/mL)
+Dernier : 10 nov. 2026 · 0,3 M/mL · 12% mob. · abst. 3 j
+Conformité 90 j : 95% · 15h12/j (88/90 j)
+Prochain contrôle : 8 févr. 2027 (J-42)</pre>
+                </div>
+
+                <div class="med-hero">
+                  <div class="med-hero-top">
+                    <div class="status-chip">
+                      <span class="dot"></span>
+                      <span data-i18n="whoConfirmed">Confirmé · 2/2 &lt; 1 M/mL</span>
+                    </div>
+                    <button class="icon-btn-subtle" title="Adjust target date ±7d" aria-label="Adjust target date">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M8 5v3l2 1.5"/></svg>
+                    </button>
+                  </div>
+
+                  <div class="med-countdown-row">
+                    <div class="tnum">
+                      <span class="med-big-num">42</span>
+                      <span class="med-big-unit" data-i18n="daysLeftUnit">jours restants</span>
+                    </div>
+                    <div class="med-date tnum" data-i18n="targetDate">8 févr. 2027</div>
+                  </div>
+
+                  <div class="bar-track">
+                    <div class="bar-fill" style="width: 53%;"></div>
+                  </div>
+                </div>
+
+                <div class="chart-card">
+                  <div class="chart-head" style="align-items: center;">
+                    <div>
+                      <div style="font-size: 14px; font-weight: 600;" data-i18n="concTitle">Concentration</div>
+                      <div class="chart-meta tnum" id="med-point-date">10 nov. 2026</div>
+                    </div>
+                    <div style="text-align: right;">
+                      <div class="tnum" style="font-size: 20px; font-weight: 700; color: var(--sage);" id="med-point-val">0,3 M/mL</div>
+                      <div class="chart-meta" data-i18n="latestLabel">Dernier relevé</div>
+                    </div>
+                  </div>
+
+                  <svg viewBox="0 0 320 112" style="width: 100%; height: 112px; overflow: visible;" aria-label="Concentration chart">
+                    <defs>
+                      <linearGradient id="medAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.22" />
+                        <stop offset="100%" stop-color="var(--accent)" stop-opacity="0" />
+                      </linearGradient>
+                    </defs>
+                    <!-- WHO 15 M/mL threshold -->
+                    <line x1="0" y1="14" x2="320" y2="14" stroke="var(--danger)" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="4 4" />
+                    <text x="316" y="10" text-anchor="end" font-size="9" fill="var(--danger)" font-weight="600">15</text>
+                    <!-- Contraceptive 1 M/mL threshold -->
+                    <line x1="0" y1="88" x2="320" y2="88" stroke="var(--sage)" stroke-opacity="0.55" stroke-width="1" stroke-dasharray="4 4" />
+                    <text x="316" y="84" text-anchor="end" font-size="9" fill="var(--sage)" font-weight="600">1</text>
+                    <!-- Area & Line -->
+                    <path d="M 18 68 L 160 91 L 302 94 L 302 104 L 18 104 Z" fill="url(#medAreaGrad)" />
+                    <path d="M 18 68 L 160 91 L 302 94" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                    <!-- Interactive points -->
+                    <circle class="med-pt" data-date="12 mai 2026" data-val="4,2 M/mL" data-color="var(--accent)" cx="18" cy="68" r="5" fill="var(--accent)" style="cursor:pointer;" />
+                    <circle class="med-pt" data-date="14 août 2026" data-val="0,6 M/mL" data-color="var(--sage)" cx="160" cy="91" r="5" fill="var(--sage)" style="cursor:pointer;" />
+                    <circle class="med-pt" data-date="10 nov. 2026" data-val="0,3 M/mL" data-color="var(--sage)" cx="302" cy="94" r="6" fill="var(--sage)" stroke="var(--surface-1)" stroke-width="2" style="cursor:pointer;" />
+                  </svg>
+
+                  <div class="med-legend">
+                    <span><i class="legend-dash"></i><span data-i18n="legendContra">Contraceptif 1 M/mL</span></span>
+                    <span><i class="legend-dash who"></i><span data-i18n="legendWho">Seuil OMS 15 M/mL</span></span>
+                  </div>
+                </div>
+
+                <div class="section-kicker" data-i18n="labHistory">Historique des analyses</div>
+
+                <div class="lab-list">
+                  <article class="lab-card">
+                    <div class="lab-card-head">
+                      <div class="lab-date-wrap">
+                        <span class="lab-date tnum">10 nov. 2026</span>
+                        <span class="lab-badge tnum">&lt; 1</span>
+                      </div>
+                      <span class="lab-type" data-i18n="labControl">Contrôle 90 j</span>
+                    </div>
+                    <div class="lab-metrics tnum">
+                      <div>
+                        <div class="lab-m-label">Conc.</div>
+                        <div class="lab-m-val sage">0,3 M/mL</div>
+                      </div>
+                      <div>
+                        <div class="lab-m-label" data-i18n="labMotility">Mobilité</div>
+                        <div class="lab-m-val">12%</div>
+                      </div>
+                      <div>
+                        <div class="lab-m-label" data-i18n="labAbstinence">Abstinence</div>
+                        <div class="lab-m-val">3 j</div>
+                      </div>
+                    </div>
+                    <div class="lab-compliance tnum">
+                      <div class="lab-comp-head">
+                        <span data-i18n="labCompliance90">Conformité 90 j</span>
+                        <strong style="color: var(--text-primary);">95% · 15h12/j (88/90)</strong>
+                      </div>
+                      <div class="bar-track"><div class="bar-fill" style="width: 95%;"></div></div>
+                    </div>
+                  </article>
+
+                  <article class="lab-card">
+                    <div class="lab-card-head">
+                      <div class="lab-date-wrap">
+                        <span class="lab-date tnum">14 août 2026</span>
+                        <span class="lab-badge tnum">&lt; 1</span>
+                      </div>
+                      <span class="lab-type" data-i18n="labConfirm">Confirmation</span>
+                    </div>
+                    <div class="lab-metrics tnum">
+                      <div>
+                        <div class="lab-m-label">Conc.</div>
+                        <div class="lab-m-val sage">0,6 M/mL</div>
+                      </div>
+                      <div>
+                        <div class="lab-m-label" data-i18n="labMotility">Mobilité</div>
+                        <div class="lab-m-val">18%</div>
+                      </div>
+                      <div>
+                        <div class="lab-m-label" data-i18n="labAbstinence">Abstinence</div>
+                        <div class="lab-m-val">4 j</div>
+                      </div>
+                    </div>
+                    <div class="lab-compliance tnum">
+                      <div class="lab-comp-head">
+                        <span data-i18n="labCompliance90">Conformité 90 j</span>
+                        <strong style="color: var(--text-primary);">92% · 15h04/j (86/90)</strong>
+                      </div>
+                      <div class="bar-track"><div class="bar-fill" style="width: 92%;"></div></div>
+                    </div>
+                  </article>
+                </div>
+              </section>
+
+              <!-- SETTINGS PANE -->
+              <section class="phone-screen-pane" id="p-settings">
+                <div class="p-header">
+                  <h1 class="p-title" data-i18n="navSettings">Réglages</h1>
+                </div>
+
+                <div class="goal-slider-card">
+                  <div class="goal-slider-top">
+                    <div>
+                      <div class="s-title" data-i18n="dailyGoalTitle">Objectif quotidien</div>
+                      <div class="s-sub" data-i18n="dailyGoalSub">Durée cible de port journalier</div>
+                    </div>
+                    <div class="goal-big tnum" id="settings-goal-val">15h</div>
+                  </div>
+                  <input type="range" min="12" max="18" value="15" step="1" class="goal-range" id="goal-slider" aria-label="Daily goal hours" />
+                  <div class="goal-ticks tnum">
+                    <span>12h</span><span>14h</span><span>15h</span><span>16h</span><span>18h</span>
+                  </div>
+                </div>
+
+                <div class="section-kicker" data-i18n="secDisplay">Affichage</div>
+                <div class="settings-group">
+                  <div class="s-row" style="flex-direction:column; align-items:stretch; gap:10px;">
+                    <div class="s-title" data-i18n="themeLabel">Thème</div>
+                    <div class="p-seg" role="group" aria-label="Theme mode" style="width:100%; background:var(--surface-2);">
+                      <button data-theme-btn="system" style="flex:1;" data-i18n="themeSystem">Système</button>
+                      <button data-theme-btn="dark" class="active" style="flex:1;">Obsidian</button>
+                      <button data-theme-btn="light" style="flex:1;">Alabaster</button>
+                    </div>
+                  </div>
+                  <div class="s-row" id="settings-oled-row">
+                    <div>
+                      <div class="s-title" data-i18n="oledTitle">Noir pur (OLED)</div>
+                      <div class="s-sub" data-i18n="oledSub">Fond noir absolu en mode sombre</div>
+                    </div>
+                    <button class="toggle" id="settings-oled-toggle" aria-label="Toggle pure black OLED mode"></button>
+                  </div>
+                  <div class="s-row">
+                    <div>
+                      <div class="s-title" data-i18n="geekSettingsTitle">Stats avancées (Mode geek)</div>
+                      <div class="s-sub" data-i18n="geekSettingsSub">Historique uniquement : dispersion, matrice 90 j, moy. mobiles</div>
+                    </div>
+                    <button class="toggle on" id="settings-geek-toggle" aria-label="Toggle advanced stats mode"></button>
+                  </div>
+                </div>
+
+                <div class="section-kicker" data-i18n="secReminders">Rappels</div>
+                <div class="settings-group">
+                  <div class="s-row">
+                    <div>
+                      <div class="s-title" data-i18n="remGoal">Objectif atteint</div>
+                      <div class="s-sub" data-i18n="remGoalSub">Alerte silencieuse privée</div>
+                    </div>
+                    <button class="toggle on" aria-label="Toggle goal reminder"></button>
+                  </div>
+                  <div class="s-row">
+                    <div>
+                      <div class="s-title" data-i18n="remPause">Pause prolongée</div>
+                      <div class="s-sub" data-i18n="remPauseSub">Après 2 heures sans port</div>
+                    </div>
+                    <button class="toggle on" aria-label="Toggle pause reminder"></button>
+                  </div>
+                  <div class="s-row">
+                    <div>
+                      <div class="s-title" data-i18n="remMorning">Rappel matin</div>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                      <span class="time-pill tnum">08:00</span>
+                      <button class="toggle on" aria-label="Toggle morning reminder"></button>
+                    </div>
+                  </div>
+                  <div class="s-row">
+                    <div>
+                      <div class="s-title" data-i18n="remEvening">Rappel soir</div>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                      <span class="time-pill tnum">21:00</span>
+                      <button class="toggle on" aria-label="Toggle evening reminder"></button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="section-kicker" data-i18n="secBackup">Sauvegarde et confidentialité</div>
+                <div class="settings-group">
+                  <div class="s-btn-pair">
+                    <button class="primary" data-i18n="btnExport">Exporter JSON</button>
+                    <button data-i18n="btnImport">Importer JSON</button>
+                  </div>
+                  <div class="s-row">
+                    <div>
+                      <div class="s-title" data-i18n="modeTitle">Mode téléphone seul</div>
+                      <div class="s-sub" data-i18n="modeSub">100% hors-ligne · Zéro permission Internet</div>
+                    </div>
+                    <span class="dot"></span>
+                  </div>
+                </div>
+
+                <button class="s-danger-btn" data-i18n="btnReset">Supprimer toutes les données</button>
+              </section>
+            </div>
+
+            <!-- BOTTOM NAVIGATION -->
+            <nav class="phone-nav" aria-label="Phone navigation">
+              <button class="nav-btn active" data-tab="p-tracker">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+                <span data-i18n="navTracker">Suivi</span>
+              </button>
+              <button class="nav-btn" data-tab="p-history">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 18V12M10 18V7M16 18v-4M20 18V9"/></svg>
+                <span data-i18n="navHistory">Historique</span>
+              </button>
+              <button class="nav-btn" data-tab="p-medical">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 20h9.6a2 2 0 0 0 1.7-3.5L14 9V3"/></svg>
+                <span data-i18n="navMedical">Médical</span>
+              </button>
+              <button class="nav-btn" data-tab="p-settings">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+                <span data-i18n="navSettings">Réglages</span>
+              </button>
+            </nav>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== WEAR OS ==================== -->
+      <div class="device-col" id="col-wear">
+        <div class="device-label" data-i18n="labelWear">Wear OS (:wear) — True OLED #000000</div>
+
+        <div class="wear-frame">
+          <div class="wear-crown" aria-hidden="true"></div>
+          <div class="wear-screen">
+            <!-- WEAR TRACKER -->
+            <div class="wear-pane tracker-pane active" id="w-tracker">
+              <svg class="wear-ring-svg" viewBox="0 0 308 308" aria-hidden="true">
+                <defs>
+                  <linearGradient id="ringGradWear" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#9e5420" />
+                    <stop offset="55%" stop-color="#e5a04c" />
+                    <stop offset="100%" stop-color="#ffe1a8" />
+                  </linearGradient>
+                  <linearGradient id="ringGradWearSage" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#2e8e5c" />
+                    <stop offset="100%" stop-color="#8be0ad" />
+                  </linearGradient>
+                </defs>
+                <circle cx="154" cy="154" r="144" fill="none" stroke="#1e1a15" stroke-width="10" />
+                <circle id="wear-ring-arc" cx="154" cy="154" r="144" fill="none"
+                  stroke="url(#ringGradWear)" stroke-width="10" stroke-linecap="round"
+                  stroke-dasharray="904.78" stroke-dashoffset="343.8"
+                  style="transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.25s ease;" />
+              </svg>
+
+              <div class="wear-tracker-body">
+                <div class="wear-clock tnum">16:14</div>
+                <div class="wear-time tnum" id="wear-ring-time">09:14</div>
+                <div class="wear-sub tnum" id="wear-ring-sub">Fin 22:39 · 62%</div>
+
+                <div class="wear-actions">
+                  <button class="wear-btn-stop" data-i18n="btnEnd">Terminer</button>
+                  <button class="wear-edge-btn" id="wear-primary-btn" data-i18n="btnPause">Pause</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- WEAR HISTORY -->
+            <div class="wear-pane" id="w-history">
+              <div class="wear-screen-title" data-i18n="navHistory">Historique</div>
+              <div>
+                <div class="wear-hero-stat tnum">12 j</div>
+                <div class="wear-hero-sub" data-i18n="wearStreakSub">Série · 7 derniers jours</div>
+                <div class="geek-only wear-telemetry tnum" style="margin-top:4px;">μ 15h14 · σ 28m · 83%</div>
+              </div>
+              <div class="wear-bars" id="wear-bar-chart">
+                <!-- Populated by JS -->
+              </div>
+              <button class="wear-pill-btn amber" data-i18n="wearAddBtn">+ Ajouter</button>
+            </div>
+
+            <!-- WEAR MEDICAL -->
+            <div class="wear-pane" id="w-medical">
+              <div class="wear-screen-title" data-i18n="navMedical">Médical</div>
+              <div class="wear-med-card">
+                <div style="font-size: 11px; font-weight: 600; color: #6bc292;" data-i18n="wearMedPhase">Confirmé (2/2)</div>
+                <div class="wear-hero-stat tnum" style="color: #f4efe8;">42 j</div>
+                <div class="wear-hero-sub tnum" data-i18n="targetDate">8 févr. 2027</div>
+                <div class="bar-track" style="width: 100%; margin-top: 8px; background: #26221d;">
+                  <div class="bar-fill" style="width: 53%; background: #6bc292;"></div>
+                </div>
+              </div>
+              <button class="wear-pill-btn amber" data-i18n="wearNewTestBtn">+ Nouveau test</button>
+            </div>
+
+            <!-- WEAR HUB -->
+            <div class="wear-pane" id="w-hub">
+              <div class="wear-screen-title" data-i18n="wearHubTitle">Plus</div>
+              <div class="wear-list">
+                <div class="wear-list-item">
+                  <span data-i18n="wearGoalRow">Objectif</span>
+                  <span class="tnum js-goal-hrs">15h</span>
+                </div>
+                <div class="wear-list-item">
+                  <span data-i18n="secReminders">Rappels</span>
+                  <span data-i18n="wearOn">Actif</span>
+                </div>
+                <div class="wear-list-item">
+                  <span data-i18n="wearBackup">Sauvegarde</span>
+                  <span>JSON</span>
+                </div>
+                <div class="wear-list-item">
+                  <span data-i18n="wearPrivacy">Réseau</span>
+                  <span data-i18n="wearOffline">Aucun</span>
+                </div>
+              </div>
+              <div style="font-size: 10px; color: var(--wear-muted);">v2.6.1 · Autonomous</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="wear-switcher" role="group" aria-label="Wear OS screen switcher">
+          <button class="active" data-wtab="w-tracker" data-i18n="navTracker">Suivi</button>
+          <button data-wtab="w-history" data-i18n="navHistory">Historique</button>
+          <button data-wtab="w-medical" data-i18n="navMedical">Médical</button>
+          <button data-wtab="w-hub" data-i18n="wearHubTitle">Plus</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== DESIGN SYSTEM NOTES ==================== -->
+    <section class="spec-section">
+      <div class="spec-block">
+        <h2 data-i18n="specFixesTitle">Points clés de la refonte</h2>
+        <ul class="spec-list">
+          <li data-i18n="specFix1"><strong>Suppression des troncatures :</strong> la ligne Prochain spermogramme et l'en-tête Concentration ne se chevauchent plus.</li>
+          <li data-i18n="specFix2"><strong>Hiérarchie allégée :</strong> retrait des doubles rangées de filtres dans Historique et des bordures répétitives sur les cartes KPI.</li>
+          <li data-i18n="specFix3"><strong>Sécurité médicale :</strong> retrait de l'icône corbeille exposée sur chaque carte de spermogramme.</li>
+          <li data-i18n="specFix4"><strong>Cadran Wear OS équilibré :</strong> graphique 7 jours intégralement centré dans la zone sûre circulaire, zéro découpe.</li>
+          <li data-i18n="specFix5"><strong>Format horaire cohérent :</strong> chiffres tabulaires (`tnum`) et format 24h en français partout.</li>
+        </ul>
+      </div>
+
+      <div class="spec-block">
+        <h2>Obsidian (Dark / OLED)</h2>
+        <div class="swatch-grid">
+          <div class="swatch"><span class="swatch-chip" style="background:#090807;"></span><div class="swatch-info"><strong>Background</strong><span>#090807 / #000</span></div></div>
+          <div class="swatch"><span class="swatch-chip" style="background:#141210;"></span><div class="swatch-info"><strong>Surface 1</strong><span>#141210</span></div></div>
+          <div class="swatch"><span class="swatch-chip" style="background:#e5a04c;"></span><div class="swatch-info"><strong>Precious Amber</strong><span>#E5A04C</span></div></div>
+          <div class="swatch"><span class="swatch-chip" style="background:#6bc292;"></span><div class="swatch-info"><strong>Mineral Sage</strong><span>#6BC292</span></div></div>
+          <div class="swatch"><span class="swatch-chip" style="background:#f4efe8;"></span><div class="swatch-info"><strong>Ivory Text</strong><span>#F4EFE8</span></div></div>
+          <div class="swatch"><span class="swatch-chip" style="background:#dc6a65;"></span><div class="swatch-info"><strong>Soft Crimson</strong><span>#DC6A65</span></div></div>
+        </div>
+      </div>
+
+      <div class="spec-block">
+        <h2>Alabaster (Light — Phone)</h2>
+        <div class="swatch-grid">
+          <div class="swatch"><span class="swatch-chip" style="background:#f6f3ed;"></span><div class="swatch-info"><strong>Background</strong><span>#F6F3ED</span></div></div>
+          <div class="swatch"><span class="swatch-chip" style="background:#ffffff;"></span><div class="swatch-info"><strong>Surface 1</strong><span>#FFFFFF</span></div></div>
+          <div class="swatch"><span class="swatch-chip" style="background:#b56d1a;"></span><div class="swatch-info"><strong>Antique Bronze</strong><span>#B56D1A</span></div></div>
+          <div class="swatch"><span class="swatch-chip" style="background:#1f7a4d;"></span><div class="swatch-info"><strong>Botanical Sage</strong><span>#1F7A4D</span></div></div>
+          <div class="swatch"><span class="swatch-chip" style="background:#191612;"></span><div class="swatch-info"><strong>Espresso Ink</strong><span>#191612</span></div></div>
+          <div class="swatch"><span class="swatch-chip" style="background:#b83b37;"></span><div class="swatch-info"><strong>Calm Brick</strong><span>#B83B37</span></div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
