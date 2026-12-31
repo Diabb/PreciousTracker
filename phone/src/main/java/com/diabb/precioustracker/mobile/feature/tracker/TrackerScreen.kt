@@ -86,6 +86,7 @@ import com.diabb.precioustracker.mobile.feature.common.commandMessageRes
 import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
+import com.diabb.precioustracker.shared.protocol.CommandStatus
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -112,7 +113,10 @@ fun TrackerRoute(
 
     LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { status ->
+            // Visual state and haptic feedback already confirm OK actions without covering controls for 4s.
+            if (status == CommandStatus.OK) return@collect
             val msgRes = commandMessageRes(status, latestIsCompanion)
+            snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(resources.getString(msgRes))
         }
     }
@@ -128,6 +132,7 @@ fun TrackerRoute(
                 MigrationResult.FAILED,
                 -> R.string.msg_migration_failed
             }
+            snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(resources.getString(msgRes))
         }
     }
@@ -144,6 +149,7 @@ fun TrackerRoute(
         onSwitchToLocal = {
             viewModel.onSwitchToAutonomousLocal()
             scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
                 snackbarHostState.showSnackbar(resources.getString(R.string.msg_switched_to_local))
             }
         },
