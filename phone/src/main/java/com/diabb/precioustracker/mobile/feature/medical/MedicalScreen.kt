@@ -61,7 +61,9 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.drawText
@@ -333,14 +335,15 @@ private fun SwipeableSpermTestRow(
             showTopLine = showTopLine,
             showBottomLine = showBottomLine,
         )
-        val dismissState = rememberSwipeToDismissBoxState(
-            confirmValueChange = { value ->
-                if (value == SwipeToDismissBoxValue.EndToStart && canModify) {
+        val dismissState = rememberSwipeToDismissBoxState()
+        LaunchedEffect(dismissState.currentValue, canModify) {
+            if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
+                if (canModify) {
                     onRequestDelete()
                 }
-                false
-            },
-        )
+                dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+            }
+        }
         SwipeToDismissBox(
             state = dismissState,
             enableDismissFromStartToEnd = false,
@@ -356,7 +359,7 @@ private fun SwipeableSpermTestRow(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_delete),
-                        contentDescription = stringResource(R.string.action_delete),
+                        contentDescription = null,
                         tint = palette.error,
                         modifier = Modifier.size(20.dp),
                     )
@@ -369,6 +372,7 @@ private fun SwipeableSpermTestRow(
                 dateLabel = dateLabel,
                 canModify = canModify,
                 onEditClick = onEditClick,
+                onRequestDelete = onRequestDelete,
             )
         }
     }
@@ -686,7 +690,14 @@ private fun TimelineRail(dotColor: Color, showTopLine: Boolean, showBottomLine: 
 }
 
 @Composable
-private fun SpermTestCard(item: SpermTestItem, dateLabel: String, canModify: Boolean, onEditClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun SpermTestCard(
+    item: SpermTestItem,
+    dateLabel: String,
+    canModify: Boolean,
+    onEditClick: () -> Unit,
+    onRequestDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val badge = when (item.level) {
         SnapshotConcentrationLevel.CONTRACEPTIVE -> Triple(
             stringResource(R.string.medical_level_short_contraceptive),
@@ -710,15 +721,31 @@ private fun SpermTestCard(item: SpermTestItem, dateLabel: String, canModify: Boo
     val abstinenceValue = item.test.abstinenceDays?.let { stringResource(R.string.medical_abstinence_short, it) } ?: "-"
     val concColor = badge?.second ?: LocalPreciousMobilePalette.current.onSurface
 
+    val deleteLabel = stringResource(R.string.action_delete)
     Surface(
         onClick = onEditClick,
         enabled = canModify,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (canModify) {
+                    Modifier.semantics {
+                        customActions = listOf(
+                            CustomAccessibilityAction(deleteLabel) {
+                                onRequestDelete()
+                                true
+                            },
+                        )
+                    }
+                } else {
+                    Modifier
+                },
+            ),
         shape = RoundedCornerShape(20.dp),
         color = LocalPreciousMobilePalette.current.surface,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -737,6 +764,20 @@ private fun SpermTestCard(item: SpermTestItem, dateLabel: String, canModify: Boo
                             .background(badge.third, RoundedCornerShape(999.dp))
                             .padding(horizontal = 8.dp, vertical = 2.dp),
                     )
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                if (canModify) {
+                    IconButton(
+                        onClick = onRequestDelete,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_delete),
+                            contentDescription = deleteLabel,
+                            tint = LocalPreciousMobilePalette.current.onSurfaceMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
             Row(modifier = Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -98,6 +98,36 @@ class MedicalScreenTest {
     }
 
     @Test
+    fun `medical screen explicit delete button confirms deletion`() {
+        var deletedId: Long? = null
+        composeRule.setContent {
+            PreciousMobileTheme {
+                MedicalScreen(
+                    state = MedicalUiState(
+                        tests = persistentListOf(
+                            SpermTestItem(
+                                SnapshotSpermTest(7L, 1_766_220_000_000L, 0.4, 15, 3, "Lab note"),
+                                SnapshotConcentrationLevel.CONTRACEPTIVE,
+                                SpermTestCompliance(7L, 90, 82, 74, 90, 15L * 3_600_000L),
+                            ),
+                        ),
+                        daysUntilNextTest = 30L,
+                        phase = ContraceptionPhase.CONFIRMED,
+                        isConnected = true,
+                    ),
+                    onAddSpermTest = {},
+                    onDeleteTest = { deletedId = it },
+                    onSetOverride = {},
+                )
+            }
+        }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("0.4 M/mL"))
+        composeRule.onNodeWithContentDescription("Delete").performClick()
+        composeRule.onNodeWithText("Confirm").performClick()
+        assertEquals(7L, deletedId)
+    }
+
+    @Test
     fun `medical screen empty state shows cta without fab`() {
         var added = false
         composeRule.setContent {

@@ -761,13 +761,16 @@ private fun RetroactiveResumeBar(enabled: Boolean, onSelectMinutes: (Int) -> Uni
                         color = LocalPreciousMobilePalette.current.primaryContainer,
                         onClick = { onSelectMinutes(minutes) },
                         enabled = enabled,
+                        modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp),
                     ) {
-                        Text(
-                            text = chipLabel,
-                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                            color = LocalPreciousMobilePalette.current.primary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = chipLabel,
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                color = LocalPreciousMobilePalette.current.primary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            )
+                        }
                     }
                 }
             }

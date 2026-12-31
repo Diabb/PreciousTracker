@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performRotaryScrollInput
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import com.diabb.precioustracker.core.designsystem.PreciousTheme
 import com.diabb.precioustracker.core.domain.AppSettings
@@ -511,5 +512,32 @@ class FeatureScreensTest {
         composeRule.onNodeWithText(ctx.getString(com.diabb.precioustracker.R.string.watch_update_dismiss)).performClick()
         assertTrue(installClicked)
         assertTrue(dismissClicked)
+    }
+
+    @Test
+    fun addSpermTestScreen_disablesSaveUntilConcentrationIsSet() {
+        var savedConcentration: Double? = null
+        composeRule.setContent {
+            PreciousTheme {
+                com.diabb.precioustracker.feature.medical.AddSpermTestScreen(
+                    today = LocalDate.of(2026, 12, 31),
+                    onSave = { _, concentration, _, _ -> savedConcentration = concentration },
+                )
+            }
+        }
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val saveLabel = ctx.getString(com.diabb.precioustracker.R.string.action_save)
+        val concLabel = ctx.getString(com.diabb.precioustracker.R.string.medical_concentration_label)
+        composeRule.onNodeWithText(saveLabel).assertIsNotEnabled()
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(
+            androidx.compose.ui.test.hasText(concLabel),
+        )
+        val incDesc = ctx.getString(com.diabb.precioustracker.R.string.a11y_increase_value, concLabel)
+        composeRule.onNodeWithContentDescription(incDesc).performClick()
+        composeRule.onNodeWithText("0.5").assertIsDisplayed()
+        composeRule.onNodeWithText(saveLabel).assertIsEnabled().performSemanticsAction(
+            androidx.compose.ui.semantics.SemanticsActions.OnClick,
+        )
+        assertEquals(0.5, savedConcentration)
     }
 }
