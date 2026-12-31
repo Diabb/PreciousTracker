@@ -75,6 +75,7 @@ import com.diabb.precioustracker.mobile.core.designsystem.MobileOneRingIndicator
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousTonalTile
+import com.diabb.precioustracker.mobile.core.designsystem.defaultCardBorder
 import com.diabb.precioustracker.mobile.core.designsystem.mobilePauseBreathing
 import com.diabb.precioustracker.mobile.core.designsystem.rememberMobilePauseBreathingPhase
 import com.diabb.precioustracker.mobile.core.designsystem.rememberMobileReducedMotion
@@ -728,10 +729,12 @@ private fun FinishButton(enabled: Boolean, shape: RoundedCornerShape, onClick: (
 
 @Composable
 private fun RetroactiveResumeBar(enabled: Boolean, onSelectMinutes: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val palette = LocalPreciousMobilePalette.current
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = LocalPreciousMobilePalette.current.surface,
+        color = palette.surface,
+        border = defaultCardBorder(palette),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),

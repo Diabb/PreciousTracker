@@ -19,9 +19,11 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
@@ -116,37 +118,26 @@ class WatchWearableListenerService : WearableListenerService() {
     }
 
     private fun handleWatchApkChannel(channel: ChannelClient.Channel) {
-        serviceScope.launch {
-            val channelClient = Wearable.getChannelClient(this@WatchWearableListenerService)
+        val appContext = applicationContext
+        val updateManager = watchUpdateManager
+        // GMS may unbind and destroy WearableListenerService while a multi-MB APK is still streaming.
+        val transferJob = SupervisorJob()
+        CoroutineScope(transferJob + ioDispatcher).launch {
+            val channelClient = Wearable.getChannelClient(appContext)
             try {
                 withTimeout(WearProtocol.APK_TRANSFER_TIMEOUT_MS) {
-                    if (!isNearbyNode(channel.nodeId)) return@withTimeout
-                    val input = channelClient.getInputStream(channel).await()
-                    val outcome = input.use { stream ->
-                        watchUpdateManager.receiveApkStreamDetailed(stream)
+                    // A suspended child watcher fires immediately on timeout to unblock a stalled InputStream.read() call.
+                    val closeOnCancel = launch(start = CoroutineStart.UNDISPATCHED) {
+                        try {
+                            awaitCancellation()
+                        } finally {
+                            channelClient.close(channel)
+                        }
                     }
-                    Timber.i("Watch APK update channel result: %s", outcome.result)
-                    val stage = if (outcome.result == com.diabb.precioustracker.shared.domain.WatchUpdateCheckResult.Ready) {
-                        com.diabb.precioustracker.shared.protocol.WatchUpdateStage.RECEIVED_READY
-                    } else {
-                        com.diabb.precioustracker.shared.protocol.WatchUpdateStage.VALIDATION_FAILED
-                    }
-                    val payload = com.diabb.precioustracker.shared.protocol.WatchUpdateStatusPayload(
-                        stage = stage,
-                        detail = outcome.result::class.simpleName,
-                        versionName = outcome.stagedInfo?.versionName,
-                        versionCode = outcome.stagedInfo?.versionCode,
-                    )
-                    runCatching {
-                        Wearable.getMessageClient(this@WatchWearableListenerService)
-                            .sendMessage(
-                                channel.nodeId,
-                                WearProtocol.PATH_WATCH_UPDATE_STATUS,
-                                watchUpdateManager.encodeStatusPayload(payload),
-                            )
-                            .await()
-                    }.onFailure { error ->
-                        Timber.d(error, "Failed to send APK receipt ack to node %s", channel.nodeId)
+                    try {
+                        processWatchApkChannel(appContext, channelClient, updateManager, channel)
+                    } finally {
+                        closeOnCancel.cancel()
                     }
                 }
             } catch (error: TimeoutCancellationException) {
@@ -160,6 +151,45 @@ class WatchWearableListenerService : WearableListenerService() {
                     closeChannelQuietly(channelClient, channel)
                 }
             }
+        }.invokeOnCompletion { transferJob.complete() }
+    }
+
+    private suspend fun processWatchApkChannel(
+        appContext: android.content.Context,
+        channelClient: ChannelClient,
+        updateManager: WatchUpdateManager,
+        channel: ChannelClient.Channel,
+    ) {
+        if (!isNearbyNode(appContext, channel.nodeId)) {
+            Timber.w("Rejecting watch APK channel from non-nearby node %s", channel.nodeId)
+            return
+        }
+        val input = channelClient.getInputStream(channel).await()
+        val outcome = input.use { stream ->
+            updateManager.receiveApkStreamDetailed(stream)
+        }
+        Timber.i("Watch APK update channel result: %s", outcome.result)
+        val stage = if (outcome.result == com.diabb.precioustracker.shared.domain.WatchUpdateCheckResult.Ready) {
+            com.diabb.precioustracker.shared.protocol.WatchUpdateStage.RECEIVED_READY
+        } else {
+            com.diabb.precioustracker.shared.protocol.WatchUpdateStage.VALIDATION_FAILED
+        }
+        val payload = com.diabb.precioustracker.shared.protocol.WatchUpdateStatusPayload(
+            stage = stage,
+            detail = outcome.result::class.simpleName,
+            versionName = outcome.stagedInfo?.versionName,
+            versionCode = outcome.stagedInfo?.versionCode,
+        )
+        runCatching {
+            Wearable.getMessageClient(appContext)
+                .sendMessage(
+                    channel.nodeId,
+                    WearProtocol.PATH_WATCH_UPDATE_STATUS,
+                    updateManager.encodeStatusPayload(payload),
+                )
+                .await()
+        }.onFailure { error ->
+            Timber.d(error, "Failed to send APK receipt ack to node %s", channel.nodeId)
         }
     }
 
@@ -178,8 +208,10 @@ class WatchWearableListenerService : WearableListenerService() {
         }
     }
 
-    private suspend fun isNearbyNode(nodeId: String): Boolean = try {
-        Wearable.getNodeClient(this).connectedNodes.await().any { it.id == nodeId && it.isNearby }
+    private suspend fun isNearbyNode(nodeId: String): Boolean = isNearbyNode(this, nodeId)
+
+    private suspend fun isNearbyNode(ctx: android.content.Context, nodeId: String): Boolean = try {
+        Wearable.getNodeClient(ctx).connectedNodes.await().any { it.id == nodeId && it.isNearby }
     } catch (error: CancellationException) {
         throw error
     } catch (error: Exception) {

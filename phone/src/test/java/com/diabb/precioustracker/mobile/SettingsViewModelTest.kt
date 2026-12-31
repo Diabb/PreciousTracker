@@ -194,6 +194,9 @@ class SettingsViewModelTest {
             assertEquals(MobileThemeMode.SYSTEM, initial.themeMode)
             assertFalse(initial.geekStatsEnabled)
 
+            viewModel.setThemeMode(MobileThemeMode.OLED)
+            assertEquals(MobileThemeMode.OLED, awaitItem().themeMode)
+
             viewModel.setThemeMode(MobileThemeMode.ALABASTER)
             assertEquals(MobileThemeMode.ALABASTER, awaitItem().themeMode)
 

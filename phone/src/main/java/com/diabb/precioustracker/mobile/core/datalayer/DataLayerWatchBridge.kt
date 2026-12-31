@@ -15,8 +15,10 @@ import com.google.android.gms.wearable.Wearable
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -28,6 +30,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import timber.log.Timber
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -132,6 +135,17 @@ class DataLayerWatchBridge @Inject constructor(@ApplicationContext private val c
         try {
             withTimeout(WearProtocol.APK_TRANSFER_TIMEOUT_MS) {
                 val channel = channelClient.openChannel(nodeId, WearProtocol.PATH_WATCH_APK_CHANNEL).await()
+                val transferCompleted = AtomicBoolean(false)
+                // A suspended child watcher fires immediately on cancel/timeout to unblock stalled write/flush/close calls.
+                val closeOnCancel = launch(start = CoroutineStart.UNDISPATCHED) {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        if (!transferCompleted.get()) {
+                            channelClient.close(channel)
+                        }
+                    }
+                }
                 try {
                     val output = channelClient.getOutputStream(channel).await()
                     val buffer = ByteArray(APK_STREAM_BUFFER_BYTES)
@@ -155,10 +169,16 @@ class DataLayerWatchBridge @Inject constructor(@ApplicationContext private val c
                             stream.flush()
                         }
                     }
+                    // Leave channel open on success so GMS finishes draining buffered bytes to the watch before EOF closes it.
+                    transferCompleted.set(true)
+                    Timber.i("Watch APK stream finished: %d/%d bytes", sent, totalBytes)
                     true
                 } finally {
-                    withContext(NonCancellable) {
-                        closeChannelQuietly(channelClient, channel)
+                    closeOnCancel.cancel()
+                    if (!transferCompleted.get()) {
+                        withContext(NonCancellable) {
+                            closeChannelQuietly(channelClient, channel)
+                        }
                     }
                 }
             }
