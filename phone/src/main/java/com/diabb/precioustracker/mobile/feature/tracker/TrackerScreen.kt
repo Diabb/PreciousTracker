@@ -190,10 +190,6 @@ fun TrackerScreen(
         hasSnapshot = state.hasSnapshot,
         isGoalReached = state.isGoalReached,
     )
-    val showBanner = state.connectionState !is WatchConnectionState.Connected &&
-        state.connectionState != WatchConnectionState.AutonomousLocal
-    val showWatchReturnBanner = state.connectionState == WatchConnectionState.AutonomousLocal &&
-        state.nearbyWatchConnected
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(
@@ -218,22 +214,13 @@ fun TrackerScreen(
                     lastSyncLabel = lastSyncLabel,
                     onRefresh = onRefresh,
                 )
-                if (showBanner) {
-                    ConnectionBanner(
-                        connectionState = state.connectionState,
-                        isSyncing = state.isSyncing,
-                        lastSyncLabel = lastSyncLabel,
-                        onRefreshClick = onRefresh,
-                    )
-                    if (state.connectionState == WatchConnectionState.Disconnected) {
-                        OfflinePhoneFallbackCard(onContinueClick = { showSwitchLocalConfirm = true })
-                    }
-                } else if (showWatchReturnBanner) {
-                    WatchReturnBannerCard(
-                        enabled = !state.isCommandInFlight && !state.isSyncing,
-                        onTransferClick = { showMigrateConfirm = true },
-                    )
-                }
+                TrackerConnectionBanners(
+                    state = state,
+                    lastSyncLabel = lastSyncLabel,
+                    onRefresh = onRefresh,
+                    onSwitchLocalClick = { showSwitchLocalConfirm = true },
+                    onTransferClick = { showMigrateConfirm = true },
+                )
                 TrackerHeroSection(
                     state = state,
                     is24Hour = is24Hour,
@@ -249,32 +236,7 @@ fun TrackerScreen(
                     zone = zone,
                     onOpenMedical = onOpenMedical,
                 )
-                if (state.hasSnapshot) {
-                    val catchUpRemaining = state.catchUp48hRemainingMillis
-                    val catchUpCombined = state.catchUp48hCombinedMillis
-                    val catchUpTarget = state.catchUp48hTargetMillis
-                    if (catchUpRemaining != null && catchUpCombined != null && catchUpTarget != null) {
-                        TrackerCatchUpCard(
-                            combinedMillis = catchUpCombined,
-                            targetMillis = catchUpTarget,
-                            remainingMillis = catchUpRemaining,
-                        )
-                    }
-                }
-                if (!state.hasSnapshot) {
-                    val emptyRes = if (state.connectionState == WatchConnectionState.AutonomousLocal) {
-                        R.string.tracker_no_data_local
-                    } else {
-                        R.string.tracker_no_data
-                    }
-                    Text(
-                        text = stringResource(emptyRes),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LocalPreciousMobilePalette.current.onSurfaceMuted,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                }
+                TrackerSecondarySection(state = state)
             }
             TrackerControlsRow(
                 state = state,
@@ -306,39 +268,112 @@ fun TrackerScreen(
         }
     }
 
+    TrackerActionDialogs(
+        hasOpenSession = state.hasSnapshot && state.status != SnapshotWearStatus.IDLE,
+        showFinishConfirm = showFinishConfirm,
+        showSwitchLocalConfirm = showSwitchLocalConfirm,
+        showMigrateConfirm = showMigrateConfirm,
+        onDismissFinish = { showFinishConfirm = false },
+        onConfirmFinish = {
+            showFinishConfirm = false
+            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            onFinish()
+        },
+        onDismissSwitchLocal = { showSwitchLocalConfirm = false },
+        onConfirmSwitchLocal = {
+            showSwitchLocalConfirm = false
+            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            onSwitchToLocal()
+        },
+        onDismissMigrate = { showMigrateConfirm = false },
+        onConfirmMigrate = {
+            showMigrateConfirm = false
+            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            onMigrateToWatch()
+        },
+    )
+}
+
+@Composable
+private fun TrackerConnectionBanners(
+    state: TrackerUiState,
+    lastSyncLabel: String?,
+    onRefresh: () -> Unit,
+    onSwitchLocalClick: () -> Unit,
+    onTransferClick: () -> Unit,
+) {
+    val showBanner = state.connectionState !is WatchConnectionState.Connected &&
+        state.connectionState != WatchConnectionState.AutonomousLocal
+    val showWatchReturnBanner = state.connectionState == WatchConnectionState.AutonomousLocal &&
+        state.nearbyWatchConnected
+    if (showBanner) {
+        ConnectionBanner(
+            connectionState = state.connectionState,
+            isSyncing = state.isSyncing,
+            lastSyncLabel = lastSyncLabel,
+            onRefreshClick = onRefresh,
+        )
+        if (state.connectionState == WatchConnectionState.Disconnected) {
+            OfflinePhoneFallbackCard(onContinueClick = onSwitchLocalClick)
+        }
+    } else if (showWatchReturnBanner) {
+        WatchReturnBannerCard(
+            enabled = !state.isCommandInFlight && !state.isSyncing,
+            onTransferClick = onTransferClick,
+        )
+    }
+}
+
+@Composable
+private fun TrackerSecondarySection(state: TrackerUiState) {
+    if (state.hasSnapshot) {
+        val catchUpRemaining = state.catchUp48hRemainingMillis
+        val catchUpCombined = state.catchUp48hCombinedMillis
+        val catchUpTarget = state.catchUp48hTargetMillis
+        if (catchUpRemaining != null && catchUpCombined != null && catchUpTarget != null) {
+            TrackerCatchUpCard(
+                combinedMillis = catchUpCombined,
+                targetMillis = catchUpTarget,
+                remainingMillis = catchUpRemaining,
+            )
+        }
+    } else {
+        val emptyRes = if (state.connectionState == WatchConnectionState.AutonomousLocal) {
+            R.string.tracker_no_data_local
+        } else {
+            R.string.tracker_no_data
+        }
+        Text(
+            text = stringResource(emptyRes),
+            style = MaterialTheme.typography.bodyMedium,
+            color = LocalPreciousMobilePalette.current.onSurfaceMuted,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+    }
+}
+
+@Composable
+private fun TrackerActionDialogs(
+    hasOpenSession: Boolean,
+    showFinishConfirm: Boolean,
+    showSwitchLocalConfirm: Boolean,
+    showMigrateConfirm: Boolean,
+    onDismissFinish: () -> Unit,
+    onConfirmFinish: () -> Unit,
+    onDismissSwitchLocal: () -> Unit,
+    onConfirmSwitchLocal: () -> Unit,
+    onDismissMigrate: () -> Unit,
+    onConfirmMigrate: () -> Unit,
+) {
     if (showFinishConfirm) {
-        TrackerFinishConfirmDialog(
-            onDismiss = { showFinishConfirm = false },
-            onConfirm = {
-                showFinishConfirm = false
-                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                onFinish()
-            },
-        )
+        TrackerFinishConfirmDialog(onDismiss = onDismissFinish, onConfirm = onConfirmFinish)
     }
-
     if (showSwitchLocalConfirm) {
-        SwitchToLocalConfirmDialog(
-            hasOpenSession = state.hasSnapshot && state.status != SnapshotWearStatus.IDLE,
-            onDismiss = { showSwitchLocalConfirm = false },
-            onConfirm = {
-                showSwitchLocalConfirm = false
-                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                onSwitchToLocal()
-            },
-        )
+        SwitchToLocalConfirmDialog(hasOpenSession = hasOpenSession, onDismiss = onDismissSwitchLocal, onConfirm = onConfirmSwitchLocal)
     }
-
     if (showMigrateConfirm) {
-        MigrateToWatchConfirmDialog(
-            hasOpenSession = state.hasSnapshot && state.status != SnapshotWearStatus.IDLE,
-            onDismiss = { showMigrateConfirm = false },
-            onConfirm = {
-                showMigrateConfirm = false
-                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                onMigrateToWatch()
-            },
-        )
+        MigrateToWatchConfirmDialog(hasOpenSession = hasOpenSession, onDismiss = onDismissMigrate, onConfirm = onConfirmMigrate)
     }
 }
 

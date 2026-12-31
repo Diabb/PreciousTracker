@@ -207,57 +207,70 @@ class CompanionRepository @Inject constructor(
         }
         _isSyncingFlow.value = true
         return try {
-            val hasLocalSessions = current?.sessions?.isNotEmpty() == true
-            if (hasLocalSessions) {
-                val infoResponse = watchBridge.sendCommand(node.nodeId, WatchCommand.GetWatchInfo)
-                if (infoResponse.status == CommandStatus.OK && infoResponse.watchInfo?.hasOpenSession == true) {
-                    return MigrationResult.WATCH_ACTIVE_SESSION
-                }
-                if (conflictResolution == MigrationConflictResolution.PROMPT) {
-                    val ranges = current.sessions.mapNotNull { session ->
-                        val endMs = session.endedAtEpochMs ?: return@mapNotNull null
-                        if (endMs > session.startedAtEpochMs) SessionRange(session.startedAtEpochMs, endMs) else null
-                    }
-                    if (ranges.isNotEmpty()) {
-                        val conflictResponse = watchBridge.sendCommand(
-                            node.nodeId,
-                            WatchCommand.CheckMigrationConflicts(ranges),
-                        )
-                        if (conflictResponse.status == CommandStatus.OK && conflictResponse.conflicts.isNotEmpty()) {
-                            _pendingMigrationConflictsFlow.value = conflictResponse.conflicts
-                            return MigrationResult.WATCH_OVERLAP_CONFLICTS
-                        }
-                    }
-                } else if (conflictResolution == MigrationConflictResolution.REPLACE_WITH_PHONE) {
-                    val idsToDelete = _pendingMigrationConflictsFlow.value.map { it.watchSessionId }.distinct()
-                    for (watchSessionId in idsToDelete) {
-                        val deleteResp = watchBridge.sendCommand(node.nodeId, WatchCommand.DeleteSession(watchSessionId))
-                        if (deleteResp.status != CommandStatus.OK) {
-                            return MigrationResult.FAILED
-                        }
-                    }
-                }
-            }
-            val sent = if (current == null || (current.sessions.isEmpty() && current.spermTests.isEmpty())) {
-                true
+            val precheck = if (current?.sessions?.isNotEmpty() == true) {
+                prepareWatchMigration(node.nodeId, current, conflictResolution)
             } else {
-                val encoded = WearProtocol.JsonFormat
-                    .encodeToString(BackupPayloadV1.serializer(), current.toBackupPayload(nowEpochMs))
-                    .encodeToByteArray()
-                watchBridge.sendBackupImport(node.nodeId, encoded)
+                null
             }
-            if (!sent) {
-                MigrationResult.FAILED
-            } else {
-                _pendingMigrationConflictsFlow.value = emptyList()
-                modeStore.setCompanionMode(true)
-                reminderScheduler.sync(snapshotFlow.value)
-                watchBridge.sendCommand(node.nodeId, WatchCommand.RequestSnapshot)
-                MigrationResult.SUCCESS
-            }
+            precheck ?: sendMigrationAndActivateCompanion(node.nodeId, current, nowEpochMs)
         } finally {
             _isSyncingFlow.value = false
         }
+    }
+
+    private suspend fun prepareWatchMigration(
+        nodeId: String,
+        current: CompanionSnapshot,
+        conflictResolution: MigrationConflictResolution,
+    ): MigrationResult? {
+        val infoResponse = watchBridge.sendCommand(nodeId, WatchCommand.GetWatchInfo)
+        if (infoResponse.status == CommandStatus.OK && infoResponse.watchInfo?.hasOpenSession == true) {
+            return MigrationResult.WATCH_ACTIVE_SESSION
+        }
+        return when (conflictResolution) {
+            MigrationConflictResolution.PROMPT -> checkWatchConflicts(nodeId, current)
+            MigrationConflictResolution.REPLACE_WITH_PHONE -> deleteConflictingWatchSessions(nodeId)
+            MigrationConflictResolution.KEEP_WATCH -> null
+        }
+    }
+
+    private suspend fun checkWatchConflicts(nodeId: String, current: CompanionSnapshot): MigrationResult? {
+        val ranges = current.sessions.mapNotNull { session ->
+            val endMs = session.endedAtEpochMs ?: return@mapNotNull null
+            if (endMs > session.startedAtEpochMs) SessionRange(session.startedAtEpochMs, endMs) else null
+        }
+        if (ranges.isEmpty()) return null
+        val conflictResponse = watchBridge.sendCommand(nodeId, WatchCommand.CheckMigrationConflicts(ranges))
+        val hasConflicts = conflictResponse.status == CommandStatus.OK && conflictResponse.conflicts.isNotEmpty()
+        if (hasConflicts) {
+            _pendingMigrationConflictsFlow.value = conflictResponse.conflicts
+        }
+        return if (hasConflicts) MigrationResult.WATCH_OVERLAP_CONFLICTS else null
+    }
+
+    private suspend fun deleteConflictingWatchSessions(nodeId: String): MigrationResult? {
+        val idsToDelete = _pendingMigrationConflictsFlow.value.map { it.watchSessionId }.distinct()
+        val failed = idsToDelete.any { watchSessionId ->
+            watchBridge.sendCommand(nodeId, WatchCommand.DeleteSession(watchSessionId)).status != CommandStatus.OK
+        }
+        return if (failed) MigrationResult.FAILED else null
+    }
+
+    private suspend fun sendMigrationAndActivateCompanion(nodeId: String, current: CompanionSnapshot?, nowEpochMs: Long): MigrationResult {
+        val sent = if (current == null || (current.sessions.isEmpty() && current.spermTests.isEmpty())) {
+            true
+        } else {
+            val encoded = WearProtocol.JsonFormat
+                .encodeToString(BackupPayloadV1.serializer(), current.toBackupPayload(nowEpochMs))
+                .encodeToByteArray()
+            watchBridge.sendBackupImport(nodeId, encoded)
+        }
+        if (!sent) return MigrationResult.FAILED
+        _pendingMigrationConflictsFlow.value = emptyList()
+        modeStore.setCompanionMode(true)
+        reminderScheduler.sync(snapshotFlow.value)
+        watchBridge.sendCommand(nodeId, WatchCommand.RequestSnapshot)
+        return MigrationResult.SUCCESS
     }
 
     suspend fun importBackupFromUri(contentResolver: ContentResolver, uri: Uri): ImportBackupResult = withContext(ioDispatcher) {

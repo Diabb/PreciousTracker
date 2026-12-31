@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -29,7 +30,6 @@ import com.diabb.precioustracker.shared.protocol.SessionConflict
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Composable
 fun SwitchToLocalConfirmDialog(hasOpenSession: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
@@ -145,7 +145,8 @@ fun MigrationConflictsDialog(
 ) {
     val palette = LocalPreciousMobilePalette.current
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
-    val dateFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()).withZone(zoneId)
+    val locale = LocalConfiguration.current.locales[0]
+    val dateFormatter = DateTimeFormatter.ofPattern("d MMM", locale).withZone(zoneId)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.migration_conflicts_title)) },

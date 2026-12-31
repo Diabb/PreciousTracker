@@ -305,11 +305,7 @@ object SnapshotAnalytics {
         }
     }
 
-    fun findMigrationConflicts(
-        phoneSessions: List<SessionRange>,
-        watchSessions: List<SnapshotSession>,
-        nowEpochMs: Long,
-    ): List<SessionConflict> {
+    fun findMigrationConflicts(phoneSessions: List<SessionRange>, watchSessions: List<SnapshotSession>, nowEpochMs: Long): List<SessionConflict> {
         val conflicts = mutableListOf<SessionConflict>()
         for (phone in phoneSessions) {
             if (phone.endEpochMs <= phone.startEpochMs) continue
