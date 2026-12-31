@@ -560,7 +560,7 @@ private fun MedicalEmptyStateCard(enabled: Boolean, onAddSpermTest: () -> Unit) 
                 onClick = onAddSpermTest,
                 enabled = enabled,
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(48.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp),
             ) {
                 Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
