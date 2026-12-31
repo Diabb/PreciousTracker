@@ -66,25 +66,39 @@ La **contraception thermique par anneau** demande une rigueur quotidienne : port
 <div align="center">
   <table>
     <tr>
-      <td align="center" width="20%">
+      <td align="center" width="25%">
         <img src="docs/screenshots/phone_tracker.png" width="155" alt="Téléphone — Suivi actif" /><br />
         <sub><b>Suivi</b> — Anneau OLED, marge de pause & série</sub>
       </td>
-      <td align="center" width="20%">
+      <td align="center" width="25%">
         <img src="docs/screenshots/phone_history.png" width="155" alt="Téléphone — Historique et statistiques" /><br />
         <sub><b>Historique</b> — 7j/30j/90j, 6 statistiques & calendrier</sub>
       </td>
-      <td align="center" width="20%">
+      <td align="center" width="25%">
         <img src="docs/screenshots/phone_stats_geek.png" width="155" alt="Téléphone — Mode geek (Stats avancées)" /><br />
         <sub><b>Mode geek</b> — Télémétrie, matrice 90 j & habitudes 24h</sub>
       </td>
-      <td align="center" width="20%">
+      <td align="center" width="25%">
         <img src="docs/screenshots/phone_medical.png" width="155" alt="Téléphone — Suivi médical" /><br />
         <sub><b>Médical</b> — Phase OMS, courbe & frise +90j</sub>
       </td>
-      <td align="center" width="20%">
+    </tr>
+    <tr>
+      <td align="center" width="25%">
         <img src="docs/screenshots/phone_settings.png" width="155" alt="Téléphone — Réglages" /><br />
         <sub><b>Réglages</b> — Objectif, thèmes, Noir pur OLED & mode geek</sub>
+      </td>
+      <td align="center" width="25%">
+        <img src="docs/screenshots/phone_day_detail.png" width="155" alt="Téléphone — Détail d'une journée" /><br />
+        <sub><b>Détail du jour</b> — Frise 24h, sessions & actions</sub>
+      </td>
+      <td align="center" width="25%">
+        <img src="docs/screenshots/phone_add_session.png" width="155" alt="Téléphone — Ajout manuel d'une session" /><br />
+        <sub><b>Ajout de port</b> — Plage 24h, durées rapides & créneaux libres</sub>
+      </td>
+      <td align="center" width="25%">
+        <img src="docs/screenshots/phone_add_sperm_test.png" width="155" alt="Téléphone — Nouveau spermogramme" /><br />
+        <sub><b>Nouveau test</b> — Concentration, mobilité, abstinence & notes</sub>
       </td>
     </tr>
   </table>
