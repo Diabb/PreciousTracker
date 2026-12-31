@@ -222,9 +222,6 @@ fun HistoryScreen(state: HistoryUiState, onSelectWindow: (Int) -> Unit, onOpenDa
                         item(key = "history_geek_telemetry", contentType = "geek_telemetry") {
                             StatisticalTelemetryCard(telemetry = telemetry, locale = locale)
                         }
-                        item(key = "history_geek_trend", contentType = "geek_trend") {
-                            TrendRegressionCard(telemetry = telemetry, locale = locale)
-                        }
                         item(key = "history_geek_24h", contentType = "profile_24h") {
                             GeekPanelContainer {
                                 Text(
