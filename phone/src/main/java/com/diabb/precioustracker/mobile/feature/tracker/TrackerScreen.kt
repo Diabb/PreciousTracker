@@ -183,9 +183,7 @@ fun TrackerScreen(
     val lastSyncLabel = state.lastSyncEpochMs?.let {
         DurationFormat.formatTimeOfDay(Instant.ofEpochMilli(it), zone, is24Hour)
     }
-    var showFinishConfirm by rememberSaveable { mutableStateOf(false) }
-    var showSwitchLocalConfirm by rememberSaveable { mutableStateOf(false) }
-    var showMigrateConfirm by rememberSaveable { mutableStateOf(false) }
+    var activeDialog by rememberSaveable { mutableStateOf<TrackerDialog?>(null) }
     val goalForgedTrigger = rememberGoalForgedTrigger(
         hasSnapshot = state.hasSnapshot,
         isGoalReached = state.isGoalReached,
@@ -218,8 +216,8 @@ fun TrackerScreen(
                     state = state,
                     lastSyncLabel = lastSyncLabel,
                     onRefresh = onRefresh,
-                    onSwitchLocalClick = { showSwitchLocalConfirm = true },
-                    onTransferClick = { showMigrateConfirm = true },
+                    onSwitchLocalClick = { activeDialog = TrackerDialog.SWITCH_LOCAL },
+                    onTransferClick = { activeDialog = TrackerDialog.MIGRATE },
                 )
                 TrackerHeroSection(
                     state = state,
@@ -252,7 +250,7 @@ fun TrackerScreen(
                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                     onResume()
                 },
-                onFinish = { showFinishConfirm = true },
+                onFinish = { activeDialog = TrackerDialog.FINISH },
                 modifier = Modifier.padding(bottom = 8.dp),
             )
             if (state.hasSnapshot && state.status == SnapshotWearStatus.PAUSED && !state.isGoalReached) {
@@ -268,30 +266,28 @@ fun TrackerScreen(
         }
     }
 
-    TrackerActionDialogs(
-        hasOpenSession = state.hasSnapshot && state.status != SnapshotWearStatus.IDLE,
-        showFinishConfirm = showFinishConfirm,
-        showSwitchLocalConfirm = showSwitchLocalConfirm,
-        showMigrateConfirm = showMigrateConfirm,
-        onDismissFinish = { showFinishConfirm = false },
-        onConfirmFinish = {
-            showFinishConfirm = false
-            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-            onFinish()
-        },
-        onDismissSwitchLocal = { showSwitchLocalConfirm = false },
-        onConfirmSwitchLocal = {
-            showSwitchLocalConfirm = false
-            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-            onSwitchToLocal()
-        },
-        onDismissMigrate = { showMigrateConfirm = false },
-        onConfirmMigrate = {
-            showMigrateConfirm = false
-            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-            onMigrateToWatch()
-        },
-    )
+    activeDialog?.let { currentDialog ->
+        TrackerActionDialog(
+            dialog = currentDialog,
+            hasOpenSession = state.hasSnapshot && state.status != SnapshotWearStatus.IDLE,
+            onDismiss = { activeDialog = null },
+            onConfirm = {
+                activeDialog = null
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                when (currentDialog) {
+                    TrackerDialog.FINISH -> onFinish()
+                    TrackerDialog.SWITCH_LOCAL -> onSwitchToLocal()
+                    TrackerDialog.MIGRATE -> onMigrateToWatch()
+                }
+            },
+        )
+    }
+}
+
+private enum class TrackerDialog {
+    FINISH,
+    SWITCH_LOCAL,
+    MIGRATE,
 }
 
 @Composable
@@ -354,26 +350,11 @@ private fun TrackerSecondarySection(state: TrackerUiState) {
 }
 
 @Composable
-private fun TrackerActionDialogs(
-    hasOpenSession: Boolean,
-    showFinishConfirm: Boolean,
-    showSwitchLocalConfirm: Boolean,
-    showMigrateConfirm: Boolean,
-    onDismissFinish: () -> Unit,
-    onConfirmFinish: () -> Unit,
-    onDismissSwitchLocal: () -> Unit,
-    onConfirmSwitchLocal: () -> Unit,
-    onDismissMigrate: () -> Unit,
-    onConfirmMigrate: () -> Unit,
-) {
-    if (showFinishConfirm) {
-        TrackerFinishConfirmDialog(onDismiss = onDismissFinish, onConfirm = onConfirmFinish)
-    }
-    if (showSwitchLocalConfirm) {
-        SwitchToLocalConfirmDialog(hasOpenSession = hasOpenSession, onDismiss = onDismissSwitchLocal, onConfirm = onConfirmSwitchLocal)
-    }
-    if (showMigrateConfirm) {
-        MigrateToWatchConfirmDialog(hasOpenSession = hasOpenSession, onDismiss = onDismissMigrate, onConfirm = onConfirmMigrate)
+private fun TrackerActionDialog(dialog: TrackerDialog, hasOpenSession: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    when (dialog) {
+        TrackerDialog.FINISH -> TrackerFinishConfirmDialog(onDismiss = onDismiss, onConfirm = onConfirm)
+        TrackerDialog.SWITCH_LOCAL -> SwitchToLocalConfirmDialog(hasOpenSession = hasOpenSession, onDismiss = onDismiss, onConfirm = onConfirm)
+        TrackerDialog.MIGRATE -> MigrateToWatchConfirmDialog(hasOpenSession = hasOpenSession, onDismiss = onDismiss, onConfirm = onConfirm)
     }
 }
 

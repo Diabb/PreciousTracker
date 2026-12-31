@@ -195,10 +195,7 @@ class CompanionRepository @Inject constructor(
         }.getOrDefault(false)
     }
 
-    suspend fun migrateToWatch(
-        nowEpochMs: Long,
-        conflictResolution: MigrationConflictResolution = MigrationConflictResolution.PROMPT,
-    ): MigrationResult {
+    suspend fun migrateToWatch(nowEpochMs: Long, conflictResolution: MigrationConflictResolution = MigrationConflictResolution.PROMPT): MigrationResult {
         val node = nearbyWatchFlow.value as? WatchConnectionState.Connected
             ?: return MigrationResult.DISCONNECTED
         val current = snapshotFlow.value
@@ -218,11 +215,7 @@ class CompanionRepository @Inject constructor(
         }
     }
 
-    private suspend fun prepareWatchMigration(
-        nodeId: String,
-        current: CompanionSnapshot,
-        conflictResolution: MigrationConflictResolution,
-    ): MigrationResult? {
+    private suspend fun prepareWatchMigration(nodeId: String, current: CompanionSnapshot, conflictResolution: MigrationConflictResolution): MigrationResult? {
         val infoResponse = watchBridge.sendCommand(nodeId, WatchCommand.GetWatchInfo)
         if (infoResponse.status == CommandStatus.OK && infoResponse.watchInfo?.hasOpenSession == true) {
             return MigrationResult.WATCH_ACTIVE_SESSION

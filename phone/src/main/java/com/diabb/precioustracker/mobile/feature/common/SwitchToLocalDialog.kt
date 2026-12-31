@@ -136,13 +136,7 @@ fun MigrateToWatchConfirmDialog(hasOpenSession: Boolean, onDismiss: () -> Unit, 
 }
 
 @Composable
-fun MigrationConflictsDialog(
-    conflicts: List<SessionConflict>,
-    zoneId: ZoneId,
-    onDismiss: () -> Unit,
-    onKeepWatch: () -> Unit,
-    onUsePhone: () -> Unit,
-) {
+fun MigrationConflictsDialog(conflicts: List<SessionConflict>, zoneId: ZoneId, onDismiss: () -> Unit, onKeepWatch: () -> Unit, onUsePhone: () -> Unit) {
     val palette = LocalPreciousMobilePalette.current
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
     val locale = LocalConfiguration.current.locales[0]
@@ -193,12 +187,7 @@ fun MigrationConflictsDialog(
 }
 
 @Composable
-private fun ConflictComparisonCard(
-    conflict: SessionConflict,
-    dateFormatter: DateTimeFormatter,
-    zoneId: ZoneId,
-    is24Hour: Boolean,
-) {
+private fun ConflictComparisonCard(conflict: SessionConflict, dateFormatter: DateTimeFormatter, zoneId: ZoneId, is24Hour: Boolean) {
     val palette = LocalPreciousMobilePalette.current
     Surface(
         modifier = Modifier.fillMaxWidth(),

@@ -375,13 +375,7 @@ fun SettingsScreen(
 private enum class SettingsDialog { EXPORT, IMPORT, CLEAR, MIGRATE, SWITCH_LOCAL, MORNING_TIME, EVENING_TIME }
 
 @Composable
-private fun SettingsActionDialog(
-    dialog: SettingsDialog,
-    isCompanionMode: Boolean,
-    hasOpenSession: Boolean,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-) {
+private fun SettingsActionDialog(dialog: SettingsDialog, isCompanionMode: Boolean, hasOpenSession: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     when (dialog) {
         SettingsDialog.SWITCH_LOCAL -> {
             SwitchToLocalConfirmDialog(
