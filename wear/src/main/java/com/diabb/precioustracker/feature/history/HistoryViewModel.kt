@@ -312,16 +312,18 @@ class HistoryViewModel @Inject constructor(
     }
 
     private suspend fun applyRemovalCandidates(targetDate: LocalDate, resolved: ResolvedRemoveRange.Candidates, now: Instant): RemoveWearTimeResult {
+        // Same-day windows stay within [targetDate 00:00, targetDate+1 00:00), so omitting targetDate trims
+        // both targetDate sessions and overnight carryover from earlier days without touching targetDate+1.
+        val primaryTargetDate = if (resolved.nextDayStart == null) targetDate else null
         val primary = controller.removeWearTime(
             start = resolved.primaryStart,
             end = resolved.primaryEnd,
-            targetDate = targetDate,
+            targetDate = primaryTargetDate,
         )
-        if (primary != RemoveWearTimeResult.NoOverlap) return primary
         val nextStart = resolved.nextDayStart
         val nextEnd = resolved.nextDayEnd
-        val nextDayResult = when {
-            nextStart == null || nextEnd == null -> null
+        return when {
+            primary != RemoveWearTimeResult.NoOverlap || nextStart == null || nextEnd == null -> primary
             !resolved.nextDayEndInFuture -> controller.removeWearTime(
                 start = nextStart,
                 end = nextEnd,
@@ -329,14 +331,8 @@ class HistoryViewModel @Inject constructor(
             )
             nextStart.isBefore(now) && controller.hasOverlappingWear(nextStart, now, targetDate = targetDate) ->
                 RemoveWearTimeResult.FutureEnd
-            else -> null
+            else -> primary
         }
-        if (nextDayResult != null && nextDayResult != RemoveWearTimeResult.NoOverlap) return nextDayResult
-        return controller.removeWearTime(
-            start = resolved.primaryStart,
-            end = resolved.primaryEnd,
-            targetDate = targetDate.minusDays(1),
-        )
     }
 
     companion object {
