@@ -356,4 +356,39 @@ class WearRangeDialLogicTest {
             previousConfirm = sizing.confirmButtonSize.value
         }
     }
+
+    @Test
+    fun `remove preview flags previous day target and clips overnight arc to midnight`() {
+        val zone = ZoneId.of("UTC")
+        val yesterday = LocalDate.of(2026, 12, 31)
+        val today = LocalDate.of(2027, 1, 1)
+        val now = today.atTime(9, 54).atZone(zone).toInstant()
+        val overnightSeg = SegmentSummary(
+            startedAt = yesterday.atTime(9, 19).atZone(zone).toInstant(),
+            endedAt = today.atTime(9, 50).atZone(zone).toInstant(),
+        )
+
+        val preview = computeDialPreview(
+            mode = DialMode.REMOVE,
+            selectedDate = today,
+            startTime = LocalTime.of(2, 30),
+            endTime = LocalTime.of(9, 45),
+            now = now,
+            zone = zone,
+            segments = listOf(overnightSeg),
+        )
+        assertEquals(DialValidation.VALID, preview.validation)
+        assertEquals(yesterday, preview.previousDayTargetDate)
+        assertEquals((7 * 60 + 15) * 60_000L, preview.deltaMillis)
+
+        val arcs = segmentsToDialArcs(
+            segments = listOf(overnightSeg),
+            mode = DialMode.REMOVE,
+            selectedDate = today,
+            now = now,
+            zone = zone,
+        )
+        assertEquals(1, arcs.size)
+        assertEquals(TOP_ANGLE_OFFSET_DEGREES, arcs.first().startDegrees, 0.01f)
+    }
 }

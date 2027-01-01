@@ -361,6 +361,47 @@ class HistoryViewModelTest {
     }
 
     @Test
+    fun `removeWearTime from today trims overnight session started yesterday and exposes carryover`() = runTest {
+        val zone = harness.timeSource.zoneId()
+        val today = harness.timeSource.now().atZone(zone).toLocalDate()
+        val yesterday = today.minusDays(1)
+        val overnightStart = yesterday.atTime(9, 19).atZone(zone).toInstant()
+        val overnightEnd = today.atTime(9, 50).atZone(zone).toInstant()
+        harness.timeSource.current = today.atTime(9, 54).atZone(zone).toInstant()
+
+        harness.db.sessionDao().insertCompletedSession(
+            startedAt = overnightStart,
+            endedAt = overnightEnd,
+            isManual = false,
+        )
+
+        viewModel.observePreviousDayCarryoverSessions(today).test {
+            val carryover = awaitItem()
+            assertEquals(1, carryover.size)
+            assertEquals(overnightStart, carryover.first().segments.first().startedAt)
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        viewModel.removeEvents.test {
+            viewModel.onAction(
+                HistoryAction.RemoveWearTime(
+                    date = today,
+                    startTime = LocalTime.of(2, 30),
+                    endTime = LocalTime.of(9, 45),
+                ),
+            )
+            assertEquals(RemoveWearTimeEvent.Saved, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        viewModel.observeDaySummary(yesterday).test {
+            val updated = awaitItem()
+            assertEquals(2, updated?.sessions?.first()?.segments?.size)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `groups days older than 7 into olderMonths and hides older flag when none precede window`() = runTest {
         val zone = harness.timeSource.zoneId()
         val today = harness.timeSource.now().atZone(zone).toLocalDate()

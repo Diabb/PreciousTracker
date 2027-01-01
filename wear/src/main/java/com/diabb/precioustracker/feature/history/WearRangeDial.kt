@@ -570,13 +570,23 @@ private fun DialCenterContent(
         controls.preview.validation == DialValidation.NO_WEAR
     val useLavaAccent = controls.mode == DialMode.REMOVE || isWarning
 
+    val shortDatePattern = stringResource(R.string.history_short_date_pattern)
+    val previousDayLabel = controls.preview.previousDayTargetDate?.let { targetDate ->
+        val formatter = remember(shortDatePattern, locale) {
+            java.time.format.DateTimeFormatter.ofPattern(shortDatePattern, locale)
+        }
+        stringResource(R.string.dial_status_previous_day, formatter.format(targetDate))
+    }
     val statusText = when (controls.preview.validation) {
         DialValidation.OVERLAP -> stringResource(R.string.dial_status_overlap)
         DialValidation.FUTURE_END -> stringResource(R.string.dial_status_future)
         DialValidation.NO_WEAR -> stringResource(R.string.dial_status_no_wear)
-        DialValidation.VALID, DialValidation.INVALID_RANGE -> stringResource(
-            if (controls.mode == DialMode.REMOVE) R.string.dial_mode_remove else R.string.dial_mode_add,
-        )
+        DialValidation.VALID, DialValidation.INVALID_RANGE -> when {
+            controls.mode == DialMode.REMOVE && controls.preview.validation == DialValidation.VALID && previousDayLabel != null ->
+                previousDayLabel
+            controls.mode == DialMode.REMOVE -> stringResource(R.string.dial_mode_remove)
+            else -> stringResource(R.string.dial_mode_add)
+        }
     }
     val statusColor = if (isWarning) PreciousTokens.LavaEmber else MaterialTheme.colorScheme.onSurfaceVariant
 

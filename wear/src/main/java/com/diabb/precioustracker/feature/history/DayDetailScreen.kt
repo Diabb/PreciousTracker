@@ -69,11 +69,13 @@ import com.diabb.precioustracker.core.domain.SegmentSummary
 import com.diabb.precioustracker.core.domain.SessionSummary
 import com.diabb.precioustracker.feature.HistoryTestTags
 import com.diabb.precioustracker.shared.domain.DurationFormat
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
@@ -85,6 +87,9 @@ fun DayDetailRoute(dateIso: String, onRemoveWearTime: () -> Unit, viewModel: His
     val daySummary by remember(viewModel, targetDate) {
         viewModel.observeDaySummary(targetDate)
     }.collectAsStateWithLifecycle(initialValue = null)
+    val carryoverSessions by remember(viewModel, targetDate) {
+        viewModel.observePreviousDayCarryoverSessions(targetDate)
+    }.collectAsStateWithLifecycle(initialValue = persistentListOf())
 
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         today = viewModel.currentDate()
@@ -97,6 +102,7 @@ fun DayDetailRoute(dateIso: String, onRemoveWearTime: () -> Unit, viewModel: His
         today = today,
         zoneId = zoneId,
         daySummary = daySummary,
+        previousDayCarryoverSessions = carryoverSessions,
         onRemoveWearTime = onRemoveWearTime,
         onDeleteSession = { sessionId -> viewModel.onAction(HistoryAction.DeleteSession(sessionId)) },
     )
@@ -111,6 +117,7 @@ fun DayDetailScreen(
     onRemoveWearTime: () -> Unit,
     onDeleteSession: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    previousDayCarryoverSessions: ImmutableList<SessionSummary> = persistentListOf(),
 ) {
     val columnState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
@@ -162,7 +169,7 @@ fun DayDetailScreen(
                 }
             }
 
-            if (daySummary == null) {
+            if (daySummary == null && previousDayCarryoverSessions.isEmpty()) {
                 item(key = "detail_empty", contentType = "empty") {
                     Text(
                         text = stringResource(R.string.history_empty),
@@ -175,27 +182,29 @@ fun DayDetailScreen(
                     )
                 }
             } else {
-                item(key = "detail_total", contentType = "total") {
-                    val totalHours = DurationFormat.hoursOf(daySummary.totalMillis)
-                    val totalMinutes = DurationFormat.minutesOf(daySummary.totalMillis)
-                    val totalA11y = stringResource(
-                        if (daySummary.goalReached) {
-                            R.string.a11y_total_goal_reached
-                        } else {
-                            R.string.a11y_total_goal_not_reached
-                        },
-                        pluralStringResource(R.plurals.a11y_duration_hours, totalHours, totalHours),
-                        pluralStringResource(R.plurals.a11y_duration_minutes, totalMinutes, totalMinutes),
-                    )
-                    Text(
-                        text = DurationFormat.formatClock(daySummary.totalMillis),
-                        style = MaterialTheme.typography.displayMedium,
-                        color = if (daySummary.goalReached) extended.sage else MaterialTheme.colorScheme.onBackground,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics { contentDescription = totalA11y },
-                    )
+                if (daySummary != null) {
+                    item(key = "detail_total", contentType = "total") {
+                        val totalHours = DurationFormat.hoursOf(daySummary.totalMillis)
+                        val totalMinutes = DurationFormat.minutesOf(daySummary.totalMillis)
+                        val totalA11y = stringResource(
+                            if (daySummary.goalReached) {
+                                R.string.a11y_total_goal_reached
+                            } else {
+                                R.string.a11y_total_goal_not_reached
+                            },
+                            pluralStringResource(R.plurals.a11y_duration_hours, totalHours, totalHours),
+                            pluralStringResource(R.plurals.a11y_duration_minutes, totalMinutes, totalMinutes),
+                        )
+                        Text(
+                            text = DurationFormat.formatClock(daySummary.totalMillis),
+                            style = MaterialTheme.typography.displayMedium,
+                            color = if (daySummary.goalReached) extended.sage else MaterialTheme.colorScheme.onBackground,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { contentDescription = totalA11y },
+                        )
+                    }
                 }
 
                 item(key = "detail_remove_time", contentType = "action") {
@@ -225,25 +234,46 @@ fun DayDetailScreen(
                 }
 
                 items(
-                    items = daySummary.sessions,
-                    key = { it.sessionId },
-                    contentType = { "session_card" },
+                    items = previousDayCarryoverSessions,
+                    key = { "carryover_${it.sessionId}" },
+                    contentType = { "carryover_card" },
                 ) { session ->
-                    SessionCard(
+                    CarryoverSessionCard(
                         session = session,
                         dayDate = date,
                         zoneId = zoneId,
                         is24Hour = is24Hour,
                         locale = locale,
-                        isListScrolling = { columnState.isScrollInProgress },
-                        dismissRevealCounter = dismissRevealCounter,
-                        onDeleteClick = { sessionPendingDelete = session.sessionId },
                         transformation = SurfaceTransformation(transformationSpec),
                         modifier = Modifier
                             .fillMaxWidth()
                             .transformedHeight(this, transformationSpec)
                             .minimumVerticalContentPadding(CardDefaults.minimumVerticalListContentPadding),
                     )
+                }
+
+                if (daySummary != null) {
+                    items(
+                        items = daySummary.sessions,
+                        key = { it.sessionId },
+                        contentType = { "session_card" },
+                    ) { session ->
+                        SessionCard(
+                            session = session,
+                            dayDate = date,
+                            zoneId = zoneId,
+                            is24Hour = is24Hour,
+                            locale = locale,
+                            isListScrolling = { columnState.isScrollInProgress },
+                            dismissRevealCounter = dismissRevealCounter,
+                            onDeleteClick = { sessionPendingDelete = session.sessionId },
+                            transformation = SurfaceTransformation(transformationSpec),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .transformedHeight(this, transformationSpec)
+                                .minimumVerticalContentPadding(CardDefaults.minimumVerticalListContentPadding),
+                        )
+                    }
                 }
             }
         }
@@ -272,6 +302,66 @@ private fun DeleteSessionConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> U
             PreciousDialogDismissButton(onClick = onDismiss)
         },
     )
+}
+
+@Composable
+private fun CarryoverSessionCard(
+    session: SessionSummary,
+    dayDate: LocalDate,
+    zoneId: ZoneId,
+    is24Hour: Boolean,
+    locale: Locale,
+    transformation: SurfaceTransformation,
+    modifier: Modifier = Modifier,
+) {
+    val shortDatePattern = stringResource(R.string.history_short_date_pattern)
+    val shortDateFormatter = remember(shortDatePattern, locale) {
+        DateTimeFormatter.ofPattern(shortDatePattern, locale)
+    }
+    val dayStart = dayDate.atStartOfDay(zoneId).toInstant()
+    val dayEnd = dayDate.plusDays(1).atStartOfDay(zoneId).toInstant()
+    val visibleSegments = session.segments.filter { seg ->
+        val segEnd = seg.endedAt
+        seg.startedAt.isBefore(dayEnd) && (segEnd == null || segEnd.isAfter(dayStart))
+    }
+    val originDate = session.segments.minOfOrNull { it.startedAt }?.atZone(zoneId)?.toLocalDate() ?: dayDate.minusDays(1)
+    val originDateLabel = shortDateFormatter.format(originDate)
+
+    Card(
+        onClick = {},
+        transformation = transformation,
+        modifier = modifier,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = stringResource(R.string.history_segment_previous_day_note, originDateLabel),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            visibleSegments.forEach { seg ->
+                val startDate = seg.startedAt.atZone(zoneId).toLocalDate()
+                val startTime = DurationFormat.formatTimeOfDay(seg.startedAt, zoneId, is24Hour, locale)
+                val startText = if (startDate != dayDate) "${shortDateFormatter.format(startDate)} $startTime" else startTime
+                val endInstant = seg.endedAt
+                val endText = if (endInstant == null) {
+                    stringResource(R.string.history_segment_ongoing)
+                } else {
+                    val dayDelta = ChronoUnit.DAYS.between(dayDate, endInstant.atZone(zoneId).toLocalDate())
+                    val formattedEnd = DurationFormat.formatTimeOfDay(endInstant, zoneId, is24Hour, locale)
+                    if (dayDelta > 0L) {
+                        stringResource(R.string.history_segment_end_next_days, formattedEnd, dayDelta)
+                    } else {
+                        formattedEnd
+                    }
+                }
+                Text(
+                    text = "$startText – $endText",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }
 
 @Composable

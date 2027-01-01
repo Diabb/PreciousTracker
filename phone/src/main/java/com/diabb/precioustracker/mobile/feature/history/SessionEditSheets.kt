@@ -185,7 +185,7 @@ internal fun SessionRangeEditorScreen(
     dailySummaries: List<SnapshotDaySummary> = emptyList(),
     goalHours: Int = 15,
     hasOverlap: (Long, Long) -> Boolean = { _, _ -> false },
-    onRemoveSave: (Long, Long, Long) -> Unit = { startMs, endMs, _ -> onSave(startMs, endMs) },
+    onRemoveSave: (Long, Long, Long?) -> Unit = { startMs, endMs, _ -> onSave(startMs, endMs) },
     today: LocalDate = LocalDate.now(),
     nowEpochMs: Long = Instant.now().toEpochMilli(),
     zoneId: ZoneId = ZoneId.systemDefault(),
@@ -313,7 +313,7 @@ internal fun SessionRangeEditorScreen(
                 submitEnabled = isEnabled && errorRes == null,
                 onSubmit = {
                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                    if (isRemoval) onRemoveSave(startMs, endMs, selectedDate.toEpochDay()) else onSave(startMs, endMs)
+                    if (isRemoval) onRemoveSave(startMs, endMs, null) else onSave(startMs, endMs)
                 },
             )
         }

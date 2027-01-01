@@ -51,6 +51,7 @@ data class DialPreview(
     val overlapArcs: List<DialArc> = emptyList(),
     val startInConflict: Boolean = false,
     val endInConflict: Boolean = false,
+    val previousDayTargetDate: LocalDate? = null,
 ) {
     val isValid: Boolean
         get() = validation == DialValidation.VALID && deltaMillis > 0L
@@ -229,8 +230,13 @@ internal fun segmentsToDialArcs(
     }
     return segments.mapNotNull { seg ->
         val rawEnd = (seg.endedAt ?: now).coerceAtLeast(seg.startedAt)
-        val effectiveStart = if (mode == DialMode.ADD) maxOf(seg.startedAt, addWindowStart) else seg.startedAt
-        val effectiveEnd = if (mode == DialMode.ADD) minOf(rawEnd, dayEnd) else rawEnd
+        val startsBeforeDay = seg.startedAt.isBefore(dayStart)
+        val effectiveStart = when {
+            mode == DialMode.ADD -> maxOf(seg.startedAt, addWindowStart)
+            startsBeforeDay -> dayStart
+            else -> seg.startedAt
+        }
+        val effectiveEnd = if (mode == DialMode.ADD || startsBeforeDay) minOf(rawEnd, dayEnd) else rawEnd
         instantRangeToDialArc(
             start = effectiveStart,
             end = effectiveEnd,
@@ -402,15 +408,40 @@ private fun computeRemovePreview(
 ): DialPreview = when (val resolved = resolveRemoveTimeRanges(selectedDate, startTime, endTime, now, zone)) {
     ResolvedRemoveRange.InvalidRange -> DialPreview(0L, DialValidation.INVALID_RANGE)
     ResolvedRemoveRange.FutureEnd -> DialPreview(0L, DialValidation.FUTURE_END, endInConflict = true)
-    is ResolvedRemoveRange.Candidates -> evaluateRemoveCandidates(resolved, now, segments)
+    is ResolvedRemoveRange.Candidates -> evaluateRemoveCandidates(selectedDate, resolved, now, zone, segments)
 }
 
-private fun evaluateRemoveCandidates(resolved: ResolvedRemoveRange.Candidates, now: Instant, segments: List<SegmentSummary>): DialPreview {
+private fun evaluateRemoveCandidates(
+    selectedDate: LocalDate,
+    resolved: ResolvedRemoveRange.Candidates,
+    now: Instant,
+    zone: ZoneId,
+    segments: List<SegmentSummary>,
+): DialPreview {
     val primaryOverlap = WearEngine.computeOverlapMillis(segments, resolved.primaryStart, resolved.primaryEnd, now)
     val nextStart = resolved.nextDayStart
     val nextEnd = resolved.nextDayEnd
     return when {
-        primaryOverlap > 0L -> DialPreview(deltaMillis = primaryOverlap, validation = DialValidation.VALID)
+        primaryOverlap > 0L -> {
+            val dayStart = selectedDate.atStartOfDay(zone).toInstant()
+            val hitsSelectedDay = segments.any { seg ->
+                !seg.startedAt.isBefore(dayStart) &&
+                    WearEngine.computeOverlapMillis(listOf(seg), resolved.primaryStart, resolved.primaryEnd, now) > 0L
+            }
+            val previousDayTarget = if (!hitsSelectedDay) {
+                segments.firstOrNull { seg ->
+                    seg.startedAt.isBefore(dayStart) &&
+                        WearEngine.computeOverlapMillis(listOf(seg), resolved.primaryStart, resolved.primaryEnd, now) > 0L
+                }?.startedAt?.atZone(zone)?.toLocalDate()
+            } else {
+                null
+            }
+            DialPreview(
+                deltaMillis = primaryOverlap,
+                validation = DialValidation.VALID,
+                previousDayTargetDate = previousDayTarget,
+            )
+        }
         nextStart == null || nextEnd == null -> DialPreview(deltaMillis = 0L, validation = DialValidation.NO_WEAR)
         resolved.nextDayEndInFuture -> {
             // Only report FUTURE_END when the post-midnight window actually intersects active overnight
