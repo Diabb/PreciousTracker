@@ -30,7 +30,8 @@ class LocalSnapshotStore private constructor(private val file: File, private val
     )
 
     private val mutex = Mutex()
-    private var isLoaded = false
+    private val _isLoadedFlow = MutableStateFlow(false)
+    val isLoadedFlow: StateFlow<Boolean> = _isLoadedFlow.asStateFlow()
     private val _snapshotFlow = MutableStateFlow<CompanionSnapshot?>(null)
     val snapshotFlow: StateFlow<CompanionSnapshot?> = _snapshotFlow.asStateFlow()
 
@@ -49,7 +50,7 @@ class LocalSnapshotStore private constructor(private val file: File, private val
     suspend fun <R> mutate(defaultSnapshot: () -> CompanionSnapshot, transform: (CompanionSnapshot) -> Pair<CompanionSnapshot?, R>): R =
         withContext(ioDispatcher) {
             mutex.withLock {
-                if (!isLoaded) {
+                if (!_isLoadedFlow.value) {
                     loadFromDiskLocked()
                 }
                 val current = _snapshotFlow.value ?: defaultSnapshot()
@@ -74,7 +75,7 @@ class LocalSnapshotStore private constructor(private val file: File, private val
             Timber.w(error, "Failed to read cached companion snapshot")
         }.getOrNull()
         _snapshotFlow.value = loaded
-        isLoaded = true
+        _isLoadedFlow.value = true
         return loaded
     }
 
@@ -100,7 +101,7 @@ class LocalSnapshotStore private constructor(private val file: File, private val
         }.getOrDefault(false)
         if (ok) {
             _snapshotFlow.value = snapshot
-            isLoaded = true
+            _isLoadedFlow.value = true
         }
         return ok
     }
@@ -113,7 +114,7 @@ class LocalSnapshotStore private constructor(private val file: File, private val
                 }
             }
             _snapshotFlow.value = null
-            isLoaded = true
+            _isLoadedFlow.value = true
         }
     }
 

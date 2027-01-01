@@ -58,6 +58,7 @@ data class HistoryUiState(
     val isConnected: Boolean = false,
     val isCompanionMode: Boolean = false,
     val isBusy: Boolean = false,
+    val isLoaded: Boolean = true,
     val today: LocalDate = LocalDate.now(),
     val nowEpochMs: Long = 0L,
     val zoneId: ZoneId = ZoneId.systemDefault(),
@@ -80,19 +81,20 @@ class HistoryViewModel @Inject constructor(
     val feedbackEvents: Flow<CommandStatus> = feedbackChannel.receiveAsFlow()
 
     val uiState: StateFlow<HistoryUiState> = combine(
-        repository.snapshotFlow,
+        combine(repository.snapshotFlow, repository.isLoadedFlow, ::Pair),
         repository.connectionStateFlow,
         repository.isCompanionModeFlow,
         combine(windowDaysFlow, refreshTicks.onStart { emit(Unit) }, mobileModeStore.geekStatsEnabled) { days, _, geek -> days to geek },
         busyFlow,
-    ) { snapshot, connection, isCompanionMode, (windowDays, geekEnabled), busy ->
-        buildState(snapshot, connection, isCompanionMode, windowDays, geekEnabled, busy)
+    ) { (snapshot, isLoaded), connection, isCompanionMode, (windowDays, geekEnabled), busy ->
+        buildState(snapshot, isLoaded, connection, isCompanionMode, windowDays, geekEnabled, busy)
     }
         .flowOn(defaultDispatcher)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
             initialValue = HistoryUiState(
+                isLoaded = repository.isLoadedFlow.value,
                 today = currentDate(),
                 nowEpochMs = clock.millis(),
                 zoneId = clock.zone,
@@ -173,6 +175,7 @@ class HistoryViewModel @Inject constructor(
 
     private fun buildState(
         snapshot: CompanionSnapshot?,
+        isLoaded: Boolean,
         connection: WatchConnectionState,
         isCompanionMode: Boolean,
         windowDays: Int,
@@ -191,6 +194,7 @@ class HistoryViewModel @Inject constructor(
                 isConnected = isConnected,
                 isCompanionMode = isCompanionMode,
                 isBusy = busy,
+                isLoaded = isLoaded,
                 today = today,
                 nowEpochMs = now.toEpochMilli(),
                 zoneId = zone,
@@ -219,6 +223,7 @@ class HistoryViewModel @Inject constructor(
             isConnected = isConnected,
             isCompanionMode = isCompanionMode,
             isBusy = busy,
+            isLoaded = isLoaded,
             today = today,
             nowEpochMs = now.toEpochMilli(),
             zoneId = zone,

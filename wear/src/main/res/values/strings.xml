@@ -106,7 +106,7 @@
     <string name="medical_mobility_value">%1$d%% mobility</string>
     <string name="medical_phase_initiation">Initiation</string>
     <string name="medical_phase_pending" tools:ignore="TypographyFractions">1/2 &lt; 1 M/mL</string>
-    <string name="medical_phase_confirmed">Confirmed (2/2)</string>
+    <string name="medical_phase_confirmed">Confirmed (2/2 &lt;1 M/mL)</string>
     <string name="medical_level_short_contraceptive">&lt; 1</string>
     <string name="medical_level_short_intermediate">1–15</string>
     <string name="medical_level_short_normal">&gt; 15</string>

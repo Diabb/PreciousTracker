@@ -87,6 +87,7 @@
     <string name="history_calendar_prev">Mois précédent</string>
     <string name="history_calendar_next">Mois suivant</string>
     <string name="history_empty">Aucun historique pour le moment</string>
+    <string name="data_loading">Chargement des données...</string>
     <string name="history_day_detail_title">Détail du jour</string>
     <string name="history_manual_badge">Manuelle</string>
     <string name="history_delete_session_title">Supprimer la session</string>
@@ -165,6 +166,9 @@
     <string name="settings_clear_confirm_title">Tout supprimer</string>
     <string name="settings_clear_confirm_body">Toutes les sessions et spermogrammes seront effacés de la montre et du téléphone.</string>
     <string name="settings_clear_confirm_body_local">Toutes les sessions et spermogrammes seront effacés de ce téléphone.</string>
+    <string name="settings_notif_rationale_title">Autoriser les notifications</string>
+    <string name="settings_notif_rationale_body">Les notifications sont utilisées uniquement en local sur ce téléphone pour envoyer les rappels que vous activez.</string>
+    <string name="settings_notif_rationale_allow">Continuer</string>
     <string name="settings_notif_denied_title">Notifications désactivées</string>
     <string name="settings_notif_denied_body">Activez les notifications dans les réglages Android pour recevoir les rappels sur ce téléphone.</string>
     <string name="settings_open_app_settings">Ouvrir les réglages</string>

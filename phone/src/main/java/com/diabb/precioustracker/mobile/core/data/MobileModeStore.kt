@@ -30,7 +30,6 @@ enum class MobileThemeMode {
 class MobileModeStore private constructor(
     private val prefs: SharedPreferences?,
     initialCompanionMode: Boolean,
-    initialLaunchPermissionsRequested: Boolean = false,
     initialThemeMode: MobileThemeMode = MobileThemeMode.SYSTEM,
     initialOledBlackEnabled: Boolean = false,
     initialGeekStatsEnabled: Boolean = false,
@@ -43,7 +42,6 @@ class MobileModeStore private constructor(
     private constructor(prefs: SharedPreferences) : this(
         prefs = prefs,
         initialCompanionMode = prefs.getBoolean(KEY_COMPANION_MODE, false),
-        initialLaunchPermissionsRequested = prefs.getBoolean(KEY_LAUNCH_PERMISSIONS_REQUESTED, false),
         initialThemeMode = MobileThemeMode.fromStorage(prefs.getString(KEY_THEME_MODE, null)),
         initialOledBlackEnabled = prefs.getBoolean(
             KEY_OLED_BLACK_ENABLED,
@@ -63,9 +61,6 @@ class MobileModeStore private constructor(
 
     private val _geekStatsEnabled = MutableStateFlow(initialGeekStatsEnabled)
     val geekStatsEnabled: StateFlow<Boolean> = _geekStatsEnabled.asStateFlow()
-
-    @Volatile
-    private var launchPermissionsRequested: Boolean = initialLaunchPermissionsRequested
 
     fun setCompanionMode(enabled: Boolean) {
         prefs?.edit { putBoolean(KEY_COMPANION_MODE, enabled) }
@@ -87,31 +82,21 @@ class MobileModeStore private constructor(
         _geekStatsEnabled.value = enabled
     }
 
-    fun hasRequestedLaunchPermissions(): Boolean = prefs?.getBoolean(KEY_LAUNCH_PERMISSIONS_REQUESTED, launchPermissionsRequested) ?: launchPermissionsRequested
-
-    fun markLaunchPermissionsRequested() {
-        launchPermissionsRequested = true
-        prefs?.edit { putBoolean(KEY_LAUNCH_PERMISSIONS_REQUESTED, true) }
-    }
-
     companion object {
         private const val PREFS_NAME = "precious_mobile_mode"
         private const val KEY_COMPANION_MODE = "companion_mode_sticky"
-        private const val KEY_LAUNCH_PERMISSIONS_REQUESTED = "launch_permissions_requested"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_OLED_BLACK_ENABLED = "oled_black_enabled"
         private const val KEY_GEEK_STATS_ENABLED = "geek_stats_enabled"
 
         fun forTesting(
             initialCompanionMode: Boolean,
-            initialLaunchPermissionsRequested: Boolean = false,
             initialThemeMode: MobileThemeMode = MobileThemeMode.SYSTEM,
             initialOledBlackEnabled: Boolean = false,
             initialGeekStatsEnabled: Boolean = false,
         ): MobileModeStore = MobileModeStore(
             prefs = null,
             initialCompanionMode = initialCompanionMode,
-            initialLaunchPermissionsRequested = initialLaunchPermissionsRequested,
             initialThemeMode = initialThemeMode,
             initialOledBlackEnabled = initialOledBlackEnabled,
             initialGeekStatsEnabled = initialGeekStatsEnabled,

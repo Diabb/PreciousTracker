@@ -82,6 +82,7 @@ import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
+import com.diabb.precioustracker.mobile.core.designsystem.PreciousLoadingCard
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousSectionLabel
 import com.diabb.precioustracker.mobile.feature.common.commandMessageRes
@@ -187,44 +188,50 @@ fun MedicalScreen(
                     }
                 }
             }
-            item(key = "medical_countdown", contentType = "countdown") {
-                CountdownCard(
-                    state = state,
-                    dateFormatter = dateFormatter,
-                    zone = zone,
-                    onPickDate = { showOverridePicker = true },
-                    onResetAuto = { onSetOverride(null) },
-                )
-            }
-            if (state.tests.any { it.test.concentrationMillionPerMl != null }) {
-                item(key = "medical_chart", contentType = "chart") { ConcentrationChartCard(tests = state.tests) }
-            }
-            if (state.tests.isEmpty()) {
-                item(key = "medical_empty", contentType = "empty") {
-                    MedicalEmptyStateCard(
-                        enabled = state.isConnected && !state.isBusy,
-                        onAddSpermTest = onAddSpermTest,
-                    )
+            if (!state.isLoaded) {
+                item(key = "medical_loading", contentType = "loading") {
+                    PreciousLoadingCard(text = stringResource(R.string.data_loading))
                 }
             } else {
-                item(key = "medical_timeline_label", contentType = "section_label") {
-                    PreciousSectionLabel(
-                        text = stringResource(R.string.medical_timeline_section),
-                        modifier = Modifier.padding(top = 4.dp, start = 4.dp),
+                item(key = "medical_countdown", contentType = "countdown") {
+                    CountdownCard(
+                        state = state,
+                        dateFormatter = dateFormatter,
+                        zone = zone,
+                        onPickDate = { showOverridePicker = true },
+                        onResetAuto = { onSetOverride(null) },
                     )
                 }
-                itemsIndexed(state.tests, key = { _, item -> item.test.id }, contentType = { _, _ -> "test_card" }) { index, item ->
-                    val dateLabel = dateFormatter.format(Instant.ofEpochMilli(item.test.dateEpochMs).atZone(zone).toLocalDate())
-                    val canModify = state.isConnected && !state.isBusy
-                    SwipeableSpermTestRow(
-                        item = item,
-                        dateLabel = dateLabel,
-                        canModify = canModify,
-                        showTopLine = index > 0,
-                        showBottomLine = index < state.tests.lastIndex,
-                        onEditClick = { onEditSpermTest(item.test.id) },
-                        onRequestDelete = { pendingDeleteId = item.test.id },
-                    )
+                if (state.tests.any { it.test.concentrationMillionPerMl != null }) {
+                    item(key = "medical_chart", contentType = "chart") { ConcentrationChartCard(tests = state.tests) }
+                }
+                if (state.tests.isEmpty()) {
+                    item(key = "medical_empty", contentType = "empty") {
+                        MedicalEmptyStateCard(
+                            enabled = state.isConnected && !state.isBusy,
+                            onAddSpermTest = onAddSpermTest,
+                        )
+                    }
+                } else {
+                    item(key = "medical_timeline_label", contentType = "section_label") {
+                        PreciousSectionLabel(
+                            text = stringResource(R.string.medical_timeline_section),
+                            modifier = Modifier.padding(top = 4.dp, start = 4.dp),
+                        )
+                    }
+                    itemsIndexed(state.tests, key = { _, item -> item.test.id }, contentType = { _, _ -> "test_card" }) { index, item ->
+                        val dateLabel = dateFormatter.format(Instant.ofEpochMilli(item.test.dateEpochMs).atZone(zone).toLocalDate())
+                        val canModify = state.isConnected && !state.isBusy
+                        SwipeableSpermTestRow(
+                            item = item,
+                            dateLabel = dateLabel,
+                            canModify = canModify,
+                            showTopLine = index > 0,
+                            showBottomLine = index < state.tests.lastIndex,
+                            onEditClick = { onEditSpermTest(item.test.id) },
+                            onRequestDelete = { pendingDeleteId = item.test.id },
+                        )
+                    }
                 }
             }
         }

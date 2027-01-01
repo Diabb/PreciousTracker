@@ -51,6 +51,7 @@ data class MedicalUiState(
     val isConnected: Boolean = false,
     val isCompanionMode: Boolean = false,
     val isBusy: Boolean = false,
+    val isLoaded: Boolean = true,
 )
 
 @HiltViewModel
@@ -68,19 +69,19 @@ class MedicalViewModel @Inject constructor(
     val feedbackEvents: Flow<CommandStatus> = feedbackChannel.receiveAsFlow()
 
     val uiState: StateFlow<MedicalUiState> = combine(
-        repository.snapshotFlow,
+        combine(repository.snapshotFlow, repository.isLoadedFlow, ::Pair),
         repository.connectionStateFlow,
         repository.isCompanionModeFlow,
         busyFlow,
         refreshTicks.onStart { emit(Unit) },
-    ) { snapshot, connection, isCompanionMode, busy, _ ->
-        buildState(snapshot, connection, isCompanionMode, busy)
+    ) { (snapshot, isLoaded), connection, isCompanionMode, busy, _ ->
+        buildState(snapshot, isLoaded, connection, isCompanionMode, busy)
     }
         .flowOn(defaultDispatcher)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-            initialValue = MedicalUiState(),
+            initialValue = MedicalUiState(isLoaded = repository.isLoadedFlow.value),
         )
 
     fun refresh() {
@@ -147,10 +148,16 @@ class MedicalViewModel @Inject constructor(
         }
     }
 
-    private fun buildState(snapshot: CompanionSnapshot?, connection: WatchConnectionState, isCompanionMode: Boolean, busy: Boolean): MedicalUiState {
+    private fun buildState(
+        snapshot: CompanionSnapshot?,
+        isLoaded: Boolean,
+        connection: WatchConnectionState,
+        isCompanionMode: Boolean,
+        busy: Boolean,
+    ): MedicalUiState {
         val isConnected = connection.isWritable
         if (snapshot == null) {
-            return MedicalUiState(isConnected = isConnected, isCompanionMode = isCompanionMode, isBusy = busy)
+            return MedicalUiState(isConnected = isConnected, isCompanionMode = isCompanionMode, isBusy = busy, isLoaded = isLoaded)
         }
         val now = Instant.now(clock)
         val zone = clock.zone
@@ -177,6 +184,7 @@ class MedicalViewModel @Inject constructor(
             isConnected = isConnected,
             isCompanionMode = isCompanionMode,
             isBusy = busy,
+            isLoaded = isLoaded,
         )
     }
 
