@@ -95,7 +95,7 @@ private fun WideWidgetContent(context: Context, state: WidgetUiState, ringBitmap
             .cornerRadius(24.dp)
             .background(ColorProvider(PreciousMobileColors.Surface))
             .clickable(actionStartActivity<MainActivity>())
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -178,41 +178,52 @@ private fun WideWidgetContent(context: Context, state: WidgetUiState, ringBitmap
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 modifier = GlanceModifier
-                    .cornerRadius(999.dp)
-                    .background(ColorProvider(PreciousMobileColors.Primary))
-                    .clickable(actionRunCallback<WidgetToggleAction>())
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .height(48.dp)
+                    .clickable(actionRunCallback<WidgetToggleAction>()),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = primaryActionLabel,
-                    style = TextStyle(
-                        color = ColorProvider(PreciousMobileColors.OnPrimary),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    maxLines = 1,
-                )
-            }
-            if (state.status != SnapshotWearStatus.IDLE) {
-                Spacer(modifier = GlanceModifier.height(6.dp))
                 Box(
                     modifier = GlanceModifier
                         .cornerRadius(999.dp)
-                        .background(ColorProvider(PreciousMobileColors.SurfaceHigh))
-                        .clickable(actionStartActivity<MainActivity>())
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .background(ColorProvider(PreciousMobileColors.Primary))
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = context.getString(R.string.action_finish),
+                        text = primaryActionLabel,
                         style = TextStyle(
-                            color = ColorProvider(PreciousMobileColors.OnSurface),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
+                            color = ColorProvider(PreciousMobileColors.OnPrimary),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
                         ),
                         maxLines = 1,
                     )
+                }
+            }
+            if (state.status != SnapshotWearStatus.IDLE) {
+                Box(
+                    modifier = GlanceModifier
+                        .height(48.dp)
+                        .clickable(actionStartActivity<MainActivity>()),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = GlanceModifier
+                            .cornerRadius(999.dp)
+                            .background(ColorProvider(PreciousMobileColors.SurfaceHigh))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = context.getString(R.string.action_finish),
+                            style = TextStyle(
+                                color = ColorProvider(PreciousMobileColors.OnSurface),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }

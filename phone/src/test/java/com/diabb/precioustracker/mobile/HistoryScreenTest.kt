@@ -182,6 +182,22 @@ class HistoryScreenTest {
     }
 
     @Test
+    fun `history screen shows loading state instead of empty hint before initial load`() {
+        composeRule.setContent {
+            PreciousMobileTheme {
+                HistoryScreen(
+                    state = HistoryUiState(isLoaded = false),
+                    onSelectWindow = {},
+                    onOpenDay = {},
+                    onAddSession = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("Loading data...").assertIsDisplayed()
+        composeRule.onNodeWithText("No wear history yet").assertDoesNotExist()
+    }
+
+    @Test
     fun `day detail screen renders manual badge and delete confirmation`() {
         val today = LocalDate.of(2026, 12, 20)
         val summary = SnapshotDaySummary(

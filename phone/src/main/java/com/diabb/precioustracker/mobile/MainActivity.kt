@@ -1,17 +1,12 @@
 package com.diabb.precioustracker.mobile
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -48,13 +43,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -134,7 +127,6 @@ class MainActivity : ComponentActivity() {
             }
             PreciousMobileTheme(themeMode = themeMode, oledBlackEnabled = oledBlackEnabled) {
                 MobileAppRoot(
-                    mobileModeStore = mobileModeStore,
                     sharedApkUri = pendingSharedApkUri,
                     onSharedApkConsumed = { pendingSharedApkUri = null },
                 )
@@ -166,25 +158,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun MobileAppRoot(mobileModeStore: MobileModeStore, sharedApkUri: Uri?, onSharedApkConsumed: () -> Unit) {
-    val context = LocalContext.current
-    val notifPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { /* User choice respected; Settings still allows re-enabling later. */ }
-
-    LaunchedEffect(mobileModeStore) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted && !mobileModeStore.hasRequestedLaunchPermissions()) {
-                mobileModeStore.markLaunchPermissionsRequested()
-                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-    }
-
+private fun MobileAppRoot(sharedApkUri: Uri?, onSharedApkConsumed: () -> Unit) {
     var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(sharedApkUri) {
         if (sharedApkUri != null) {

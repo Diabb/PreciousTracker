@@ -216,4 +216,21 @@ class MedicalScreenTest {
         composeRule.onNodeWithText("Enter a whole number between 0 and 100").assertDoesNotExist()
         composeRule.onNodeWithText("Save").performScrollTo().assertIsEnabled()
     }
+
+    @Test
+    fun `medical screen shows loading state instead of empty card before initial load`() {
+        composeRule.setContent {
+            PreciousMobileTheme {
+                MedicalScreen(
+                    state = MedicalUiState(isLoaded = false),
+                    onAddSpermTest = {},
+                    onEditSpermTest = {},
+                    onDeleteTest = {},
+                    onSetOverride = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("Loading data...").assertIsDisplayed()
+        composeRule.onNodeWithText("No spermogram results yet").assertDoesNotExist()
+    }
 }

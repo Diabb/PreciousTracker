@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.mobile.core.designsystem.MobileContentMaxWidth
+import com.diabb.precioustracker.mobile.core.designsystem.PreciousLoadingCard
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.mobile.feature.common.commandMessageRes
 import com.diabb.precioustracker.shared.domain.HistoryWindowStats
@@ -149,98 +150,104 @@ fun HistoryScreen(state: HistoryUiState, onSelectWindow: (Int) -> Unit, onOpenDa
                     onSelect = { selectedSection = it },
                 )
             }
-            when (selectedSection) {
-                HistorySection.SUMMARY -> {
-                    item(key = "history_chart", contentType = "chart") {
-                        HistoryBarChartCard(
-                            bars = state.bars,
-                            dailySummaries = state.dailySummaries,
-                            goalHours = state.goalHours,
-                            stats = state.stats,
-                            onBarClick = onOpenDay,
-                        )
-                    }
-                    item(key = "history_stats", contentType = "stats") {
-                        HistoryStatsGrid(stats = state.stats, goalHours = state.goalHours, dateFormatter = dateFormatter)
-                    }
-                    if (state.dailySummaries.isEmpty()) {
-                        item(key = "history_empty", contentType = "empty") {
-                            HistoryEmptyHint()
-                        }
-                    } else {
-                        item(key = "history_calendar", contentType = "calendar") {
-                            HistoryCalendarCard(
-                                displayedMonth = displayedMonth,
-                                today = today,
-                                selectedDate = selectedDate,
-                                dateFormatter = dateFormatter,
-                                summaryByDate = summaryByDate,
-                                onPrevMonth = { displayedMonthRaw = displayedMonth.minusMonths(1).toString() },
-                                onNextMonth = {
-                                    if (displayedMonth.isBefore(YearMonth.from(today))) {
-                                        displayedMonthRaw = displayedMonth.plusMonths(1).toString()
-                                    }
-                                },
-                                onSelectDate = { date ->
-                                    if (selectedDate == date) {
-                                        onOpenDay(date.toEpochDay())
-                                    } else {
-                                        selectedEpochDay = date.toEpochDay()
-                                    }
-                                },
-                                onOpenDay = { date -> onOpenDay(date.toEpochDay()) },
+            if (!state.isLoaded) {
+                item(key = "history_loading", contentType = "loading") {
+                    PreciousLoadingCard(text = stringResource(R.string.data_loading))
+                }
+            } else {
+                when (selectedSection) {
+                    HistorySection.SUMMARY -> {
+                        item(key = "history_chart", contentType = "chart") {
+                            HistoryBarChartCard(
+                                bars = state.bars,
+                                dailySummaries = state.dailySummaries,
+                                goalHours = state.goalHours,
+                                stats = state.stats,
+                                onBarClick = onOpenDay,
                             )
                         }
-                    }
-                }
-                HistorySection.TRENDS -> {
-                    if (state.monthlyComparison.isNotEmpty()) {
-                        item(key = "history_monthly", contentType = "monthly_comparison") {
-                            MonthlyComparisonCard(months = state.monthlyComparison)
+                        item(key = "history_stats", contentType = "stats") {
+                            HistoryStatsGrid(stats = state.stats, goalHours = state.goalHours, dateFormatter = dateFormatter)
                         }
-                    } else {
-                        item(key = "history_trends_empty", contentType = "empty") {
-                            HistoryEmptyHint()
-                        }
-                    }
-                }
-                HistorySection.PROFILE -> {
-                    val wearProfile = state.wearProfile
-                    if (wearProfile != null) {
-                        item(key = "history_profile", contentType = "wear_profile") {
-                            WearProfileCard(profile = wearProfile)
-                        }
-                    } else {
-                        item(key = "history_profile_empty", contentType = "empty") {
-                            HistoryEmptyHint()
-                        }
-                    }
-                }
-                HistorySection.STATS -> {
-                    val telemetry = state.telemetry
-                    if (telemetry != null) {
-                        item(key = "history_geek_telemetry", contentType = "geek_telemetry") {
-                            StatisticalTelemetryCard(telemetry = telemetry, locale = locale)
-                        }
-                        item(key = "history_geek_24h", contentType = "profile_24h") {
-                            GeekPanelContainer {
-                                Text(
-                                    text = stringResource(R.string.history_profile_24h_title),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                        if (state.dailySummaries.isEmpty()) {
+                            item(key = "history_empty", contentType = "empty") {
+                                HistoryEmptyHint()
+                            }
+                        } else {
+                            item(key = "history_calendar", contentType = "calendar") {
+                                HistoryCalendarCard(
+                                    displayedMonth = displayedMonth,
+                                    today = today,
+                                    selectedDate = selectedDate,
+                                    dateFormatter = dateFormatter,
+                                    summaryByDate = summaryByDate,
+                                    onPrevMonth = { displayedMonthRaw = displayedMonth.minusMonths(1).toString() },
+                                    onNextMonth = {
+                                        if (displayedMonth.isBefore(YearMonth.from(today))) {
+                                            displayedMonthRaw = displayedMonth.plusMonths(1).toString()
+                                        }
+                                    },
+                                    onSelectDate = { date ->
+                                        if (selectedDate == date) {
+                                            onOpenDay(date.toEpochDay())
+                                        } else {
+                                            selectedEpochDay = date.toEpochDay()
+                                        }
+                                    },
+                                    onOpenDay = { date -> onOpenDay(date.toEpochDay()) },
                                 )
-                                WearProbability24hStrip(hourlyProbs = telemetry.hourlyWearProbability)
                             }
                         }
-                        item(key = "history_geek_profile", contentType = "geek_profile") {
-                            ProfileTimingDispersionCard(telemetry = telemetry, locale = locale)
+                    }
+                    HistorySection.TRENDS -> {
+                        if (state.monthlyComparison.isNotEmpty()) {
+                            item(key = "history_monthly", contentType = "monthly_comparison") {
+                                MonthlyComparisonCard(months = state.monthlyComparison)
+                            }
+                        } else {
+                            item(key = "history_trends_empty", contentType = "empty") {
+                                HistoryEmptyHint()
+                            }
                         }
-                        item(key = "history_geek_log", contentType = "geek_log") {
-                            SessionLogCard(entries = telemetry.recentLog, dateFormatter = dateFormatter)
+                    }
+                    HistorySection.PROFILE -> {
+                        val wearProfile = state.wearProfile
+                        if (wearProfile != null) {
+                            item(key = "history_profile", contentType = "wear_profile") {
+                                WearProfileCard(profile = wearProfile)
+                            }
+                        } else {
+                            item(key = "history_profile_empty", contentType = "empty") {
+                                HistoryEmptyHint()
+                            }
                         }
-                    } else {
-                        item(key = "history_stats_empty", contentType = "empty") {
-                            HistoryEmptyHint()
+                    }
+                    HistorySection.STATS -> {
+                        val telemetry = state.telemetry
+                        if (telemetry != null) {
+                            item(key = "history_geek_telemetry", contentType = "geek_telemetry") {
+                                StatisticalTelemetryCard(telemetry = telemetry, locale = locale)
+                            }
+                            item(key = "history_geek_24h", contentType = "profile_24h") {
+                                GeekPanelContainer {
+                                    Text(
+                                        text = stringResource(R.string.history_profile_24h_title),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    WearProbability24hStrip(hourlyProbs = telemetry.hourlyWearProbability)
+                                }
+                            }
+                            item(key = "history_geek_profile", contentType = "geek_profile") {
+                                ProfileTimingDispersionCard(telemetry = telemetry, locale = locale)
+                            }
+                            item(key = "history_geek_log", contentType = "geek_log") {
+                                SessionLogCard(entries = telemetry.recentLog, dateFormatter = dateFormatter)
+                            }
+                        } else {
+                            item(key = "history_stats_empty", contentType = "empty") {
+                                HistoryEmptyHint()
+                            }
                         }
                     }
                 }

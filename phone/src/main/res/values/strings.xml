@@ -84,6 +84,7 @@
     <string name="history_calendar_prev">Previous month</string>
     <string name="history_calendar_next">Next month</string>
     <string name="history_empty">No wear history yet</string>
+    <string name="data_loading">Loading data...</string>
     <string name="history_day_detail_title">Day details</string>
     <string name="history_manual_badge">Manual</string>
     <string name="history_delete_session_title">Delete session</string>
@@ -161,6 +162,9 @@
     <string name="settings_clear_confirm_title">Clear all data</string>
     <string name="settings_clear_confirm_body">All sessions and spermograms will be erased from your watch and this phone.</string>
     <string name="settings_clear_confirm_body_local">All sessions and spermograms will be erased from this phone.</string>
+    <string name="settings_notif_rationale_title">Allow notifications</string>
+    <string name="settings_notif_rationale_body">Notifications are used only locally on this phone to deliver the reminders you turn on.</string>
+    <string name="settings_notif_rationale_allow">Continue</string>
     <string name="settings_notif_denied_title">Notifications disabled</string>
     <string name="settings_notif_denied_body">Enable notifications in Android settings to receive phone reminders.</string>
     <string name="settings_open_app_settings">Open settings</string>

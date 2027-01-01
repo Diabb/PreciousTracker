@@ -70,6 +70,7 @@ class CompanionRepository @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     val snapshotFlow: StateFlow<CompanionSnapshot?> = snapshotStore.snapshotFlow
+    val isLoadedFlow: StateFlow<Boolean> = snapshotStore.isLoadedFlow
     val isCompanionModeFlow: StateFlow<Boolean> = modeStore.isCompanionMode
     val nearbyWatchFlow: StateFlow<WatchConnectionState> = watchBridge.connectionState
         .stateIn(

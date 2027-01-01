@@ -110,6 +110,8 @@ fun SettingsRoute(
     val resources = LocalResources.current
     val latestIsCompanion by rememberUpdatedState(state.isCompanionMode)
     var showNotifDeniedDialog by rememberSaveable { mutableStateOf(false) }
+    var showNotifRationaleDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingNotifSettings by remember { mutableStateOf<SnapshotSettings?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(MIME_JSON),
@@ -123,7 +125,11 @@ fun SettingsRoute(
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (!granted) {
+        val pending = pendingNotifSettings
+        pendingNotifSettings = null
+        if (granted) {
+            if (pending != null) viewModel.updateSettings(pending)
+        } else {
             showNotifDeniedDialog = true
         }
     }
@@ -144,14 +150,13 @@ fun SettingsRoute(
     SettingsScreen(
         state = state,
         onUpdateSettings = { updated ->
-            val prev = state.settings
-            val enabledNewReminder = (!prev.goalNotifEnabled && updated.goalNotifEnabled) ||
-                (!prev.pauseNotifEnabled && updated.pauseNotifEnabled) ||
-                (!prev.morningNotifEnabled && updated.morningNotifEnabled) ||
-                (!prev.eveningNotifEnabled && updated.eveningNotifEnabled)
-            if (enabledNewReminder && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (enablesNewReminder(state.settings, updated) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-                if (!granted) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                if (!granted) {
+                    pendingNotifSettings = updated
+                    showNotifRationaleDialog = true
+                    return@SettingsScreen
+                }
             }
             viewModel.updateSettings(updated)
         },
@@ -181,36 +186,82 @@ fun SettingsRoute(
         )
     }
 
-    if (showNotifDeniedDialog) {
+    NotificationPermissionDialogs(
+        showRationale = showNotifRationaleDialog,
+        showDenied = showNotifDeniedDialog,
+        onConfirmRationale = {
+            showNotifRationaleDialog = false
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        },
+        onDismissRationale = {
+            showNotifRationaleDialog = false
+            pendingNotifSettings = null
+        },
+        onOpenSettings = {
+            showNotifDeniedDialog = false
+            openNotificationSettings(context)
+        },
+        onDismissDenied = { showNotifDeniedDialog = false },
+    )
+}
+
+private fun enablesNewReminder(prev: SnapshotSettings, updated: SnapshotSettings): Boolean = (!prev.goalNotifEnabled && updated.goalNotifEnabled) ||
+    (!prev.pauseNotifEnabled && updated.pauseNotifEnabled) ||
+    (!prev.morningNotifEnabled && updated.morningNotifEnabled) ||
+    (!prev.eveningNotifEnabled && updated.eveningNotifEnabled)
+
+private fun openNotificationSettings(context: Context) {
+    val opened = runCatching {
+        context.startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+        )
+    }.isSuccess
+    if (!opened) {
+        runCatching {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", context.packageName, null),
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun NotificationPermissionDialogs(
+    showRationale: Boolean,
+    showDenied: Boolean,
+    onConfirmRationale: () -> Unit,
+    onDismissRationale: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onDismissDenied: () -> Unit,
+) {
+    if (showRationale) {
         AlertDialog(
-            onDismissRequest = { showNotifDeniedDialog = false },
+            onDismissRequest = onDismissRationale,
+            title = { Text(stringResource(R.string.settings_notif_rationale_title)) },
+            text = { Text(stringResource(R.string.settings_notif_rationale_body)) },
+            confirmButton = {
+                TextButton(onClick = onConfirmRationale) { Text(stringResource(R.string.settings_notif_rationale_allow)) }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissRationale) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+
+    if (showDenied) {
+        AlertDialog(
+            onDismissRequest = onDismissDenied,
             title = { Text(stringResource(R.string.settings_notif_denied_title)) },
             text = { Text(stringResource(R.string.settings_notif_denied_body)) },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        showNotifDeniedDialog = false
-                        val opened = runCatching {
-                            context.startActivity(
-                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-                            )
-                        }.isSuccess
-                        if (!opened) {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(
-                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                        Uri.fromParts("package", context.packageName, null),
-                                    ),
-                                )
-                            }
-                        }
-                    },
-                ) { Text(stringResource(R.string.settings_open_app_settings)) }
+                TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.settings_open_app_settings)) }
             },
             dismissButton = {
-                TextButton(onClick = { showNotifDeniedDialog = false }) { Text(stringResource(R.string.action_cancel)) }
+                TextButton(onClick = onDismissDenied) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }

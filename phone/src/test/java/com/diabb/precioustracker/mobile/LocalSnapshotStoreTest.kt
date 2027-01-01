@@ -36,15 +36,20 @@ class LocalSnapshotStoreTest {
             spermTests = emptyList(),
         )
 
+        assertFalse(store.isLoadedFlow.value)
         assertTrue(store.save(snapshot))
+        assertTrue(store.isLoadedFlow.value)
         assertEquals(snapshot, store.snapshotFlow.value)
 
         val reloaded = LocalSnapshotStore.forTesting(file, UnconfinedTestDispatcher(testScheduler))
+        assertFalse(reloaded.isLoadedFlow.value)
         assertEquals(snapshot, reloaded.load())
+        assertTrue(reloaded.isLoadedFlow.value)
 
         reloaded.clear()
         assertFalse(file.exists())
         assertNull(reloaded.snapshotFlow.value)
+        assertTrue(reloaded.isLoadedFlow.value)
     }
 
     @Test

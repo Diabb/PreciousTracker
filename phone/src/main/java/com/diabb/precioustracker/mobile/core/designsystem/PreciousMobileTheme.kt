@@ -31,6 +31,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -298,12 +299,35 @@ fun PreciousTonalTile(
 
 @Composable
 fun PreciousSectionLabel(text: String, modifier: Modifier = Modifier) {
+    val locale = LocalConfiguration.current.locales[0]
     Text(
-        text = text.uppercase(),
+        text = text.uppercase(locale),
         style = MaterialTheme.typography.labelSmall,
         color = LocalPreciousMobilePalette.current.onSurfaceMuted,
         modifier = modifier,
     )
+}
+
+@Composable
+fun PreciousLoadingCard(text: String, modifier: Modifier = Modifier) {
+    PreciousCard(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+                color = LocalPreciousMobilePalette.current.primary,
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalPreciousMobilePalette.current.onSurfaceMuted,
+            )
+        }
+    }
 }
 
 private val PreciousMobileTypography = Typography().let { base ->
