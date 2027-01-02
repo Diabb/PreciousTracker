@@ -64,7 +64,6 @@ class MainActivity : ComponentActivity() {
         fun createLaunchIntent(context: Context): Intent = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_MAIN
             addCategory(Intent.CATEGORY_LAUNCHER)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
     }
 }

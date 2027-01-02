@@ -177,9 +177,7 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
         if (!canPostNotifications()) return
         val manager = notificationManager ?: return
         ensureChannel(manager)
-        val launchIntent = Intent(context, WatchUpdateActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
+        val launchIntent = Intent(context, WatchUpdateActivity::class.java)
         val contentIntent = PendingIntent.getActivity(
             context,
             NOTIFICATION_ID,
@@ -265,9 +263,7 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
         val manager = notificationManager ?: return
         ensureChannel(manager)
 
-        val launchIntent = Intent(context, WatchUpdateActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
+        val launchIntent = Intent(context, WatchUpdateActivity::class.java)
         val contentIntent = PendingIntent.getActivity(
             context,
             NOTIFICATION_ID,
