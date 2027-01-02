@@ -149,7 +149,7 @@ L'application ne demandant aucune permission `INTERNET`, [Obtainium](https://git
 2. **Expression régulière de filtre d'APK :**
    - **Téléphone Android :** `^PreciousTracker-mobile-v.*\.apk$`
    - **Montre Wear OS :** `^PreciousTracker-wear-v.*\.apk$`
-3. **Version :** détection standard via le tag GitHub (`v2.10.0`).
+3. **Version :** détection standard via le tag GitHub (`v2.11.0`).
 
 > Les artefacts release conservent volontairement le préfixe `PreciousTracker-mobile-v*` (ainsi que leurs fichiers `.sha256`) pour ne pas casser les filtres Obtainium existants.
 
