@@ -42,11 +42,11 @@ import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePal
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.SnapshotDaySummary
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
+import java.time.temporal.WeekFields
 
 private const val DAYS_PER_WEEK = 7
 private const val CALENDAR_EMPTY_CELL_ALPHA = 0.45f
@@ -70,8 +70,9 @@ internal fun HistoryCalendarCard(
     }
     val canGoNext = displayedMonth.isBefore(YearMonth.from(today))
     val firstDay = displayedMonth.atDay(1)
-    // Product rule (UX-12): calendar weeks always start on Monday regardless of locale.
-    val leadingEmpty = firstDay.dayOfWeek.value - 1
+    val firstDayOfWeek = remember(locale) { WeekFields.of(locale).firstDayOfWeek }
+    val orderedDays = remember(firstDayOfWeek) { List(DAYS_PER_WEEK) { idx -> firstDayOfWeek.plus(idx.toLong()) } }
+    val leadingEmpty = (firstDay.dayOfWeek.value - firstDayOfWeek.value + DAYS_PER_WEEK) % DAYS_PER_WEEK
     val daysInMonth = displayedMonth.lengthOfMonth()
     val totalSlots = leadingEmpty + daysInMonth
     val weeks = (totalSlots + DAYS_PER_WEEK - 1) / DAYS_PER_WEEK
@@ -97,7 +98,7 @@ internal fun HistoryCalendarCard(
             }
         }
         Row(modifier = Modifier.fillMaxWidth()) {
-            DayOfWeek.entries.forEach { dayOfWeek ->
+            orderedDays.forEach { dayOfWeek ->
                 Text(
                     text = dayOfWeek.getDisplayName(TextStyle.NARROW, locale).uppercase(locale),
                     style = MaterialTheme.typography.labelSmall,
