@@ -10,6 +10,7 @@ import com.diabb.precioustracker.core.domain.DaySummary
 import com.diabb.precioustracker.core.domain.ManualSessionResult
 import com.diabb.precioustracker.core.domain.RemoveWearTimeResult
 import com.diabb.precioustracker.core.domain.SegmentSummary
+import com.diabb.precioustracker.core.domain.SessionSummary
 import com.diabb.precioustracker.core.domain.TimeSource
 import com.diabb.precioustracker.core.domain.TrackingController
 import com.diabb.precioustracker.core.domain.WearEngine
@@ -202,6 +203,40 @@ class HistoryViewModel @Inject constructor(
         }.flowOn(defaultDispatcher)
 
     @OptIn(ExperimentalCoroutinesApi::class)
+    fun observePreviousDayCarryoverSessions(date: LocalDate): Flow<ImmutableList<SessionSummary>> = refreshTicks
+        .onStart { emit(Unit) }
+        .map { timeSource.zoneId() }
+        .distinctUntilChanged()
+        .flatMapLatest { zone ->
+            val dayStart = date.atStartOfDay(zone).toInstant()
+            val dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant()
+            combine(
+                controller.sessionsOverlappingFlow(dayStart, dayEnd),
+                controller.settingsFlow,
+                refreshTicks.onStart { emit(Unit) },
+            ) { sessions, settings, _ ->
+                val now = timeSource.now()
+                val earlierSessions = sessions.filter {
+                    it.session.startedAt.atZone(zone).toLocalDate().isBefore(date)
+                }
+                WearEngine.computeDailySummaries(
+                    sessions = earlierSessions,
+                    goalHours = settings.goalHours,
+                    now = now,
+                    zone = zone,
+                )
+                    .flatMap { it.sessions }
+                    .filter { summary ->
+                        summary.segments.any { seg ->
+                            val segEnd = seg.endedAt ?: now
+                            seg.startedAt.isBefore(dayEnd) && segEnd.isAfter(dayStart)
+                        }
+                    }
+                    .toImmutableList()
+            }
+        }.flowOn(defaultDispatcher)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun observeSegmentsAroundDate(date: LocalDate): Flow<ImmutableList<SegmentSummary>> = refreshTicks
         .onStart { emit(Unit) }
         .map { timeSource.zoneId() }
@@ -277,10 +312,13 @@ class HistoryViewModel @Inject constructor(
     }
 
     private suspend fun applyRemovalCandidates(targetDate: LocalDate, resolved: ResolvedRemoveRange.Candidates, now: Instant): RemoveWearTimeResult {
+        // Same-day windows stay within [targetDate 00:00, targetDate+1 00:00), so omitting targetDate trims
+        // both targetDate sessions and overnight carryover from earlier days without touching targetDate+1.
+        val primaryTargetDate = if (resolved.nextDayStart == null) targetDate else null
         val primary = controller.removeWearTime(
             start = resolved.primaryStart,
             end = resolved.primaryEnd,
-            targetDate = targetDate,
+            targetDate = primaryTargetDate,
         )
         val nextStart = resolved.nextDayStart
         val nextEnd = resolved.nextDayEnd

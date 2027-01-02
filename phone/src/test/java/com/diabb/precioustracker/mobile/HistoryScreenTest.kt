@@ -396,6 +396,7 @@ class HistoryScreenTest {
         )
         var removedStart = 0L
         var removedEnd = 0L
+        var removedTargetDay: Long? = day.toEpochDay()
         composeRule.setContent {
             PreciousMobileTheme {
                 SessionRangeEditorScreen(
@@ -406,9 +407,10 @@ class HistoryScreenTest {
                     onSave = { _, _ -> },
                     initialRemoval = true,
                     dailySummaries = listOf(summary),
-                    onRemoveSave = { startMs, endMs, _ ->
+                    onRemoveSave = { startMs, endMs, targetDay ->
                         removedStart = startMs
                         removedEnd = endMs
+                        removedTargetDay = targetDay
                     },
                 )
             }
@@ -420,5 +422,6 @@ class HistoryScreenTest {
         composeRule.onNodeWithText("Day total: 4h to 3h30 / 15h").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Remove time").assertIsDisplayed().performClick()
         assertEquals(30L * 60_000L, removedEnd - removedStart)
+        assertEquals(null, removedTargetDay)
     }
 }

@@ -69,12 +69,16 @@ fun RemoveWearTimeRoute(dateIso: String, onFinished: () -> Unit, viewModel: Hist
     val daySummary by remember(viewModel, targetDate) {
         viewModel.observeDaySummary(targetDate)
     }.collectAsStateWithLifecycle(initialValue = null)
-    val existingSegments = remember(daySummary) {
-        daySummary?.sessions
-            ?.flatMap { it.segments }
-            ?.sortedBy { it.startedAt }
-            ?.toImmutableList()
-            ?: persistentListOf()
+    val carryoverSessions by remember(viewModel, targetDate) {
+        viewModel.observePreviousDayCarryoverSessions(targetDate)
+    }.collectAsStateWithLifecycle(initialValue = persistentListOf())
+    val existingSegments = remember(daySummary, carryoverSessions) {
+        buildList {
+            carryoverSessions.forEach { session -> addAll(session.segments) }
+            daySummary?.sessions?.forEach { session -> addAll(session.segments) }
+        }
+            .sortedBy { it.startedAt }
+            .toImmutableList()
     }
     var errorResult by remember { mutableStateOf<RemoveWearTimeResult?>(null) }
     var isSubmitting by remember { mutableStateOf(false) }

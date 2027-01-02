@@ -115,6 +115,11 @@ class LocalTrackingControllerTest {
             CommandStatus.NO_OVERLAP,
             controller.execute(WatchCommand.RemoveWearTime(prevDayEnd - h, prevDayEnd, targetDateEpochDay = todayEpochDay)).status,
         )
+        assertEquals(
+            CommandStatus.OK,
+            controller.execute(WatchCommand.RemoveWearTime(prevDayEnd - h, prevDayEnd, targetDateEpochDay = null)).status,
+        )
+        assertEquals(prevDayEnd - h, store.snapshotFlow.value?.sessions?.first { it.startedAtEpochMs == prevDayStart }?.endedAtEpochMs)
         assertEquals(CommandStatus.NO_OVERLAP, controller.execute(WatchCommand.RemoveWearTime(start + 5 * h, start + 6 * h)).status)
         assertEquals(CommandStatus.OK, controller.execute(WatchCommand.RemoveWearTime(start + h, start + 2 * h)).status)
         assertEquals(2, store.snapshotFlow.value?.sessions?.first { it.startedAtEpochMs == start }?.segments?.size)

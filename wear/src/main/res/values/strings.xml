@@ -44,6 +44,8 @@
     <string name="history_delete_session_title">Delete session?</string>
     <string name="history_session_manual_tag">Manual</string>
     <string name="history_segment_end_next_days">%1$s (+%2$dd)</string>
+    <string name="history_short_date_pattern">d/MM</string>
+    <string name="history_segment_previous_day_note">Counted on %1$s</string>
 
     <!-- Manual Session -->
     <string name="manual_title">Add session</string>
@@ -69,6 +71,7 @@
     <string name="dial_status_overlap">Overlap</string>
     <string name="dial_status_future">In future</string>
     <string name="dial_status_no_wear">No wear</string>
+    <string name="dial_status_previous_day">From %1$s</string>
     <plurals name="dial_a11y_step">
         <item quantity="one">Step precision: %1$d minute</item>
         <item quantity="other">Step precision: %1$d minutes</item>
