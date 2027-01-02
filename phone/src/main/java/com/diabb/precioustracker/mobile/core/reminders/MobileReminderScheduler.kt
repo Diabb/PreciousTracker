@@ -9,11 +9,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.text.format.DateFormat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.diabb.precioustracker.mobile.MainActivity
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.data.MobileModeStore
+import com.diabb.precioustracker.mobile.core.data.PersistentNotifConfig
+import com.diabb.precioustracker.shared.domain.DomainConstants
 import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.SnapshotActiveProgress
 import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
@@ -79,7 +82,7 @@ class MobileReminderScheduler @Inject constructor(
                 notificationManager?.cancel(type.requestCode)
             }
         }
-        updateOngoingNotification(progress, snapshot.settings, now)
+        updateOngoingNotification(progress, now, zone)
     }
 
     override fun cancelAll() {
@@ -106,54 +109,117 @@ class MobileReminderScheduler @Inject constructor(
         notificationManager?.notify(type.requestCode, builder.build())
     }
 
-    private fun updateOngoingNotification(progress: SnapshotActiveProgress, settings: SnapshotSettings, now: Instant) {
+    private fun updateOngoingNotification(progress: SnapshotActiveProgress, now: Instant, zone: ZoneId) {
         val manager = notificationManager ?: return
-        if (!modeStore.persistentNotifEnabled.value || progress.status == SnapshotWearStatus.IDLE || !hasPostNotificationsPermission()) {
+        val config = modeStore.persistentNotifConfig.value
+        val shouldShow = config.enabled && (progress.status != SnapshotWearStatus.IDLE || config.showWhenIdle)
+        if (!shouldShow || !hasPostNotificationsPermission()) {
             manager.cancel(ONGOING_NOTIF_ID)
             return
         }
         ensureChannel()
+        val visibility = if (config.showOnLockscreen) {
+            NotificationCompat.VISIBILITY_PUBLIC
+        } else {
+            NotificationCompat.VISIBILITY_PRIVATE
+        }
         val builder = NotificationCompat.Builder(context, CHANNEL_ONGOING_ID)
             .setSmallIcon(R.drawable.ic_precious)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setVisibility(visibility)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setContentIntent(launchPendingIntent(ONGOING_NOTIF_ID))
-        when (progress.status) {
+        val titleRes = when (progress.status) {
+            SnapshotWearStatus.WEARING -> R.string.tracker_status_wearing
+            SnapshotWearStatus.PAUSED -> R.string.tracker_status_paused
+            SnapshotWearStatus.IDLE -> R.string.tracker_status_idle
+        }
+        builder.setContentTitle(context.getString(titleRes))
+        val body = buildOngoingBody(progress, config, now, zone)
+        if (body != null) {
+            builder.setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
+        }
+        if (progress.status == SnapshotWearStatus.WEARING) {
+            builder
+                .setWhen(now.toEpochMilli() - progress.wornMillis)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+        } else {
+            builder
+                .setShowWhen(false)
+                .setUsesChronometer(false)
+        }
+        addOngoingActions(builder, progress.status, config)
+        manager.notify(ONGOING_NOTIF_ID, builder.build())
+    }
+
+    private fun buildOngoingBody(progress: SnapshotActiveProgress, config: PersistentNotifConfig, now: Instant, zone: ZoneId): String? {
+        val parts = mutableListOf<String>()
+        if (progress.status == SnapshotWearStatus.PAUSED) {
+            parts.add(DurationFormat.formatClock(progress.wornMillis))
+        }
+        if (progress.status != SnapshotWearStatus.IDLE && config.showProgressPercent) {
+            val pct = (progress.progress * PERCENT_SCALE).toInt().coerceAtLeast(0)
+            val progressText = if (progress.isGoalReached) {
+                context.getString(R.string.tracker_progress_done, pct)
+            } else {
+                val goalMillis = progress.goalHours.coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
+                val remainingMs = (goalMillis - progress.wornMillis).coerceAtLeast(0L)
+                context.getString(R.string.tracker_progress_remaining, pct, DurationFormat.formatCompact(remainingMs))
+            }
+            parts.add(progressText)
+        }
+        if (config.showGoalInfo) {
+            val goalText = if (progress.status == SnapshotWearStatus.WEARING && progress.isGoalReached && !config.showProgressPercent) {
+                context.getString(R.string.tracker_goal_reached)
+            } else {
+                context.getString(R.string.ongoing_goal_summary, progress.goalHours)
+            }
+            parts.add(goalText)
+        }
+        val estimatedEnd = progress.estimatedGoalEnd
+        val showEstimatedEnd = config.showEstimatedEnd && !progress.isGoalReached
+        if (progress.status == SnapshotWearStatus.WEARING && showEstimatedEnd && estimatedEnd != null) {
+            val currentLocale = context.resources.configuration.locales[0] ?: Locale.getDefault()
+            val endDisplay = DurationFormat.formatEstimatedEnd(
+                estimatedGoalEnd = estimatedEnd,
+                now = now,
+                zoneId = zone,
+                is24Hour = DateFormat.is24HourFormat(context),
+                locale = currentLocale,
+            )
+            val endRes = if (endDisplay.isNextDay) R.string.tracker_estimated_end_tomorrow else R.string.tracker_estimated_end
+            parts.add(context.getString(endRes, endDisplay.formattedTime))
+        }
+        return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+    }
+
+    private fun addOngoingActions(builder: NotificationCompat.Builder, status: SnapshotWearStatus, config: PersistentNotifConfig) {
+        when (status) {
             SnapshotWearStatus.WEARING -> {
-                val body = if (progress.isGoalReached) {
-                    context.getString(R.string.tracker_goal_reached)
-                } else {
-                    context.getString(R.string.ongoing_goal_summary, settings.goalHours)
+                if (config.showPauseResumeAction) {
+                    builder.addAction(R.drawable.ic_pause, context.getString(R.string.action_pause), actionPendingIntent(ACTION_PAUSE, REQ_PAUSE))
                 }
-                builder
-                    .setContentTitle(context.getString(R.string.tracker_status_wearing))
-                    .setContentText(body)
-                    .setWhen(now.toEpochMilli() - progress.wornMillis)
-                    .setShowWhen(true)
-                    .setUsesChronometer(true)
-                    .addAction(R.drawable.ic_pause, context.getString(R.string.action_pause), actionPendingIntent(ACTION_PAUSE, REQ_PAUSE))
-                    .addAction(R.drawable.ic_stop, context.getString(R.string.action_finish), actionPendingIntent(ACTION_FINISH, REQ_FINISH))
+                if (config.showFinishAction) {
+                    builder.addAction(R.drawable.ic_stop, context.getString(R.string.action_finish), actionPendingIntent(ACTION_FINISH, REQ_FINISH))
+                }
             }
             SnapshotWearStatus.PAUSED -> {
-                val body = context.getString(
-                    R.string.ongoing_paused_body,
-                    DurationFormat.formatClock(progress.wornMillis),
-                    settings.goalHours,
-                )
-                builder
-                    .setContentTitle(context.getString(R.string.tracker_status_paused))
-                    .setContentText(body)
-                    .setShowWhen(false)
-                    .setUsesChronometer(false)
-                    .addAction(R.drawable.ic_play, context.getString(R.string.action_resume), actionPendingIntent(ACTION_RESUME, REQ_RESUME))
-                    .addAction(R.drawable.ic_stop, context.getString(R.string.action_finish), actionPendingIntent(ACTION_FINISH, REQ_FINISH))
+                if (config.showPauseResumeAction) {
+                    builder.addAction(R.drawable.ic_play, context.getString(R.string.action_resume), actionPendingIntent(ACTION_RESUME, REQ_RESUME))
+                }
+                if (config.showFinishAction) {
+                    builder.addAction(R.drawable.ic_stop, context.getString(R.string.action_finish), actionPendingIntent(ACTION_FINISH, REQ_FINISH))
+                }
             }
-            SnapshotWearStatus.IDLE -> return
+            SnapshotWearStatus.IDLE -> {
+                if (config.showStartActionWhenIdle) {
+                    builder.addAction(R.drawable.ic_play, context.getString(R.string.action_start), actionPendingIntent(ACTION_START, REQ_START))
+                }
+            }
         }
-        manager.notify(ONGOING_NOTIF_ID, builder.build())
     }
 
     private fun hasPostNotificationsPermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -247,7 +313,6 @@ class MobileReminderScheduler @Inject constructor(
                 setSound(null, null)
                 enableVibration(false)
                 setShowBadge(false)
-                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
             }
             manager.createNotificationChannel(channel)
             manager.createNotificationChannel(ongoingChannel)
@@ -256,6 +321,7 @@ class MobileReminderScheduler @Inject constructor(
     }
 
     companion object {
+        private const val PERCENT_SCALE = 100f
         const val CHANNEL_ID = "precious_mobile_reminders"
         const val CHANNEL_ONGOING_ID = "precious_mobile_ongoing"
         const val ONGOING_NOTIF_ID = 1099

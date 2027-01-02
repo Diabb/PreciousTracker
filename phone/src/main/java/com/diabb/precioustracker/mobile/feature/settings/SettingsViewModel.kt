@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.diabb.precioustracker.mobile.core.data.MobileModeStore
 import com.diabb.precioustracker.mobile.core.data.MobileThemeMode
+import com.diabb.precioustracker.mobile.core.data.PersistentNotifConfig
 import com.diabb.precioustracker.mobile.core.datalayer.CompanionRepository
 import com.diabb.precioustracker.mobile.core.datalayer.ImportBackupResult
 import com.diabb.precioustracker.mobile.core.datalayer.MigrationConflictResolution
@@ -90,7 +91,7 @@ data class SettingsUiState(
     val themeMode: MobileThemeMode = MobileThemeMode.SYSTEM,
     val oledBlackEnabled: Boolean = false,
     val geekStatsEnabled: Boolean = false,
-    val persistentNotifEnabled: Boolean = false,
+    val persistentNotifConfig: PersistentNotifConfig = PersistentNotifConfig(),
     val watchUpdate: WatchUpdateUiState = WatchUpdateUiState(),
 ) {
     val isConnected: Boolean
@@ -101,7 +102,7 @@ private data class LocalPrefs(
     val themeMode: MobileThemeMode,
     val oledBlackEnabled: Boolean,
     val geekStatsEnabled: Boolean,
-    val persistentNotifEnabled: Boolean,
+    val persistentNotifConfig: PersistentNotifConfig,
 )
 
 @HiltViewModel
@@ -143,8 +144,8 @@ class SettingsViewModel @Inject constructor(
         mobileModeStore.themeMode,
         mobileModeStore.oledBlackEnabled,
         mobileModeStore.geekStatsEnabled,
-        mobileModeStore.persistentNotifEnabled,
-    ) { theme, oled, geek, persistentNotif -> LocalPrefs(theme, oled, geek, persistentNotif) }
+        mobileModeStore.persistentNotifConfig,
+    ) { theme, oled, geek, persistentNotifConfig -> LocalPrefs(theme, oled, geek, persistentNotifConfig) }
 
     private val baseStateFlow = combine(
         repository.snapshotFlow,
@@ -170,7 +171,7 @@ class SettingsViewModel @Inject constructor(
             themeMode = prefs.themeMode,
             oledBlackEnabled = prefs.oledBlackEnabled,
             geekStatsEnabled = prefs.geekStatsEnabled,
-            persistentNotifEnabled = prefs.persistentNotifEnabled,
+            persistentNotifConfig = prefs.persistentNotifConfig,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -179,7 +180,7 @@ class SettingsViewModel @Inject constructor(
             themeMode = mobileModeStore.themeMode.value,
             oledBlackEnabled = mobileModeStore.oledBlackEnabled.value,
             geekStatsEnabled = mobileModeStore.geekStatsEnabled.value,
-            persistentNotifEnabled = mobileModeStore.persistentNotifEnabled.value,
+            persistentNotifConfig = mobileModeStore.persistentNotifConfig.value,
         ),
     )
 
@@ -195,8 +196,8 @@ class SettingsViewModel @Inject constructor(
         mobileModeStore.setGeekStatsEnabled(enabled)
     }
 
-    fun setPersistentNotifEnabled(enabled: Boolean) {
-        mobileModeStore.setPersistentNotifEnabled(enabled)
+    fun updatePersistentNotifConfig(config: PersistentNotifConfig) {
+        mobileModeStore.setPersistentNotifConfig(config)
         reminderScheduler.sync(repository.snapshotFlow.value)
     }
 

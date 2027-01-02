@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import com.diabb.precioustracker.mobile.core.data.MobileThemeMode
+import com.diabb.precioustracker.mobile.core.data.PersistentNotifConfig
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousMobileTheme
 import com.diabb.precioustracker.mobile.feature.settings.SettingsScreen
@@ -84,7 +85,8 @@ class SettingsScreenTest {
         }
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Reminders"))
         composeRule.onNodeWithText("Reminders").assertIsDisplayed()
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Persistent tracking notification"))
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Phone notification"))
+        composeRule.onNodeWithText("Phone notification").assertIsDisplayed()
         composeRule.onNodeWithText("Persistent tracking notification").assertIsDisplayed().assertIsEnabled()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Import JSON"))
         composeRule.onNodeWithText("Import JSON").assertIsNotEnabled()
@@ -221,5 +223,30 @@ class SettingsScreenTest {
         composeRule.onNodeWithText("Send watch update?").assertIsDisplayed()
         composeRule.onNodeWithText("Send").performClick()
         assertTrue(confirmed)
+    }
+
+    @Test
+    fun `phone notification section reveals options when enabled and updates config`() {
+        var updated: PersistentNotifConfig? = null
+        composeRule.setContent {
+            PreciousMobileTheme {
+                SettingsScreen(
+                    state = SettingsUiState(
+                        settings = SnapshotSettings(goalHours = 15),
+                        hasSnapshot = true,
+                        connectionState = WatchConnectionState.Disconnected,
+                        persistentNotifConfig = PersistentNotifConfig(enabled = true),
+                    ),
+                    onUpdateSettings = {},
+                    onExportConfirmed = {},
+                    onImportClick = {},
+                    onClearConfirmed = {},
+                    onUpdatePersistentNotifConfig = { updated = it },
+                )
+            }
+        }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Show content on lock screen"))
+        composeRule.onNodeWithText("Show content on lock screen").assertIsDisplayed().performClick()
+        assertEquals(true, updated?.showOnLockscreen)
     }
 }

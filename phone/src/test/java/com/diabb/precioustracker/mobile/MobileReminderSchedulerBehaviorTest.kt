@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.test.core.app.ApplicationProvider
 import com.diabb.precioustracker.mobile.core.data.MobileModeStore
+import com.diabb.precioustracker.mobile.core.data.PersistentNotifConfig
 import com.diabb.precioustracker.mobile.core.reminders.MobileReminderScheduler
 import com.diabb.precioustracker.mobile.core.reminders.ReminderType
 import com.diabb.precioustracker.shared.protocol.CompanionSnapshot
@@ -138,11 +139,11 @@ class MobileReminderSchedulerBehaviorTest {
     }
 
     @Test
-    fun `ongoing notification is opt-in, shows chronometer while wearing, freezes while paused, and cancels when disabled or idle`() {
+    fun `ongoing notification respects PersistentNotifConfig for content, actions, idle, and lockscreen visibility`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val shadowManager = shadowOf(context.getSystemService(NotificationManager::class.java))
-        val modeStore = MobileModeStore.forTesting(initialCompanionMode = false, initialPersistentNotifEnabled = false)
+        val modeStore = MobileModeStore.forTesting(initialCompanionMode = false)
         val start = Instant.parse("2026-12-20T10:00:00Z")
         val now = start.plusSeconds(2 * 3_600L)
         val scheduler = MobileReminderScheduler(context, Clock.fixed(now, ZoneOffset.UTC), modeStore)
@@ -166,14 +167,43 @@ class MobileReminderSchedulerBehaviorTest {
         scheduler.sync(wearing)
         assertNull(shadowManager.getNotification(MobileReminderScheduler.ONGOING_NOTIF_ID))
 
-        modeStore.setPersistentNotifEnabled(true)
+        modeStore.setPersistentNotifConfig(PersistentNotifConfig(enabled = true))
         scheduler.sync(wearing)
         val wearingNotif = shadowManager.getNotification(MobileReminderScheduler.ONGOING_NOTIF_ID)
         assertNotNull(wearingNotif)
         assertTrue((wearingNotif.flags and Notification.FLAG_ONGOING_EVENT) != 0)
         assertTrue(wearingNotif.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertEquals(Notification.VISIBILITY_PRIVATE, wearingNotif.visibility)
+        val defaultBody = wearingNotif.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        assertTrue(defaultBody.contains("13%"))
+        assertTrue(defaultBody.contains("13h left"))
+        assertTrue(defaultBody.contains("Goal 15h"))
+        assertTrue(defaultBody.contains("Estimated end:"))
         assertEquals(listOf("Pause", "Finish"), wearingNotif.actions.map { it.title.toString() })
 
+        modeStore.setPersistentNotifConfig(
+            PersistentNotifConfig(
+                enabled = true,
+                showGoalInfo = false,
+                showEstimatedEnd = false,
+                showPauseResumeAction = false,
+                showFinishAction = false,
+                showOnLockscreen = true,
+            ),
+        )
+        scheduler.sync(wearing)
+        val minimalNotif = shadowManager.getNotification(MobileReminderScheduler.ONGOING_NOTIF_ID)
+        assertEquals(Notification.VISIBILITY_PUBLIC, minimalNotif.visibility)
+        assertEquals("13% · 13h left", minimalNotif.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+        assertTrue(minimalNotif.actions.isNullOrEmpty())
+
+        modeStore.setPersistentNotifConfig(
+            PersistentNotifConfig(
+                enabled = true,
+                showProgressPercent = false,
+                showGoalInfo = true,
+            ),
+        )
         val paused = wearing.copy(
             sessions = listOf(
                 wearing.sessions.single().copy(
@@ -186,11 +216,28 @@ class MobileReminderSchedulerBehaviorTest {
         val pausedNotif = shadowManager.getNotification(MobileReminderScheduler.ONGOING_NOTIF_ID)
         assertNotNull(pausedNotif)
         assertFalse(pausedNotif.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
-        assertEquals("02:00 worn · goal 15h", pausedNotif.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+        assertEquals("02:00 · Goal 15h", pausedNotif.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
         assertEquals(listOf("Resume", "Finish"), pausedNotif.actions.map { it.title.toString() })
 
-        modeStore.setPersistentNotifEnabled(false)
-        scheduler.sync(paused)
+        val idle = paused.copy(
+            sessions = listOf(
+                paused.sessions.single().copy(
+                    endedAtEpochMs = now.toEpochMilli(),
+                    state = SnapshotSessionState.COMPLETED,
+                ),
+            ),
+        )
+        scheduler.sync(idle)
+        assertNull(shadowManager.getNotification(MobileReminderScheduler.ONGOING_NOTIF_ID))
+
+        modeStore.setPersistentNotifConfig(PersistentNotifConfig(enabled = true, showWhenIdle = true, showStartActionWhenIdle = true))
+        scheduler.sync(idle)
+        val idleNotif = shadowManager.getNotification(MobileReminderScheduler.ONGOING_NOTIF_ID)
+        assertNotNull(idleNotif)
+        assertEquals(listOf("Start"), idleNotif.actions.map { it.title.toString() })
+
+        modeStore.setPersistentNotifConfig(PersistentNotifConfig(enabled = false))
+        scheduler.sync(idle)
         assertNull(shadowManager.getNotification(MobileReminderScheduler.ONGOING_NOTIF_ID))
     }
 }

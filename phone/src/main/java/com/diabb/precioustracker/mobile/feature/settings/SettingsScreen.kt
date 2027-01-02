@@ -51,6 +51,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.data.MobileThemeMode
+import com.diabb.precioustracker.mobile.core.data.PersistentNotifConfig
 import com.diabb.precioustracker.mobile.core.datalayer.MigrationConflictResolution
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
@@ -81,7 +82,7 @@ fun SettingsRoute(
     var showNotifDeniedDialog by rememberSaveable { mutableStateOf(false) }
     var showNotifRationaleDialog by rememberSaveable { mutableStateOf(false) }
     var pendingNotifSettings by remember { mutableStateOf<SnapshotSettings?>(null) }
-    var pendingPersistentNotifEnable by rememberSaveable { mutableStateOf(false) }
+    var pendingPersistentNotifConfig by remember { mutableStateOf<PersistentNotifConfig?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(MIME_JSON),
@@ -96,12 +97,12 @@ fun SettingsRoute(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         val pending = pendingNotifSettings
-        val pendingPersistent = pendingPersistentNotifEnable
+        val pendingConfig = pendingPersistentNotifConfig
         pendingNotifSettings = null
-        pendingPersistentNotifEnable = false
+        pendingPersistentNotifConfig = null
         if (granted) {
             if (pending != null) viewModel.updateSettings(pending)
-            if (pendingPersistent) viewModel.setPersistentNotifEnabled(true)
+            if (pendingConfig != null) viewModel.updatePersistentNotifConfig(pendingConfig)
         } else {
             showNotifDeniedDialog = true
         }
@@ -146,16 +147,16 @@ fun SettingsRoute(
         onSelectThemeMode = viewModel::setThemeMode,
         onToggleOledBlack = viewModel::setOledBlackEnabled,
         onToggleGeekStats = viewModel::setGeekStatsEnabled,
-        onTogglePersistentNotif = { enable ->
-            if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        onUpdatePersistentNotifConfig = { updated ->
+            if (!state.persistentNotifConfig.enabled && updated.enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
                 if (!granted) {
-                    pendingPersistentNotifEnable = true
+                    pendingPersistentNotifConfig = updated
                     showNotifRationaleDialog = true
                     return@SettingsScreen
                 }
             }
-            viewModel.setPersistentNotifEnabled(enable)
+            viewModel.updatePersistentNotifConfig(updated)
         },
     )
 
@@ -180,7 +181,7 @@ fun SettingsRoute(
         onDismissRationale = {
             showNotifRationaleDialog = false
             pendingNotifSettings = null
-            pendingPersistentNotifEnable = false
+            pendingPersistentNotifConfig = null
         },
         onOpenSettings = {
             showNotifDeniedDialog = false
@@ -271,7 +272,7 @@ fun SettingsScreen(
     onSelectThemeMode: (MobileThemeMode) -> Unit = {},
     onToggleOledBlack: (Boolean) -> Unit = {},
     onToggleGeekStats: (Boolean) -> Unit = {},
-    onTogglePersistentNotif: (Boolean) -> Unit = {},
+    onUpdatePersistentNotifConfig: (PersistentNotifConfig) -> Unit = {},
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -325,11 +326,15 @@ fun SettingsScreen(
                     enabled = enabled,
                     isCompanionMode = state.isCompanionMode,
                     is24Hour = is24Hour,
-                    persistentNotifEnabled = state.persistentNotifEnabled,
                     onUpdateSettings = onUpdateSettings,
-                    onTogglePersistentNotif = onTogglePersistentNotif,
                     onEditMorning = { activeDialog = SettingsDialog.MORNING_TIME },
                     onEditEvening = { activeDialog = SettingsDialog.EVENING_TIME },
+                )
+            }
+            item(key = "settings_phone_notif", contentType = "phone_notif") {
+                PhoneNotificationSectionCard(
+                    config = state.persistentNotifConfig,
+                    onUpdateConfig = onUpdatePersistentNotifConfig,
                 )
             }
             item(key = "settings_backup", contentType = "backup") {

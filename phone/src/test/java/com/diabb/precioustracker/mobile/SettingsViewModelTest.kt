@@ -6,6 +6,7 @@ import app.cash.turbine.test
 import com.diabb.precioustracker.mobile.core.data.LocalSnapshotStore
 import com.diabb.precioustracker.mobile.core.data.MobileModeStore
 import com.diabb.precioustracker.mobile.core.data.MobileThemeMode
+import com.diabb.precioustracker.mobile.core.data.PersistentNotifConfig
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.update.ApkInspectionResult
 import com.diabb.precioustracker.mobile.core.update.StagedWatchApk
@@ -195,7 +196,7 @@ class SettingsViewModelTest {
             assertEquals(MobileThemeMode.SYSTEM, initial.themeMode)
             assertFalse(initial.oledBlackEnabled)
             assertFalse(initial.geekStatsEnabled)
-            assertFalse(initial.persistentNotifEnabled)
+            assertEquals(PersistentNotifConfig(), initial.persistentNotifConfig)
 
             viewModel.setOledBlackEnabled(true)
             assertTrue(awaitItem().oledBlackEnabled)
@@ -207,8 +208,9 @@ class SettingsViewModelTest {
             assertTrue(awaitItem().geekStatsEnabled)
 
             val syncsBefore = scheduler.syncCalls
-            viewModel.setPersistentNotifEnabled(true)
-            assertTrue(awaitItem().persistentNotifEnabled)
+            val updatedConfig = PersistentNotifConfig(enabled = true, showWhenIdle = true, showOnLockscreen = true)
+            viewModel.updatePersistentNotifConfig(updatedConfig)
+            assertEquals(updatedConfig, awaitItem().persistentNotifConfig)
             assertEquals(syncsBefore + 1, scheduler.syncCalls)
             cancelAndIgnoreRemainingEvents()
         }
