@@ -177,7 +177,9 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
         if (!canPostNotifications()) return
         val manager = notificationManager ?: return
         ensureChannel(manager)
-        val launchIntent = Intent(context, WatchUpdateActivity::class.java)
+        val launchIntent = Intent(context, WatchUpdateActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
         val contentIntent = PendingIntent.getActivity(
             context,
             NOTIFICATION_ID,
@@ -191,6 +193,7 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
+            .extend(NotificationCompat.WearableExtender().setHintContentIntentLaunchesActivity(true))
             .build()
         manager.notify(NOTIFICATION_ID, notification)
     }
@@ -262,7 +265,9 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
         val manager = notificationManager ?: return
         ensureChannel(manager)
 
-        val launchIntent = Intent(context, WatchUpdateActivity::class.java)
+        val launchIntent = Intent(context, WatchUpdateActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
         val contentIntent = PendingIntent.getActivity(
             context,
             NOTIFICATION_ID,
@@ -276,6 +281,7 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
+            .extend(NotificationCompat.WearableExtender().setHintContentIntentLaunchesActivity(true))
             .build()
         manager.notify(NOTIFICATION_ID, notification)
     }

@@ -39,8 +39,14 @@ class MobileReminderSchedulerBehaviorTest {
         val scheduler = MobileReminderScheduler(context, clock)
 
         scheduler.showNotification(ReminderType.GOAL_REACHED)
+        scheduler.showNotification(ReminderType.PROLONGED_PAUSE)
         scheduler.showNotification(ReminderType.MORNING)
-        assertTrue(shadowManager.allNotifications.isNotEmpty())
+        val goalActions = shadowManager.getNotification(ReminderType.GOAL_REACHED.requestCode).actions.map { it.title.toString() }
+        val pauseActions = shadowManager.getNotification(ReminderType.PROLONGED_PAUSE.requestCode).actions.map { it.title.toString() }
+        val morningActions = shadowManager.getNotification(ReminderType.MORNING.requestCode).actions.map { it.title.toString() }
+        assertTrue(goalActions == listOf("Finish"))
+        assertTrue(pauseActions == listOf("Resume", "Finish"))
+        assertTrue(morningActions == listOf("Start"))
 
         scheduler.cancelAll()
         assertTrue(shadowManager.allNotifications.isEmpty())
