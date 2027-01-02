@@ -83,6 +83,7 @@ class AdvancedAnalyticsTest {
         assertEquals(2, months[0].trackedDays)
         assertEquals(1, months[0].evaluatedDays)
         assertEquals(100, months[0].successRatePercent)
+        assertEquals(15 * hourMs, months[0].averageActiveDayMillis)
         assertEquals(0, months[0].deltaSuccessRateVsPrevious)
 
         assertEquals(YearMonth.of(2026, 11), months[1].yearMonth)

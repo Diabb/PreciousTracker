@@ -102,7 +102,7 @@ object AdvancedAnalytics {
             val evaluatedDays = evaluated.size
             val goalMetDays = days.count { it.goalReached }
             val totalWornMillis = days.sumOf { it.totalMillis }
-            val averageActiveDayMillis = totalWornMillis / trackedDays
+            val averageActiveDayMillis = if (evaluatedDays > 0) evaluated.sumOf { it.totalMillis } / evaluatedDays else 0L
             val successRatePercent = if (evaluatedDays > 0) {
                 ((goalMetDays * PERCENT_SCALE) / evaluatedDays).roundToInt().coerceIn(0, 100)
             } else {
@@ -164,7 +164,7 @@ object AdvancedAnalytics {
             } else {
                 0
             }
-            val averageMillis = if (days.isNotEmpty()) days.sumOf { it.totalMillis } / days.size else 0L
+            val averageMillis = if (evaluatedDays > 0) evaluated.sumOf { it.totalMillis } / evaluatedDays else 0L
             WeekdayStatsPoint(
                 dayOfWeek = dayOfWeek,
                 evaluatedDays = evaluatedDays,
