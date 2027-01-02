@@ -191,6 +191,7 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
+            .extend(NotificationCompat.WearableExtender().setHintContentIntentLaunchesActivity(true))
             .build()
         manager.notify(NOTIFICATION_ID, notification)
     }
@@ -276,6 +277,7 @@ class WatchUpdateManager @Inject constructor(@ApplicationContext private val con
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
+            .extend(NotificationCompat.WearableExtender().setHintContentIntentLaunchesActivity(true))
             .build()
         manager.notify(NOTIFICATION_ID, notification)
     }

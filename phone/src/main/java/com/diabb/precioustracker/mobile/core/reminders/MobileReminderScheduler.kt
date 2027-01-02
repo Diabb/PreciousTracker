@@ -99,15 +99,40 @@ class MobileReminderScheduler @Inject constructor(@ApplicationContext private va
             launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_precious)
             .setContentTitle(context.getString(type.titleRes))
             .setContentText(context.getString(type.bodyRes))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
-            .build()
-        notificationManager?.notify(type.requestCode, notification)
+        addActions(builder, type)
+        notificationManager?.notify(type.requestCode, builder.build())
+    }
+
+    private fun addActions(builder: NotificationCompat.Builder, type: ReminderType) {
+        when (type) {
+            ReminderType.GOAL_REACHED -> {
+                builder.addAction(R.drawable.ic_stop, context.getString(R.string.action_finish), actionPendingIntent(ACTION_FINISH, REQ_FINISH))
+            }
+            ReminderType.PROLONGED_PAUSE -> {
+                builder.addAction(R.drawable.ic_play, context.getString(R.string.action_resume), actionPendingIntent(ACTION_RESUME, REQ_RESUME))
+                builder.addAction(R.drawable.ic_stop, context.getString(R.string.action_finish), actionPendingIntent(ACTION_FINISH, REQ_FINISH))
+            }
+            ReminderType.MORNING, ReminderType.EVENING -> {
+                builder.addAction(R.drawable.ic_play, context.getString(R.string.action_start), actionPendingIntent(ACTION_START, REQ_START))
+            }
+        }
+    }
+
+    private fun actionPendingIntent(action: String, requestCode: Int): PendingIntent {
+        val intent = Intent(context, MobileReminderReceiver::class.java).setAction(action)
+        return PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     private fun schedule(type: ReminderType, triggerAtMs: Long) {
@@ -161,7 +186,13 @@ class MobileReminderScheduler @Inject constructor(@ApplicationContext private va
     companion object {
         const val CHANNEL_ID = "precious_mobile_reminders"
         const val ACTION_TRIGGER_REMINDER = "com.diabb.precioustracker.mobile.ACTION_TRIGGER_REMINDER"
+        const val ACTION_START = "com.diabb.precioustracker.mobile.ACTION_START"
+        const val ACTION_RESUME = "com.diabb.precioustracker.mobile.ACTION_RESUME"
+        const val ACTION_FINISH = "com.diabb.precioustracker.mobile.ACTION_FINISH"
         const val EXTRA_REMINDER_TYPE = "reminder_type"
+        private const val REQ_START = 101
+        private const val REQ_RESUME = 102
+        private const val REQ_FINISH = 104
         internal const val DAILY_RESCHEDULE_LEAD_SECONDS = 120L
         private const val PAUSE_REMINDER_DELAY_MS = 2L * 3_600_000L
         private const val GOAL_ALARM_BUFFER_MS = 2_000L

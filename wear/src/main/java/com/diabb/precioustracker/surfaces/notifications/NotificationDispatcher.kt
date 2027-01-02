@@ -84,6 +84,7 @@ class NotificationDispatcher @Inject constructor(@param:ApplicationContext priva
             .addAction(R.drawable.ic_stop, context.getString(R.string.tracker_action_finish), finishAction)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .extend(NotificationCompat.WearableExtender().setHintContentIntentLaunchesActivity(true))
             .build()
         notifySafely(NOTIF_ID_GOAL, notification)
     }
@@ -102,6 +103,7 @@ class NotificationDispatcher @Inject constructor(@param:ApplicationContext priva
             .addAction(R.drawable.ic_play, context.getString(R.string.tracker_action_resume), resumeAction)
             .addAction(R.drawable.ic_stop, context.getString(R.string.tracker_action_finish), finishAction)
             .setAutoCancel(true)
+            .extend(NotificationCompat.WearableExtender().setHintContentIntentLaunchesActivity(true))
             .build()
         notifySafely(NOTIF_ID_PAUSE, notification)
     }
@@ -118,6 +120,7 @@ class NotificationDispatcher @Inject constructor(@param:ApplicationContext priva
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .addAction(R.drawable.ic_play, context.getString(R.string.tracker_action_start), startAction)
             .setAutoCancel(true)
+            .extend(NotificationCompat.WearableExtender().setHintContentIntentLaunchesActivity(true))
             .build()
         notifySafely(NOTIF_ID_MORNING, notification)
     }
@@ -134,6 +137,7 @@ class NotificationDispatcher @Inject constructor(@param:ApplicationContext priva
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .addAction(R.drawable.ic_play, context.getString(R.string.tracker_action_start), startAction)
             .setAutoCancel(true)
+            .extend(NotificationCompat.WearableExtender().setHintContentIntentLaunchesActivity(true))
             .build()
         notifySafely(NOTIF_ID_EVENING, notification)
     }
