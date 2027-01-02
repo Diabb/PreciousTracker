@@ -121,6 +121,7 @@
     <string name="medical_adjust_minus">-7j</string>
     <string name="medical_adjust_plus">+7j</string>
     <string name="medical_reset_auto">Auto (+90j)</string>
+    <string name="medical_set_next_test">Définir une date</string>
 
     <!-- Settings -->
     <string name="settings_title">Réglages</string>

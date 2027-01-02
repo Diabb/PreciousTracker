@@ -304,7 +304,6 @@ private fun NextTestCard(
 
     Card(
         onClick = onClick,
-        enabled = uiState.nextTestDate != null,
         transformation = transformation,
         modifier = modifier,
     ) {
@@ -327,11 +326,19 @@ private fun NextTestCard(
                 color = accent,
                 textAlign = TextAlign.Center,
             )
-            uiState.nextTestDate?.let { date ->
+            val date = uiState.nextTestDate
+            if (date != null) {
                 Text(
                     text = date.atZone(uiState.zoneId).toLocalDate().format(dateFormatter),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.medical_set_next_test),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center,
                 )
             }

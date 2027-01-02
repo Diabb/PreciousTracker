@@ -70,6 +70,7 @@ internal fun HistoryCalendarCard(
     }
     val canGoNext = displayedMonth.isBefore(YearMonth.from(today))
     val firstDay = displayedMonth.atDay(1)
+    // Product rule (UX-12): calendar weeks always start on Monday regardless of locale.
     val leadingEmpty = firstDay.dayOfWeek.value - 1
     val daysInMonth = displayedMonth.lengthOfMonth()
     val totalSlots = leadingEmpty + daysInMonth

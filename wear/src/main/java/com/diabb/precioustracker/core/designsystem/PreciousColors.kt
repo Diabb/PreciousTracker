@@ -32,7 +32,7 @@ object PreciousTokens {
     val LavaEmber = Color(0xFFFF7043)
     val ConflictCrimsonBorder = Color(0xFFA8201A)
     val ConflictCrimsonTint = Color(0xFF210A07)
-    val LavaConfirm = Color(0xFFD84315)
+    val LavaConfirm = Color(0xFFC63A10)
     val OnLavaConfirm = Color(0xFFFFF5EC)
 
     val DialSurfaceDark = Color(0xFF1A1B1D)
