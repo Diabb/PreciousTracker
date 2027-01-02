@@ -128,7 +128,7 @@ private fun CompactWidgetContent(context: Context, state: WidgetUiState, ringBit
                             text = badgeText,
                             style = TextStyle(
                                 color = ColorProvider(accent),
-                                fontSize = 9.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Medium,
                             ),
                             maxLines = 1,

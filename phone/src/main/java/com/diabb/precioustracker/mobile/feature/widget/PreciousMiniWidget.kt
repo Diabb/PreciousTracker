@@ -85,7 +85,7 @@ private fun MiniWidgetContent(context: Context, state: WidgetUiState, ringBitmap
                 text = "${state.percent}%",
                 style = TextStyle(
                     color = ColorProvider(accent),
-                    fontSize = 9.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
                 ),
                 maxLines = 1,

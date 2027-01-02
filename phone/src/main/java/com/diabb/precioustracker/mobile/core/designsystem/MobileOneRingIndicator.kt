@@ -74,19 +74,19 @@ private const val OVERTIME_GLOW_RED = 0xFFFF5252.toInt()
 private const val OVERTIME_CORE_CORAL = 0xFFFFCDD2.toInt()
 private const val PAUSED_COOLED_BRONZE = 0xFFC88A4B.toInt()
 
-private const val LIGHT_INACTIVE_SLATE_BRONZE = 0xFFC9BFB0.toInt()
-private const val LIGHT_EMBER_DEEP_RUST = 0xFFD47A00.toInt()
-private const val LIGHT_GLOW_BURNT_ORANGE = 0xFFE8981A.toInt()
-private const val LIGHT_CORE_BRONZE_AMBER = 0xFFB87400.toInt()
-private const val LIGHT_CORE_BURNISHED_GOLD = 0xFFC88600.toInt()
-private const val LIGHT_CORE_HOT_COPPER = 0xFFE0A31A.toInt()
-private const val LIGHT_CORE_FEATHER_AMBER = 0xBFE8981A.toInt()
-private const val LIGHT_CORE_FEATHER_ORANGE = 0x4DD47A00.toInt()
-private const val LIGHT_CORE_FEATHER_TRANSPARENT = 0x00D47A00
+private const val LIGHT_INACTIVE_SLATE_BRONZE = 0xFF94897B.toInt()
+private const val LIGHT_EMBER_DEEP_RUST = 0xFFB86600.toInt()
+private const val LIGHT_GLOW_BURNT_ORANGE = 0xFFC47600.toInt()
+private const val LIGHT_CORE_BRONZE_AMBER = 0xFF9E5E00.toInt()
+private const val LIGHT_CORE_BURNISHED_GOLD = 0xFFB36E00.toInt()
+private const val LIGHT_CORE_HOT_COPPER = 0xFFBD7800.toInt()
+private const val LIGHT_CORE_FEATHER_AMBER = 0xBFC47600.toInt()
+private const val LIGHT_CORE_FEATHER_ORANGE = 0x4DB86600.toInt()
+private const val LIGHT_CORE_FEATHER_TRANSPARENT = 0x00B86600
 private const val LIGHT_OVERTIME_EMBER = 0xFF8E1111.toInt()
 private const val LIGHT_OVERTIME_GLOW = 0xFFB71C1C.toInt()
 private const val LIGHT_OVERTIME_CORE = 0xFF750909.toInt()
-private const val LIGHT_PAUSED_BRONZE = 0xFFA97B3A.toInt()
+private const val LIGHT_PAUSED_BRONZE = 0xFF8F642B.toInt()
 
 private enum class RingMode { THERMAL, PAUSED, OVERTIME }
 
