@@ -27,52 +27,52 @@ import androidx.compose.ui.unit.IntSize
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.createBitmap
 import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.shared.domain.OneRingTokens
 import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Color as AndroidColor
 
-private const val ONE_RING_INSCRIPTION =
-    "q7AR`N8 17zE6R= y5^ 7b% 1`M z~Vq 4t\$ y6Et= 5#2 5% 4`V 2lDj`B 7.J1~B5 w5%2 4t\$"
+private const val ONE_RING_INSCRIPTION = OneRingTokens.INSCRIPTION
 
-private const val ARC_START_ANGLE = 90f
-private const val ARC_SWEEP_ANGLE = 359.5f
-private const val ARC_FILL_RATIO = 0.96f
-private const val RING_INSET_RATIO = 0.080f
-private const val TEXT_SIZE_RATIO = 0.056f
-private const val V_OFFSET_RATIO = 0.20f
+private const val ARC_START_ANGLE = OneRingTokens.FULL_CIRCLE_START_ANGLE
+private const val ARC_SWEEP_ANGLE = OneRingTokens.FULL_CIRCLE_SWEEP_ANGLE
+private const val ARC_FILL_RATIO = OneRingTokens.ARC_FILL_RATIO
+private const val RING_INSET_RATIO = OneRingTokens.FULL_CIRCLE_INSET_RATIO
+private const val TEXT_SIZE_RATIO = OneRingTokens.FULL_CIRCLE_TEXT_SIZE_RATIO
+private const val V_OFFSET_RATIO = OneRingTokens.FULL_CIRCLE_V_OFFSET_RATIO
 private const val FULL_CIRCLE_DEG = 360.0
 private const val FULL_CIRCLE_DEG_F = 360f
-private const val EMBER_BLUR_PX = 16f
-private const val GLOW_BLUR_PX = 12f
-private const val EMBER_STROKE_PX = 3.4f
-private const val GLOW_STROKE_PX = 2.0f
-private const val CORE_FEATHER_DEG = 34f
-private const val GLOW_FEATHER_DEG = 42f
-private const val EMBER_FEATHER_DEG = 50f
-private const val SOFT_FEATHER_DEG = 28f
+private const val EMBER_BLUR_PX = OneRingTokens.EMBER_BLUR_RADIUS_PX
+private const val GLOW_BLUR_PX = OneRingTokens.GLOW_BLUR_RADIUS_PX
+private const val EMBER_STROKE_PX = OneRingTokens.EMBER_STROKE_WIDTH_PX
+private const val GLOW_STROKE_PX = OneRingTokens.GLOW_STROKE_WIDTH_PX
+private const val CORE_FEATHER_DEG = OneRingTokens.CORE_FEATHER_DEG
+private const val GLOW_FEATHER_DEG = OneRingTokens.GLOW_FEATHER_DEG
+private const val EMBER_FEATHER_DEG = OneRingTokens.EMBER_FEATHER_DEG
+private const val SOFT_FEATHER_DEG = OneRingTokens.SOFT_FEATHER_DEG
 private const val ENTRY_FEATHER_DEG = 20f
-private const val PROGRESS_EPSILON = 0.001f
-private const val PROGRESS_FULL = 0.999f
-private const val MIN_ACTIVE_IGNITION = 0.015f
-private const val MIN_TEXT_SIZE_PX = 16f
-private const val SHADER_STEPS = 100
-private const val MID_FRAC_RATIO = 0.62f
+private const val PROGRESS_EPSILON = OneRingTokens.PROGRESS_EPSILON
+private const val PROGRESS_FULL = OneRingTokens.PROGRESS_FULL
+private const val MIN_ACTIVE_IGNITION = OneRingTokens.MIN_ACTIVE_IGNITION
+private const val MIN_TEXT_SIZE_PX = OneRingTokens.MIN_TEXT_SIZE_PX
+private const val SHADER_STEPS = OneRingTokens.SHADER_QUANTIZE_STEPS
+private const val MID_FRAC_RATIO = OneRingTokens.SHADER_MID_RATIO
 
-private const val INACTIVE_COPPER_BRONZE = 0xFF5A3B22.toInt()
-private const val EMBER_OUTER_RED_ORANGE = 0xFFD84300.toInt()
-private const val ACTIVE_GLOW_ORANGE = 0xFFFF6D00.toInt()
-private const val CORE_MOLTEN_AMBER = 0xFFFFB300.toInt()
-private const val CORE_INCANDESCENT_GOLD = 0xFFFFD54F.toInt()
-private const val CORE_WHITE_HOT_GOLD = 0xFFFFF5CC.toInt()
-private const val CORE_FEATHER_AMBER = 0xBFFF9E00.toInt()
-private const val CORE_FEATHER_ORANGE = 0x4DFF6D00.toInt()
-private const val CORE_FEATHER_TRANSPARENT = 0x00D84300
-private const val OVERTIME_EMBER_CRIMSON = 0xFFB71C1C.toInt()
-private const val OVERTIME_GLOW_RED = 0xFFFF5252.toInt()
-private const val OVERTIME_CORE_CORAL = 0xFFFFCDD2.toInt()
-private const val PAUSED_COOLED_BRONZE = 0xFFC88A4B.toInt()
+private const val INACTIVE_COPPER_BRONZE = OneRingTokens.INACTIVE_COPPER_BRONZE
+private const val EMBER_OUTER_RED_ORANGE = OneRingTokens.EMBER_OUTER_RED_ORANGE
+private const val ACTIVE_GLOW_ORANGE = OneRingTokens.ACTIVE_GLOW_ORANGE
+private const val CORE_MOLTEN_AMBER = OneRingTokens.CORE_MOLTEN_AMBER
+private const val CORE_INCANDESCENT_GOLD = OneRingTokens.CORE_INCANDESCENT_GOLD
+private const val CORE_WHITE_HOT_GOLD = OneRingTokens.CORE_WHITE_HOT_GOLD
+private const val CORE_FEATHER_AMBER = OneRingTokens.CORE_FEATHER_AMBER
+private const val CORE_FEATHER_ORANGE = OneRingTokens.CORE_FEATHER_ORANGE
+private const val CORE_FEATHER_TRANSPARENT = OneRingTokens.CORE_FEATHER_TRANSPARENT
+private const val OVERTIME_EMBER_CRIMSON = OneRingTokens.OVERTIME_EMBER_CRIMSON
+private const val OVERTIME_GLOW_RED = OneRingTokens.OVERTIME_GLOW_RED
+private const val OVERTIME_CORE_CORAL = OneRingTokens.OVERTIME_CORE_CORAL
+private const val PAUSED_COOLED_BRONZE = OneRingTokens.PAUSED_COOLED_BRONZE
 
 private const val LIGHT_INACTIVE_SLATE_BRONZE = 0xFF94897B.toInt()
 private const val LIGHT_EMBER_DEEP_RUST = 0xFFB86600.toInt()
