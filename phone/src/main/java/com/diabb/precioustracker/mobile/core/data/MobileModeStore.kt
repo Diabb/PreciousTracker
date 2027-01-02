@@ -33,6 +33,7 @@ class MobileModeStore private constructor(
     initialThemeMode: MobileThemeMode = MobileThemeMode.SYSTEM,
     initialOledBlackEnabled: Boolean = false,
     initialGeekStatsEnabled: Boolean = false,
+    initialPersistentNotifEnabled: Boolean = false,
 ) {
     @Inject
     constructor(@ApplicationContext context: Context) : this(
@@ -48,6 +49,7 @@ class MobileModeStore private constructor(
             prefs.getString(KEY_THEME_MODE, null) == MobileThemeMode.LEGACY_OLED_NAME,
         ),
         initialGeekStatsEnabled = prefs.getBoolean(KEY_GEEK_STATS_ENABLED, false),
+        initialPersistentNotifEnabled = prefs.getBoolean(KEY_PERSISTENT_NOTIF_ENABLED, false),
     )
 
     private val _isCompanionMode = MutableStateFlow(initialCompanionMode)
@@ -61,6 +63,9 @@ class MobileModeStore private constructor(
 
     private val _geekStatsEnabled = MutableStateFlow(initialGeekStatsEnabled)
     val geekStatsEnabled: StateFlow<Boolean> = _geekStatsEnabled.asStateFlow()
+
+    private val _persistentNotifEnabled = MutableStateFlow(initialPersistentNotifEnabled)
+    val persistentNotifEnabled: StateFlow<Boolean> = _persistentNotifEnabled.asStateFlow()
 
     fun setCompanionMode(enabled: Boolean) {
         prefs?.edit { putBoolean(KEY_COMPANION_MODE, enabled) }
@@ -82,24 +87,32 @@ class MobileModeStore private constructor(
         _geekStatsEnabled.value = enabled
     }
 
+    fun setPersistentNotifEnabled(enabled: Boolean) {
+        prefs?.edit { putBoolean(KEY_PERSISTENT_NOTIF_ENABLED, enabled) }
+        _persistentNotifEnabled.value = enabled
+    }
+
     companion object {
         private const val PREFS_NAME = "precious_mobile_mode"
         private const val KEY_COMPANION_MODE = "companion_mode_sticky"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_OLED_BLACK_ENABLED = "oled_black_enabled"
         private const val KEY_GEEK_STATS_ENABLED = "geek_stats_enabled"
+        private const val KEY_PERSISTENT_NOTIF_ENABLED = "persistent_notif_enabled"
 
         fun forTesting(
             initialCompanionMode: Boolean,
             initialThemeMode: MobileThemeMode = MobileThemeMode.SYSTEM,
             initialOledBlackEnabled: Boolean = false,
             initialGeekStatsEnabled: Boolean = false,
+            initialPersistentNotifEnabled: Boolean = false,
         ): MobileModeStore = MobileModeStore(
             prefs = null,
             initialCompanionMode = initialCompanionMode,
             initialThemeMode = initialThemeMode,
             initialOledBlackEnabled = initialOledBlackEnabled,
             initialGeekStatsEnabled = initialGeekStatsEnabled,
+            initialPersistentNotifEnabled = initialPersistentNotifEnabled,
         )
     }
 }

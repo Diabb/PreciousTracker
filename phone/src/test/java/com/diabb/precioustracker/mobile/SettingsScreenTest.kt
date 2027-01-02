@@ -84,6 +84,8 @@ class SettingsScreenTest {
         }
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Reminders"))
         composeRule.onNodeWithText("Reminders").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Persistent tracking notification"))
+        composeRule.onNodeWithText("Persistent tracking notification").assertIsDisplayed().assertIsEnabled()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Import JSON"))
         composeRule.onNodeWithText("Import JSON").assertIsNotEnabled()
         composeRule.onNodeWithText("Export JSON").assertIsEnabled().performClick()

@@ -29,7 +29,7 @@ Pour se forger une carte mentale exacte du projet en quelques minutes :
 - **Confidentialité non négociable :**
   - **Zéro permission `INTERNET`** sur `:wear` et `:phone`, et zéro dépendance réseau, analytics ou crash reporting cloud (`DataClient` cloud exclu — voir **ADR-07**).
   - `android:allowBackup="false"` et règles `data_extraction_rules.xml` restrictives.
-  - Notifications ponctuelles uniquement, en `VISIBILITY_PRIVATE` (pas de texte sensible sur écran verrouillé, pas de notification permanente).
+  - Notifications en `VISIBILITY_PRIVATE` (pas de texte sensible sur écran verrouillé ; notification de suivi persistante opt-in sur `:phone`, désactivée par défaut, sans service au premier plan).
 - **Internationalisation :** Anglais (`values/strings.xml`) et Français (`values-fr/strings.xml`) filtrés via `localeFilters += listOf("en", "fr")`. Parité stricte entre les deux langues et **zéro emoji** dans les chaînes UI et notifications.
 
 ---

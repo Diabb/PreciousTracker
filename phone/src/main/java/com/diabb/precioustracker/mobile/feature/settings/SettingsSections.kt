@@ -198,7 +198,9 @@ internal fun RemindersSectionCard(
     enabled: Boolean,
     isCompanionMode: Boolean,
     is24Hour: Boolean,
+    persistentNotifEnabled: Boolean,
     onUpdateSettings: (SnapshotSettings) -> Unit,
+    onTogglePersistentNotif: (Boolean) -> Unit,
     onEditMorning: () -> Unit,
     onEditEvening: () -> Unit,
 ) {
@@ -233,6 +235,13 @@ internal fun RemindersSectionCard(
                 timeText = DurationFormat.formatLocalTime(settings.eveningHour, settings.eveningMinute, is24Hour),
                 onTimeClick = onEditEvening,
             ) { onUpdateSettings(settings.copy(eveningNotifEnabled = it)) }
+            HorizontalDivider(color = LocalPreciousMobilePalette.current.hairline.copy(alpha = 0.35f))
+            DisplaySwitchRow(
+                title = stringResource(R.string.settings_persistent_notif),
+                subtitle = stringResource(R.string.settings_persistent_notif_subtitle),
+                checked = persistentNotifEnabled,
+                onCheckedChange = onTogglePersistentNotif,
+            )
             val anyReminderEnabled = listOf(
                 settings.goalNotifEnabled,
                 settings.pauseNotifEnabled,

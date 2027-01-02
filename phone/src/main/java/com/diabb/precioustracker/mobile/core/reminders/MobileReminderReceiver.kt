@@ -58,6 +58,7 @@ class MobileReminderReceiver : BroadcastReceiver() {
     private suspend fun handleIntent(intent: Intent) {
         val command = when (intent.action) {
             MobileReminderScheduler.ACTION_START -> WatchCommand.Start
+            MobileReminderScheduler.ACTION_PAUSE -> WatchCommand.Pause
             MobileReminderScheduler.ACTION_RESUME -> WatchCommand.Resume
             MobileReminderScheduler.ACTION_FINISH -> WatchCommand.Finish
             else -> null

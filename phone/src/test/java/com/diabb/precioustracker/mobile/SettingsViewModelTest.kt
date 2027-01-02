@@ -70,7 +70,7 @@ class SettingsViewModelTest {
 
         val fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC)
         val repo = testCompanionRepository(bridge, store, fixedClock, MobileModeStore.forTesting(true), testDispatcher)
-        val viewModel = SettingsViewModel(repo, MobileModeStore.forTesting(false), fixedClock, noopInspector, WatchUpdateStatusHub())
+        val viewModel = SettingsViewModel(repo, MobileModeStore.forTesting(false), FakeReminderScheduler(), fixedClock, noopInspector, WatchUpdateStatusHub())
 
         val outStream = ByteArrayOutputStream()
         val uri = mockk<Uri>()
@@ -147,7 +147,7 @@ class SettingsViewModelTest {
                 clearCalls++
             }
         }
-        val viewModel = SettingsViewModel(repo, MobileModeStore.forTesting(false), fixedClock, inspector, WatchUpdateStatusHub())
+        val viewModel = SettingsViewModel(repo, MobileModeStore.forTesting(false), FakeReminderScheduler(), fixedClock, inspector, WatchUpdateStatusHub())
         val resolver = mockk<ContentResolver>()
         val uri = mockk<Uri>()
 
@@ -187,13 +187,15 @@ class SettingsViewModelTest {
         val fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC)
         val modeStore = MobileModeStore.forTesting(false)
         val repo = testCompanionRepository(bridge, store, fixedClock, modeStore, testDispatcher)
-        val viewModel = SettingsViewModel(repo, modeStore, fixedClock, noopInspector, WatchUpdateStatusHub())
+        val scheduler = FakeReminderScheduler()
+        val viewModel = SettingsViewModel(repo, modeStore, scheduler, fixedClock, noopInspector, WatchUpdateStatusHub())
 
         viewModel.uiState.test {
             val initial = awaitItem()
             assertEquals(MobileThemeMode.SYSTEM, initial.themeMode)
             assertFalse(initial.oledBlackEnabled)
             assertFalse(initial.geekStatsEnabled)
+            assertFalse(initial.persistentNotifEnabled)
 
             viewModel.setOledBlackEnabled(true)
             assertTrue(awaitItem().oledBlackEnabled)
@@ -203,6 +205,11 @@ class SettingsViewModelTest {
 
             viewModel.setGeekStatsEnabled(true)
             assertTrue(awaitItem().geekStatsEnabled)
+
+            val syncsBefore = scheduler.syncCalls
+            viewModel.setPersistentNotifEnabled(true)
+            assertTrue(awaitItem().persistentNotifEnabled)
+            assertEquals(syncsBefore + 1, scheduler.syncCalls)
             cancelAndIgnoreRemainingEvents()
         }
         assertEquals(MobileThemeMode.OBSIDIAN, MobileThemeMode.fromStorage("OLED"))

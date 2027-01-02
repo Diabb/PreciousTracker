@@ -81,6 +81,7 @@ fun SettingsRoute(
     var showNotifDeniedDialog by rememberSaveable { mutableStateOf(false) }
     var showNotifRationaleDialog by rememberSaveable { mutableStateOf(false) }
     var pendingNotifSettings by remember { mutableStateOf<SnapshotSettings?>(null) }
+    var pendingPersistentNotifEnable by rememberSaveable { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(MIME_JSON),
@@ -95,9 +96,12 @@ fun SettingsRoute(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         val pending = pendingNotifSettings
+        val pendingPersistent = pendingPersistentNotifEnable
         pendingNotifSettings = null
+        pendingPersistentNotifEnable = false
         if (granted) {
             if (pending != null) viewModel.updateSettings(pending)
+            if (pendingPersistent) viewModel.setPersistentNotifEnabled(true)
         } else {
             showNotifDeniedDialog = true
         }
@@ -142,6 +146,17 @@ fun SettingsRoute(
         onSelectThemeMode = viewModel::setThemeMode,
         onToggleOledBlack = viewModel::setOledBlackEnabled,
         onToggleGeekStats = viewModel::setGeekStatsEnabled,
+        onTogglePersistentNotif = { enable ->
+            if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                if (!granted) {
+                    pendingPersistentNotifEnable = true
+                    showNotifRationaleDialog = true
+                    return@SettingsScreen
+                }
+            }
+            viewModel.setPersistentNotifEnabled(enable)
+        },
     )
 
     if (pendingConflicts.isNotEmpty()) {
@@ -165,6 +180,7 @@ fun SettingsRoute(
         onDismissRationale = {
             showNotifRationaleDialog = false
             pendingNotifSettings = null
+            pendingPersistentNotifEnable = false
         },
         onOpenSettings = {
             showNotifDeniedDialog = false
@@ -255,6 +271,7 @@ fun SettingsScreen(
     onSelectThemeMode: (MobileThemeMode) -> Unit = {},
     onToggleOledBlack: (Boolean) -> Unit = {},
     onToggleGeekStats: (Boolean) -> Unit = {},
+    onTogglePersistentNotif: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -308,7 +325,9 @@ fun SettingsScreen(
                     enabled = enabled,
                     isCompanionMode = state.isCompanionMode,
                     is24Hour = is24Hour,
+                    persistentNotifEnabled = state.persistentNotifEnabled,
                     onUpdateSettings = onUpdateSettings,
+                    onTogglePersistentNotif = onTogglePersistentNotif,
                     onEditMorning = { activeDialog = SettingsDialog.MORNING_TIME },
                     onEditEvening = { activeDialog = SettingsDialog.EVENING_TIME },
                 )
