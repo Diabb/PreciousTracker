@@ -325,6 +325,7 @@ class HistoryScreenTest {
 
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription(goalDayDescription))
         composeRule.onNodeWithContentDescription(goalDayDescription).assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription(todayDescription))
         composeRule.onNodeWithContentDescription(todayDescription).assertIsDisplayed()
     }
 

@@ -1,5 +1,6 @@
 package com.diabb.precioustracker.mobile.feature.history
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,13 +19,20 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -154,20 +162,36 @@ internal fun StatisticalTelemetryCard(telemetry: HistoryTelemetryStats, locale: 
             GeekMetricCell(stringResource(R.string.history_geek_slope), slopeStr, slopeColor, Modifier.weight(1f))
             GeekMetricCell(stringResource(R.string.history_geek_adh14), adh14Str, palette.success, Modifier.weight(1f))
         }
-        HorizontalDivider(color = palette.hairline.copy(alpha = 0.5f))
-        GeekHeaderRow(
-            title = stringResource(R.string.history_geek_rolling_title),
-            tag = stringResource(R.string.history_geek_90d_tag),
-        )
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GeekMetricCell(stringResource(R.string.history_geek_ewma), ewmaStr, palette.onSurface, Modifier.weight(1f))
-            GeekMetricCell(stringResource(R.string.history_geek_ma14), ma14Str, palette.onSurface, Modifier.weight(1f))
-            GeekMetricCell(stringResource(R.string.history_geek_ma30), ma30Str, palette.onSurface, Modifier.weight(1f))
+        var showRolling by rememberSaveable { mutableStateOf(false) }
+        TextButton(
+            onClick = { showRolling = !showRolling },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = stringResource(
+                    if (showRolling) R.string.history_geek_show_less else R.string.history_geek_show_more,
+                ),
+                style = MaterialTheme.typography.labelMedium,
+            )
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GeekMetricCell(stringResource(R.string.history_geek_over16), overtimeStr, palette.onSurface, Modifier.weight(1f))
-            GeekMetricCell(stringResource(R.string.history_geek_max_pause), maxPauseStr, palette.onSurface, Modifier.weight(1f))
-            GeekMetricCell(stringResource(R.string.history_geek_fit), r2Str, fitColor, Modifier.weight(1f))
+        AnimatedVisibility(visible = showRolling) {
+            Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                HorizontalDivider(color = palette.hairline.copy(alpha = 0.5f))
+                GeekHeaderRow(
+                    title = stringResource(R.string.history_geek_rolling_title),
+                    tag = stringResource(R.string.history_geek_90d_tag),
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GeekMetricCell(stringResource(R.string.history_geek_ewma), ewmaStr, palette.onSurface, Modifier.weight(1f))
+                    GeekMetricCell(stringResource(R.string.history_geek_ma14), ma14Str, palette.onSurface, Modifier.weight(1f))
+                    GeekMetricCell(stringResource(R.string.history_geek_ma30), ma30Str, palette.onSurface, Modifier.weight(1f))
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GeekMetricCell(stringResource(R.string.history_geek_over16), overtimeStr, palette.onSurface, Modifier.weight(1f))
+                    GeekMetricCell(stringResource(R.string.history_geek_max_pause), maxPauseStr, palette.onSurface, Modifier.weight(1f))
+                    GeekMetricCell(stringResource(R.string.history_geek_fit), r2Str, fitColor, Modifier.weight(1f))
+                }
+            }
         }
         HorizontalDivider(color = palette.hairline.copy(alpha = 0.5f))
         GeekHeaderRow(title = stringResource(R.string.history_geek_heatmap_title), tag = "18x5")
@@ -198,8 +222,16 @@ private fun LegendDot(color: Color, label: String) {
 @Composable
 private fun AdherenceHeatmapGrid(levels: List<Int>) {
     val palette = LocalPreciousMobilePalette.current
+    val goalCount = levels.count { it == HEATMAP_GOAL }
+    val nearCount = levels.count { it == HEATMAP_NEAR }
+    val missCount = levels.count { it == HEATMAP_MISS }
+    val emptyCount = levels.count { it != HEATMAP_GOAL && it != HEATMAP_NEAR && it != HEATMAP_MISS && it != HEATMAP_TODAY }
+    val heatmapA11y = stringResource(R.string.history_geek_heatmap_a11y, goalCount, nearCount, missCount, emptyCount)
     val rows = levels.chunked(HEATMAP_COLS)
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = heatmapA11y },
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
         rows.forEach { row ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 row.forEach { level ->
@@ -273,7 +305,15 @@ internal fun SessionLogCard(entries: List<SessionLogEntry>, dateFormatter: DateT
 @Composable
 internal fun WearProbability24hStrip(hourlyProbs: List<Int>, modifier: Modifier = Modifier) {
     val palette = LocalPreciousMobilePalette.current
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val highCount = hourlyProbs.count { it >= PROB_HIGH }
+    val midCount = hourlyProbs.count { it in PROB_MID until PROB_HIGH }
+    val probA11y = stringResource(R.string.history_geek_prob_a11y, highCount, midCount)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { contentDescription = probA11y },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -299,7 +339,7 @@ internal fun WearProbability24hStrip(hourlyProbs: List<Int>, modifier: Modifier 
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             listOf("00h", "06h", "12h", "18h", "23h").forEach { tick ->
-                Text(text = tick, style = MonoLabelStyle, color = palette.onSurfaceMuted.copy(alpha = 0.72f))
+                Text(text = tick, style = MonoLabelStyle, color = palette.onSurfaceMuted)
             }
         }
         Row(

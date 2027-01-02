@@ -347,4 +347,8 @@
     <string name="medical_export_header">PreciousTracker — Résumé local 90 j</string>
     <string name="medical_export_next_line">Prochain contrôle : %1$s</string>
     <string name="medical_export_copy_action">Copier</string>
+    <string name="history_geek_heatmap_a11y">Matrice d\'adhérence 90 jours : %1$d atteints, %2$d proches, %3$d manqués, %4$d vides</string>
+    <string name="history_geek_prob_a11y">Probabilité de port sur 24 heures : %1$d heures à 85 pour cent ou plus, %2$d heures entre 50 et 84 pour cent</string>
+    <string name="history_geek_show_more">Afficher moy. mobiles et ratios</string>
+    <string name="history_geek_show_less">Masquer moy. mobiles et ratios</string>
 </resources>

@@ -689,27 +689,27 @@ private fun TrackerControlsRow(
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         when (state.status) {
             SnapshotWearStatus.IDLE -> {
-                Button(onClick = onStart, enabled = enabled, shape = shape, modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                Button(onClick = onStart, enabled = enabled, shape = shape, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
                     Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.action_start), style = MaterialTheme.typography.titleSmall)
                 }
             }
             SnapshotWearStatus.WEARING -> {
-                Button(onClick = onPause, enabled = enabled, shape = shape, modifier = Modifier.weight(1f).height(54.dp)) {
+                Button(onClick = onPause, enabled = enabled, shape = shape, modifier = Modifier.weight(1f).heightIn(min = 54.dp)) {
                     Icon(painterResource(R.drawable.ic_pause), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.action_pause), style = MaterialTheme.typography.titleSmall)
                 }
-                FinishButton(enabled = enabled, shape = shape, onClick = onFinish, modifier = Modifier.weight(1f).height(54.dp))
+                FinishButton(enabled = enabled, shape = shape, onClick = onFinish, modifier = Modifier.weight(1f).heightIn(min = 54.dp))
             }
             SnapshotWearStatus.PAUSED -> {
-                Button(onClick = onResume, enabled = enabled, shape = shape, modifier = Modifier.weight(1f).height(54.dp)) {
+                Button(onClick = onResume, enabled = enabled, shape = shape, modifier = Modifier.weight(1f).heightIn(min = 54.dp)) {
                     Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.action_resume), style = MaterialTheme.typography.titleSmall)
                 }
-                FinishButton(enabled = enabled, shape = shape, onClick = onFinish, modifier = Modifier.weight(1f).height(54.dp))
+                FinishButton(enabled = enabled, shape = shape, onClick = onFinish, modifier = Modifier.weight(1f).heightIn(min = 54.dp))
             }
         }
     }

@@ -343,4 +343,8 @@
     <string name="medical_export_header">PreciousTracker — Local 90d summary</string>
     <string name="medical_export_next_line">Next check: %1$s</string>
     <string name="medical_export_copy_action">Copy</string>
+    <string name="history_geek_heatmap_a11y">90-day adherence matrix: %1$d goal reached, %2$d near goal, %3$d missed, %4$d empty</string>
+    <string name="history_geek_prob_a11y">24-hour wear probability: %1$d hours at or above 85 percent, %2$d hours between 50 and 84 percent</string>
+    <string name="history_geek_show_more">Show rolling and ratios</string>
+    <string name="history_geek_show_less">Hide rolling and ratios</string>
 </resources>

@@ -118,6 +118,7 @@
     <string name="medical_adjust_minus">-7d</string>
     <string name="medical_adjust_plus">+7d</string>
     <string name="medical_reset_auto">Reset auto (+90d)</string>
+    <string name="medical_set_next_test">Set date</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>

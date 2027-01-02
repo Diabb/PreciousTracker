@@ -268,11 +268,7 @@ private fun WeekdayProfileColumn(point: WeekdayStatsPoint, locale: Locale, modif
         Text(
             text = if (point.evaluatedDays > 0) "${point.successRatePercent}%" else "-",
             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-            color = if (point.evaluatedDays > 0) {
-                LocalPreciousMobilePalette.current.onSurfaceMuted
-            } else {
-                LocalPreciousMobilePalette.current.onSurfaceMuted.copy(alpha = 0.75f)
-            },
+            color = LocalPreciousMobilePalette.current.onSurfaceMuted,
             maxLines = 1,
         )
         Box(
