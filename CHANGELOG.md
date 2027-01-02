@@ -7,6 +7,23 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [2.10.0] - 2027-01-02
+
+### Nouveautés & Améliorations
+- **Actions rapides notifications téléphone & lancement app montre (`:phone`, `:wear`)** : actions *Démarrer / Reprendre / Terminer* sur les notifications téléphone (`MobileReminderScheduler` + `MobileReminderReceiver` via `CompanionRepository.sendCommand`), et ajout de `WearableExtender().setHintContentIntentLaunchesActivity(true)` côté Wear OS pour lancer directement l'app au tap sur une notification tout en préservant les intents sans `FLAG_ACTIVITY_NEW_TASK` (#119).
+- **Sessions nocturnes à cheval sur deux jours (`:phone`, `:wear`)** : correction du `NO_OVERLAP` au retrait de temps sur téléphone (`targetDateEpochDay = null`), carte `CarryoverSessionCard` en lecture seule sur Wear OS (`Compté le dd/MM`), arc clippé à `00:00` dans `WearRangeDial`, et suppression cohérente couvrant simultanément le débordement `J-1` et les sessions de `J` (#117).
+- **Accessibilité, audit UI/UX & clôture de #108 (`:phone`, `:wear`)** :
+  - Permission `POST_NOTIFICATIONS` différée à l'activation d'un rappel avec dialogue explicatif EN/FR sur téléphone et suppression du code mort de lancement (#116).
+  - État de chargement initial explicite (`isLoadedFlow` + `PreciousLoadingCard`) évitant le flash d'état vide dans Historique et Médical (#116).
+  - Cibles tactiles `48 dp` sur `PreciousWideWidget`, contraste WCAG AA renforcé sur `Alabaster` (labels estompés sans alpha), `LavaConfirm` Wear (`#C63A10`, `4.86:1`), anneau or `Alabaster` relevé (~`3.0:1+`) et micro-textes widgets `9.sp` → `10.sp` (#116, #118, #120).
+  - Résumés TalkBack sur la matrice 90 j et la probabilité horaire 24 h, section *Moy. mobiles et ratios* repliable dans `StatisticalTelemetryCard` (UX-10), `NextTestCard` Wear active sans résultat de référence (UX-07), `heightIn(min = 54.dp)` sur les CTA `TrackerScreen`, calendrier aligné sur `WeekFields.of(locale).firstDayOfWeek` (UX-12), `medical_phase_confirmed` Wear aligné sur `2/2 <1 M/mL` et `uppercase(locale)` dans `PreciousSectionLabel` (#116, #118).
+
+### Architecture & Refactoring
+- **`OneRingTokens` partagé (`:shared`)** : extraction de l'inscription Tengwar, des géométries plein-cercle, des constantes de blur/feather et de la palette sombre *forged-metal* dans `shared/.../domain/OneRingTokens.kt` (#121).
+- **Découpage des écrans téléphone (`:phone`)** : extraction de `SettingsSections.kt`, `TrackerComponents.kt` et `MedicalComponents.kt` à partir de `SettingsScreen.kt` (`1 026` → `462 l.`), `TrackerScreen.kt` (`956` → `454 l.`) et `MedicalScreen.kt` (`861` → `293 l.`) sans changement de comportement (#122).
+
+---
+
 ## [2.9.0] - 2026-12-31
 
 ### Nouveautés & Améliorations
