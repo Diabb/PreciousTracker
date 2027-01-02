@@ -23,8 +23,8 @@ android {
         applicationId = "com.diabb.precioustracker"
         minSdk = 29
         targetSdk = 36
-        versionCode = 100020
-        versionName = "2.10.0"
+        versionCode = 100021
+        versionName = "2.11.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

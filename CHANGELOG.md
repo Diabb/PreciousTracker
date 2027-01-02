@@ -7,6 +7,16 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [2.11.0] - 2027-01-02
+
+### Nouveautés & Améliorations
+- **Notification de suivi permanente opt-in et configurable (`:phone`)** : désactivée par défaut et sans service au premier plan (`setUsesChronometer(true)` sur canal silencieux `IMPORTANCE_LOW`), placée dans une carte dédiée **Notification téléphone** utilisable hors-ligne. Contenu configurable (objectif du jour, progression % / restant, fin estimée avec `BigTextStyle`), boutons d'action (Pause / Reprendre, Terminer, Démarrer quand prêt), maintien optionnel en veille (`IDLE`) et visibilité écran verrouillé configurable (`VISIBILITY_PRIVATE` par défaut). Ajout de `ACTION_PAUSE` dans `MobileReminderReceiver` (#124).
+
+### Corrections
+- **Exclusion du jour actuel incomplet dans les moyennes (`:shared`, `:phone`)** : alignement de `averageDailyMillis`, `averageActiveDayMillis`, de la comparaison mensuelle et du profil par jour de semaine sur la règle `!isToday || goalReached`, avec ajustement du dénominateur (`days - 1` quand aujourd'hui est incomplet) et du sous-titre *Moy. / j actif* sur `evaluatedDays` (#125).
+
+---
+
 ## [2.10.0] - 2027-01-02
 
 ### Nouveautés & Améliorations
