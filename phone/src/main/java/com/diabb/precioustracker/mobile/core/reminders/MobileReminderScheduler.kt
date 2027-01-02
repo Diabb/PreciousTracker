@@ -9,10 +9,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.text.format.DateFormat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.diabb.precioustracker.mobile.MainActivity
 import com.diabb.precioustracker.mobile.R
+import com.diabb.precioustracker.mobile.core.data.MobileModeStore
+import com.diabb.precioustracker.mobile.core.data.PersistentNotifConfig
+import com.diabb.precioustracker.shared.domain.DomainConstants
+import com.diabb.precioustracker.shared.domain.DurationFormat
 import com.diabb.precioustracker.shared.domain.SnapshotActiveProgress
 import com.diabb.precioustracker.shared.domain.SnapshotAnalytics
 import com.diabb.precioustracker.shared.domain.SnapshotWearStatus
@@ -41,7 +46,11 @@ interface ReminderScheduler {
 }
 
 @Singleton
-class MobileReminderScheduler @Inject constructor(@ApplicationContext private val context: Context, private val clock: Clock) : ReminderScheduler {
+class MobileReminderScheduler @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val clock: Clock,
+    private val modeStore: MobileModeStore,
+) : ReminderScheduler {
     @Volatile
     private var channelEnsuredLocale: Locale? = null
     private val channelLock = Any()
@@ -73,6 +82,7 @@ class MobileReminderScheduler @Inject constructor(@ApplicationContext private va
                 notificationManager?.cancel(type.requestCode)
             }
         }
+        updateOngoingNotification(progress, now, zone)
     }
 
     override fun cancelAll() {
@@ -80,34 +90,151 @@ class MobileReminderScheduler @Inject constructor(@ApplicationContext private va
             cancel(type)
             notificationManager?.cancel(type.requestCode)
         }
+        notificationManager?.cancel(ONGOING_NOTIF_ID)
     }
 
     fun shouldNotify(type: ReminderType, snapshot: CompanionSnapshot): Boolean = shouldNotify(type, snapshot, Instant.now(clock), clock.zone)
 
     fun showNotification(type: ReminderType) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-            if (!granted) return
-        }
+        if (!hasPostNotificationsPermission()) return
         ensureChannel()
-        val launchIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val contentIntent = PendingIntent.getActivity(
-            context,
-            type.requestCode,
-            launchIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_precious)
             .setContentTitle(context.getString(type.titleRes))
             .setContentText(context.getString(type.bodyRes))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
-            .setContentIntent(contentIntent)
+            .setContentIntent(launchPendingIntent(type.requestCode))
         addActions(builder, type)
         notificationManager?.notify(type.requestCode, builder.build())
+    }
+
+    private fun updateOngoingNotification(progress: SnapshotActiveProgress, now: Instant, zone: ZoneId) {
+        val manager = notificationManager ?: return
+        val config = modeStore.persistentNotifConfig.value
+        val shouldShow = config.enabled && (progress.status != SnapshotWearStatus.IDLE || config.showWhenIdle)
+        if (!shouldShow || !hasPostNotificationsPermission()) {
+            manager.cancel(ONGOING_NOTIF_ID)
+            return
+        }
+        ensureChannel()
+        val visibility = if (config.showOnLockscreen) {
+            NotificationCompat.VISIBILITY_PUBLIC
+        } else {
+            NotificationCompat.VISIBILITY_PRIVATE
+        }
+        val builder = NotificationCompat.Builder(context, CHANNEL_ONGOING_ID)
+            .setSmallIcon(R.drawable.ic_precious)
+            .setVisibility(visibility)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setContentIntent(launchPendingIntent(ONGOING_NOTIF_ID))
+        val titleRes = when (progress.status) {
+            SnapshotWearStatus.WEARING -> R.string.tracker_status_wearing
+            SnapshotWearStatus.PAUSED -> R.string.tracker_status_paused
+            SnapshotWearStatus.IDLE -> R.string.tracker_status_idle
+        }
+        builder.setContentTitle(context.getString(titleRes))
+        val body = buildOngoingBody(progress, config, now, zone)
+        if (body != null) {
+            builder.setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
+        }
+        if (progress.status == SnapshotWearStatus.WEARING) {
+            builder
+                .setWhen(now.toEpochMilli() - progress.wornMillis)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+        } else {
+            builder
+                .setShowWhen(false)
+                .setUsesChronometer(false)
+        }
+        addOngoingActions(builder, progress.status, config)
+        manager.notify(ONGOING_NOTIF_ID, builder.build())
+    }
+
+    private fun buildOngoingBody(progress: SnapshotActiveProgress, config: PersistentNotifConfig, now: Instant, zone: ZoneId): String? {
+        val parts = mutableListOf<String>()
+        if (progress.status == SnapshotWearStatus.PAUSED) {
+            parts.add(DurationFormat.formatClock(progress.wornMillis))
+        }
+        if (progress.status != SnapshotWearStatus.IDLE && config.showProgressPercent) {
+            val pct = (progress.progress * PERCENT_SCALE).toInt().coerceAtLeast(0)
+            val progressText = if (progress.isGoalReached) {
+                context.getString(R.string.tracker_progress_done, pct)
+            } else {
+                val goalMillis = progress.goalHours.coerceAtLeast(1) * DomainConstants.MILLIS_PER_HOUR
+                val remainingMs = (goalMillis - progress.wornMillis).coerceAtLeast(0L)
+                context.getString(R.string.tracker_progress_remaining, pct, DurationFormat.formatCompact(remainingMs))
+            }
+            parts.add(progressText)
+        }
+        if (config.showGoalInfo) {
+            val goalText = if (progress.status == SnapshotWearStatus.WEARING && progress.isGoalReached && !config.showProgressPercent) {
+                context.getString(R.string.tracker_goal_reached)
+            } else {
+                context.getString(R.string.ongoing_goal_summary, progress.goalHours)
+            }
+            parts.add(goalText)
+        }
+        val estimatedEnd = progress.estimatedGoalEnd
+        val showEstimatedEnd = config.showEstimatedEnd && !progress.isGoalReached
+        if (progress.status == SnapshotWearStatus.WEARING && showEstimatedEnd && estimatedEnd != null) {
+            val currentLocale = context.resources.configuration.locales[0] ?: Locale.getDefault()
+            val endDisplay = DurationFormat.formatEstimatedEnd(
+                estimatedGoalEnd = estimatedEnd,
+                now = now,
+                zoneId = zone,
+                is24Hour = DateFormat.is24HourFormat(context),
+                locale = currentLocale,
+            )
+            val endRes = if (endDisplay.isNextDay) R.string.tracker_estimated_end_tomorrow else R.string.tracker_estimated_end
+            parts.add(context.getString(endRes, endDisplay.formattedTime))
+        }
+        return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+    }
+
+    private fun addOngoingActions(builder: NotificationCompat.Builder, status: SnapshotWearStatus, config: PersistentNotifConfig) {
+        when (status) {
+            SnapshotWearStatus.WEARING -> {
+                if (config.showPauseResumeAction) {
+                    builder.addAction(R.drawable.ic_pause, context.getString(R.string.action_pause), actionPendingIntent(ACTION_PAUSE, REQ_PAUSE))
+                }
+                if (config.showFinishAction) {
+                    builder.addAction(R.drawable.ic_stop, context.getString(R.string.action_finish), actionPendingIntent(ACTION_FINISH, REQ_FINISH))
+                }
+            }
+            SnapshotWearStatus.PAUSED -> {
+                if (config.showPauseResumeAction) {
+                    builder.addAction(R.drawable.ic_play, context.getString(R.string.action_resume), actionPendingIntent(ACTION_RESUME, REQ_RESUME))
+                }
+                if (config.showFinishAction) {
+                    builder.addAction(R.drawable.ic_stop, context.getString(R.string.action_finish), actionPendingIntent(ACTION_FINISH, REQ_FINISH))
+                }
+            }
+            SnapshotWearStatus.IDLE -> {
+                if (config.showStartActionWhenIdle) {
+                    builder.addAction(R.drawable.ic_play, context.getString(R.string.action_start), actionPendingIntent(ACTION_START, REQ_START))
+                }
+            }
+        }
+    }
+
+    private fun hasPostNotificationsPermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    private fun launchPendingIntent(requestCode: Int): PendingIntent {
+        val launchIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        return PendingIntent.getActivity(
+            context,
+            requestCode,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     private fun addActions(builder: NotificationCompat.Builder, type: ReminderType) {
@@ -178,20 +305,35 @@ class MobileReminderScheduler @Inject constructor(@ApplicationContext private va
             val channel = NotificationChannel(CHANNEL_ID, context.getString(R.string.reminder_channel_name), NotificationManager.IMPORTANCE_DEFAULT).apply {
                 lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
             }
+            val ongoingChannel = NotificationChannel(
+                CHANNEL_ONGOING_ID,
+                context.getString(R.string.ongoing_channel_name),
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+            }
             manager.createNotificationChannel(channel)
+            manager.createNotificationChannel(ongoingChannel)
             channelEnsuredLocale = currentLocale
         }
     }
 
     companion object {
+        private const val PERCENT_SCALE = 100f
         const val CHANNEL_ID = "precious_mobile_reminders"
+        const val CHANNEL_ONGOING_ID = "precious_mobile_ongoing"
+        const val ONGOING_NOTIF_ID = 1099
         const val ACTION_TRIGGER_REMINDER = "com.diabb.precioustracker.mobile.ACTION_TRIGGER_REMINDER"
         const val ACTION_START = "com.diabb.precioustracker.mobile.ACTION_START"
+        const val ACTION_PAUSE = "com.diabb.precioustracker.mobile.ACTION_PAUSE"
         const val ACTION_RESUME = "com.diabb.precioustracker.mobile.ACTION_RESUME"
         const val ACTION_FINISH = "com.diabb.precioustracker.mobile.ACTION_FINISH"
         const val EXTRA_REMINDER_TYPE = "reminder_type"
         private const val REQ_START = 101
         private const val REQ_RESUME = 102
+        private const val REQ_PAUSE = 103
         private const val REQ_FINISH = 104
         internal const val DAILY_RESCHEDULE_LEAD_SECONDS = 120L
         private const val PAUSE_REMINDER_DELAY_MS = 2L * 3_600_000L

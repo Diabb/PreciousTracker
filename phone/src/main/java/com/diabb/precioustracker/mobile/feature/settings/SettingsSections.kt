@@ -59,6 +59,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.diabb.precioustracker.mobile.R
 import com.diabb.precioustracker.mobile.core.data.MobileThemeMode
+import com.diabb.precioustracker.mobile.core.data.PersistentNotifConfig
 import com.diabb.precioustracker.mobile.core.datalayer.WatchConnectionState
 import com.diabb.precioustracker.mobile.core.designsystem.LocalPreciousMobilePalette
 import com.diabb.precioustracker.mobile.core.designsystem.PreciousCard
@@ -244,6 +245,76 @@ internal fun RemindersSectionCard(
             }
         }
     }
+}
+
+@Composable
+internal fun PhoneNotificationSectionCard(config: PersistentNotifConfig, onUpdateConfig: (PersistentNotifConfig) -> Unit) {
+    val palette = LocalPreciousMobilePalette.current
+    val dividerColor = palette.hairline.copy(alpha = 0.35f)
+    PreciousCard {
+        Text(
+            text = stringResource(R.string.settings_phone_notif_section),
+            style = MaterialTheme.typography.titleMedium,
+            color = palette.onSurface,
+        )
+        DisplaySwitchRow(
+            title = stringResource(R.string.settings_persistent_notif),
+            subtitle = stringResource(R.string.settings_persistent_notif_subtitle),
+            checked = config.enabled,
+            onCheckedChange = { onUpdateConfig(config.copy(enabled = it)) },
+        )
+        if (config.enabled) {
+            HorizontalDivider(color = dividerColor)
+            NotifGroupLabel(stringResource(R.string.settings_notif_content_label))
+            ToggleRow(stringResource(R.string.settings_notif_goal_info), config.showGoalInfo, true, null, null) {
+                onUpdateConfig(config.copy(showGoalInfo = it))
+            }
+            HorizontalDivider(color = dividerColor)
+            ToggleRow(stringResource(R.string.settings_notif_progress_percent), config.showProgressPercent, true, null, null) {
+                onUpdateConfig(config.copy(showProgressPercent = it))
+            }
+            HorizontalDivider(color = dividerColor)
+            ToggleRow(stringResource(R.string.settings_notif_estimated_end), config.showEstimatedEnd, true, null, null) {
+                onUpdateConfig(config.copy(showEstimatedEnd = it))
+            }
+            HorizontalDivider(color = dividerColor)
+            NotifGroupLabel(stringResource(R.string.settings_notif_actions_label))
+            ToggleRow(stringResource(R.string.settings_notif_action_pause_resume), config.showPauseResumeAction, true, null, null) {
+                onUpdateConfig(config.copy(showPauseResumeAction = it))
+            }
+            HorizontalDivider(color = dividerColor)
+            ToggleRow(stringResource(R.string.settings_notif_action_finish), config.showFinishAction, true, null, null) {
+                onUpdateConfig(config.copy(showFinishAction = it))
+            }
+            HorizontalDivider(color = dividerColor)
+            ToggleRow(stringResource(R.string.settings_notif_action_start_idle), config.showStartActionWhenIdle, true, null, null) {
+                onUpdateConfig(config.copy(showStartActionWhenIdle = it))
+            }
+            HorizontalDivider(color = dividerColor)
+            NotifGroupLabel(stringResource(R.string.settings_notif_behavior_label))
+            ToggleRow(stringResource(R.string.settings_notif_show_when_idle), config.showWhenIdle, true, null, null) {
+                onUpdateConfig(config.copy(showWhenIdle = it))
+            }
+            HorizontalDivider(color = dividerColor)
+            DisplaySwitchRow(
+                title = stringResource(R.string.settings_notif_show_lockscreen),
+                subtitle = stringResource(R.string.settings_notif_show_lockscreen_subtitle),
+                checked = config.showOnLockscreen,
+                onCheckedChange = { onUpdateConfig(config.copy(showOnLockscreen = it)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun NotifGroupLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = LocalPreciousMobilePalette.current.onSurfaceMuted,
+        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+    )
 }
 
 @Composable
