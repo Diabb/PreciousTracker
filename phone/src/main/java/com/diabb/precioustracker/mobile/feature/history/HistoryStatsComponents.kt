@@ -75,7 +75,7 @@ internal fun HistoryStatsGrid(stats: HistoryWindowStats, goalHours: Int, dateFor
                 label = stringResource(R.string.history_avg_active_label),
                 value = DurationFormat.formatCompact(stats.averageActiveDayMillis),
                 valueColor = LocalPreciousMobilePalette.current.onSurface,
-                subtitle = stringResource(R.string.history_avg_active_sub, stats.activeDays, stats.totalDays),
+                subtitle = stringResource(R.string.history_avg_active_sub, stats.evaluatedDays, stats.totalDays),
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             StatCard(

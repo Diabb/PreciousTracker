@@ -127,6 +127,17 @@ class SnapshotAnalyticsTest {
         assertEquals(6, statsIncomplete.goalMetDays)
         assertEquals(6, statsIncomplete.evaluatedDays)
         assertEquals(100, statsIncomplete.successRatePercent)
+        assertEquals(15L * h, statsIncomplete.averageDailyMillis)
+        assertEquals(15L * h, statsIncomplete.averageActiveDayMillis)
+        assertEquals(98L * h, statsIncomplete.totalWornMillis)
+
+        val statsOnlyIncompleteToday = SnapshotAnalytics.computeWindowStats(
+            listOf(SnapshotDaySummary(today, 3L * h, goalReached = false)),
+            today,
+            days = 1,
+        )
+        assertEquals(0L, statsOnlyIncompleteToday.averageDailyMillis)
+        assertEquals(0L, statsOnlyIncompleteToday.averageActiveDayMillis)
 
         val summariesWithPastMiss = listOf(
             SnapshotDaySummary(today, 15L * h, goalReached = true),
